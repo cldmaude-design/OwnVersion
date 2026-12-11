@@ -19,7 +19,7 @@ You need Windows, Out There: Omega Edition on Steam, and Git (or download this r
 ### Host (once)
 1. Clone the repo:
    ```
-   git clone https://github.com/<owner>/<repo>.git
+   git clone https://github.com/mickyy212/TestBuild.git
    ```
 2. Close the game, then double-click **`Setup Host.bat`**. It:
    - installs Node.js and Tailscale if they're missing (Tailscale is a free private network, so friends can
