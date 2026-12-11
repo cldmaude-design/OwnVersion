@@ -1,0 +1,4 @@
+# Server data (your players' wrecks) and logs stay local
+server/wrecks.json
+server/wrecks.json.tmp
+server/*.log
