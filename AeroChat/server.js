@@ -609,6 +609,18 @@ function handler(req, res) {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
     return fs.createReadStream(path.join(__dirname, 'public', 'civ-ui.js')).pipe(res);
   }
+  // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8' };
+  const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname);
+  if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {
+    const file = path.join(__dirname, 'public', url.pathname.slice(1));
+    const type = STATIC[url.pathname] || { svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png' }[artM[2]];
+    return fs.stat(file, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': artM ? 'public, max-age=86400' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+      fs.createReadStream(file).pipe(res);
+    });
+  }
   if (req.method === 'GET' && url.pathname === '/events') return events(req, res, url);
   if (req.method === 'GET' && url.pathname.startsWith('/icon/')) return icon(req, res, url.pathname.slice(6));
   if (req.method === 'POST' && url.pathname === '/login') return login(req, res);

@@ -1,0 +1,65 @@
+# AeroChat visual overhaul: "Frutiger Aero 2.0" plan
+
+Written 2026-12-12 from a first look at the code (nothing has been changed yet).
+
+## What exists today
+- One page, `public/index.html` (2.1k lines: CSS in one `<style>`, chat, sign-on, pets, shop), plus `public/civ-ui.js` (1.7k lines: Star Colonies: galaxy, colonies, farm, mine, research, hangar, invasions, hub, tutorial).
+- No build step, no libraries, no image files. All art is drawn in code: CSS gradients (`PLANET_ART`), small inline SVGs (`planetArt`, `shipSVG`, `alienSVG`, `colonistSVG`) and about 180 emoji.
+- Animation: CSS keyframes (bubbles, clouds) and one `requestAnimationFrame`. No audio apart from the mute button. No Three.js or WebGL.
+- Also runs in the Electron shell (`desktop/`), so whatever we add has to work there too.
+- Tests: `tests/ui-*.js` drive the UI by ids and classes, so every existing id stays.
+
+## Limits to be honest about
+- **No image generator here.** "High-quality 3D renders" will be **hand-made vector art** (layered SVG: gradients, rim light, speculars, soft shadows, gloss), written once into a shared art library. That can look polished and glossy, but it won't be photoreal. If you want raster renders, you can generate or license PNG/WebP images yourself and I'll wire them in under `public/art/`, using the SVGs as fallbacks.
+- **YouTube music**: I'll use the official IFrame API (the supplied video, `loop=1&playlist=v8uJWwhxHqI`, so no recommendations). It only plays if the video's owner allows embedding. In Electron, YouTube needs an http(s) origin (served pages do; `offline.html` doesn't). Sound starts only after an "Enter" click.
+
+## Stages (with rough cost, % of one 5-hour window)
+| # | Stage | Output | Est. |
+|---|-------|--------|------|
+| 1 | Design system | `public/aero.css`: color, glass, gloss, shadow, type and motion tokens, button/panel/window variants, reduced-motion rules | 10–15 |
+| 2 | Art library | `public/art.js`: ~8 planet types × variants, nebula/system backdrops, 5+ ship hulls, aliens, buildings (domes, farms, mines, labs, defenses), crops with growth stages, resource icons, bubbles/crystals | 35–60 |
+| 3 | Chat & social | sign-on, chatroom (keeps the AOL buddy-list feel), pets, shop boutique, profile, inventory, toasts | 25–40 |
+| 4 | Galaxy & gameplay | galaxy scene (per-system themes, hover/zoom-to-planet), colony scene that grows as you build, farm, mine, research tree with nodes, hangar, invasions | 45–70 |
+| 5 | Main menu & music | animated world menu with parallax, the Enter gate, YouTube player with play/pause/mute/volume, settings saved | 15–25 |
+| 6 | Testing | run every `tests/*` file, check desktop and mobile widths, reduced motion, performance | 10–20 |
+
+**Total ≈ 140–230% of a 5-hour window, so about 2–3 windows.** Each stage ends with a commit and a handoff note, so a /clear between stages is safe.
+
+## Rules for the work
+- Keep every id, event, server call and saved value; points, prices, purchases and progress don't change.
+- New look comes from CSS classes and art functions, not rewritten game logic.
+- Animate only transform and opacity, pause when the tab is hidden, and turn everything off under `prefers-reduced-motion`.
+
+---
+
+## Stage 1: DONE (2026-12-12)
+- `public/aero.css`: tokens (sky/aqua/ocean/grass/sun/coral/berry/violet/crystal/lava palettes, glass materials, blue elevation shadows, radii, 4px spacing, type scale, motion easings/durations), 10 zone themes via `data-zone` (chat, galaxy, colony, farm, mine, research, hangar, invasion, shop, pets), refined existing `.win/.titlebar/.btn/inputs/body`, and new components: `.aero-panel` (+ is-frost, is-clear, is-dark, is-retro, is-showcase, is-zone), `.aero-titlebar`, `.aero-card`, `.aero-btn` (+ is-green/sun/berry/violet/silver/big/round), `.aero-tabs/.aero-tab`, `.aero-chip`, `.aero-meter`, `.aero-orb`, `.aero-tile`, headings, `.aero-bubble/.aero-sparkle`, `.aero-scene` (sky, sea, space, cave), animation helpers. `html.aero-paused` (tab hidden), `html.aero-lowfx` (no blur), and reduced-motion rules.
+- `public/design.html`: live style guide, served at `/design.html`.
+- `server.js`: serves `/aero.css`, `/art.js`, `/design.html` and `/art/<a-z0-9->.<svg|webp|png>` (regex only, so no path tricks), with art cached for a day.
+- Tests: server-test and all ui-* tests pass with no page errors; `tests/ui-design-shot.js` screenshots the guide and probes the routes.
+
+## Art direction (rules for Stage 2 and later)
+**Lighting.** One sun, top left. Every object gets: (1) a base gradient lit from the top left, (2) a soft specular ellipse at about 30%/25%, (3) an aqua or zone-color rim light on the lower right, (4) a soft blue contact shadow below. Never pure black: the darkest ink is `--ocean-900` or `--zone-deep`.
+
+**Materials.** *Glass*: translucent fill, white 1px edge, gloss sheet on the top half. *Glossy plastic*: saturated base plus a strong top highlight band (ships, buttons, pets). *Crystal*: faceted polygons, 3 tones per facet, sparkle. *Water*: aqua gradient, a wavy highlight line, caustic dots. *Foliage*: two greens plus a yellow-green tip highlight, round "leaf blob" silhouettes.
+
+**Shapes.** Rounded everything: capsule hulls, domes, bubbles, pebble rocks. Silhouettes must differ by type (ships: dart, saucer, whale, beetle, ring and so on), not just by color.
+
+**Faces.** Planets, pets and aliens keep the existing cute face style (two dot eyes with catchlights, blush, small smile). Aliens are playful and colorful, never scary.
+
+**Art library (`public/art.js`, Stage 2).** One module of SVG builder functions with seeded variety:
+- `art.planet(type, seed, size)`: ocean, jungle, desert, ice, lava, crystal, gas, mushroom, mystery, with atmosphere halo, terminator shading, clouds, optional rings.
+- `art.backdrop(kind, seed)`: system nebulas (one palette per star system), sky, sea, cave, island.
+- `art.ship(class, paint)`: one hull per class (7 classes) plus engine glow.
+- `art.alien(faction)` and `art.alienShip(faction)`: 5 factions.
+- `art.building(kind, level)`: hab dome, farm or greenhouse, mine rig, lab, spaceport, defense, decorations; looks change with level.
+- `art.crop(kind, stage)`: growth stages 0 to 3.
+- `art.icon(resource)`: food, minerals, energy, crystals, rare, alien tech, seeds, decor, Bubbles (points).
+- `art.decor(kind)`: bubble, crystal cluster, glowing flower, holo ring, palm, glass sphere.
+Each returns an SVG element, uses unique gradient ids, and has a CSS-only fallback.
+
+**Emoji policy.** Emoji stay in chat text, the emoji picker and as fallbacks only. Every game noun (resources, buildings, ships, planets, menu entries) gets drawn art.
+
+## Stage order after this
+2 art library, then 3 chat/social screens, then 4 galaxy/gameplay, then 5 main menu + YouTube music (needs CSP `frame-src https://www.youtube-nocookie.com https://www.youtube.com` and `script-src https://www.youtube.com`), then 6 testing.
+Working copy: `C:\Users\Fekre\aero-chat` (tests run from there with `desktop\node_modules\.bin\electron.cmd tests\<file>.js`); mirror to this repo folder and commit. Not installed live until Joey OKs a reinstall.
