@@ -1,0 +1,79 @@
+/* ==========================================================================
+   AeroChat Stage 4: photo scenes (from the approved design prototype).
+   Loaded after chat.css. Real photo backdrops with a slow drift and rising
+   bubbles, clearer glass panes over them, a livelier pet, and the animated
+   Star Colonies look (star map, invasions, colonies). Visual only.
+   Photos: Asadal stock (licensed), public/img/aNN.jpg.
+   ========================================================================== */
+
+/* ---------- photo backdrop ---------- */
+.ph-scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #3a8fd8; }
+.ph-scene.abs { position: absolute; z-index: 0; }
+.ph-scene .kb { position: absolute; left: -2%; top: -2%; width: 104%; height: 104%; object-fit: cover; filter: saturate(1.15);
+  animation: phDrift 46s ease-in-out infinite alternate; transform-origin: 60% 40%; }
+@keyframes phDrift { to { transform: scale(1.09) translate(-1.2%, -.8%); } }
+.ph-scene .sheen { position: absolute; inset: 0; background: radial-gradient(ellipse at 80% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 45%); mix-blend-mode: screen; }
+.ph-scene .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,30,80,0) 55%, rgba(0,30,80,.22)); }
+.ph-scene.space .neb { position: absolute; left: 50%; top: 50%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax;
+  background: conic-gradient(from 0deg, rgba(120,200,255,0), rgba(120,200,255,.35), rgba(200,140,255,0) 25%, rgba(140,255,220,.3) 45%, rgba(120,200,255,0) 60%, rgba(255,170,240,.28) 80%, rgba(120,200,255,0));
+  filter: blur(40px); mix-blend-mode: screen; opacity: .65; animation: phSpin 140s linear infinite; }
+.ph-scene.space .stars { position: absolute; inset: 0; animation: phTwinkle 3.6s ease-in-out infinite;
+  background-image: radial-gradient(1.6px 1.6px at 20px 30px, #fff, transparent), radial-gradient(1.2px 1.2px at 90px 120px, #fff, transparent), radial-gradient(2px 2px at 160px 60px, #cfefff, transparent), radial-gradient(1.3px 1.3px at 230px 170px, #fff, transparent), radial-gradient(1.8px 1.8px at 60px 200px, #ffe9fb, transparent);
+  background-size: 260px 230px; }
+.ph-scene.space .stars.s2 { background-size: 340px 300px; background-position: 120px 80px; animation-delay: -1.8s; }
+@keyframes phSpin { to { transform: rotate(360deg); } }
+@keyframes phTwinkle { 50% { opacity: .35; } }
+/* rising soap bubbles: white catchlight + rainbow rim */
+.ph-bub { position: absolute; bottom: -120px; border-radius: 50%;
+  background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.98) 0, rgba(255,255,255,.85) 6%, rgba(255,255,255,0) 18%),
+    radial-gradient(circle, rgba(255,255,255,0) 58%, rgba(190,230,255,.3) 76%, rgba(255,190,250,.4) 90%, rgba(255,255,255,.9) 100%);
+  animation-name: phRise, phSway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+@keyframes phRise { from { transform: translateY(0); } to { transform: translateY(calc(-100vh - 160px)); } }
+@keyframes phSway { from { margin-left: -14px; } to { margin-left: 14px; } }
+
+/* the old painted sky gives way to the photo */
+#sky.ph .cloud { display: none; }
+#signonScene.ph > svg, #signonScene.ph > .aero-bubble { display: none; }
+#signonScene .ph-scene { position: absolute; z-index: 0; }
+#signonScene .glare { z-index: 1; }
+
+/* ---------- glass panes over the photo ---------- */
+body.ph #app > .col.win, body.ph #app > .stack > .win {
+  background: linear-gradient(160deg, rgba(255,255,255,.58), rgba(226,245,255,.34) 42%, rgba(210,238,255,.44));
+  backdrop-filter: blur(10px) saturate(165%); -webkit-backdrop-filter: blur(10px) saturate(165%);
+  border-color: rgba(255,255,255,.9);
+  box-shadow: 0 0 0 1px rgba(0,50,110,.28), 0 18px 44px rgba(0,30,80,.38), inset 0 1px 0 #fff;
+}
+body.ph #app .win { position: relative; }
+body.ph #app > .col.win::after, body.ph #app > .stack > .win::after { content: ""; position: absolute; left: 0; right: 0; top: 36px; height: 60px; pointer-events: none; border-radius: 0;
+  background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0)); }
+body.ph #signon .win { background: linear-gradient(165deg, rgba(255,255,255,.8), rgba(232,247,255,.6) 45%, rgba(220,242,255,.7));
+  backdrop-filter: blur(12px) saturate(170%); -webkit-backdrop-filter: blur(12px) saturate(170%); }
+
+/* ---------- pet: wanders, bobs, blinks ---------- */
+#habitat .pet-stage { transition: left 1.8s ease-in-out; }
+#habitat .pet-stage svg { transition: scale .25s; }
+#habitat .pet-eyes { transform-box: fill-box; transform-origin: center; animation: petBlink 4.5s infinite; }
+#habitat .pet-stage.flip svg { scale: -1 1; }
+@keyframes petBlink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
+/* ---------- floating numbers and bubble pops (colonies, map) ---------- */
+.ph-float { position: fixed; z-index: 9000; font: 800 15px "Segoe UI", sans-serif; color: #2c8a00; white-space: nowrap; pointer-events: none;
+  text-shadow: 0 0 6px #fff, 0 0 2px #fff, 0 0 1px #fff; animation: phFloat 1.4s ease-out forwards; }
+@keyframes phFloat { from { transform: translate(-50%, 0) scale(.8); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, -8px) scale(1.1); } to { transform: translate(-50%, -54px) scale(1.25); opacity: 0; } }
+.ph-pop { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; z-index: 7; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,0) 50%, rgba(190,240,255,.9) 70%, rgba(255,200,250,.9) 85%, rgba(255,255,255,0) 100%); animation: phPop .55s ease-out forwards; }
+@keyframes phPop { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.ph-zap { position: absolute; height: 3px; border-radius: 2px; transform-origin: 0 50%; z-index: 6; pointer-events: none;
+  background: linear-gradient(90deg, rgba(127,224,255,0), #bff5ff, #fff); animation: phZap .3s ease-out forwards; }
+@keyframes phZap { to { opacity: 0; } }
+
+/* ---------- quiet modes ---------- */
+html.aero-lowfx .ph-scene .kb, html.aero-lowfx .ph-scene .neb { animation: none; }
+html.aero-lowfx .ph-bub { display: none; }
+html.aero-lowfx body.ph #app > .col.win, html.aero-lowfx body.ph #app > .stack > .win { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(240,249,255,.9); }
+@media (prefers-reduced-motion: reduce) {
+  .ph-scene .kb, .ph-scene .neb, .ph-scene .stars, #habitat .pet-eyes { animation: none; }
+  .ph-bub { display: none; }
+  #habitat .pet-stage { transition: none; }
+}
