@@ -41,6 +41,10 @@
         "to": "server/server.js"
       },
       {
+        "from": "../civ.js",
+        "to": "server/civ.js"
+      },
+      {
         "from": "../public",
         "to": "server/public"
       }

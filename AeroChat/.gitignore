@@ -4,3 +4,8 @@ dist/
 accounts.json
 rooms.json
 history.json
+world.json
+uidata*/
+*.png
+tests/testdata*/
+tests/*.pw

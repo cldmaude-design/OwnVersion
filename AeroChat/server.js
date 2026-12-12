@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const civ = require('./civ');
 
 const PORT = Number(process.env.PORT) || 8790;
 let DATA_DIR = __dirname;
@@ -463,7 +464,7 @@ function api(req, res) {
           name: t.name, created: t.created, lastSeen: t.lastSeen, profile: t.profile, icon: iconDesc(t), warn: warnLevel(t),
           online: !!on, status: on ? ts.status : 'offline', away: on ? ts.away : '', mood: on ? ts.mood : '',
           idleSince: on ? ts.idleSince : null, signOnAt: on ? ts.signOnAt : null,
-          pet: eco(t).pet, galaxy: eco(t).galaxy,
+          pet: eco(t).pet, galaxy: eco(t).galaxy, colony: civ.summary(lower(t.name)),
         });
       }
       case 'directory': {
@@ -579,7 +580,13 @@ function api(req, res) {
         if (s.res) s.res.end();
         return;
       }
-      default: return fail(res, 400, 'Unknown request.');
+      default: {
+        if (/^civ\.\w+$/.test(String(body.type))) {
+          const r = civ.api(s.key, acc.name, body);
+          return r.error ? fail(res, r.code || 400, r.error) : json(res, 200, r);
+        }
+        return fail(res, 400, 'Unknown request.');
+      }
     }
   }, 80000);
 }
@@ -597,6 +604,10 @@ function handler(req, res) {
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return fs.createReadStream(INDEX).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/civ-ui.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return fs.createReadStream(path.join(__dirname, 'public', 'civ-ui.js')).pipe(res);
   }
   if (req.method === 'GET' && url.pathname === '/events') return events(req, res, url);
   if (req.method === 'GET' && url.pathname.startsWith('/icon/')) return icon(req, res, url.pathname.slice(6));
@@ -623,6 +634,32 @@ function tailscaleIPs() {
 function start({ dataDir, log = console.log } = {}) {
   if (dataDir) { fs.mkdirSync(dataDir, { recursive: true }); DATA_DIR = dataDir; }
   load();
+  civ.init({
+    dataDir: DATA_DIR,
+    notify: (key, event, data) => { const s = sessionOf(key); if (s) send(s, event, data); },
+    // game news goes to every public room with someone in it (or the Lobby)
+    broadcast: text => {
+      const busy = [...rooms.values()].filter(r => !r.private && countIn(r.name) > 0).map(r => r.name);
+      for (const name of busy.length ? busy : ['Lobby']) pushMsg(name, { sys: 'galaxy', text, ts: now() });
+    },
+    award: (key, n) => {
+      const acc = accounts.get(key);
+      if (!acc) return;
+      eco(acc).points += n;
+      save('accounts');
+      const s = sessionOf(key);
+      if (s) send(s, 'eco', ecoView(acc));
+    },
+    spend: (key, n) => {
+      const acc = accounts.get(key);
+      if (!acc || eco(acc).points < n) return false;
+      eco(acc).points -= n;
+      save('accounts');
+      const s = sessionOf(key);
+      if (s) send(s, 'eco', ecoView(acc));
+      return eco(acc).points;
+    },
+  });
   // Forget sessions that have been disconnected for an hour.
   setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();
   const hosts = ['127.0.0.1', ...tailscaleIPs()];
@@ -636,7 +673,7 @@ function start({ dataDir, log = console.log } = {}) {
     bound: results.filter(r => !r.error).map(r => r.host),
     failed: results.filter(r => r.error),
     online: () => online().length,
-    stop: () => { flush(true); servers.forEach(srv => srv.close()); },
+    stop: () => { flush(true); civ.flush(true); servers.forEach(srv => srv.close()); },
   }));
 }
 
@@ -647,7 +684,7 @@ if (require.main === module) {
     r.failed.forEach(f => console.log(`Could not listen on ${f.host}: ${f.error}`));
     if (!r.bound.some(h => h !== '127.0.0.1')) console.log('(Tailscale not connected: only this PC can join right now)');
   });
-  const bye = () => { flush(true); process.exit(0); };
+  const bye = () => { flush(true); civ.flush(true); process.exit(0); };
   process.on('SIGINT', bye);
   process.on('SIGTERM', bye);
 }

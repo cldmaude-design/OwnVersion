@@ -22,8 +22,27 @@ See [SECURITY.md](SECURITY.md) for security notes and known weaknesses.
 | --- | --- |
 | `server.js` | The chat server. Node.js, no dependencies. |
 | `public/index.html` | The whole chat page: HTML, CSS and JS in one file. |
+| `civ.js` | Star Colonies game rules. All of it runs on the server; tuning numbers are in `CFG` at the top. Saves to `world.json`. |
+| `public/civ-ui.js` | Star Colonies screens, the tutorial and hover tips. |
+| `tests/` | Test scripts. They use port 8799 and throwaway data, never the live chat. |
 | `Start AeroChat.bat` | Runs the server without the desktop app. |
 | `desktop/` | The Electron desktop app (window, tray icon, notifications). On the host PC it runs the server itself. |
+
+## Star Colonies
+
+A cozy galaxy-building game inside the chat. Open it with the 🚀 Star Colonies button under your pet.
+
+- **Colonies:** pick a home world, then build, farm, mine and collect. Habitability tiers (Cozy, Thriving, Paradise) unlock more.
+- **Research and ships:** a 30-tech tree, a Spaceport and 7 ship types. Explore the shared Star Map and settle more planets.
+- **Aliens:** cute raiders visit growing colonies. Friends can send ships to help, and wins give loot, Bubbles and trophies.
+- **🌟 Hub:** a daily crate, a goal list, trading and gifts, galaxy events (bonus and co-op), a Bubbles shop (looks only) and a leaderboard.
+- **📖 Tutorial:** 8 guided chapters with highlighted tooltips, plus hover tips everywhere.
+
+Timers run on the server clock, so colonies keep going while everyone is offline.
+
+## Tests
+
+Run from this folder: `node tests/civ-test.js`, `civ34-test.js`, `civ56-test.js`, `server-test.js` and `economy-test.js`. Run the screen tests with Electron, for example `desktop/node_modules/electron/dist/electron.exe tests/ui-civtut-test.js`; add `W=420 H=860` to test phone size. The test scripts load the server from `C:/Users/Fekre/aero-chat`, so change that path if your copy lives somewhere else.
 
 ## Hosting
 

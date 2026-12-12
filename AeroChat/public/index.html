@@ -197,6 +197,7 @@
   .line.sys .host { font-weight: 700; font-style: normal; color: var(--aqua-deep); }
   .line.action { font-style: italic; }
   .line.roll { color: #6a1b9a; }
+  .line.galaxy { color: #5b3fc4; font-style: normal; font-weight: 600; }
   .line a { color: var(--aqua-deep); }
   .line .bg { padding: 0 4px; border-radius: 4px; }
   #typing { height: 18px; padding: 0 14px; font-size: 12px; color: var(--ink-soft); font-style: italic; background: rgba(255,255,255,.62); flex: none; }
@@ -452,6 +453,7 @@
         <button class="btn small" id="petShopBtn">🛍 Pet Shop</button>
         <button class="btn small galaxy" id="galaxyBtn" title="My Little Galaxy">🪐 Galaxy</button>
       </div>
+      <button class="btn small green" id="coloniesBtn" title="Star Colonies: build a colony, farm, mine, and visit friends">🚀 Star Colonies</button>
     </div>
   </div>
 
@@ -510,6 +512,8 @@
 <div id="galaxy"></div>
 
 <div id="toasts"></div>
+
+<script src="/civ-ui.js"></script>
 
 <script>
 (() => {
@@ -865,6 +869,7 @@
     if (res.remember) localStorage.aeroRemember = res.remember; else delete localStorage.aeroRemember;
     $('pwIn').value = ''; $('pw2In').value = '';
     S.justCreated = res.created;
+    if (civ) civ.reset();
     connect();
   }
   async function autoSignOn() {
@@ -926,6 +931,8 @@
     on('imtyping', d => { const w = ims.get(lower(d.from)); if (w) w.showTyping(); });
     on('typing', d => { if (d.room === S.room && !blocked(d.name)) showTyping(d.name); });
     on('invite', onInvite);
+    on('civ', d => { if (civ) civ.onEvent(d); });
+    on('eco', e => { if (S.me) setEco(e); });
     on('warned', d => {
       S.me.warn = d.level; drawMe();
       sfx('alert');
@@ -1004,6 +1011,7 @@
     if (m.sys) {
       div.classList.add('sys');
       if (m.sys === 'roll') div.classList.add('roll');
+      if (m.sys === 'galaxy') div.classList.add('galaxy');
       div.appendChild(el('span', { class: 'host', text: 'AeroHost: ' }));
       const text = m.sys === 'join' ? `${m.from} has entered the room.`
         : m.sys === 'leave' ? `${m.from} has left the room.`
@@ -1521,7 +1529,12 @@
             el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
             el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, hab,
               el('button', { class: 'btn small galaxy', text: '🪐 Visit Galaxy', onclick: () => { w.close(); showGalaxy(p.name, p.galaxy); } })));
-        })() : null),
+        })() : null,
+        p.colony && civ ? el('div', { style: { marginTop: '10px' } },
+          el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: 'Star Colony' }),
+          el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } },
+            el('div', { style: { flex: 1, fontSize: '13px' }, text: `🏡 ${p.colony.name} · ${p.colony.type[0].toUpperCase() + p.colony.type.slice(1)} world · habitability ${p.colony.hab} · ${p.colony.pop} colonists${p.colony.colonies > 1 ? ` · ${p.colony.colonies} colonies` : ''}` }),
+            el('button', { class: 'btn small green', text: '👋 Visit Colony', onclick: () => { w.close(); civ.openColony(p.colony.planet); } }))) : null),
       lower(p.name) === lower(S.me.name)
         ? el('div', { class: 'foot' }, el('button', { class: 'btn small', text: 'Edit My Profile', onclick: () => { w.close(); openPrefs('profile'); } }))
         : el('div', { class: 'foot' },
@@ -1997,11 +2010,12 @@
     // bar + hint
     const bar = el('div', { class: 'gx-bar' }, el('span', { class: 'title', text: own ? '🪐 My Little Galaxy' : `🪐 ${owner}’s Galaxy` }));
     if (own) bar.append(el('span', { class: 'points', text: pts(S.me.eco.points) }), el('button', { class: 'btn small galaxy', text: '🛍 Galaxy Shop', onclick: () => openShop('galaxy') }));
+    if (own && civ) bar.append(el('button', { class: 'btn small galaxy', text: '🗺 Star Map', onclick: () => civ.openMap() }), el('button', { class: 'btn small galaxy', text: '🏡 Colony', onclick: () => civ.openColony() }));
     bar.appendChild(el('button', { class: 'btn small silver', text: '✕ Back to Chat', onclick: closeGalaxy }));
     root.append(bar, el('div', { class: 'gx-hint', text: own ? `Galaxy level ${g.orbits} · ${g.planets.length}/${slots} orbits filled · Earn Bubbles by signing on every day` : `Visiting ${owner}’s little galaxy ✨` }));
     S.galaxyData = g;
   }
-  function closeGalaxy() { $('galaxy').classList.remove('on'); $('galaxy').innerHTML = ''; S.galaxyOwner = null; }
+  function closeGalaxy() { $('galaxy').className = ''; $('galaxy').innerHTML = ''; S.galaxyOwner = null; }
   $('galaxyBtn').onclick = $('galaxyBtn2').onclick = () => showGalaxy(S.me.name, S.me.eco.galaxy);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('galaxy').classList.contains('on') && !openPop && !document.querySelector('.float')) closeGalaxy(); });
   let gxResize = null;
@@ -2083,6 +2097,11 @@
     if (r.ok) setEco(r.body.eco);
   }
   $('petShopBtn').onclick = () => openShop('pet');
+
+  // ---------- Star Colonies (screens in civ-ui.js, rules on the server) ----------
+  const civ = window.AeroCiv ? window.AeroCiv({ $, el, sv, api, toast, S, tone, petSVG, serverNow, showGalaxy, closeGalaxy, ask }) : null;
+  $('coloniesBtn').onclick = () => { if (civ) civ.openColony(); };
+  if (!civ) $('coloniesBtn').style.display = 'none';
 
   // ---------- start ----------
   setMode(false);
