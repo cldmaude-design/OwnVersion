@@ -346,7 +346,8 @@ window.AeroCiv = function (A) {
     volcanic: ['a79', 'hue-rotate(175deg) saturate(1.9)'], mystery: ['a28', 'saturate(1.3)', '60% 50%'], unknown: ['a43', 'grayscale(.85) blur(2px) brightness(.7)'],
   };
   // backdrop photo for each Star Colonies screen
-  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a6', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false] };
+  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false] };
+const framed = () => !!window.AeroScene && innerWidth > 860;
   function planetArt(p, size = 40, { face = true } = {}) {
     const d = el('div', { class: 'cvp' + (p.explored === false ? ' unknown' : ''), style: { width: size + 'px', height: size + 'px', background: PLANET_ART[p.type] || PLANET_ART.ocean, filter: p.hue && p.explored !== false ? `hue-rotate(${p.hue}deg)` : '' } });
     // Stage 4: a real photo wrapped round the sphere, with gloss and a rim (the gradient stays as a fallback)
@@ -381,7 +382,7 @@ window.AeroCiv = function (A) {
     root.className = 'on civ';
     root.innerHTML = '';
     const bg = SCREEN_PHOTO[kind];
-    if (bg && window.AeroScene) { AeroScene.photo(root, bg[0], { abs: true, space: bg[1], bubbles: bg[1] ? 0 : 7 }); root.classList.add('ph'); }
+    if (bg && window.AeroScene) { AeroScene.photo(root, bg[0], { abs: true, space: bg[1], bubbles: bg[1] ? 0 : 7 }); root.classList.add('ph'); root.appendChild(el('div', { class: 'ph-gwin' })); }
     else for (let i = 0; i < 70; i++) {
       const s = Math.random() < .85 ? 1.5 + Math.random() * 1.5 : 3 + Math.random() * 2;
       root.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: s + 'px', height: s + 'px', animationDuration: 2 + Math.random() * 4 + 's', animationDelay: -Math.random() * 5 + 's' } }));
@@ -578,13 +579,14 @@ window.AeroCiv = function (A) {
       return box;
     }
     const fit = () => {
-      const k = Math.min(innerWidth / (bx1 - bx0), (innerHeight - 90) / (by1 - by0));
-      return { k, x: (innerWidth - (bx1 - bx0) * k) / 2 - bx0 * k, y: 90 + (innerHeight - 90 - (by1 - by0) * k) / 2 - by0 * k };
+      const VW = view.clientWidth || innerWidth, VH = view.clientHeight || innerHeight, T0 = framed() ? 10 : 90;
+      const k = Math.min(VW / (bx1 - bx0), (VH - T0) / (by1 - by0));
+      return { k, x: (VW - (bx1 - bx0) * k) / 2 - bx0 * k, y: T0 + (VH - T0 - (by1 - by0) * k) / 2 - by0 * k };
     };
     let cam = mapCam || fit();
     const apply = () => { world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`; mapCam = cam; };
     const zoomAt = (f, cx, cy) => { const k = Math.max(.25, Math.min(3, cam.k * f)); cam = { k, x: cx - (cx - cam.x) * (k / cam.k), y: cy - (cy - cam.y) * (k / cam.k) }; apply(); };
-    view.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+    view.addEventListener('wheel', e => { e.preventDefault(); const vr = view.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - vr.left, e.clientY - vr.top); }, { passive: false });
     const ptrs = new Map();
     let pinch = null;
     view.onpointerdown = e => {
@@ -597,7 +599,7 @@ window.AeroCiv = function (A) {
       if (ptrs.size === 2 && pinch) {
         ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-        zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; return;
+        const vr = view.getBoundingClientRect(); zoomAt(d / pinch, (a.x + b.x) / 2 - vr.left, (a.y + b.y) / 2 - vr.top); pinch = d; return;
       }
       cam = { ...cam, x: cam.x + e.clientX - p.x, y: cam.y + e.clientY - p.y };
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); apply();
@@ -605,8 +607,8 @@ window.AeroCiv = function (A) {
     view.onpointerup = view.onpointercancel = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) view.classList.remove('drag'); };
     apply();
     root.appendChild(el('div', { class: 'cv-zoom' },
-      el('button', { class: 'btn small silver', text: '＋', onclick: () => zoomAt(1.25, innerWidth / 2, innerHeight / 2) }),
-      el('button', { class: 'btn small silver', text: '－', onclick: () => zoomAt(.8, innerWidth / 2, innerHeight / 2) }),
+      el('button', { class: 'btn small silver', text: '＋', onclick: () => zoomAt(1.25, view.clientWidth / 2, view.clientHeight / 2) }),
+      el('button', { class: 'btn small silver', text: '－', onclick: () => zoomAt(.8, view.clientWidth / 2, view.clientHeight / 2) }),
       el('button', { class: 'btn small silver', text: '⌂ Fit', onclick: () => { cam = fit(); apply(); } }),
       me.home ? el('button', { class: 'btn small green', text: '🏡 My colony', onclick: () => openColony(me.home) }) : el('button', { class: 'btn small green', text: '🚀 Found a colony', onclick: openFound })));
     root.appendChild(el('div', { class: 'cv-legend' },
@@ -629,7 +631,7 @@ window.AeroCiv = function (A) {
       world.appendChild(node);
     }
     if (window.AeroScene) mapFx(root, world, systems, planets, r.body.traffic || [], select);
-    const sel = planets.find(p => p.id === (focusId || mapSel));
+    const sel = planets.find(p => p.id === (focusId || mapSel || (framed() && me.home)));
     if (sel) select(sel);
   }
 
@@ -641,6 +643,24 @@ window.AeroCiv = function (A) {
       + '<circle class="lt" cx="22" cy="46" r="3.4" fill="#ffd84a"/><circle class="lt l2" cx="42" cy="51" r="3.4" fill="#7fe0ff"/><circle class="lt" cx="60" cy="53" r="3.4" fill="#ff8ad8"/><circle class="lt l2" cx="78" cy="51" r="3.4" fill="#7fe0ff"/><circle class="lt" cx="98" cy="46" r="3.4" fill="#ffd84a"/></svg>';
     box.append(el('span', { class: 'pilot' }, alienSVG(faction, 30)), el('span', { class: 'dome' }));
     return box;
+  }
+  // the prototype's docked side column: planet card, fleet, alien activity, galaxy log
+  function mapSide(root, invs) {
+    const card = root.querySelector('.cv-card');
+    const side = el('div', { class: 'ph-side' });
+    root.appendChild(side);
+    if (card) side.appendChild(card);
+    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Bonking' };
+    const ships = (me.ships || []).slice(0, 6);
+    side.appendChild(el('div', { class: 'ph-scard' }, el('div', { class: 'ct', text: 'Fleet' }),
+      ships.length ? ships.map(s => el('div', { class: 'frow', title: shipStatus(s) }, shipSVG(s.cls, s.paint, 24), el('b', { text: s.name }),
+        el('span', { class: s.mission ? 'busy' : '', text: s.mission ? (ST_NAME[s.mission.type] || 'Flying') : s.hp > 0 ? 'Docked' : 'Repairs' })))
+        : el('div', { class: 'small', text: 'No ships yet. Build a Spaceport, then ships in the Hangar.' })));
+    const trophies = Object.values(me.trophies || {}).reduce((a, n) => a + (n || 0), 0);
+    side.appendChild(el('div', { class: 'ph-scard' }, el('div', { class: 'ct' }, 'Alien activity', trophies ? el('span', { class: 'troph', text: '★ ' + trophies + (trophies > 1 ? ' trophies' : ' trophy') }) : null),
+      el('div', { class: 'small', text: invs.length ? invs.map(i => (i.name || 'Aliens') + ' → ' + i.planetName + ' in ' + fmtDur(Math.max(0, i.hitAt - now()))).join(' · ') : 'All quiet. The cute aliens are napping.' })));
+    side.appendChild(el('div', { class: 'ph-scard grow' }, el('div', { class: 'ct', text: 'Galaxy log' }),
+      el('div', { class: 'small ph-glog' }, (me.log || []).slice(0, 12).map(l => el('div', { text: l.icon + ' ' + l.text })))));
   }
   function mapFx(root, world, systems, planets, traffic, select) {
     const AS = window.AeroScene, byId = new Map(planets.map(p => [p.id, p]));
@@ -699,6 +719,7 @@ window.AeroCiv = function (A) {
       upd(); live.push(upd);
       requestAnimationFrame(() => u.classList.add('go')); // movement eases between the 1-second ticks
     }
+    if (framed()) mapSide(root, invs);
     // an alert pill for the most urgent invasion (yours first)
     const key = S.me && S.me.name.toLowerCase();
     const top = invs.slice().sort((a, b) => (b.ownerKey === key) - (a.ownerKey === key) || a.hitAt - b.hitAt)[0];
@@ -812,7 +833,7 @@ window.AeroCiv = function (A) {
     sc.relayout = () => {
       const W = sc.clientWidth, Hs = sc.clientHeight;
       if (!W) return;
-      const area = innerWidth > 860 ? Math.max(320, W - 454) : W, cx = area / 2, R = area * .95, top = Hs * (innerWidth > 860 ? .56 : .66);
+      const area = innerWidth > 860 && !framed() ? Math.max(320, W - 454) : W, cx = area / 2, R = area * .95, top = Hs * (innerWidth > 860 ? .56 : .66);
       Object.assign(ground.style, { left: cx - R + 'px', top: top + 'px', width: R * 2 + 'px', height: R * 2 + 'px' });
       const lineAt = x => top + R - Math.sqrt(Math.max(0, R * R - (x - cx) ** 2));
       const k = Math.min(1, Hs / 700);
@@ -825,6 +846,7 @@ window.AeroCiv = function (A) {
   }
 
   // ---------- Stage 4: colony scene life (visual only) ----------
+  const BLD_PHOTO = { dome: 'a84', farm: 'a96', mine: 'a79', solar: 'a19', storage: 'a36', spaceport: 'a27', oxygen: 'a44', water: 'a58', lab: 'a108', turret: 'a76', park: 'a105', climate: 'a5', shield: 'a6', flowers: 'a99', fountain: 'a57', statue: 'a21' };
   const THEME_PHOTO = { day: ['a61', 'saturate(1.15)', '50% 0%'], sunset: ['a5', 'sepia(.45) hue-rotate(-40deg) saturate(1.9)', '50% 20%'], aurora: ['a28', 'hue-rotate(-50deg) saturate(1.4) brightness(.85)', '40% 30%'], starry: ['a28', 'brightness(.55) saturate(1.2)', '60% 20%'] };
   // surface strips for the ground (bottom of the photo: grass, water, sand)
   const GROUND_PHOTO = { lush: ['a61', 'saturate(1.25)'], ocean: ['a58', 'saturate(1.2)'], desert: ['a61', 'sepia(.8) saturate(1.8) hue-rotate(-14deg)'] };
@@ -995,6 +1017,8 @@ window.AeroCiv = function (A) {
       upd(); live.push(upd);
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '6px 0 4px' }, text: 'Your buildings' }));
+    const yours = el('div', { class: window.AeroScene ? 'ph-bgrid' : '' });
+    body.appendChild(yours);
     for (const b of c.buildings.filter(x => !x.done)) {
       const def = ST.BUILD[b.kind];
       const acts = el('div', { class: 'acts' });
@@ -1006,7 +1030,7 @@ window.AeroCiv = function (A) {
         const yes = await A.ask({ title: 'Remove building', label: `Remove your ${def.name}? You get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost. Type YES to confirm.`, ok: 'Remove' });
         if (yes && /^yes$/i.test(yes.trim())) act('demolish', { building: b.id });
       } }));
-      body.appendChild(el('div', { class: 'cv-row', 'data-b': b.id }, el('div', { class: 'ic', text: def.icon }),
+      yours.appendChild(el('div', { class: 'cv-row' + (window.AeroScene ? ' ph-bcard' : ''), 'data-b': b.id }, window.AeroScene ? el('img', { class: 'ph-bimg', src: AeroScene.IMG(BLD_PHOTO[b.kind] || 'a43'), alt: '' }) : null, el('div', { class: 'ic', text: def.icon }),
         el('div', { class: 'grow' }, el('b', { text: def.name + (def.decor ? '' : ` · Lv ${b.level}`) }), el('div', { text: effectText(b.kind, b.level, P) })), acts));
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Build something new' }));

@@ -295,3 +295,58 @@ body.ph .ph-so .linkish { align-self: center; }
 #signon .ph-spark { position: fixed; }
 @media (max-width: 760px) { .ph-so-pic, .ph-fishbub { display: none; } .ph-so { min-height: 0; } body.ph .ph-so .signon-body { padding: 20px; } }
 @media (prefers-reduced-motion: reduce) { .ph-spark, .ph-fishbub { animation: none; } }
+
+/* ---------- Star Colonies in a glass window (prototype layout, desktop) ---------- */
+.ph-gwin { display: none; }
+@media (min-width: 861px) {
+  #galaxy.civ.ph .ph-gwin { display: block; position: absolute; left: 32px; right: 32px; top: 18px; bottom: 18px; z-index: 1; border-radius: 16px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.32), rgba(160,215,255,.14)); backdrop-filter: blur(6px) saturate(150%); -webkit-backdrop-filter: blur(6px) saturate(150%);
+    border: 1px solid rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,40,100,.5), 0 24px 60px rgba(0,10,40,.6); overflow: hidden; }
+  #galaxy.civ.ph .ph-gwin::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 46px; border-bottom: 1px solid #0b6fae;
+    background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.08) 46%, rgba(255,255,255,0) 47%), linear-gradient(180deg, #9fe0ff 0%, #3fb0ee 48%, #1590d8 52%, #4cc0f4 100%); }
+  #galaxy.civ.ph .gx-bar { position: absolute; z-index: 6; left: 40px; right: 40px; top: 21px; transform: none; width: auto; max-width: none; height: 40px; margin: 0; padding: 0 4px;
+    justify-content: flex-start; flex-wrap: nowrap; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #galaxy.civ.ph .gx-bar .title { color: #fff; text-shadow: 0 1px 2px rgba(0,40,90,.6); margin-right: auto; }
+  #galaxy.civ.ph .gx-bar .cv-back { background: linear-gradient(#f9b2a0, #d8401c 50%, #c22d0c 51%, #e8642c); border-color: #7a1606; color: #fff; }
+  #galaxy.civ.ph .cv-res { z-index: 5; top: 74px; left: 48px; right: 48px; transform: none; max-width: none; justify-content: flex-start; }
+  #galaxy.civ.ph .cv-res .cv-chip { height: 28px; display: inline-flex; align-items: center; padding: 0 12px; font-size: 13px; color: #08304f; background: #fff; border: 1px solid #a9cfe8; }
+  /* star map: map on the left, docked side column on the right */
+  #galaxy.civ.ph .cv-map { left: 48px; top: 112px; right: 364px; bottom: 34px; border-radius: 12px; overflow: hidden; z-index: 2;
+    background: radial-gradient(ellipse at 30% 60%, rgba(40,120,220,.25), rgba(4,18,60,.45)); border: 1px solid rgba(255,255,255,.55); box-shadow: inset 0 0 40px rgba(0,10,40,.5); }
+  #galaxy.civ.ph .cv-zoom { right: 376px; bottom: 46px; z-index: 4; }
+  #galaxy.civ.ph .cv-legend { left: 62px; bottom: 46px; z-index: 4; }
+  #galaxy.civ.ph .ph-alert:not(.top) { left: calc(48px + (100% - 412px) / 2); bottom: 96px; }
+  .ph-side { position: absolute; right: 48px; top: 112px; bottom: 34px; width: 304px; z-index: 4; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .ph-side .cv-card { position: relative; right: auto; top: auto; width: auto; max-height: 52%; flex: none; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; }
+  .ph-side .cv-card .body { overflow-y: auto; min-height: 0; }
+  .ph-scard { border-radius: 12px; padding: 10px 12px; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(220,242,255,.88)); border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0,60,120,.25); color: #08304f; flex: none; }
+  .ph-scard.grow { flex: 1; min-height: 0; overflow: hidden; }
+  .ph-scard .ct { font-weight: 800; font-size: 13px; color: #0b5c94; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .ph-scard .troph { margin-left: auto; font-size: 12px; color: #8a5a00; }
+  .ph-scard .small { font-size: 12.5px; line-height: 1.45; color: #2a5878; }
+  .ph-scard .frow { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 13px; }
+  .ph-scard .frow b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-scard .frow span { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #e3f3ff; color: #0b5c94; }
+  .ph-scard .frow span.busy { background: #fff2c2; color: #8a5a00; }
+  .ph-glog div { padding: 2px 0; border-bottom: 1px dashed rgba(0,80,140,.15); }
+  /* colony: planet card on the left, tabs on the right, inside the window */
+  #galaxy.civ.ph .cv-colony { inset: 112px 48px 34px 48px; display: flex; gap: 12px; z-index: 2; }
+  #galaxy.civ.ph .cv-scene { position: relative; inset: auto; width: 42%; flex: none; border-radius: 10px; border: 1px solid rgba(255,255,255,.8); box-shadow: 0 0 0 1px rgba(0,60,120,.3); }
+  #galaxy.civ.ph .cv-side { position: relative; inset: auto; right: auto; top: auto; bottom: auto; width: auto; flex: 1; min-width: 0; border-radius: 10px; }
+  #galaxy.civ.ph .ph-alert.top { top: 12px; }
+  /* other screens sit inside the window */
+  #galaxy.civ.ph .cv-hub { top: 112px; bottom: 34px; z-index: 2; }
+  #galaxy.civ.ph .cv-rpanel, #galaxy.civ.ph .cv-hangar { top: 112px; left: 48px; right: 48px; bottom: 34px; }
+  #galaxy.civ.ph .cv-found { inset: 70px 48px 34px; z-index: 2; }
+}
+/* building cards with photo headers (colony Build tab) */
+.ph-bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.cv-row.ph-bcard { flex-direction: column; align-items: stretch; padding: 0 0 8px; overflow: hidden; gap: 6px; background: #fff; border-color: rgba(160,200,230,.9); }
+.ph-bcard .ph-bimg { width: 100%; height: 92px; object-fit: cover; display: block; animation: phCardPan 16s ease-in-out infinite alternate; }
+.ph-bcard:nth-child(2n) .ph-bimg { animation-delay: -8s; }
+@keyframes phCardPan { from { object-position: 50% 30%; } to { object-position: 50% 70%; } }
+.ph-bcard .ic { position: absolute; margin: 62px 0 0 8px; width: 40px; height: 40px; font-size: 22px; line-height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff, #e3f4ff); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,60,120,.35); }
+.ph-bcard { position: relative; }
+.ph-bcard .grow { padding: 0 10px 0 54px; min-height: 34px; }
+.ph-bcard .acts { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; padding: 0 10px; }
+@media (prefers-reduced-motion: reduce) { .ph-bcard .ph-bimg { animation: none; } }
