@@ -14,6 +14,8 @@ A classic-messenger-style group chat with a glossy Frutiger Aero look. It's buil
 - **A pet** that you dress up and grow with *Bubbles* (points) earned from a daily sign-on bonus and streaks.
 - **My Little Galaxy:** a cartoon space scene with planets, suns, decorations and themes to buy, which friends can visit.
 
+See [SECURITY.md](SECURITY.md) for security notes and known weaknesses.
+
 ## Layout
 
 | Path | What it is |
