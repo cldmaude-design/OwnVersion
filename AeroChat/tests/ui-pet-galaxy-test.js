@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
   w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(`${e.message} (line ${e.lineNumber})`); });
   const js = code => w.webContents.executeJavaScript(`(async () => { try { ${code} } catch (e) { return 'STEPERR: ' + e.message; } })()`).then(r => { if (typeof r === 'string' && r.startsWith('STEPERR')) console.log(r, '<<', code.trim().slice(0, 80)); return r; });
   const shot = async n => { await wait(600); fs.writeFileSync(path.join(OUT, n + '.png'), (await w.webContents.capturePage()).toPNG()); };
-  await w.loadURL('http://127.0.0.1:8799');
+  await w.loadURL('http://127.0.0.1:8799/?quiet');
   await wait(400);
   await js(`document.getElementById('modeBtn').click(); nameIn.value='Asteroia'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
   await wait(1500);

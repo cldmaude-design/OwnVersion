@@ -84,3 +84,9 @@ Working copy: `C:\Users\Fekre\aero-chat` (tests run from there with `desktop\nod
 - 4b (civ-ui.js): photo planets (`PLANET_PHOTO`: type photo + CSS filter, gloss, rim), screen backdrops (`SCREEN_PHOTO`), star map `mapFx`: flowing lanes (2 nearest systems), ship routes, docked ships orbit your colonies, launch/arrival bubble pops, motherships drifting on the server's spawn→hitAt clock with countdown, defenders circling and zapping, alert pill with Defend.
 - 4c: colony `colonyFx`: photo sky per theme (`THEME_PHOTO`), photo ground strip that pans (`GROUND_PHOTO`), orbiting moon, landing shuttle, mothership growing in the sky + alert pill during invasions, striped shimmering bars, glowing build bubbles, floating +numbers (one per resource) with bubble pops, "Building!/Upgrading!" floats.
 - Reduced motion and `aero-lowfx` turn the movement off. No rules, server calls or saved values changed. All node + UI tests pass.
+
+## Stage 5 (done 2026-12-12): Enter gate + music
+- `public/menu.js` (`window.AeroMusic`): an Enter gate once per app session (sessionStorage) = a little world with 4 parallax photo layers (sky photo, haze, floating photo bubbles, soap bubbles) that follow the pointer and drift; glossy globe, title, Enter button (also the Enter key), Music on/off toggle.
+- Music: official YouTube IFrame API, youtube-nocookie host, video v8uJWwhxHqI on loop, no controls/related videos. Glass pill: spinning disc, play/pause, mute, volume, ▾ shows the video. Settings in localStorage.aeroMusic {on, vol, muted}. Embedding is allowed (verified playing). Errors show a plain message.
+- CSP in index.html now allows script-src youtube.com + s.ytimg.com and frame-src youtube-nocookie.com + youtube.com. server.js serves /menu.js.
+- `?quiet` skips gate and music; all UI tests load `/?quiet`. New test `tests/ui-menu-shot.js` (5 checks).

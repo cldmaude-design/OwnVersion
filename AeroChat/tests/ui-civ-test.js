@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
   const js = code => w.webContents.executeJavaScript(`(async () => { try { ${code} } catch (e) { return 'STEPERR: ' + e.message; } })()`).then(r => { if (typeof r === 'string' && r.startsWith('STEPERR')) { console.log(r, '<<', code.trim().slice(0, 90)); errors.push(r); } return r; });
   const shot = async n => { await wait(700); fs.writeFileSync(path.join(OUT, `${PRE}-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
   const click = sel => js(`const b = [...document.querySelectorAll('button, .tab')].find(x => x.textContent.includes(${JSON.stringify(sel)}) && !x.disabled); if (!b) return 'STEPERR: no button ' + ${JSON.stringify(sel)}; b.click(); await new Promise(r => setTimeout(r, 350));`);
-  await w.loadURL('http://127.0.0.1:8799');
+  await w.loadURL('http://127.0.0.1:8799/?quiet');
   await wait(400);
   await js(`document.getElementById('modeBtn').click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
   await wait(1500);

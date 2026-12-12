@@ -9,7 +9,7 @@ const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-skin');
 fs.rmSync(DATA, { recursive: true, force: true });
 const chat = require('C:/Users/Fekre/aero-chat/server.js');
-const URL = 'http://127.0.0.1:8799';
+const URL = 'http://127.0.0.1:8799/?quiet';
 const W = +process.env.W || 1280, H = +process.env.H || 800, PRE = process.env.PRE || 's3';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];

@@ -21,7 +21,7 @@ app.whenReady().then(async () => {
 
   await fetch('http://127.0.0.1:8799/login', { method: 'POST', body: JSON.stringify({ name: 'Pip', password: 'pw1234', create: true }) });
   civ.api('pip', 'Pip', { type: 'civ.found', ptype: 'desert', name: 'Dunetown' });
-  await w.loadURL('http://127.0.0.1:8799');
+  await w.loadURL('http://127.0.0.1:8799/?quiet');
   await wait(400);
   await js(`document.getElementById('modeBtn').click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
   await wait(1500);
