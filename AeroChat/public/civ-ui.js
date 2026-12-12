@@ -333,8 +333,19 @@ window.AeroCiv = function (A) {
     volcanic: 'radial-gradient(circle at 66% 66%, #ffd34d 0 5%, #ff7a2e 6% 9%, transparent 10%), radial-gradient(circle at 28% 62%, #ffb03a 0 4%, transparent 5%), radial-gradient(circle at 35% 30%, #ffb2a0, #e2583c 55%, #8f2a1c)',
     mystery: 'conic-gradient(from 0deg at 55% 55%, rgba(126,240,200,.55), rgba(178,123,255,.55), rgba(255,143,216,.55), rgba(126,240,200,.55)), radial-gradient(circle at 35% 30%, #f2e8ff, #9b6bff 60%, #4f2fa0)',
   };
+  // photo, CSS filter, focus point for each planet type (Asadal stock in /img)
+  const PLANET_PHOTO = {
+    lush: ['a44', 'saturate(1.25)'], ocean: ['a58', 'saturate(1.2)', '35% 50%'], crystal: ['a5', 'hue-rotate(55deg) saturate(1.7)'],
+    desert: ['a61', 'sepia(.75) saturate(1.9) hue-rotate(-12deg)', '40% 80%'], frozen: ['a5', 'saturate(.55) brightness(1.15)', '30% 50%'],
+    volcanic: ['a79', 'hue-rotate(175deg) saturate(1.9)'], mystery: ['a28', 'saturate(1.3)', '60% 50%'], unknown: ['a43', 'grayscale(.85) blur(2px) brightness(.7)'],
+  };
+  // backdrop photo for each Star Colonies screen
+  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a6', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false] };
   function planetArt(p, size = 40, { face = true } = {}) {
     const d = el('div', { class: 'cvp' + (p.explored === false ? ' unknown' : ''), style: { width: size + 'px', height: size + 'px', background: PLANET_ART[p.type] || PLANET_ART.ocean, filter: p.hue && p.explored !== false ? `hue-rotate(${p.hue}deg)` : '' } });
+    // Stage 4: a real photo wrapped round the sphere, with gloss and a rim (the gradient stays as a fallback)
+    const ph = PLANET_PHOTO[p.explored === false ? 'unknown' : p.type] || PLANET_PHOTO.ocean;
+    if (window.AeroScene) { d.classList.add('ph'); d.append(el('img', { class: 'cvp-ph', src: AeroScene.IMG(ph[0]), alt: '', style: { filter: ph[1], objectPosition: ph[2] || '50% 50%' } }), el('span', { class: 'cvp-gl' })); }
     if (p.explored === false) { d.appendChild(el('div', { class: 'q', style: { fontSize: size * .45 + 'px' }, text: '?' })); return d; }
     if (face) {
       d.appendChild(sv('svg', { viewBox: '0 0 40 40', width: size, height: size },
@@ -363,7 +374,9 @@ window.AeroCiv = function (A) {
     const root = $('galaxy');
     root.className = 'on civ';
     root.innerHTML = '';
-    for (let i = 0; i < 70; i++) {
+    const bg = SCREEN_PHOTO[kind];
+    if (bg && window.AeroScene) { AeroScene.photo(root, bg[0], { abs: true, space: bg[1], bubbles: bg[1] ? 0 : 7 }); root.classList.add('ph'); }
+    else for (let i = 0; i < 70; i++) {
       const s = Math.random() < .85 ? 1.5 + Math.random() * 1.5 : 3 + Math.random() * 2;
       root.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: s + 'px', height: s + 'px', animationDuration: 2 + Math.random() * 4 + 's', animationDelay: -Math.random() * 5 + 's' } }));
     }
@@ -609,8 +622,88 @@ window.AeroCiv = function (A) {
       at(); live.push(at);
       world.appendChild(node);
     }
+    if (window.AeroScene) mapFx(root, world, systems, planets, r.body.traffic || [], select);
     const sel = planets.find(p => p.id === (focusId || mapSel));
     if (sel) select(sel);
+  }
+
+  // ---------- Stage 4: star map life (visual only; positions and times come from the server) ----------
+  function ufoArt(faction) {
+    const box = el('div', { class: 'ph-ufo-art' });
+    box.innerHTML = '<svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true"><defs><linearGradient id="phMg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e8ff"/><stop offset=".48" stop-color="#a47cf6"/><stop offset=".52" stop-color="#7a4ae8"/><stop offset="1" stop-color="#b294ff"/></linearGradient></defs>'
+      + '<ellipse class="beam" cx="60" cy="68" rx="26" ry="7" fill="#b8ffef" opacity=".55"/><ellipse cx="60" cy="44" rx="56" ry="15" fill="url(#phMg)" stroke="#4b23a0" stroke-width="1.5"/><ellipse cx="46" cy="38" rx="22" ry="4" fill="#fff" opacity=".7"/>'
+      + '<circle class="lt" cx="22" cy="46" r="3.4" fill="#ffd84a"/><circle class="lt l2" cx="42" cy="51" r="3.4" fill="#7fe0ff"/><circle class="lt" cx="60" cy="53" r="3.4" fill="#ff8ad8"/><circle class="lt l2" cx="78" cy="51" r="3.4" fill="#7fe0ff"/><circle class="lt" cx="98" cy="46" r="3.4" fill="#ffd84a"/></svg>';
+    box.append(el('span', { class: 'pilot' }, alienSVG(faction, 30)), el('span', { class: 'dome' }));
+    return box;
+  }
+  function mapFx(root, world, systems, planets, traffic, select) {
+    const AS = window.AeroScene, byId = new Map(planets.map(p => [p.id, p]));
+    // flowing lanes: each system to its two nearest neighbours, plus the routes of ships in flight
+    const xs = systems.map(s => s.x), ys = systems.map(s => s.y);
+    const x0 = Math.min(...xs) - 400, y0 = Math.min(...ys) - 400;
+    const svg = sv('svg', { class: 'ph-lanes', width: Math.max(...xs) - x0 + 400, height: Math.max(...ys) - y0 + 400, style: `left:${x0}px;top:${y0}px` });
+    const seen = new Set();
+    systems.forEach((s, i) => systems.map((q, j) => [j, Math.hypot(q.x - s.x, q.y - s.y)]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([j]) => {
+      const k = Math.min(i, j) + '-' + Math.max(i, j); if (seen.has(k)) return; seen.add(k);
+      svg.appendChild(sv('line', { class: 'lane', x1: s.x - x0, y1: s.y - y0, x2: systems[j].x - x0, y2: systems[j].y - y0 }));
+    }));
+    for (const tr of traffic) svg.appendChild(sv('line', { class: 'route' + (tr.mine ? ' mine' : ''), x1: tr.from.x - x0, y1: tr.from.y - y0, x2: tr.to.x - x0, y2: tr.to.y - y0 }));
+    world.insertBefore(svg, world.firstChild);
+    // planets float gently, each on its own beat
+    world.querySelectorAll('.cv-pl').forEach(n => { n.style.animationDelay = -Math.random() * 6 + 's'; });
+    // docked ships circle your colonies
+    for (const p of planets.filter(q => q.mine)) {
+      const docked = (me.ships || []).filter(s => s.at === p.id && !s.mission && s.hp > 0).slice(0, 3);
+      if (!docked.length) continue;
+      const r = Math.round(16 * p.size) + 20, orb = el('div', { class: 'ph-orbit', style: { left: p.x + 'px', top: p.y + 'px' } });
+      docked.forEach((s, i) => orb.appendChild(el('div', { class: 'ph-arm', style: { animationDelay: -(i * 12 / docked.length) + 's' } }, el('span', { style: { left: r + 'px' } }, shipSVG(s.cls, s.paint, 24)))));
+      world.appendChild(orb);
+    }
+    // launch puffs and arrival pops for flights (explore, colonize, defend, station)
+    const later = (ms, fn) => { if (ms >= 0 && ms < 15 * 60000) setTimeout(() => { if (world.isConnected) fn(); }, ms); };
+    const burst = (q, n = 4) => { for (let k = 0; k < n; k++) AS.pop(world, q.x + (Math.random() - .5) * 40, q.y + (Math.random() - .5) * 40, k * 140); };
+    for (const tr of traffic) {
+      const t = now();
+      if (t - tr.depart < 4000) burst(tr.from, 3);
+      later(tr.arrive - t, () => burst(tr.to, tr.mine ? 6 : 3));
+      if (tr.back) later(tr.back - t, () => burst(tr.from, 3));
+    }
+    // motherships drift toward the planet they want; defenders zap them as they get close
+    const invs = (me.invasions || []).filter(i => byId.has(i.planet));
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    for (const inv of invs) {
+      const P = byId.get(inv.planet), guards = inv.defense && inv.defense.ships > 0;
+      const cd = el('span', { class: 'cd' });
+      const u = el('div', { class: 'ph-ufo', title: `${inv.name || 'Aliens'} heading for ${P.name || 'a planet'}` }, ufoArt(inv.faction), cd,
+        guards ? el('div', { class: 'ph-guards' }, el('span', {}, shipSVG('defender', 'aqua', 26)), el('span', {}, shipSVG('interceptor', 'aqua', 24))) : null);
+      world.appendChild(u);
+      // come in from the open side of the map, toward its middle
+      const sx = P.x < cx ? 1 : -1, sy = P.y < cy ? 1 : -1;
+      const A0 = { x: P.x + 320 * sx, y: P.y + 260 * sy }, A1 = { x: P.x + 46 * sx, y: P.y + (sy > 0 ? 64 : -64) };
+      let pops = 0;
+      const upd = () => {
+        if (!u.isConnected) return;
+        const t = now(), f = Math.max(0, Math.min(1, (t - inv.spawn) / Math.max(1, inv.hitAt - inv.spawn)));
+        const x = A0.x + (A1.x - A0.x) * f, y = A0.y + (A1.y - A0.y) * f;
+        u.style.left = x + 'px'; u.style.top = y + 'px';
+        cd.textContent = inv.hitAt > t ? fmtDur(inv.hitAt - t) : 'battle!';
+        if (guards && f > .7 && t < inv.hitAt + 8000) for (let k = 0; k < 2; k++) AS.zap(world, { x: x + (k ? -38 : 38), y: y + 30 }, { x: x + (Math.random() - .5) * 50, y: y + (Math.random() - .5) * 14 });
+        if (t >= inv.hitAt && pops++ < 8) { u.classList.add('hit'); burst({ x: P.x, y: P.y }, 3); }
+      };
+      upd(); live.push(upd);
+      requestAnimationFrame(() => u.classList.add('go')); // movement eases between the 1-second ticks
+    }
+    // an alert pill for the most urgent invasion (yours first)
+    const key = S.me && S.me.name.toLowerCase();
+    const top = invs.slice().sort((a, b) => (b.ownerKey === key) - (a.ownerKey === key) || a.hitAt - b.hitAt)[0];
+    if (top) {
+      const P = byId.get(top.planet), cd = el('b');
+      const tick = () => { cd.textContent = top.hitAt > now() ? fmtDur(top.hitAt - now()) : 'now!'; };
+      tick(); live.push(tick);
+      root.appendChild(el('div', { class: 'ph-alert', role: 'status' }, el('span', { class: 'ufo-mini' }),
+        el('span', {}, `The ${top.name || 'aliens'} are heading for ${top.ownerKey === key ? 'your colony ' : ''}${P.name || top.planetName}! `, cd),
+        el('button', { class: 'defbtn', text: '🛡️ Defend', onclick: () => select(P) })));
+    }
   }
 
   // ---------- colony ----------
