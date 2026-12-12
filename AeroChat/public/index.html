@@ -715,6 +715,11 @@
     if (icon && icon.type === 'image') {
       d.style.background = '#fff';
       d.appendChild(el('img', { src: `/icon/${encodeURIComponent(name)}?v=${icon.v || 0}`, alt: '' }));
+    } else if (window.AeroScene) {
+      // Stage 4: a photo bubble picked from the name, with the chosen emoji as a little badge
+      d.classList.add('ph');
+      d.appendChild(el('img', { src: AeroScene.avatar(name), alt: '' }));
+      if (size >= 26) d.appendChild(el('span', { class: 'emo', text: (icon && icon.emoji) || '🙂' }));
     } else {
       d.style.background = `radial-gradient(circle at 35% 25%, #fff 0 8%, ${(icon && icon.bg) || '#5cc6f5'} 60%)`;
       d.textContent = (icon && icon.emoji) || '🙂';
@@ -1055,6 +1060,7 @@
       richText(body, m.text);
       div.appendChild(body);
     } else {
+      if (window.AeroScene) div.appendChild(iconEl(S.iconCache[lower(m.from)] || null, m.from, 22));
       const who = el('span', { class: 'who', text: m.from + ': ' });
       who.style.color = (m.style && m.style.color) || '#1565c0';
       const body = el('span');
@@ -1075,6 +1081,7 @@
     list.sort((a, b) => (b.name === 'Lobby') - (a.name === 'Lobby') || a.name.localeCompare(b.name, undefined, { numeric: true }));
     for (const r of list) {
       const li = el('li', { class: r.name === S.room ? 'on' : '', 'data-room': r.name, title: r.topic || '' },
+        window.AeroScene ? el('img', { class: 'room-av', src: AeroScene.roomPhoto(r.name), alt: '' }) : null,
         el('span', { class: 'who-text' }, el('span', { class: 'nm', text: (r.private ? '🔒 ' : '') + r.name }), r.topic ? el('span', { class: 'sub', text: r.topic }) : null),
         el('span', { class: 'count', text: r.count >= r.cap ? 'FULL' : `${r.count}` }));
       li.onclick = () => joinRoom(r.name);
