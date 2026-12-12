@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AeroChat</title>
+<style>
+  :root {
+    --glass: rgba(255,255,255,.55);
+    --edge: rgba(255,255,255,.9);
+    --ink: #0b3354;
+    --ink-soft: #3d6584;
+    --aqua: #19a7e0;
+    --aqua-deep: #0a6fb5;
+    --shadow: 0 10px 40px rgba(6,60,110,.28), 0 2px 6px rgba(6,60,110,.18);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.4 "Segoe UI", "Lucida Grande", Tahoma, sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 140% 40% at 30% 112%, #7ed957 0 45%, transparent 46%),
+      radial-gradient(ellipse 120% 36% at 85% 115%, #4fae2d 0 45%, transparent 46%),
+      radial-gradient(ellipse 60% 30% at 80% 8%, rgba(255,255,255,.85), transparent 70%),
+      linear-gradient(#2a8fd8 0%, #6cc3f2 45%, #c9ecff 78%, #e9f8ff 100%);
+  }
+  .cloud { position: fixed; border-radius: 50%; background: rgba(255,255,255,.75); filter: blur(18px); pointer-events: none; }
+  .bubble {
+    position: fixed; bottom: -80px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 8%, rgba(255,255,255,.25) 22%, rgba(140,220,255,.12) 60%, rgba(255,255,255,.55) 100%);
+    box-shadow: inset 0 0 12px rgba(255,255,255,.6);
+    animation: rise linear infinite;
+  }
+  @keyframes rise {
+    from { transform: translate(0,0); opacity: 0; }
+    10% { opacity: .9; }
+    to { transform: translate(40px,-115vh); opacity: 0; }
+  }
+  button, select, input, textarea { font-family: inherit; }
+
+  /* ---------- glass windows ---------- */
+  .win {
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+    box-shadow: var(--shadow), inset 0 1px 0 #fff;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .titlebar {
+    position: relative; flex: none;
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px 7px 12px; min-height: 34px;
+    font-weight: 600; color: #fff;
+    text-shadow: 0 1px 2px rgba(0,40,90,.6);
+    background: linear-gradient(#5cc6f5, #1b8fd6 50%, #0d76c2 51%, #2a9be0);
+    border-bottom: 1px solid rgba(0,60,120,.35);
+    user-select: none;
+  }
+  .titlebar::before {
+    content: ""; position: absolute; inset: 1px 1px 50% 1px; border-radius: 12px 12px 30px 30px / 12px 12px 8px 8px;
+    background: linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,.1)); pointer-events: none;
+  }
+  .titlebar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .titlebar > * { position: relative; }
+  .titlebar .sub { font-weight: 400; font-size: 12px; opacity: .9; margin-left: 6px; }
+  .orb {
+    width: 18px; height: 18px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 35% 30%, #fff 0 10%, #9cf07a 30%, #2f9c1a 75%, #1a6b0d);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.7), 0 1px 3px rgba(0,0,0,.3);
+  }
+  .xbtn {
+    width: 22px; height: 18px; border-radius: 5px; border: 1px solid rgba(120,20,10,.5); flex: none;
+    background: linear-gradient(#f7a08c, #e0442a 50%, #c4280f 51%, #e2583c);
+    color: #fff; font: bold 11px/1 sans-serif; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.6);
+  }
+  .tb-btn {
+    background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.6); color: #fff; border-radius: 6px;
+    cursor: pointer; font-size: 12px; padding: 1px 5px; text-shadow: 0 1px 1px rgba(0,40,90,.5); flex: none;
+  }
+  .tb-btn:hover { background: rgba(255,255,255,.38); }
+
+  /* ---------- glossy buttons & inputs ---------- */
+  .btn {
+    position: relative; cursor: pointer;
+    border: 1px solid #0a6aa8; border-radius: 999px;
+    padding: 6px 16px; font: 600 13px "Segoe UI", sans-serif; color: #fff;
+    text-shadow: 0 -1px 0 rgba(0,50,100,.5);
+    background: linear-gradient(#7fd6fb, #28a3e6 50%, #0f87cf 51%, #3cb7f0);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 2px 5px rgba(0,70,140,.35);
+    transition: filter .15s, transform .05s;
+  }
+  .btn:hover { filter: brightness(1.1) saturate(1.1); }
+  .btn:active { transform: translateY(1px); filter: brightness(.95); }
+  .btn.green { border-color: #2f7d14; background: linear-gradient(#b5f08f, #61c235 50%, #45a81c 51%, #74d447); text-shadow: 0 -1px 0 rgba(30,80,10,.5); }
+  .btn.red { border-color: #9c2a12; background: linear-gradient(#ffb19c, #e9573a 50%, #d43d1f 51%, #ee6c4f); }
+  .btn.silver { border-color: #8aa2b8; color: var(--ink); text-shadow: 0 1px 0 #fff; background: linear-gradient(#ffffff, #e3eef7 50%, #d2e2ef 51%, #eef5fb); }
+  .btn.small { padding: 3px 10px; font-size: 12px; }
+  .btn.tiny { padding: 1px 8px; font-size: 11px; }
+  input[type=text], input[type=password], textarea, select {
+    font-size: 14px; color: var(--ink);
+    border: 1px solid #8fc4e6; border-radius: 10px;
+    background: linear-gradient(#f4fbff, #fff);
+    box-shadow: inset 0 2px 4px rgba(0,60,120,.12);
+    padding: 7px 10px; outline: none;
+  }
+  select { padding: 3px 6px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+  input:focus, textarea:focus, select:focus { border-color: var(--aqua); box-shadow: inset 0 2px 4px rgba(0,60,120,.12), 0 0 0 3px rgba(25,167,224,.25); }
+  label.check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none; }
+
+  .pane-title { font-size: 12px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--aqua-deep); padding: 8px 10px 4px; }
+
+  /* ---------- buddy icons & status orbs ---------- */
+  .bicon {
+    flex: none; border-radius: 30%; display: grid; place-items: center; overflow: hidden; position: relative;
+    box-shadow: 0 1px 4px rgba(0,50,100,.3), inset 0 0 0 1px rgba(255,255,255,.8);
+    line-height: 1;
+  }
+  .bicon::after { content: ""; position: absolute; inset: 0 0 52% 0; background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.05)); border-radius: 30% 30% 40% 40%; pointer-events: none; }
+  .bicon img { width: 100%; height: 100%; object-fit: cover; }
+  .st { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: inset 0 -2px 3px rgba(0,0,0,.2), 0 0 0 1px rgba(255,255,255,.9), 0 1px 2px rgba(0,0,0,.25); }
+  .st.available { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #8ff05c 35%, #2f9c1a); }
+  .st.away { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffd36e 35%, #e08a00); }
+  .st.busy { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ff8f7a 35%, #c62828); }
+  .st.idle { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #c9d6e0 35%, #7d93a6); }
+  .st.invisible { background: transparent; box-shadow: inset 0 0 0 2px #5aa9de, 0 0 0 1px rgba(255,255,255,.9); }
+  .st.offline { background: transparent; box-shadow: inset 0 0 0 2px #a9b8c4, 0 0 0 1px rgba(255,255,255,.9); }
+
+  /* ---------- sign on ---------- */
+  #signon { position: fixed; inset: 0; display: grid; place-items: center; z-index: 10; overflow-y: auto; padding: 16px 0; }
+  #signon .win { width: 340px; margin: auto; }
+  .signon-body { padding: 20px 26px 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .logo {
+    width: 88px; height: 88px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 34% 26%, rgba(255,255,255,.95) 0 9%, transparent 24%),
+      radial-gradient(circle at 50% 120%, #7ff04d 0 35%, transparent 36%),
+      radial-gradient(circle at 50% 40%, #6fd3ff, #1688d6 70%, #0b5ea8);
+    box-shadow: 0 8px 22px rgba(0,80,160,.45), inset 0 -6px 14px rgba(0,40,100,.35), inset 0 2px 0 rgba(255,255,255,.7);
+    animation: bob 4s ease-in-out infinite;
+  }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+  .brand { font-size: 28px; font-weight: 300; letter-spacing: .5px; color: #fff; text-shadow: 0 2px 6px rgba(0,60,130,.5); margin-top: -4px; }
+  .brand b { font-weight: 700; color: #c9ff9e; }
+  .field { width: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+  .field input { width: 100%; }
+  #signonErr { color: #c62828; font-size: 12px; min-height: 16px; text-align: center; }
+  #signonErr.ok { color: var(--ink-soft); }
+  .linkish { background: none; border: none; color: var(--aqua-deep); cursor: pointer; font-size: 12px; text-decoration: underline; padding: 0; }
+
+  /* ---------- main layout ---------- */
+  #app { position: fixed; inset: 16px; display: none; grid-template-columns: 210px 1fr 260px; gap: 14px; z-index: 1; }
+  #app.on { display: grid; }
+  .col { min-height: 0; }
+  .list { list-style: none; margin: 0; padding: 4px 6px 8px; overflow-y: auto; flex: 1; }
+  .list li {
+    display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 9px; cursor: pointer;
+    transition: background .15s;
+  }
+  .list li:hover { background: rgba(255,255,255,.7); }
+  .list li.on { background: linear-gradient(rgba(130,210,250,.7), rgba(80,180,240,.55)); box-shadow: inset 0 1px 0 rgba(255,255,255,.8); font-weight: 600; }
+  .list li.empty { color: #6b8aa3; cursor: default; font-style: italic; font-size: 13px; }
+  .list li.empty:hover { background: none; }
+  .list .count { margin-left: auto; font-size: 11px; color: var(--ink-soft); background: rgba(255,255,255,.8); border-radius: 999px; padding: 0 7px; flex: none; }
+  .who-text { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+  .who-text .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who-text .sub { font-size: 11px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+  .who-text .sub.away { color: #a86400; font-style: italic; }
+  .list li.idle .nm { color: #7d93a6; }
+  .list li.arrive { animation: arrive 1.2s ease-in-out 4; }
+  @keyframes arrive { 50% { background: rgba(140,240,110,.55); } }
+  .list li.depart { animation: depart 1.2s ease-in-out 2; }
+  @keyframes depart { 50% { background: rgba(255,170,140,.55); } }
+  .group-h {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px 3px; cursor: pointer; user-select: none;
+    font-size: 12px; font-weight: 700; color: var(--aqua-deep);
+  }
+  .group-h .arrow { display: inline-block; transition: transform .15s; font-size: 9px; }
+  .group-h.closed .arrow { transform: rotate(-90deg); }
+  .group-h .n { font-weight: 400; color: var(--ink-soft); }
+  .newroom { display: flex; gap: 6px; padding: 8px; border-top: 1px solid rgba(255,255,255,.7); align-items: center; }
+  .newroom input[type=text] { flex: 1; min-width: 0; padding: 5px 9px; font-size: 13px; }
+  .lockbtn { background: rgba(255,255,255,.7); border: 1px solid #8fc4e6; border-radius: 8px; cursor: pointer; padding: 3px 6px; font-size: 13px; opacity: .55; }
+  .lockbtn.on { opacity: 1; background: linear-gradient(#fff6d9, #ffe08a); border-color: #e0a800; }
+
+  #log { flex: 1; overflow-y: auto; padding: 10px 14px; background: rgba(255,255,255,.62); }
+  .line { padding: 2px 0; word-wrap: break-word; }
+  .line .who { font-weight: 700; }
+  .line .ts { color: #8aa7bd; font-size: 11px; margin-right: 6px; font-weight: 400; font-style: normal; text-decoration: none; }
+  body.nots .ts { display: none; }
+  .line.sys { color: #2d7f19; font-style: italic; }
+  .line.sys .host { font-weight: 700; font-style: normal; color: var(--aqua-deep); }
+  .line.action { font-style: italic; }
+  .line.roll { color: #6a1b9a; }
+  .line a { color: var(--aqua-deep); }
+  .line .bg { padding: 0 4px; border-radius: 4px; }
+  #typing { height: 18px; padding: 0 14px; font-size: 12px; color: var(--ink-soft); font-style: italic; background: rgba(255,255,255,.62); flex: none; }
+  .composer { display: flex; gap: 8px; padding: 6px 10px 10px; align-items: flex-end; }
+  .composer textarea { flex: 1; resize: none; height: 54px; }
+
+  /* formatting bar */
+  .fmt { display: flex; align-items: center; gap: 4px; padding: 6px 10px 0; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,.8); }
+  .fbtn {
+    min-width: 26px; height: 24px; border-radius: 7px; cursor: pointer; font-size: 13px; color: var(--ink);
+    border: 1px solid #9cc6e2; background: linear-gradient(#ffffff, #e6f2fb 50%, #d6e9f7 51%, #eef7fd);
+    box-shadow: inset 0 1px 0 #fff; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .fbtn:hover { border-color: var(--aqua); }
+  .fbtn.on { background: linear-gradient(#bfe9ff, #7fd0f7 50%, #5cc0f0 51%, #a6e1fb); border-color: #2a95d6; }
+  .fbtn .sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,.2); }
+  .fmt .sep { width: 1px; height: 18px; background: rgba(0,60,120,.2); margin: 0 3px; }
+
+  /* me panel */
+  .me-panel { padding: 8px 10px 10px; border-top: 1px solid rgba(255,255,255,.75); display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,.35); }
+  .me-row { display: flex; align-items: center; gap: 8px; }
+  .me-row .who-text .nm { font-weight: 700; }
+  .me-panel input { padding: 4px 9px; font-size: 12px; width: 100%; border-radius: 8px; }
+  .me-panel select { flex: 1; }
+  .stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .stack > .win { min-height: 0; }
+
+  /* ---------- floating windows ---------- */
+  .float { position: fixed; z-index: 5; min-width: 260px; min-height: 180px; resize: both; }
+  .float .titlebar { cursor: move; }
+  .float .body { flex: 1; overflow-y: auto; padding: 12px 14px; background: rgba(255,255,255,.66); min-height: 0; }
+  .float.flash .titlebar { animation: flash .6s 3; }
+  @keyframes flash { 50% { filter: hue-rotate(-60deg) brightness(1.2); } }
+  .float .foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 12px; flex: none; }
+  .im-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px; background: rgba(255,255,255,.45); border-bottom: 1px solid rgba(255,255,255,.8); flex: none; }
+  .im-head .who-text .nm { font-weight: 700; font-size: 15px; }
+  .im-head .who-text .sub { white-space: normal; max-height: 32px; overflow: hidden; }
+  .im-tools { display: flex; gap: 4px; }
+  .imlog { flex: 1; overflow-y: auto; padding: 8px 10px; background: rgba(255,255,255,.72); font-size: 13px; min-height: 0; }
+  .imlog .auto { color: #a86400; }
+  .imlog .note { color: var(--ink-soft); font-style: italic; font-size: 12px; text-align: center; padding: 3px 0; }
+  .imtyping { height: 16px; font-size: 11px; color: var(--ink-soft); font-style: italic; padding: 0 10px; background: rgba(255,255,255,.72); flex: none; }
+  .im form { display: flex; gap: 6px; padding: 6px 8px 8px; flex: none; }
+  .im form input { flex: 1; min-width: 0; }
+
+  .tabs { display: flex; gap: 4px; padding: 8px 10px 0; background: rgba(255,255,255,.4); flex: none; flex-wrap: wrap; }
+  .tab {
+    border: 1px solid #9cc6e2; border-bottom: none; border-radius: 9px 9px 0 0; padding: 5px 12px; cursor: pointer; font-size: 12px; font-weight: 600;
+    background: linear-gradient(#f6fbff, #dcecf8); color: var(--ink-soft);
+  }
+  .tab.on { background: rgba(255,255,255,.9); color: var(--aqua-deep); }
+  .pane { display: none; }
+  .pane.on { display: block; }
+  .pane h4 { margin: 4px 0 8px; color: var(--aqua-deep); font-size: 13px; }
+  .pane p.hint { margin: 2px 0 10px; font-size: 12px; color: var(--ink-soft); }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .card-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .card { display: flex; gap: 8px; align-items: center; padding: 7px 9px; border-radius: 10px; background: rgba(255,255,255,.8); border: 1px solid rgba(160,200,230,.7); }
+  .card .grow { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .card.pick { cursor: pointer; }
+  .card.pick:hover { border-color: var(--aqua); }
+  .card.sel { border-color: var(--aqua); box-shadow: 0 0 0 2px rgba(25,167,224,.3); }
+  .icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 10px; }
+  .icon-grid button { font-size: 22px; height: 38px; border-radius: 10px; border: 1px solid rgba(160,200,230,.8); background: rgba(255,255,255,.85); cursor: pointer; }
+  .icon-grid button:hover, .icon-grid button.on { border-color: var(--aqua); box-shadow: 0 0 0 2px rgba(25,167,224,.3); }
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25), inset 0 6px 8px rgba(255,255,255,.45); }
+  .swatch.on { outline: 3px solid var(--aqua); outline-offset: 1px; }
+  .swatch.none { background: repeating-linear-gradient(45deg, #fff 0 4px, #f3c4c4 4px 6px); }
+
+  .info-top { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .info-top .nm { font-size: 20px; font-weight: 600; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; margin-bottom: 10px; }
+  .kv b { color: var(--ink-soft); font-weight: 600; }
+  .profile-box { white-space: pre-wrap; background: rgba(255,255,255,.85); border-radius: 10px; padding: 10px; border: 1px solid rgba(160,200,230,.7); font-size: 13px; min-height: 40px; overflow-wrap: anywhere; }
+  .meter { height: 10px; border-radius: 6px; background: rgba(0,60,120,.12); overflow: hidden; width: 120px; display: inline-block; vertical-align: middle; }
+  .meter i { display: block; height: 100%; background: linear-gradient(#ffb19c, #e9573a); }
+
+  /* ---------- popovers ---------- */
+  .pop {
+    position: fixed; z-index: 50; padding: 6px; border-radius: 12px;
+    background: rgba(255,255,255,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid #fff; box-shadow: var(--shadow);
+  }
+  .menu { min-width: 180px; display: flex; flex-direction: column; }
+  .menu button { text-align: left; background: none; border: none; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--ink); display: flex; gap: 8px; align-items: center; }
+  .menu button:hover:not(:disabled) { background: linear-gradient(rgba(130,210,250,.6), rgba(80,180,240,.45)); }
+  .menu button:disabled { color: #8aa7bd; cursor: default; }
+  .menu hr { border: none; border-top: 1px solid rgba(0,60,120,.15); margin: 4px 6px; width: auto; }
+  .menu .mi { width: 18px; text-align: center; }
+  .emoji-pop { width: 330px; }
+  .emoji-tabs { display: flex; gap: 2px; margin-bottom: 6px; flex-wrap: wrap; }
+  .emoji-tabs button { font-size: 16px; border: none; background: none; border-radius: 7px; padding: 3px 5px; cursor: pointer; }
+  .emoji-tabs button.on { background: linear-gradient(#bfe9ff, #8fd6f8); }
+  .emoji-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; max-height: 210px; overflow-y: auto; }
+  .emoji-grid button { font-size: 20px; border: none; background: none; border-radius: 7px; cursor: pointer; height: 32px; padding: 0; }
+  .emoji-grid button:hover { background: rgba(130,210,250,.5); }
+  .emoji-grid.classic { grid-template-columns: repeat(3, 1fr); }
+  .emoji-grid.classic button { font-size: 13px; display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .emoji-grid.classic button span { font-size: 18px; }
+  .color-pop { width: 196px; }
+  .color-pop .swatches { gap: 6px; }
+
+  /* ---------- pet pod ---------- */
+  .pet-pod { flex: none; padding: 8px; border-top: 1px solid rgba(255,255,255,.75); background: rgba(255,255,255,.35); display: flex; flex-direction: column; gap: 6px; }
+  .habitat {
+    position: relative; height: 112px; border-radius: 12px; overflow: hidden; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.9); box-shadow: inset 0 2px 8px rgba(0,60,120,.18);
+  }
+  .habitat .gloss { position: absolute; inset: 0 0 60% 0; background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; }
+  .home-sky { background: radial-gradient(ellipse 60% 30% at 25% 30%, rgba(255,255,255,.9), transparent 70%), linear-gradient(#7fd0f7, #d4f1ff); }
+  .home-aquarium { background: radial-gradient(ellipse 120% 30% at 50% 110%, #f1d9a8 0 50%, transparent 51%), linear-gradient(#5ad1e6, #1b8fb6); }
+  .home-meadow { background: radial-gradient(ellipse 120% 45% at 30% 115%, #8fe064 0 55%, transparent 56%), radial-gradient(ellipse 100% 40% at 90% 120%, #59b934 0 55%, transparent 56%), radial-gradient(circle at 85% 18%, #fff7b0 0 8%, transparent 9%), linear-gradient(#7fd0f7, #d9f4ff); }
+  .home-starry { background: radial-gradient(circle at 80% 22%, #fff7c8 0 7%, transparent 8%), linear-gradient(#18235e, #3b55b5); }
+  .habitat .mini-bubble { position: absolute; bottom: -10px; border-radius: 50%; border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.25); animation: rise linear infinite; }
+  .habitat .mini-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; animation: twinkle 3s ease-in-out infinite; }
+  .pet-stage { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); }
+  .pet-anim { animation: petBob 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+  .pet-anim.happy { animation: petHop .6s ease-out 2; }
+  @keyframes petBob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-4px) scale(.985, 1.015); } }
+  @keyframes petHop { 0% { transform: translateY(0) scale(1.08, .9); } 40% { transform: translateY(-16px) scale(.95, 1.06); } 100% { transform: translateY(0) scale(1, 1); } }
+  .pet-eyes { animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  .pet-spark { animation: twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+  .heart { position: absolute; font-size: 16px; pointer-events: none; animation: heartUp 1.2s ease-out forwards; }
+  @keyframes heartUp { to { transform: translate(var(--dx), -60px) scale(1.3); opacity: 0; } }
+  .pet-info { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .pet-info .nm { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .points { font-weight: 700; color: var(--aqua-deep); background: rgba(255,255,255,.85); border-radius: 999px; padding: 1px 8px; border: 1px solid rgba(150,200,235,.9); white-space: nowrap; }
+  .pet-btns { display: flex; gap: 6px; }
+  .pet-btns .btn { flex: 1; padding: 4px 6px; font-size: 12px; }
+  .btn.galaxy { border-color: #4b2f9e; background: linear-gradient(#c9b8ff, #7a5cf0 50%, #6544e0 51%, #9b84ff); }
+  .lvl { color: #f0a800; letter-spacing: -1px; font-size: 11px; }
+
+  /* ---------- my little galaxy ---------- */
+  #galaxy { position: fixed; inset: 0; z-index: 8; display: none; overflow: hidden; }
+  #galaxy.on { display: block; animation: fadeIn .35s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; } }
+  .gx-aqua { background: radial-gradient(circle at 50% 50%, #3fb6e8 0, #1172c4 22%, #0a3f8f 50%, #061f55 80%, #03133a); }
+  .gx-aurora { background: radial-gradient(circle at 50% 50%, #6ff0c6 0, #23a69a 20%, #3b2f9b 52%, #1f145e 80%, #110a38); }
+  .gx-sunset { background: radial-gradient(circle at 50% 50%, #ffd29a 0, #ff8a7a 20%, #b8458f 48%, #4a1f7a 78%, #1d0b3d); }
+  .nebula { position: absolute; border-radius: 50%; filter: blur(50px); opacity: .5; pointer-events: none; }
+  .gstar { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: twinkle ease-in-out infinite; pointer-events: none; }
+  .gx-bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 16px; border-radius: 999px;
+    background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.6); }
+  .gx-bar .title { font-weight: 600; font-size: 16px; text-shadow: 0 1px 3px rgba(0,30,80,.6); white-space: nowrap; }
+  .gx-bar .points { color: #4b2f9e; }
+  .gx-hint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,.8); font-size: 12px; z-index: 3; text-shadow: 0 1px 2px rgba(0,0,0,.5); white-space: nowrap; }
+  .gx-center { position: absolute; left: 50%; top: 54%; width: 0; height: 0; }
+  .gx-plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: scaleY(.42); }
+  .ring { position: absolute; border-radius: 50%; border: 2px dashed rgba(255,255,255,.28); transform: translate(-50%, -50%); }
+  .ring.used { border-style: solid; border-color: rgba(190,235,255,.4); box-shadow: 0 0 12px rgba(150,220,255,.2); }
+  .orbit { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: spin linear infinite; }
+  .orbit > .holder { position: absolute; animation: spin linear infinite reverse; }
+  .orbit > .holder > .up { transform: translate(-50%, -50%) scaleY(2.381); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sun-wrap { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+  .sun-rays { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); animation: spin 40s linear infinite;
+    background: repeating-conic-gradient(rgba(255,230,140,.45) 0 10deg, transparent 10deg 30deg); -webkit-mask: radial-gradient(circle, transparent 38%, #000 40%, transparent 70%); mask: radial-gradient(circle, transparent 38%, #000 40%, transparent 70%); }
+  .sun-glow { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(255,240,170,.75), rgba(255,200,90,0) 70%); animation: pulse 4s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: translate(-50%, -50%) scale(1.08); } }
+  .twin { position: absolute; left: 0; top: 0; animation: spin 14s linear infinite; }
+  .gx-deco { position: absolute; z-index: 2; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+  .float-y { animation: floatY 4s ease-in-out infinite; }
+  @keyframes floatY { 50% { transform: translateY(-12px) rotate(-4deg); } }
+  .whale { animation: whale 70s linear infinite; }
+  @keyframes whale { from { transform: translateX(-20vw); } to { transform: translateX(120vw); } }
+  .comet { animation: comet 11s ease-in infinite; }
+  @keyframes comet { 0% { transform: translate(-10vw, -10vh) rotate(0); opacity: 0; } 5% { opacity: 1; } 30% { transform: translate(110vw, 60vh); opacity: 0; } 100% { transform: translate(110vw, 60vh); opacity: 0; } }
+  .gplanet { cursor: default; }
+  .gplanet::after, .sunb::after { inset: 5% 16% 50% 16%; border-radius: 50%; background: linear-gradient(rgba(255,255,255,.7), rgba(255,255,255,0)); }
+  .empty-note { position: absolute; transform: translate(-50%, -50%); color: rgba(255,255,255,.75); font-size: 12px; white-space: nowrap; z-index: 2; }
+
+  /* ---------- shop ---------- */
+  .shop-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(255,255,255,.45); border-bottom: 1px solid rgba(255,255,255,.8); flex: none; font-size: 13px; }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+  .item {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; border-radius: 12px; text-align: center;
+    background: rgba(255,255,255,.85); border: 1px solid rgba(160,200,230,.8); box-shadow: inset 0 1px 0 #fff;
+  }
+  .item.eq { border-color: #3cae1c; box-shadow: 0 0 0 2px rgba(97,194,53,.35); }
+  .item .prev { height: 64px; display: grid; place-items: center; }
+  .item .nm { font-weight: 700; font-size: 13px; }
+  .item .ds { font-size: 11px; color: var(--ink-soft); min-height: 28px; }
+  .item .btn { margin-top: 2px; }
+  .item .btn:disabled { filter: grayscale(.8) opacity(.6); cursor: default; }
+
+  #toasts { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+  .toast {
+    pointer-events: auto; max-width: 320px; padding: 9px 14px; border-radius: 12px; font-size: 13px; color: var(--ink);
+    background: rgba(255,255,255,.9); border: 1px solid #fff; box-shadow: var(--shadow); backdrop-filter: blur(12px);
+    display: flex; gap: 10px; align-items: center; animation: toastIn .25s ease-out;
+  }
+  .toast.err { background: linear-gradient(#ffd9cf, #ffc0ae); }
+  @keyframes toastIn { from { transform: translateY(12px); opacity: 0; } }
+
+  ::-webkit-scrollbar { width: 12px; }
+  ::-webkit-scrollbar-track { background: rgba(255,255,255,.35); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb { border-radius: 6px; border: 1px solid #3a9bd8; background: linear-gradient(90deg, #bfe9ff, #6cc8f5 50%, #45b3ec 51%, #8fd8fb); }
+
+  @media (max-width: 900px) {
+    #app { grid-template-columns: 1fr 240px; inset: 8px; }
+    #app .col:first-child { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="sky"></div>
+
+<!-- Sign on -->
+<div id="signon">
+  <div class="win">
+    <div class="titlebar"><span class="orb"></span><span id="signonTitle">Sign On</span></div>
+    <div class="signon-body">
+      <div class="logo"></div>
+      <div class="brand">Aero<b>Chat</b></div>
+      <label class="field">Screen Name
+        <input type="text" id="nameIn" maxlength="20" placeholder="e.g. SkyDreamer" autocomplete="username">
+      </label>
+      <label class="field">Password
+        <input type="password" id="pwIn" maxlength="64" autocomplete="current-password">
+      </label>
+      <label class="field" id="pw2Field" style="display:none">Confirm Password
+        <input type="password" id="pw2In" maxlength="64" autocomplete="new-password">
+      </label>
+      <label class="check" style="align-self:flex-start"><input type="checkbox" id="rememberIn" checked> Sign me on automatically</label>
+      <div id="signonErr"></div>
+      <button class="btn green" id="signonBtn" style="width:100%;padding:9px">Sign On</button>
+      <button class="linkish" id="modeBtn">Get a Screen Name</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main -->
+<div id="app">
+  <div class="col win">
+    <div class="titlebar"><span class="orb"></span><span class="grow">Chat Rooms</span></div>
+    <ul class="list" id="rooms"></ul>
+    <form class="newroom" id="newRoom">
+      <input type="text" id="newRoomIn" maxlength="24" placeholder="Find or make a room…">
+      <button type="button" class="lockbtn" id="lockBtn" title="Private room (not listed)">🔒</button>
+      <button class="btn small">Go</button>
+    </form>
+    <div class="pet-pod">
+      <div class="habitat" id="habitat" title="Pet me!"></div>
+      <div class="pet-info">
+        <span class="nm" id="petName" title="Rename your pet"></span>
+        <span class="points" id="points" title="Bubbles: earn them by signing on every day"></span>
+      </div>
+      <div class="pet-btns">
+        <button class="btn small" id="petShopBtn">🛍 Pet Shop</button>
+        <button class="btn small galaxy" id="galaxyBtn" title="My Little Galaxy">🪐 Galaxy</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col win">
+    <div class="titlebar">
+      <span class="orb"></span>
+      <span class="grow"><span id="roomTitle">Lobby</span><span class="sub" id="roomTopic"></span></span>
+      <button class="tb-btn" id="topicBtn" title="Set the room topic">✎ Topic</button>
+      <button class="tb-btn" id="inviteBtn" title="Invite people to this room">✉ Invite</button>
+      <button class="tb-btn" id="muteBtn" title="Sounds">🔊</button>
+    </div>
+    <div id="log"></div>
+    <div id="typing"></div>
+    <div class="fmt" id="fmtBar"></div>
+    <div class="composer">
+      <textarea id="msgIn" maxlength="500" placeholder="Say something nice… (Enter to send, /help for commands)"></textarea>
+      <button class="btn green" id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <div class="col stack">
+    <div class="win" style="flex: 0 1 34%">
+      <div class="titlebar"><span class="orb"></span><span class="grow">People Here</span><span id="hereCount"></span></div>
+      <ul class="list" id="people"></ul>
+    </div>
+    <div class="win" style="flex: 1 1 66%">
+      <div class="titlebar">
+        <span class="orb"></span><span class="grow">Buddy List</span>
+        <button class="tb-btn" id="addBuddyBtn" title="Add a buddy">＋</button>
+        <button class="tb-btn" id="galaxyBtn2" title="My Little Galaxy">🪐</button>
+        <button class="tb-btn" id="dirBtn" title="Member Directory">📖</button>
+        <button class="tb-btn" id="prefsBtn" title="Profile &amp; Preferences">⚙</button>
+      </div>
+      <ul class="list" id="buddies"></ul>
+      <div class="me-panel">
+        <div class="me-row">
+          <span id="meIcon" title="Change your buddy icon" style="cursor:pointer"></span>
+          <div class="who-text"><span class="nm" id="meName"></span><span class="sub" id="meWarn"></span></div>
+          <button class="btn tiny silver" id="signOffBtn">Sign Off</button>
+        </div>
+        <div class="me-row">
+          <span class="st available" id="meSt"></span>
+          <select id="statusSel">
+            <option value="available">Available</option>
+            <option value="away">Away…</option>
+            <option value="busy">Busy (no sounds)</option>
+            <option value="invisible">Invisible</option>
+          </select>
+        </div>
+        <input type="text" id="moodIn" maxlength="80" placeholder="What’s on your mind?">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="galaxy"></div>
+
+<div id="toasts"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+      else if (k.startsWith('on')) e[k] = v;
+      else if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : String(k));
+    return e;
+  };
+  const lower = s => String(s || '').toLowerCase();
+
+  // ---------- constants ----------
+  const FONTS = ['Segoe UI', 'Comic Sans MS', 'Georgia', 'Courier New', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Impact'];
+  const SIZES = { s: '12px', m: '14px', l: '17px', xl: '21px' };
+  const TEXT_COLORS = ['#0b3354', '#1565c0', '#0097a7', '#00897b', '#2e7d32', '#7cb342', '#f9a825', '#ef6c00', '#d84315', '#c62828', '#c2185b', '#8e24aa', '#5e35b1', '#455a64', '#6d4c41', '#000000'];
+  const BG_COLORS = ['', '#fff59d', '#ffe0b2', '#ffcdd2', '#f8bbd0', '#e1bee7', '#c5cae9', '#b3e5fc', '#b2dfdb', '#c8e6c9', '#f0f4c3', '#e0e0e0'];
+  const ICON_EMOJI = ['😎', '🐱', '🐶', '🦊', '🐼', '🐸', '🐧', '🦄', '🐢', '🐙', '🦋', '🐝', '🐬', '🐨', '🐰', '🦁', '🌻', '🍀', '🌈', '⭐', '🌙', '☀️', '❄️', '🔥', '🎮', '🎧', '🎸', '🚀', '⚽', '🍕', '🍩', '👾', '🤖', '👽', '💎', '🫧', '🌊', '🌸', '🍉', '🧁'];
+  const ICON_BGS = ['#5cc6f5', '#7ed957', '#f7a8d8', '#ffd36e', '#b9a6ff', '#7fe3d6', '#ff9f80', '#e0e7ee'];
+  const EMOJI = {
+    '😊': ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','👻','👽','👾','🤖','💩','🤡'],
+    '💖': ['❤️','🧡','💛','💚','💙','💜','🤎','🖤','🤍','💖','💗','💓','💞','💕','💘','💝','💟','❣️','💔','💋','😻','💌','🌹','🫶','🥀','💐','✨','💫','⭐','🌟'],
+    '👋': ['👋','🤚','✋','🖖','👌','🤌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🙏','💪','🫡','🤝','💅','👀','🧠','🫂','🙋','🙆','🙅','🤷','🤦','💃','🕺'],
+    '🐱': ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🐤','🦆','🦉','🦄','🐝','🦋','🐌','🐞','🐢','🐍','🐙','🦑','🦀','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐘','🦒','🦘','🐕','🐈','🦜','🦢','🦩','🐾'],
+    '🌿': ['🌍','🌎','🌏','🌕','🌙','☀️','🌤️','⛅','☁️','🌧️','⛈️','🌩️','❄️','☃️','🌈','🌊','💧','🫧','🔥','🌋','🏝️','🏔️','🌲','🌳','🌴','🌵','🌿','☘️','🍀','🍃','🍂','🍁','🌾','🌷','🌸','🌼','🌻','🌺','🪷','🍄'],
+    '🍕': ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🌽','🥕','🍞','🧀','🍳','🥞','🧇','🥓','🍔','🍟','🍕','🌭','🌮','🌯','🍜','🍝','🍣','🍱','🍙','🍦','🍩','🍪','🎂','🍰','🧁','🍫','🍬','🍭','🍿','☕','🧋','🥤','🍹','🍾'],
+    '🎮': ['⚽','🏀','🏈','⚾','🎾','🏐','🎱','🏓','🏸','⛳','🎣','🛹','⛸️','🎿','🏂','🏄','🏊','🚴','🏆','🥇','🎮','🕹️','🎲','♟️','🧩','🎯','🎳','🎸','🎹','🥁','🎺','🎷','🎻','🎤','🎧','🎬','🎨','🎭','🎪','🎟️','🎉','🎊','🎈','🎁','🪅'],
+    '🚀': ['🚗','🚕','🚌','🏎️','🚓','🚑','🚒','🚲','🛴','🏍️','✈️','🚀','🛸','🚁','⛵','🚢','🚂','🗺️','🗽','🗼','🏰','🎡','🎢','🏠','🏡','🏫','🏥','⛺','🌃','🌆','🌇','🌉','🌌','🎆','🎇'],
+    '💡': ['⌚','📱','💻','🖥️','⌨️','🖱️','💾','💿','📀','📼','📷','📹','📺','📻','☎️','📟','📠','🔋','💡','🔦','🕯️','💸','💵','💎','🔧','🔨','⚙️','🧲','🔮','🧸','🎀','📚','📖','✏️','📝','📌','📎','✂️','🔒','🔑','📬','📦','⏰','⌛','🧭'],
+    '💯': ['💯','✅','❌','❓','❗','‼️','⁉️','💤','💢','💥','💦','💨','🕳️','💬','💭','🗯️','♻️','⚠️','🚫','⛔','🔆','🎵','🎶','➕','➖','✖️','➗','♾️','💲','©️','®️','™️','🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🔺','🔻','🔷','🔶','🏳️‍🌈','🏴‍☠️'],
+  };
+  // Classic text smileys, longest first; only replaced when they stand alone.
+  const SMILEYS = [
+    ['O:-)', '😇'], ['>:o', '😠'], [":'(", '😢'], [':-)', '🙂'], [';-)', '😉'], [':-(', '🙁'], [':-D', '😄'], [':-P', '😛'], ['=-O', '😲'], [':-O', '😮'], [':-*', '😘'],
+    ['8-)', '😎'], ['B-)', '😎'], [':-$', '🤑'], [':-!', '🤐'], [':-[', '😳'], [':-\\', '😕'], [':-X', '🤐'], ['</3', '💔'], ['<3', '💖'], ['^_^', '😊'], ['-_-', '😑'],
+    ['o_O', '😳'], ['XD', '😆'], [':)', '🙂'], [';)', '😉'], [':(', '🙁'], [':D', '😄'], [':P', '😛'], [':p', '😛'], [':O', '😮'], [':o', '😮'], [':*', '😘'],
+  ];
+  const SMILEY_MAP = Object.fromEntries(SMILEYS);
+  const SMILEY_RE = new RegExp('(^|\\s)(' + SMILEYS.map(([k]) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?=\\s|$)', 'g');
+
+  const DEFAULT_SETTINGS = {
+    groups: [{ name: 'Buddies', members: [], open: true }, { name: 'Family', members: [], open: true }, { name: 'Co-Workers', members: [], open: true }],
+    offlineOpen: false, everyoneOpen: true,
+    blocked: [],
+    awayPresets: ['Stepped away from the computer ☁️', 'Grabbing food 🍕 back soon!', 'Sleeping 😴 Leave me a message, %n!', 'In a game 🎮 I’ll reply between rounds.'],
+    lastAway: '',
+    pounces: [],
+    prefs: { sounds: { im: true, msg: true, join: true, leave: true, buddyIn: true, buddyOut: true, alert: true }, timestamps: true, idleMinutes: 10, autoBack: true, muted: false },
+    style: { b: false, i: false, u: false, size: 'm', font: 'Segoe UI', color: '#1565c0', bg: '' },
+  };
+
+  // ---------- state ----------
+  const S = {
+    session: null, me: null, settings: null, room: 'Lobby', roomPrivate: false, es: null,
+    online: new Map(), firstBuddies: true, offset: 0, status: 'available', away: '', mood: '', idle: false,
+    creating: false, lockNew: false,
+  };
+  const ims = new Map();
+  const blocked = n => S.settings && S.settings.blocked.map(lower).includes(lower(n));
+  const inGroups = n => S.settings.groups.some(g => g.members.map(lower).includes(lower(n)));
+  const serverNow = () => Date.now() + S.offset;
+
+  // ---------- scenery ----------
+  const sky = $('sky');
+  [[8, 12, 260, 70], [55, 6, 320, 80], [30, 26, 200, 55], [75, 30, 240, 60]].forEach(([x, y, w, h]) => {
+    sky.appendChild(el('div', { class: 'cloud', style: { left: x + '%', top: y + '%', width: w + 'px', height: h + 'px' } }));
+  });
+  for (let i = 0; i < 14; i++) {
+    const s = 14 + Math.random() * 46;
+    sky.appendChild(el('div', { class: 'bubble', style: {
+      left: Math.random() * 100 + '%', width: s + 'px', height: s + 'px',
+      animationDuration: 14 + Math.random() * 18 + 's', animationDelay: -Math.random() * 30 + 's' } }));
+  }
+
+  // ---------- sounds (synthesized, original) ----------
+  let actx = null;
+  function tone(freqs, { dur = .18, gap = .09, type = 'sine', vol = .12, slide = 0 } = {}) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime;
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = type;
+        const t = t0 + i * gap;
+        o.frequency.setValueAtTime(f, t);
+        if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + .015);
+        g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + dur + .02);
+      });
+    } catch { /* audio unavailable */ }
+  }
+  const SFX = {
+    join: () => tone([659, 988], { type: 'triangle' }),
+    leave: () => tone([784, 523], { type: 'triangle' }),
+    im: () => tone([1047, 1319, 1568], { gap: .07, dur: .25 }),
+    msg: () => tone([880], { dur: .08, vol: .05 }),
+    buddyIn: () => tone([392, 523, 659, 784], { gap: .06, dur: .3, type: 'triangle', vol: .1 }),
+    buddyOut: () => tone([440], { dur: .45, type: 'triangle', vol: .1, slide: .5 }),
+    alert: () => tone([1319, 988, 1319, 988], { gap: .1, dur: .12, type: 'square', vol: .05 }),
+    welcome: () => tone([523, 659, 784, 1047], { gap: .08, dur: .35 }),
+  };
+  function sfx(kind) {
+    if (!S.settings) return;
+    const p = S.settings.prefs;
+    if (p.muted || S.status === 'busy') return;
+    if (p.sounds[kind] === false) return;
+    (SFX[kind] || SFX.msg)();
+  }
+
+  // ---------- small UI helpers ----------
+  function toast(msg, { err = false, icon = null, ms = 3500 } = {}) {
+    const t = el('div', { class: 'toast' + (err ? ' err' : '') }, icon, el('span', { text: msg }));
+    $('toasts').appendChild(t);
+    setTimeout(() => t.remove(), ms);
+  }
+  async function api(type, data = {}, { quiet = false } = {}) {
+    if (!S.session) return { ok: false };
+    try {
+      const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: S.session, type, ...data }) });
+      const body = r.status === 204 ? null : await r.json().catch(() => null);
+      if (!r.ok && !quiet) toast((body && body.error) || 'Something went wrong.', { err: true });
+      return { ok: r.ok, status: r.status, body };
+    } catch {
+      if (!quiet) toast('Can’t reach the chat server.', { err: true });
+      return { ok: false };
+    }
+  }
+  const fmtTime = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const fmtDate = ts => new Date(ts).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+  function ago(ms) {
+    const m = Math.max(0, Math.floor(ms / 60000));
+    if (m < 60) return `${m}m`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ${m % 60}m`;
+    return `${Math.floor(h / 24)}d`;
+  }
+  const fillAway = (text, viewer) => String(text || '')
+    .replace(/%n/g, viewer || '')
+    .replace(/%t/g, fmtTime(Date.now()))
+    .replace(/%d/g, fmtDate(Date.now()));
+  function nearBottom(e) { return e.scrollHeight - e.scrollTop - e.clientHeight < 60; }
+
+  // Text with emoticons + clickable links, all as safe DOM nodes.
+  function richText(parent, text) {
+    String(text).split(/(https?:\/\/[^\s<>"]+)/g).forEach((p, i) => {
+      if (i % 2) parent.appendChild(el('a', { href: p, target: '_blank', rel: 'noopener noreferrer', text: p }));
+      else parent.appendChild(document.createTextNode(p.replace(SMILEY_RE, (m, pre, k) => pre + SMILEY_MAP[k])));
+    });
+  }
+  function applyStyle(e, st) {
+    if (!st) return;
+    if (st.b) e.style.fontWeight = '700';
+    if (st.i) e.style.fontStyle = 'italic';
+    if (st.u) e.style.textDecoration = 'underline';
+    e.style.fontSize = SIZES[st.size] || '';
+    if (st.font) e.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`;
+    if (st.color) e.style.color = st.color;
+    if (st.bg) { e.style.background = st.bg; e.classList.add('bg'); }
+  }
+  function iconEl(icon, name, size = 28) {
+    const d = el('span', { class: 'bicon', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * .62) + 'px' } });
+    if (icon && icon.type === 'image') {
+      d.style.background = '#fff';
+      d.appendChild(el('img', { src: `/icon/${encodeURIComponent(name)}?v=${icon.v || 0}`, alt: '' }));
+    } else {
+      d.style.background = `radial-gradient(circle at 35% 25%, #fff 0 8%, ${(icon && icon.bg) || '#5cc6f5'} 60%)`;
+      d.textContent = (icon && icon.emoji) || '🙂';
+    }
+    return d;
+  }
+  function stateOf(p) {
+    if (!p) return 'offline';
+    if (p.status === 'invisible') return 'invisible';
+    if (p.status === 'away') return 'away';
+    if (p.status === 'busy') return 'busy';
+    if (p.idleSince) return 'idle';
+    return 'available';
+  }
+  function subLine(p) {
+    if (!p) return { text: 'Offline', cls: '' };
+    const bits = [];
+    if (p.status === 'away') return { text: '🌙 ' + (fillAway(p.away, S.me && S.me.name) || 'Away'), cls: 'away' };
+    if (p.status === 'busy') bits.push('⛔ Busy');
+    if (p.idleSince) bits.push(`Idle ${ago(serverNow() - p.idleSince)}`);
+    if (p.mood) bits.push(p.mood);
+    return { text: bits.join(' · '), cls: '' };
+  }
+
+  // ---------- floating windows ----------
+  let zTop = 10, cascade = 0;
+  const wins = new Map();
+  function makeWindow(id, { title, width = 320, height = 360, x, y, onClose } = {}) {
+    if (wins.has(id)) { const w = wins.get(id); w.style.zIndex = ++zTop; return { el: w, existed: true }; }
+    const w = el('div', { class: 'win float' });
+    const left = x ?? Math.min(innerWidth - width - 20, 240 + (cascade % 7) * 28);
+    const top = y ?? Math.min(innerHeight - height - 20, 70 + (cascade % 7) * 28);
+    cascade++;
+    Object.assign(w.style, { left: Math.max(4, left) + 'px', top: Math.max(4, top) + 'px', width: width + 'px', height: height + 'px', zIndex: ++zTop });
+    const t = el('span', { class: 'grow', text: title });
+    const close = el('button', { class: 'xbtn', title: 'Close', text: '✕' });
+    const bar = el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), t, close);
+    w.appendChild(bar);
+    document.body.appendChild(w);
+    wins.set(id, w);
+    w.setTitle = s => { t.textContent = s; };
+    w.close = () => { w.remove(); wins.delete(id); if (onClose) onClose(); };
+    close.onclick = w.close;
+    w.addEventListener('pointerdown', () => { w.style.zIndex = ++zTop; });
+    bar.onpointerdown = e => {
+      if (e.target.closest('button')) return;
+      const sx = e.clientX - w.offsetLeft, sy = e.clientY - w.offsetTop;
+      bar.setPointerCapture(e.pointerId);
+      bar.onpointermove = m => {
+        w.style.left = Math.max(0, Math.min(innerWidth - 80, m.clientX - sx)) + 'px';
+        w.style.top = Math.max(0, Math.min(innerHeight - 40, m.clientY - sy)) + 'px';
+      };
+      bar.onpointerup = () => { bar.onpointermove = null; };
+    };
+    return { el: w, existed: false };
+  }
+  function flashWin(w) { w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); }
+
+  // A small form dialog (window.prompt doesn't work in the desktop app).
+  function ask({ title, label, value = '', placeholder = '', multiline = false, ok = 'OK', extra = null }) {
+    return new Promise(resolve => {
+      const id = 'ask' + Math.random();
+      const { el: w } = makeWindow(id, { title, width: 340, height: multiline ? 280 : 210, x: innerWidth / 2 - 170, y: innerHeight / 2 - 120, onClose: () => resolve(null) });
+      const input = multiline
+        ? el('textarea', { rows: 4, maxlength: 300, placeholder, style: { width: '100%', resize: 'none' } })
+        : el('input', { type: 'text', maxlength: 120, placeholder, style: { width: '100%' } });
+      input.value = value;
+      const body = el('div', { class: 'body' }, el('div', { style: { marginBottom: '8px', fontSize: '13px' }, text: label }), input, extra);
+      const done = v => { resolve(v); w.close(); };
+      const okBtn = el('button', { class: 'btn green small', text: ok, onclick: () => done(input.value) });
+      const cancel = el('button', { class: 'btn silver small', text: 'Cancel', onclick: () => done(null) });
+      input.onkeydown = e => { if (e.key === 'Enter' && (!multiline || !e.shiftKey)) { e.preventDefault(); done(input.value); } if (e.key === 'Escape') done(null); };
+      w.append(body, el('div', { class: 'foot' }, cancel, okBtn));
+      setTimeout(() => input.focus(), 30);
+    });
+  }
+
+  // ---------- popovers ----------
+  let openPop = null;
+  function closePop() { if (openPop) { openPop.remove(); openPop = null; } }
+  function showPop(node, x, y) {
+    closePop();
+    openPop = node;
+    node.classList.add('pop');
+    node.style.left = '0px'; node.style.top = '0px';
+    document.body.appendChild(node);
+    const r = node.getBoundingClientRect();
+    node.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, x)) + 'px';
+    node.style.top = Math.max(6, Math.min(innerHeight - r.height - 6, y)) + 'px';
+  }
+  document.addEventListener('pointerdown', e => { if (openPop && !openPop.contains(e.target) && !e.target.closest('[data-pop]')) closePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+  function menu(items, x, y) {
+    const m = el('div', { class: 'menu' });
+    for (const it of items) {
+      if (it === '-') { m.appendChild(el('hr')); continue; }
+      m.appendChild(el('button', { disabled: it.disabled, onclick: () => { closePop(); it.click(); } }, el('span', { class: 'mi', text: it.icon || '' }), it.label));
+    }
+    showPop(m, x, y);
+  }
+
+  function emojiPicker(anchor, insert) {
+    const box = el('div', { class: 'emoji-pop' });
+    const tabs = el('div', { class: 'emoji-tabs' });
+    const grid = el('div', { class: 'emoji-grid' });
+    const cats = [...Object.keys(EMOJI), ':-)'];
+    function show(cat) {
+      [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
+      grid.innerHTML = '';
+      grid.classList.toggle('classic', cat === ':-)');
+      if (cat === ':-)') {
+        for (const [k, v] of SMILEYS.filter(([k], i, a) => a.findIndex(x => x[1] === SMILEY_MAP[k]) === i)) {
+          grid.appendChild(el('button', { title: `Type ${k}`, onclick: e => { insert(k + ' '); if (!e.shiftKey) closePop(); } }, el('span', { text: v }), k));
+        }
+      } else {
+        for (const em of EMOJI[cat]) grid.appendChild(el('button', { text: em, onclick: e => { insert(em); if (!e.shiftKey) closePop(); } }));
+      }
+    }
+    for (const c of cats) tabs.appendChild(el('button', { text: c === ':-)' ? '😃' : c, title: c === ':-)' ? 'Classic smileys' : '', 'data-cat': c, onclick: () => show(c) }));
+    tabs.lastChild.style.fontSize = '12px';
+    tabs.lastChild.textContent = ':-)';
+    box.append(tabs, grid, el('div', { style: { fontSize: '11px', color: '#6b8aa3', marginTop: '4px' }, text: 'Shift-click to add several' }));
+    show(cats[0]);
+    const r = anchor.getBoundingClientRect();
+    showPop(box, r.left, r.top - 290);
+  }
+  function insertAt(input, text) {
+    const s = input.selectionStart ?? input.value.length, e = input.selectionEnd ?? input.value.length;
+    input.value = input.value.slice(0, s) + text + input.value.slice(e);
+    input.focus();
+    input.selectionStart = input.selectionEnd = s + text.length;
+  }
+  function colorPicker(anchor, colors, current, onPick) {
+    const box = el('div', { class: 'color-pop' });
+    const sw = el('div', { class: 'swatches' });
+    for (const c of colors) {
+      sw.appendChild(el('div', { class: 'swatch' + (c === current ? ' on' : '') + (c ? '' : ' none'), title: c || 'None', style: c ? { background: c } : {}, onclick: () => { onPick(c); closePop(); } }));
+    }
+    box.appendChild(sw);
+    const r = anchor.getBoundingClientRect();
+    showPop(box, r.left, r.top - 120);
+  }
+
+  // ---------- sign on ----------
+  function setMode(create) {
+    S.creating = create;
+    $('signonTitle').textContent = create ? 'Get a Screen Name' : 'Sign On';
+    $('pw2Field').style.display = create ? '' : 'none';
+    $('signonBtn').textContent = create ? 'Create & Sign On' : 'Sign On';
+    $('modeBtn').textContent = create ? 'I already have a screen name' : 'Get a Screen Name';
+    $('pwIn').autocomplete = create ? 'new-password' : 'current-password';
+    signonMsg('');
+  }
+  function signonMsg(text, ok) { $('signonErr').textContent = text; $('signonErr').classList.toggle('ok', !!ok); }
+  $('modeBtn').onclick = () => setMode(!S.creating);
+  $('nameIn').value = localStorage.aeroName || '';
+  for (const id of ['nameIn', 'pwIn', 'pw2In']) $(id).onkeydown = e => { if (e.key === 'Enter') signOn(); };
+  $('signonBtn').onclick = signOn;
+
+  async function doLogin(payload) {
+    const r = await fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => null);
+    if (!r) return { error: 'Can’t reach the chat server. Is Tailscale on?' };
+    const body = await r.json().catch(() => ({}));
+    return r.ok ? body : { error: body.error || 'Sign on failed.' };
+  }
+  async function signOn() {
+    const name = $('nameIn').value.trim();
+    const pw = $('pwIn').value;
+    if (!name) return signonMsg('Type your screen name.');
+    if (!pw) return signonMsg('Type your password.');
+    if (S.creating && pw !== $('pw2In').value) return signonMsg('The passwords don’t match.');
+    signonMsg('Signing on…', true);
+    const res = await doLogin({ name, password: pw, create: S.creating, remember: $('rememberIn').checked });
+    if (res.error) return signonMsg(res.error);
+    afterLogin(res);
+  }
+  function afterLogin(res) {
+    S.session = res.session;
+    localStorage.aeroName = res.name;
+    if (res.remember) localStorage.aeroRemember = res.remember; else delete localStorage.aeroRemember;
+    $('pwIn').value = ''; $('pw2In').value = '';
+    S.justCreated = res.created;
+    connect();
+  }
+  async function autoSignOn() {
+    if (!localStorage.aeroRemember || !localStorage.aeroName) return false;
+    signonMsg('Signing on…', true);
+    const res = await doLogin({ name: localStorage.aeroName, rememberToken: localStorage.aeroRemember });
+    if (res.error) {
+      if (!/reach/.test(res.error)) delete localStorage.aeroRemember;
+      signonMsg(res.error);
+      return false;
+    }
+    afterLogin(res);
+    return true;
+  }
+  function showSignOn(msg) {
+    if (S.es) { S.es.close(); S.es = null; }
+    S.session = null;
+    for (const w of [...wins.values()]) w.close();
+    ims.clear();
+    $('app').classList.remove('on');
+    $('signon').style.display = '';
+    setMode(false);
+    if (msg) signonMsg(msg);
+    $('nameIn').value = localStorage.aeroName || '';
+    $(localStorage.aeroName ? 'pwIn' : 'nameIn').focus();
+  }
+
+  // ---------- connection ----------
+  let lostToast = false;
+  function connect() {
+    if (S.es) S.es.close();
+    const es = S.es = new EventSource('/events?s=' + encodeURIComponent(S.session));
+    const on = (ev, fn) => es.addEventListener(ev, e => { if (S.es === es) fn(JSON.parse(e.data)); });
+    on('hello', onHello);
+    on('room', d => {
+      S.room = d.room; S.roomPrivate = d.private;
+      $('roomTitle').textContent = (d.private ? '🔒 ' : '') + d.room;
+      $('roomTopic').textContent = d.topic ? '— ' + d.topic : '';
+      $('log').innerHTML = '';
+      d.history.forEach(m => { if (m.sys || !blocked(m.from)) addLine(m, true); });
+      $('typing').textContent = '';
+      document.querySelectorAll('#rooms li').forEach(li => li.classList.toggle('on', li.dataset.room === S.room));
+    });
+    on('msg', m => {
+      if (m.room !== S.room) return;
+      if (m.sys === 'topic') $('roomTopic').textContent = m.text ? '— ' + m.text : '';
+      if (!m.sys && blocked(m.from)) return;
+      addLine(m);
+      if (m.from === S.me.name) return;
+      if (m.sys === 'join') sfx('join');
+      else if (m.sys === 'leave') sfx('leave');
+      else { sfx('msg'); if (document.hidden) bumpTitle(); if (window.aero) window.aero.notify('msg', m.from, m.text || ''); }
+      typers.delete(m.from); drawTyping();
+    });
+    on('people', d => { if (d.room === S.room) renderPeople(d.list); });
+    on('rooms', d => renderRooms(d.list));
+    on('buddies', d => onBuddies(d.list));
+    on('im', onIM);
+    on('imtyping', d => { const w = ims.get(lower(d.from)); if (w) w.showTyping(); });
+    on('typing', d => { if (d.room === S.room && !blocked(d.name)) showTyping(d.name); });
+    on('invite', onInvite);
+    on('warned', d => {
+      S.me.warn = d.level; drawMe();
+      sfx('alert');
+      toast(`${d.by ? d.by + ' warned you' : 'You were warned anonymously'}. Your warning level is now ${d.level}%.`, { err: true, ms: 6000 });
+    });
+    on('kicked', d => { S.es.close(); S.es = null; delete localStorage.aeroRemember; showSignOn(d.reason); });
+    es.onerror = () => {
+      if (S.es !== es) return;
+      if (es.readyState === EventSource.CLOSED) {
+        // The server no longer knows this session (it restarted, or we were signed off).
+        S.es = null;
+        if (S.me) toast('Reconnecting…');
+        autoSignOn().then(ok => { if (!ok) showSignOn(S.me ? 'You were signed off. Please sign on again.' : ''); });
+      } else if (S.me && !lostToast) {
+        lostToast = true; toast('Connection lost — reconnecting…', { err: true });
+        setTimeout(() => { lostToast = false; }, 10000);
+      }
+    };
+  }
+
+  function mergeSettings(saved) {
+    const d = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+    if (!saved || typeof saved !== 'object') return d;
+    const out = { ...d, ...saved };
+    out.prefs = { ...d.prefs, ...(saved.prefs || {}) };
+    out.prefs.sounds = { ...d.prefs.sounds, ...((saved.prefs || {}).sounds || {}) };
+    out.style = { ...d.style, ...(saved.style || {}) };
+    if (!Array.isArray(out.groups) || !out.groups.length) out.groups = d.groups;
+    for (const k of ['blocked', 'awayPresets', 'pounces']) if (!Array.isArray(out[k])) out[k] = d[k];
+    return out;
+  }
+  let saveT = null;
+  function saveSettings() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => api('settings', { settings: S.settings }, { quiet: true }), 500);
+  }
+
+  function onHello(d) {
+    const first = !S.me || S.me.name !== d.me.name;
+    S.me = d.me;
+    S.offset = d.now - Date.now();
+    S.settings = mergeSettings(d.me.settings);
+    S.shop = d.shop || {};
+    S.firstBuddies = true;
+    $('signon').style.display = 'none';
+    $('app').classList.add('on');
+    document.body.classList.toggle('nots', !S.settings.prefs.timestamps);
+    setMuteIcon();
+    drawFmt();
+    drawMe();
+    drawPet();
+    claimDaily();
+    if (first) {
+      S.status = 'available'; S.away = ''; S.mood = ''; S.idle = false;
+      $('statusSel').value = 'available'; $('moodIn').value = '';
+      sfx('welcome');
+      if (S.justCreated) {
+        S.justCreated = false;
+        toast(`Welcome to AeroChat, ${d.me.name}! Click your buddy icon to set up your profile.`, { ms: 7000 });
+      }
+    } else if (S.status !== 'available' || S.mood) {
+      api('status', { status: S.status, away: S.away, mood: S.mood }, { quiet: true }); // restore after reconnect
+    }
+    for (const m of d.offline || []) {
+      const w = openIM(m.from);
+      addIMLine(w, m, `sent ${fmtDate(m.ts)} ${fmtTime(m.ts)} while you were offline`);
+    }
+    if ((d.offline || []).length) { sfx('im'); toast(`You have ${d.offline.length} message${d.offline.length > 1 ? 's' : ''} from while you were away.`); }
+    $('msgIn').focus();
+  }
+
+  // ---------- room log ----------
+  function addLine(m, quiet) {
+    const log = $('log'), stick = quiet || nearBottom(log);
+    const div = el('div', { class: 'line' }, el('span', { class: 'ts', text: fmtTime(m.ts) }));
+    if (m.sys) {
+      div.classList.add('sys');
+      if (m.sys === 'roll') div.classList.add('roll');
+      div.appendChild(el('span', { class: 'host', text: 'AeroHost: ' }));
+      const text = m.sys === 'join' ? `${m.from} has entered the room.`
+        : m.sys === 'leave' ? `${m.from} has left the room.`
+        : m.sys === 'topic' ? (m.text ? `${m.from} set the topic to "${m.text}".` : `${m.from} cleared the topic.`)
+        : m.sys === 'roll' ? `${m.from} ${m.text}`
+        : m.text;
+      div.append(text);
+    } else if (m.me) {
+      div.classList.add('action');
+      const body = el('span');
+      applyStyle(body, m.style);
+      body.append(`* ${m.from} `);
+      richText(body, m.text);
+      div.appendChild(body);
+    } else {
+      const who = el('span', { class: 'who', text: m.from + ': ' });
+      who.style.color = (m.style && m.style.color) || '#1565c0';
+      const body = el('span');
+      applyStyle(body, m.style);
+      richText(body, m.text);
+      div.append(who, body);
+    }
+    log.appendChild(div);
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  function localNote(text) { addLine({ sys: 'note', text, ts: Date.now() }); }
+
+  // ---------- lists ----------
+  function renderRooms(list) {
+    const ul = $('rooms'); ul.innerHTML = '';
+    list.sort((a, b) => (b.name === 'Lobby') - (a.name === 'Lobby') || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (const r of list) {
+      const li = el('li', { class: r.name === S.room ? 'on' : '', 'data-room': r.name, title: r.topic || '' },
+        el('span', { class: 'who-text' }, el('span', { class: 'nm', text: (r.private ? '🔒 ' : '') + r.name }), r.topic ? el('span', { class: 'sub', text: r.topic }) : null),
+        el('span', { class: 'count', text: r.count >= r.cap ? 'FULL' : `${r.count}` }));
+      li.onclick = () => joinRoom(r.name);
+      ul.appendChild(li);
+    }
+  }
+  function personRow(p, { name, offline = false, extra = null } = {}) {
+    name = p ? p.name : name;
+    const st = stateOf(p);
+    const sub = subLine(p);
+    const li = el('li', { class: st === 'idle' ? 'idle' : '', 'data-name': lower(name) },
+      el('span', { class: 'st ' + st }),
+      iconEl(p ? p.icon : (S.iconCache[lower(name)] || null), name, 26),
+      el('span', { class: 'who-text' },
+        el('span', { class: 'nm', text: name + (S.me && lower(name) === lower(S.me.name) ? ' (you)' : '') }),
+        sub.text ? el('span', { class: 'sub ' + sub.cls, text: sub.text }) : null),
+      extra);
+    if (offline) li.style.opacity = '.6';
+    if (p && p.warn) li.title = `Warning level ${p.warn}%`;
+    if (!S.me || lower(name) !== lower(S.me.name)) {
+      li.onclick = () => { const w = openIM(name); w.input.focus(); };
+      li.oncontextmenu = e => { e.preventDefault(); personMenu(name, e.clientX, e.clientY); };
+    } else {
+      li.onclick = () => openPrefs('profile');
+    }
+    return li;
+  }
+  S.iconCache = {};
+  function renderPeople(list) {
+    S.peopleList = list;
+    const ul = $('people'); ul.innerHTML = '';
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    for (const p of list) ul.appendChild(personRow(p, { extra: blocked(p.name) ? el('span', { class: 'count', text: 'blocked' }) : null }));
+    $('hereCount').textContent = list.length;
+  }
+
+  function onBuddies(list) {
+    const prev = S.online;
+    const next = new Map(list.map(p => [lower(p.name), p]));
+    for (const p of list) S.iconCache[lower(p.name)] = p.icon;
+    S.online = next;
+    const arrivals = new Set(), departures = new Set();
+    if (!S.firstBuddies) {
+      for (const [k, p] of next) {
+        if (S.me && k === lower(S.me.name)) continue;
+        const was = prev.get(k);
+        if (!was) {
+          arrivals.add(k);
+          if (inGroups(p.name)) sfx('buddyIn');
+        }
+        checkPounces(p, was);
+      }
+      for (const [k, p] of prev) {
+        if (!next.has(k) && !(S.me && k === lower(S.me.name))) {
+          departures.add(k);
+          if (inGroups(p.name)) sfx('buddyOut');
+        }
+      }
+    }
+    S.firstBuddies = false;
+    renderBuddies(arrivals, departures);
+    for (const [k, w] of ims) w.refreshHead();
+  }
+  function renderBuddies(arrivals = new Set(), departures = new Set()) {
+    const ul = $('buddies'); ul.innerHTML = '';
+    const me = S.me ? lower(S.me.name) : '';
+    const grouped = new Set();
+    const offline = [];
+    const sortP = (a, b) => (stateOf(a) === 'available' ? 0 : 1) - (stateOf(b) === 'available' ? 0 : 1) || a.name.localeCompare(b.name);
+    const header = (label, n, open, toggle, onMenu) => {
+      const h = el('li', { class: 'group-h' + (open ? '' : ' closed') }, el('span', { class: 'arrow', text: '▼' }), label, el('span', { class: 'n', text: n }));
+      h.onclick = toggle;
+      if (onMenu) h.oncontextmenu = e => { e.preventDefault(); onMenu(e); };
+      ul.appendChild(h);
+    };
+    const add = (li, k) => { if (arrivals.has(k)) li.classList.add('arrive'); ul.appendChild(li); };
+
+    for (const g of S.settings.groups) {
+      const members = g.members.filter(n => !blocked(n));
+      const on = members.map(n => S.online.get(lower(n))).filter(Boolean).sort(sortP);
+      members.forEach(n => grouped.add(lower(n)));
+      members.filter(n => !S.online.has(lower(n))).forEach(n => offline.push({ name: n, departed: departures.has(lower(n)) }));
+      header(g.name, ` (${on.length}/${members.length})`, g.open, () => { g.open = !g.open; saveSettings(); renderBuddies(); }, e => groupMenu(g, e.clientX, e.clientY));
+      if (g.open) on.forEach(p => add(personRow(p), lower(p.name)));
+    }
+    const others = [...S.online.values()].filter(p => !grouped.has(lower(p.name)) && lower(p.name) !== me && !blocked(p.name)).sort(sortP);
+    header('Everyone Online', ` (${others.length})`, S.settings.everyoneOpen, () => { S.settings.everyoneOpen = !S.settings.everyoneOpen; saveSettings(); renderBuddies(); });
+    if (S.settings.everyoneOpen) {
+      others.forEach(p => add(personRow(p), lower(p.name)));
+      if (!others.length) ul.appendChild(el('li', { class: 'empty', text: 'Nobody else yet — invite a friend!' }));
+    }
+    header('Offline', ` (${offline.length})`, S.settings.offlineOpen, () => { S.settings.offlineOpen = !S.settings.offlineOpen; saveSettings(); renderBuddies(); });
+    if (S.settings.offlineOpen) offline.sort((a, b) => a.name.localeCompare(b.name)).forEach(o => {
+      const li = personRow(null, { name: o.name, offline: true });
+      if (o.departed) li.classList.add('depart');
+      ul.appendChild(li);
+    });
+  }
+  setInterval(() => { if (S.me) { renderBuddies(); for (const w of ims.values()) w.refreshHead(); } }, 60000); // refresh idle times
+
+  function groupMenu(g, x, y) {
+    menu([
+      { icon: '✎', label: 'Rename group…', click: async () => { const n = await ask({ title: 'Rename Group', label: 'New name:', value: g.name }); if (n && n.trim()) { g.name = n.trim().slice(0, 24); saveSettings(); renderBuddies(); } } },
+      { icon: '＋', label: 'New group…', click: async () => { const n = await ask({ title: 'New Group', label: 'Group name:' }); if (n && n.trim()) { S.settings.groups.push({ name: n.trim().slice(0, 24), members: [], open: true }); saveSettings(); renderBuddies(); } } },
+      { icon: '🗑', label: 'Delete group', disabled: S.settings.groups.length <= 1, click: () => {
+        const i = S.settings.groups.indexOf(g);
+        const dest = S.settings.groups[i === 0 ? 1 : 0];
+        dest.members.push(...g.members.filter(n => !dest.members.map(lower).includes(lower(n))));
+        S.settings.groups.splice(i, 1); saveSettings(); renderBuddies();
+        toast(`Moved its buddies to ${dest.name}.`);
+      } },
+    ], x, y);
+  }
+  function addBuddy(name, group) {
+    for (const g of S.settings.groups) g.members = g.members.filter(n => lower(n) !== lower(name));
+    group.members.push(name);
+    saveSettings(); renderBuddies();
+  }
+  function removeBuddy(name) {
+    for (const g of S.settings.groups) g.members = g.members.filter(n => lower(n) !== lower(name));
+    saveSettings(); renderBuddies();
+  }
+  function personMenu(name, x, y) {
+    const inG = S.settings.groups.find(g => g.members.map(lower).includes(lower(name)));
+    const items = [
+      { icon: '💬', label: 'Send Instant Message', click: () => openIM(name).input.focus() },
+      { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
+      { icon: '✉', label: `Invite to ${S.room}`, disabled: !S.online.has(lower(name)), click: () => api('invite', { to: [name] }).then(r => r.ok && toast(`Invited ${name} to ${S.room}.`)) },
+      '-',
+    ];
+    for (const g of S.settings.groups) if (g !== inG) items.push({ icon: '＋', label: `${inG ? 'Move' : 'Add'} to ${g.name}`, click: () => addBuddy(name, g) });
+    if (inG) items.push({ icon: '－', label: `Remove from ${inG.name}`, click: () => removeBuddy(name) });
+    items.push('-',
+      { icon: '🐾', label: 'Buddy Pounce…', click: () => openPrefs('pounce', name) },
+      { icon: blocked(name) ? '✅' : '🚫', label: blocked(name) ? 'Unblock' : 'Block', click: () => toggleBlock(name) });
+    menu(items, x, y);
+  }
+  function toggleBlock(name) {
+    if (blocked(name)) S.settings.blocked = S.settings.blocked.filter(n => lower(n) !== lower(name));
+    else S.settings.blocked.push(name);
+    saveSettings(); renderBuddies();
+    toast(blocked(name) ? `${name} is blocked. They can’t IM you or invite you, and you won’t see what they say in rooms.` : `${name} is unblocked.`);
+    if (S.peopleList) renderPeople(S.peopleList);
+    const w = ims.get(lower(name)); if (w) w.refreshHead();
+  }
+
+  // ---------- typing ----------
+  const typers = new Map();
+  function showTyping(name) {
+    clearTimeout(typers.get(name));
+    typers.set(name, setTimeout(() => { typers.delete(name); drawTyping(); }, 3500));
+    drawTyping();
+  }
+  function drawTyping() {
+    const n = [...typers.keys()];
+    $('typing').textContent = n.length ? `✎ ${n.join(', ')} ${n.length > 1 ? 'are' : 'is'} typing…` : '';
+  }
+
+  let unread = 0;
+  function bumpTitle() { unread++; document.title = `(${unread}) AeroChat`; if (window.aero) window.aero.unread(unread); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { unread = 0; document.title = 'AeroChat'; if (window.aero) window.aero.unread(0); } });
+
+  // ---------- formatting bar ----------
+  function drawFmt() {
+    const st = S.settings.style;
+    const bar = $('fmtBar'); bar.innerHTML = '';
+    const fontSel = el('select', { title: 'Font' }, FONTS.map(f => el('option', { value: f, text: f, style: { fontFamily: f } })));
+    fontSel.value = st.font;
+    fontSel.onchange = () => { st.font = fontSel.value; styleChanged(); };
+    const sizeSel = el('select', { title: 'Size' }, Object.entries({ s: 'Small', m: 'Normal', l: 'Large', xl: 'Huge' }).map(([v, t]) => el('option', { value: v, text: t })));
+    sizeSel.value = st.size;
+    sizeSel.onchange = () => { st.size = sizeSel.value; styleChanged(); };
+    const tog = (k, label, css) => {
+      const b = el('button', { class: 'fbtn' + (st[k] ? ' on' : ''), title: { b: 'Bold', i: 'Italic', u: 'Underline' }[k] }, el('span', { text: label, style: css }));
+      b.onclick = () => { st[k] = !st[k]; b.classList.toggle('on', st[k]); styleChanged(); };
+      return b;
+    };
+    const colorBtn = el('button', { class: 'fbtn', title: 'Text color', 'data-pop': '' }, el('span', { class: 'sw', style: { background: st.color } }));
+    colorBtn.onclick = () => colorPicker(colorBtn, TEXT_COLORS, st.color, c => { st.color = c; drawFmt(); styleChanged(); });
+    const bgBtn = el('button', { class: 'fbtn', title: 'Highlight', 'data-pop': '' }, el('span', { text: '🖍' }), el('span', { class: 'sw' + (st.bg ? '' : ' none'), style: st.bg ? { background: st.bg, marginLeft: '3px' } : { marginLeft: '3px' } }));
+    bgBtn.onclick = () => colorPicker(bgBtn, BG_COLORS, st.bg, c => { st.bg = c; drawFmt(); styleChanged(); });
+    const emojiBtn = el('button', { class: 'fbtn', title: 'Emoji', 'data-pop': '' , text: '😊' });
+    emojiBtn.onclick = () => emojiPicker(emojiBtn, t => insertAt($('msgIn'), t));
+    const rollBtn = el('button', { class: 'fbtn', title: 'Roll dice (//roll)', text: '🎲', onclick: () => api('say', { text: '//roll' }) });
+    bar.append(fontSel, sizeSel, el('span', { class: 'sep' }), tog('b', 'B', { fontWeight: 700 }), tog('i', 'I', { fontStyle: 'italic', fontFamily: 'Georgia' }), tog('u', 'U', { textDecoration: 'underline' }),
+      el('span', { class: 'sep' }), colorBtn, bgBtn, el('span', { class: 'sep' }), emojiBtn, rollBtn);
+    previewStyle();
+  }
+  function previewStyle() {
+    const st = S.settings.style, t = $('msgIn');
+    t.style.fontWeight = st.b ? '700' : '';
+    t.style.fontStyle = st.i ? 'italic' : '';
+    t.style.textDecoration = st.u ? 'underline' : '';
+    t.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`;
+    t.style.color = st.color;
+    t.style.fontSize = SIZES[st.size];
+    t.style.background = st.bg ? `linear-gradient(${st.bg}, ${st.bg})` : '';
+  }
+  function styleChanged() { previewStyle(); saveSettings(); }
+
+  // ---------- sending & commands ----------
+  let lastTyping = 0;
+  async function sendMsg() {
+    const t = $('msgIn').value.trim();
+    if (!t) return;
+    $('msgIn').value = '';
+    if (t.startsWith('/') && !t.startsWith('//roll') && !/^\/me\s/i.test(t)) return command(t);
+    if (S.status === 'away' && S.settings.prefs.autoBack) setStatus('available');
+    api('say', { text: t, style: S.settings.style });
+  }
+  async function command(t) {
+    const [cmd, ...rest] = t.slice(1).split(' ');
+    const arg = rest.join(' ').trim();
+    switch (cmd.toLowerCase()) {
+      case 'join': case 'go': if (arg) joinRoom(arg); break;
+      case 'topic': api('topic', { text: arg }); break;
+      case 'away': setStatus('away', arg || S.settings.lastAway || S.settings.awayPresets[0]); break;
+      case 'back': setStatus('available'); break;
+      case 'busy': setStatus('busy'); break;
+      case 'clear': $('log').innerHTML = ''; break;
+      case 'im': case 'msg': {
+        const [to, ...m] = rest;
+        if (!to) break;
+        const w = openIM(to);
+        if (m.length) api('im', { to, text: m.join(' '), style: S.settings.style }).then(r => { if (r.status === 202) offlineNote(w); });
+        break;
+      }
+      case 'invite': if (arg) api('invite', { to: arg.split(/[ ,]+/) }).then(r => r.ok && toast(`Invites sent: ${r.body.sent}`)); else openInvite(); break;
+      case 'info': if (arg) openInfo(arg); break;
+      case 'roll': api('say', { text: '//roll ' + arg }); break;
+      default:
+        [
+          'Commands:',
+          '/me waves — action message · //roll -dice 2 -sides 6 — roll dice',
+          '/join Room Name — go to (or make) a room · /topic text — set this room’s topic',
+          '/away message · /back · /busy — change your status',
+          '/im Name message — send an IM · /invite Name — invite to this room',
+          '/info Name — member profile · /clear — clear this window',
+        ].forEach(localNote);
+    }
+  }
+  $('sendBtn').onclick = sendMsg;
+  $('msgIn').onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); return; }
+    if (Date.now() - lastTyping > 2500 && !e.key.startsWith('Arrow')) { lastTyping = Date.now(); api('typing', {}, { quiet: true }); }
+  };
+  function joinRoom(name) { api('room', { room: name }); }
+  $('lockBtn').onclick = () => { S.lockNew = !S.lockNew; $('lockBtn').classList.toggle('on', S.lockNew); };
+  $('newRoom').onsubmit = e => {
+    e.preventDefault();
+    const r = $('newRoomIn').value.trim();
+    if (!r) return;
+    api('room', { room: r, private: S.lockNew }).then(res => {
+      if (res.ok && S.lockNew) toast(`Private room made. Only people you invite (or who know the name) can join.`);
+    });
+    $('newRoomIn').value = '';
+  };
+  $('topicBtn').onclick = async () => {
+    const t = await ask({ title: 'Room Topic', label: `Topic for ${S.room}:`, value: ($('roomTopic').textContent || '').replace(/^— /, ''), placeholder: 'What are we talking about?' });
+    if (t !== null) api('topic', { text: t });
+  };
+  $('inviteBtn').onclick = () => openInvite();
+  function setMuteIcon() { $('muteBtn').textContent = S.settings && S.settings.prefs.muted ? '🔇' : '🔊'; }
+  $('muteBtn').onclick = () => { S.settings.prefs.muted = !S.settings.prefs.muted; setMuteIcon(); saveSettings(); };
+
+  // ---------- me panel & status ----------
+  function drawMe() {
+    const holder = $('meIcon'); holder.innerHTML = '';
+    holder.appendChild(iconEl(S.me.icon, S.me.name, 36));
+    $('meName').textContent = S.me.name;
+    $('meWarn').textContent = S.me.warn ? `Warning level: ${S.me.warn}%` : (S.status === 'away' ? '🌙 ' + (S.away || 'Away') : S.status === 'invisible' ? 'You’re invisible' : S.idle ? 'Idle' : 'Online');
+    $('meSt').className = 'st ' + (S.status === 'available' && S.idle ? 'idle' : S.status);
+  }
+  $('meIcon').onclick = () => openPrefs('profile');
+  async function setStatus(status, away) {
+    if (status === 'away') {
+      if (away === undefined) {
+        away = await chooseAway();
+        if (away === null) { $('statusSel').value = S.status; return; }
+      }
+      S.away = away || 'Away';
+      S.settings.lastAway = S.away; saveSettings();
+    }
+    S.status = status;
+    $('statusSel').value = status;
+    await api('status', { status, away: status === 'away' ? S.away : '' });
+    if (status !== 'away') S.away = '';
+    drawMe();
+  }
+  $('statusSel').onchange = () => setStatus($('statusSel').value);
+  $('moodIn').onkeydown = e => { if (e.key === 'Enter') $('moodIn').blur(); };
+  $('moodIn').onchange = () => { S.mood = $('moodIn').value.trim(); api('status', { mood: S.mood }); };
+  $('signOffBtn').onclick = async () => {
+    if (S.es) { S.es.close(); S.es = null; }
+    await api('signoff', { forget: true, rememberToken: localStorage.aeroRemember }, { quiet: true });
+    delete localStorage.aeroRemember;
+    S.me = null;
+    showSignOn('You have signed off. See you soon! 👋');
+  };
+
+  function chooseAway() {
+    return new Promise(resolve => {
+      const { el: w } = makeWindow('away', { title: 'Away Message', width: 380, height: 420, x: innerWidth / 2 - 190, y: innerHeight / 2 - 210, onClose: () => resolve(null) });
+      let chosen = S.settings.lastAway || S.settings.awayPresets[0] || '';
+      const ta = el('textarea', { rows: 3, maxlength: 300, style: { width: '100%', resize: 'none' } });
+      ta.value = chosen;
+      const list = el('div', { class: 'card-list' });
+      const draw = () => {
+        list.innerHTML = '';
+        S.settings.awayPresets.forEach((p, i) => {
+          const c = el('div', { class: 'card pick' + (p === ta.value ? ' sel' : '') }, el('span', { class: 'grow', text: p }),
+            el('button', { class: 'btn tiny silver', text: '✕', title: 'Delete', onclick: e => { e.stopPropagation(); S.settings.awayPresets.splice(i, 1); saveSettings(); draw(); } }));
+          c.onclick = () => { ta.value = p; draw(); };
+          list.appendChild(c);
+        });
+      };
+      draw();
+      const saveP = el('button', { class: 'btn small silver', text: 'Save as preset', onclick: () => {
+        const v = ta.value.trim(); if (v && !S.settings.awayPresets.includes(v)) { S.settings.awayPresets.push(v); saveSettings(); draw(); }
+      } });
+      const done = v => { resolve(v); w.close(); };
+      w.append(
+        el('div', { class: 'body' },
+          el('div', { class: 'pane-title', style: { padding: '0 0 6px' }, text: 'Saved away messages' }), list,
+          el('div', { class: 'pane-title', style: { padding: '4px 0 6px' }, text: 'Message' }), ta,
+          el('p', { class: 'hint', style: { fontSize: '12px', color: '#3d6584' }, text: 'Tip: %n becomes the name of whoever IMs you, %t the time, %d the date.' })),
+        el('div', { class: 'foot' }, saveP, el('button', { class: 'btn silver small', text: 'Cancel', onclick: () => done(null) }), el('button', { class: 'btn green small', text: 'I’m Away', onclick: () => done(ta.value.trim()) })));
+    });
+  }
+
+  // ---------- idle ----------
+  let lastActive = Date.now();
+  for (const ev of ['pointermove', 'keydown', 'pointerdown', 'wheel']) addEventListener(ev, () => { lastActive = Date.now(); if (S.idle) checkIdle(); }, { passive: true });
+  async function checkIdle() {
+    if (!S.me) return;
+    let secs = (Date.now() - lastActive) / 1000;
+    if (window.aero && window.aero.idleSeconds) { try { secs = Math.min(secs, await window.aero.idleSeconds()); } catch { /* ignore */ } }
+    const limit = (S.settings.prefs.idleMinutes || 10) * 60;
+    if (!S.idle && secs >= limit) { S.idle = true; api('idle', { idle: true, idleSeconds: secs }, { quiet: true }); drawMe(); }
+    else if (S.idle && secs < 30) { S.idle = false; api('idle', { idle: false }, { quiet: true }); drawMe(); }
+  }
+  setInterval(checkIdle, 20000);
+
+  // ---------- buddy pounce ----------
+  function checkPounces(p, was) {
+    const k = lower(p.name);
+    const signedOn = !was;
+    const returned = was && (was.status === 'away' || was.idleSince || was.status === 'busy') && p.status === 'available' && !p.idleSince;
+    let changed = false;
+    for (const po of [...S.settings.pounces]) {
+      if (lower(po.who) !== k) continue;
+      if (!((po.when !== 'return' && signedOn) || (po.when !== 'signon' && returned))) continue;
+      sfx('alert');
+      const what = signedOn ? 'signed on' : 'is back';
+      if (po.msg) {
+        api('im', { to: p.name, text: po.msg, style: S.settings.style });
+        toast(`🐾 Buddy Pounce: ${p.name} ${what}, so your message was sent.`, { ms: 6000 });
+      } else {
+        toast(`🐾 Buddy Pounce: ${p.name} ${what}!`, { ms: 6000 });
+      }
+      if (po.openIM) openIM(p.name);
+      if (window.aero) window.aero.notify('alert', 'Buddy Pounce', `${p.name} ${what}!`);
+      if (!po.repeat) { S.settings.pounces.splice(S.settings.pounces.indexOf(po), 1); changed = true; }
+    }
+    if (changed) saveSettings();
+  }
+
+  // ---------- IM windows ----------
+  function openIM(name) {
+    const k = lower(name);
+    if (ims.has(k)) { const w = ims.get(k); w.el.style.zIndex = ++zTop; return w; }
+    const { el: w } = makeWindow('im:' + k, { title: `IM with ${name}`, width: 360, height: 400, onClose: () => ims.delete(k) });
+    w.classList.add('im');
+    const head = el('div', { class: 'im-head' });
+    const log = el('div', { class: 'imlog' });
+    const typing = el('div', { class: 'imtyping' });
+    const input = el('input', { type: 'text', maxlength: 1000, placeholder: 'Type an IM…' });
+    const emoji = el('button', { type: 'button', class: 'fbtn', title: 'Emoji', text: '😊', 'data-pop': '' });
+    emoji.onclick = () => emojiPicker(emoji, t => insertAt(input, t));
+    const form = el('form', {}, emoji, input, el('button', { class: 'btn small green', text: 'Send' }));
+    w.append(head, log, typing, form);
+    const st = S.settings.style;
+    input.style.fontFamily = `"${st.font}", "Segoe UI", sans-serif`; input.style.color = st.color;
+    if (st.b) input.style.fontWeight = '700';
+    if (st.i) input.style.fontStyle = 'italic';
+    let typT = null, lastSent = 0;
+    const obj = {
+      el: w, log, input, name,
+      refreshHead() {
+        const p = S.online.get(k);
+        if (p) name = obj.name = p.name;
+        w.setTitle(`IM with ${name}`);
+        head.innerHTML = '';
+        const sub = subLine(p);
+        head.append(iconEl(p ? p.icon : S.iconCache[k], name, 44),
+          el('div', { class: 'who-text' },
+            el('span', { class: 'nm' }, el('span', { class: 'st ' + stateOf(p), style: { display: 'inline-block', marginRight: '6px' } }), name),
+            el('span', { class: 'sub ' + sub.cls, text: blocked(name) ? '🚫 Blocked' : sub.text || 'Available' })),
+          el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
+            el('button', { class: 'fbtn', title: 'Get Info', text: 'ℹ️', onclick: () => openInfo(name) }),
+            el('button', { class: 'fbtn', title: 'Warn', text: '⚠️', onclick: () => warn(name) }),
+            el('button', { class: 'fbtn', title: blocked(name) ? 'Unblock' : 'Block', text: blocked(name) ? '✅' : '🚫', onclick: () => toggleBlock(name) })));
+      },
+      showTyping() {
+        typing.textContent = `✎ ${name} is typing…`;
+        clearTimeout(typT); typT = setTimeout(() => { typing.textContent = ''; }, 3500);
+      },
+      clearTyping() { clearTimeout(typT); typing.textContent = ''; },
+    };
+    obj.refreshHead();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const t = input.value.trim();
+      if (!t) return;
+      input.value = '';
+      if (S.status === 'away' && S.settings.prefs.autoBack) setStatus('available');
+      const r = await api('im', { to: name, text: t, style: S.settings.style });
+      if (r.status === 202) { addIMLine(obj, { from: S.me.name, text: t, style: S.settings.style, ts: Date.now() }); offlineNote(obj); }
+    };
+    input.onkeydown = () => { if (Date.now() - lastSent > 2500) { lastSent = Date.now(); api('imtyping', { to: name }, { quiet: true }); } };
+    ims.set(k, obj);
+    return obj;
+  }
+  function offlineNote(w) { w.log.appendChild(el('div', { class: 'note', text: `${w.name} is offline. They’ll get your message when they sign on.` })); w.log.scrollTop = w.log.scrollHeight; }
+  function addIMLine(w, m, note) {
+    const div = el('div', { class: 'line' + (m.auto ? ' auto' : '') }, el('span', { class: 'ts', text: fmtTime(m.ts) }));
+    const who = el('span', { class: 'who', text: (m.auto ? `Auto response from ${m.from}` : m.from) + ': ' });
+    who.style.color = m.auto ? '#a86400' : (m.style && m.style.color) || (m.from === S.me.name ? '#1565c0' : '#c2185b');
+    const body = el('span');
+    if (!m.auto) applyStyle(body, m.style);
+    richText(body, m.auto ? fillAway(m.text, m.from === S.me.name ? m.to : S.me.name) : m.text);
+    div.append(who, body);
+    if (note) w.log.appendChild(el('div', { class: 'note', text: note }));
+    w.log.appendChild(div);
+    w.log.scrollTop = w.log.scrollHeight;
+  }
+  function onIM(m) {
+    const other = m.from === S.me.name ? m.to : m.from;
+    if (m.from !== S.me.name && blocked(m.from)) return;
+    const w = openIM(other);
+    addIMLine(w, m);
+    if (m.from !== S.me.name && !m.auto) {
+      w.clearTyping();
+      sfx('im'); flashWin(w.el);
+      if (document.hidden) bumpTitle();
+      if (window.aero) window.aero.notify('im', m.from, m.text);
+    }
+  }
+  async function warn(name) {
+    const anon = el('label', { class: 'check', style: { marginTop: '8px' } }, el('input', { type: 'checkbox', id: 'warnAnon' }), 'Warn anonymously (smaller warning)');
+    const ok = await ask({ title: `Warn ${name}?`, label: `Warning ${name} raises their warning level, which slows down how fast they can send messages. You can only warn someone right after they IM you.`, value: 'Being rude', ok: 'Warn', extra: anon });
+    if (ok === null) return;
+    const r = await api('warn', { name, anon: anon.querySelector('input').checked });
+    if (r.ok) toast(`${name}’s warning level is now ${r.body.level}%.`);
+  }
+
+  // ---------- info, directory, invites ----------
+  async function openInfo(name) {
+    const r = await api('info', { name });
+    if (!r.ok) return;
+    const p = r.body;
+    const { el: w, existed } = makeWindow('info:' + lower(name), { title: `Buddy Info: ${p.name}`, width: 380, height: 560 });
+    if (existed) w.querySelector('.body')?.remove(), w.querySelector('.foot')?.remove();
+    const statusText = { available: 'Available', away: 'Away', busy: 'Busy', invisible: 'Invisible', offline: 'Offline' }[p.status] || p.status;
+    const kv = el('div', { class: 'kv' },
+      el('b', { text: 'Status' }), el('span', {}, el('span', { class: 'st ' + (p.online ? stateOf(p) : 'offline'), style: { display: 'inline-block', marginRight: '6px', verticalAlign: 'middle' } }), statusText + (p.idleSince ? ` (idle ${ago(serverNow() - p.idleSince)})` : '')),
+      p.online && p.signOnAt ? [el('b', { text: 'Online for' }), el('span', { text: ago(serverNow() - p.signOnAt) })] : [el('b', { text: 'Last seen' }), el('span', { text: p.lastSeen ? `${fmtDate(p.lastSeen)} ${fmtTime(p.lastSeen)}` : '—' })],
+      el('b', { text: 'Member since' }), el('span', { text: fmtDate(p.created) }),
+      el('b', { text: 'Warning level' }), el('span', {}, el('span', { class: 'meter' }, el('i', { style: { width: p.warn + '%' } })), ` ${p.warn}%`),
+      p.mood ? [el('b', { text: 'On their mind' }), el('span', { text: p.mood })] : null);
+    const away = p.status === 'away' && p.away ? el('div', { style: { marginBottom: '10px' } }, el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: 'Away message' }), el('div', { class: 'profile-box', text: fillAway(p.away, S.me.name) })) : null;
+    const prof = el('div', { class: 'profile-box' });
+    if (p.profile) richText(prof, p.profile); else prof.append(el('i', { style: { color: '#8aa7bd' }, text: 'No profile yet.' }));
+    w.append(
+      el('div', { class: 'body' },
+        el('div', { class: 'info-top' }, iconEl(p.icon, p.name, 64), el('div', {}, el('div', { class: 'nm', text: p.name }), el('div', { style: { fontSize: '12px', color: '#3d6584' }, text: p.online ? 'Online now' : 'Offline' }))),
+        kv, away, el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: 'Profile' }), prof,
+        p.pet ? (() => {
+          const hab = el('div', { class: 'habitat', style: { height: '96px', cursor: 'default', flex: '1' } });
+          habitatInto(hab, p.pet, 60);
+          return el('div', { style: { marginTop: '10px' } },
+            el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
+            el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, hab,
+              el('button', { class: 'btn small galaxy', text: '🪐 Visit Galaxy', onclick: () => { w.close(); showGalaxy(p.name, p.galaxy); } })));
+        })() : null),
+      lower(p.name) === lower(S.me.name)
+        ? el('div', { class: 'foot' }, el('button', { class: 'btn small', text: 'Edit My Profile', onclick: () => { w.close(); openPrefs('profile'); } }))
+        : el('div', { class: 'foot' },
+          el('button', { class: 'btn small silver', text: 'Add Buddy', 'data-pop': '', onclick: e => menu(S.settings.groups.map(g => ({ icon: '＋', label: g.name, click: () => { addBuddy(p.name, g); toast(`Added ${p.name} to ${g.name}.`); } })), e.clientX, e.clientY - 100) }),
+          el('button', { class: 'btn small green', text: 'Send IM', onclick: () => { openIM(p.name).input.focus(); } })));
+  }
+
+  async function openDirectory() {
+    const r = await api('directory');
+    if (!r.ok) return;
+    const { el: w, existed } = makeWindow('directory', { title: 'Member Directory', width: 420, height: 480 });
+    if (existed) { w.querySelector('.body')?.remove(); }
+    const search = el('input', { type: 'text', placeholder: 'Search names, profiles, moods…', style: { width: '100%', marginBottom: '10px' } });
+    const list = el('div', { class: 'card-list' });
+    const draw = () => {
+      const q = lower(search.value);
+      list.innerHTML = '';
+      const rows = r.body.list.filter(m => !q || lower(m.name + ' ' + m.profile + ' ' + m.mood).includes(q));
+      for (const m of rows) {
+        const c = el('div', { class: 'card pick' }, iconEl(m.icon, m.name, 34),
+          el('div', { class: 'grow' },
+            el('div', { style: { fontWeight: 600 } }, el('span', { class: 'st ' + (m.online ? stateOf(m) : 'offline'), style: { display: 'inline-block', marginRight: '6px' } }), m.name),
+            el('div', { style: { fontSize: '12px', color: '#3d6584' }, text: m.mood || m.profile || (m.online ? 'Online' : m.lastSeen ? 'Last seen ' + fmtDate(m.lastSeen) : '') })));
+        c.onclick = () => openInfo(m.name);
+        list.appendChild(c);
+      }
+      if (!rows.length) list.appendChild(el('div', { class: 'note', text: 'No members match.' }));
+    };
+    search.oninput = draw;
+    draw();
+    w.append(el('div', { class: 'body' }, search, list));
+    search.focus();
+  }
+  $('dirBtn').onclick = openDirectory;
+
+  function openInvite() {
+    const people = [...S.online.values()].filter(p => lower(p.name) !== lower(S.me.name) && !blocked(p.name));
+    const { el: w, existed } = makeWindow('invite', { title: `Invite to ${S.room}`, width: 340, height: 420 });
+    if (existed) return;
+    const list = el('div', { class: 'card-list' });
+    for (const p of people.sort((a, b) => (inGroups(b.name) - inGroups(a.name)) || a.name.localeCompare(b.name))) {
+      list.appendChild(el('label', { class: 'card pick' }, el('input', { type: 'checkbox', value: p.name }), iconEl(p.icon, p.name, 24), el('span', { class: 'grow', text: p.name + (p.room === S.room ? ' (here)' : '') })));
+    }
+    if (!people.length) list.appendChild(el('div', { class: 'note', text: 'Nobody else is online right now.' }));
+    const msg = el('input', { type: 'text', maxlength: 140, placeholder: 'Message (optional)', style: { width: '100%' } });
+    msg.value = `Come hang out in ${S.room}!`;
+    w.append(el('div', { class: 'body' }, list, msg),
+      el('div', { class: 'foot' }, el('button', { class: 'btn small silver', text: 'Cancel', onclick: () => w.close() }),
+        el('button', { class: 'btn small green', text: 'Send Invites', onclick: async () => {
+          const to = [...list.querySelectorAll('input:checked')].map(i => i.value);
+          if (!to.length) return toast('Tick at least one person.', { err: true });
+          const r = await api('invite', { to, message: msg.value });
+          if (r.ok) { toast(`Sent ${r.body.sent} invite${r.body.sent === 1 ? '' : 's'}.`); w.close(); }
+        } })));
+  }
+  function onInvite(d) {
+    if (blocked(d.from)) return;
+    sfx('alert');
+    if (window.aero) window.aero.notify('alert', `Chat invitation from ${d.from}`, d.message || `Join ${d.room}`);
+    const { el: w } = makeWindow('inv:' + Math.random(), { title: 'Chat Invitation', width: 330, height: 250, x: innerWidth / 2 - 165, y: innerHeight / 3 });
+    flashWin(w);
+    const p = S.online.get(lower(d.from));
+    w.append(el('div', { class: 'body' },
+      el('div', { class: 'info-top' }, iconEl(p ? p.icon : null, d.from, 44), el('div', {}, el('b', { text: d.from }), ' invites you to ', el('b', { text: (d.private ? '🔒 ' : '') + d.room }))),
+      d.message ? el('div', { class: 'profile-box', text: d.message }) : null),
+      el('div', { class: 'foot' }, el('button', { class: 'btn small silver', text: 'Decline', onclick: () => w.close() }),
+        el('button', { class: 'btn small green', text: 'Go There', onclick: () => { joinRoom(d.room); w.close(); } })));
+  }
+
+  // ---------- preferences ----------
+  function openPrefs(tab = 'profile', pounceWho = '') {
+    const { el: w, existed } = makeWindow('prefs', { title: 'My Profile & Preferences', width: 470, height: 520 });
+    if (existed) { w.querySelector('.tabs')?.remove(); w.querySelector('.body')?.remove(); }
+    const tabs = el('div', { class: 'tabs' });
+    const body = el('div', { class: 'body' });
+    const panes = {};
+    const TABS = [['profile', '👤 Profile'], ['away', '🌙 Away'], ['sounds', '🔊 Sounds'], ['pounce', '🐾 Pounce'], ['privacy', '🚫 Privacy'], ['general', '⚙ General']];
+    const show = id => { for (const [k] of TABS) { panes[k].classList.toggle('on', k === id); tabs.querySelector(`[data-t="${k}"]`).classList.toggle('on', k === id); } };
+    for (const [k, label] of TABS) {
+      tabs.appendChild(el('button', { class: 'tab', 'data-t': k, text: label, onclick: () => show(k) }));
+      panes[k] = el('div', { class: 'pane' });
+      body.appendChild(panes[k]);
+    }
+
+    // Profile
+    {
+      const p = panes.profile;
+      const preview = el('div', { class: 'info-top' });
+      const drawPreview = () => { preview.innerHTML = ''; preview.append(iconEl(S.me.icon, S.me.name, 64), el('div', {}, el('div', { class: 'nm', text: S.me.name }), el('div', { style: { fontSize: '12px', color: '#3d6584' }, text: `Member since ${fmtDate(S.me.created)}` }))); };
+      drawPreview();
+      let bg = S.me.icon.bg || ICON_BGS[0];
+      const grid = el('div', { class: 'icon-grid' });
+      const setIcon = async data => {
+        const r = await api('icon', data);
+        if (r.ok) { S.me.icon = r.body.icon; drawPreview(); drawMe(); }
+      };
+      for (const em of ICON_EMOJI) grid.appendChild(el('button', { text: em, class: S.me.icon.emoji === em ? 'on' : '', onclick: () => setIcon({ emoji: em, bg }) }));
+      const bgs = el('div', { class: 'swatches', style: { marginBottom: '10px' } });
+      for (const c of ICON_BGS) bgs.appendChild(el('div', { class: 'swatch' + (c === bg ? ' on' : ''), style: { background: c }, onclick: e => {
+        bg = c; [...bgs.children].forEach(x => x.classList.toggle('on', x === e.target));
+        if (S.me.icon.type !== 'image') setIcon({ emoji: S.me.icon.emoji, bg });
+      } }));
+      const file = el('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
+      file.onchange = () => {
+        const f = file.files[0]; if (!f) return;
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas'); c.width = c.height = 96;
+          const s = Math.min(img.width, img.height);
+          c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 96, 96);
+          setIcon({ image: c.toDataURL('image/png') });
+          URL.revokeObjectURL(img.src);
+        };
+        img.onerror = () => toast('That file isn’t a picture I can read.', { err: true });
+        img.src = URL.createObjectURL(f);
+      };
+      const prof = el('textarea', { rows: 6, maxlength: 2000, style: { width: '100%', resize: 'vertical' }, placeholder: 'Tell people about yourself: hobbies, favorite music, a quote you love…' });
+      prof.value = S.me.profile || '';
+      const saveProf = el('button', { class: 'btn small green', text: 'Save Profile', onclick: async () => { const r = await api('profile', { profile: prof.value }); if (r.ok) { S.me.profile = prof.value; toast('Profile saved.'); } } });
+      p.append(preview,
+        el('h4', { text: 'Buddy icon' }), grid,
+        el('div', { class: 'row' }, el('span', { style: { fontSize: '12px', color: '#3d6584' }, text: 'Background:' }), bgs),
+        el('div', { class: 'row' }, el('button', { class: 'btn small silver', text: '🖼 Use my own picture…', onclick: () => file.click() }), file),
+        el('h4', { text: 'Profile' }), prof, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } }, saveProf));
+    }
+    // Away
+    {
+      const p = panes.away;
+      const list = el('div', { class: 'card-list' });
+      const draw = () => {
+        list.innerHTML = '';
+        S.settings.awayPresets.forEach((m, i) => list.appendChild(el('div', { class: 'card' }, el('span', { class: 'grow', text: m }),
+          el('button', { class: 'btn tiny', text: 'Use', onclick: () => setStatus('away', m) }),
+          el('button', { class: 'btn tiny silver', text: '✕', onclick: () => { S.settings.awayPresets.splice(i, 1); saveSettings(); draw(); } }))));
+        if (!S.settings.awayPresets.length) list.appendChild(el('div', { class: 'note', text: 'No saved away messages.' }));
+      };
+      draw();
+      const ta = el('textarea', { rows: 2, maxlength: 300, style: { width: '100%', resize: 'none' }, placeholder: 'New away message… (%n = their name)' });
+      p.append(el('p', { class: 'hint', text: 'When you’re away, anyone who IMs you gets your away message as an automatic reply. %n becomes their name, %t the time, %d the date.' }),
+        list, ta, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } },
+          el('button', { class: 'btn small green', text: 'Add', onclick: () => { const v = ta.value.trim(); if (v) { S.settings.awayPresets.push(v); ta.value = ''; saveSettings(); draw(); } } })),
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.settings.prefs.autoBack, onchange: e => { S.settings.prefs.autoBack = e.target.checked; saveSettings(); } }), 'Come back automatically when I send a message'));
+    }
+    // Sounds
+    {
+      const p = panes.sounds;
+      const names = { im: 'New instant message', msg: 'Chat room message', join: 'Someone enters the room', leave: 'Someone leaves the room', buddyIn: 'Buddy signs on', buddyOut: 'Buddy signs off', alert: 'Invites, pounces & warnings' };
+      p.append(el('p', { class: 'hint', text: 'Busy status silences everything.' }));
+      for (const [k, label] of Object.entries(names)) {
+        p.appendChild(el('div', { class: 'row' },
+          el('label', { class: 'check', style: { flex: 1 } }, el('input', { type: 'checkbox', checked: S.settings.prefs.sounds[k] !== false, onchange: e => { S.settings.prefs.sounds[k] = e.target.checked; saveSettings(); } }), label),
+          el('button', { class: 'btn tiny silver', text: '▶ Play', onclick: () => SFX[k]() })));
+      }
+      p.appendChild(el('label', { class: 'check', style: { marginTop: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.muted, onchange: e => { S.settings.prefs.muted = e.target.checked; setMuteIcon(); saveSettings(); } }), 'Mute all sounds'));
+    }
+    // Pounce
+    {
+      const p = panes.pounce;
+      const list = el('div', { class: 'card-list' });
+      const whenText = { signon: 'signs on', return: 'returns from away/idle', both: 'signs on or returns' };
+      const draw = () => {
+        list.innerHTML = '';
+        S.settings.pounces.forEach((po, i) => list.appendChild(el('div', { class: 'card' },
+          el('span', { class: 'grow', text: `When ${po.who} ${whenText[po.when]}: ${po.msg ? `send “${po.msg}”` : 'alert me'}${po.openIM ? ', open an IM' : ''}${po.repeat ? ' (every time)' : ''}` }),
+          el('button', { class: 'btn tiny silver', text: '✕', onclick: () => { S.settings.pounces.splice(i, 1); saveSettings(); draw(); } }))));
+        if (!S.settings.pounces.length) list.appendChild(el('div', { class: 'note', text: 'No pounces set.' }));
+      };
+      draw();
+      const who = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
+      who.value = pounceWho;
+      const when = el('select', {}, Object.entries(whenText).map(([v, t]) => el('option', { value: v, text: t })));
+      const msg = el('input', { type: 'text', maxlength: 300, placeholder: 'Send this IM (leave empty to just alert me)', style: { width: '100%' } });
+      const openC = el('input', { type: 'checkbox', checked: true });
+      const repC = el('input', { type: 'checkbox' });
+      p.append(el('p', { class: 'hint', text: 'Buddy Pounce watches for someone and alerts you, or sends them a message, the moment they show up.' }),
+        list, el('h4', { text: 'New pounce' }),
+        el('div', { class: 'row' }, who, when), msg,
+        el('div', { class: 'row', style: { marginTop: '8px' } }, el('label', { class: 'check' }, openC, 'Open an IM window'), el('label', { class: 'check' }, repC, 'Keep it (don’t remove after it fires)')),
+        el('div', { class: 'row', style: { justifyContent: 'flex-end' } }, el('button', { class: 'btn small green', text: 'Add Pounce', onclick: () => {
+          const n = who.value.trim(); if (!n) return toast('Type a screen name.', { err: true });
+          S.settings.pounces.push({ who: n, when: when.value, msg: msg.value.trim(), openIM: openC.checked, repeat: repC.checked });
+          saveSettings(); draw(); who.value = ''; msg.value = '';
+        } })));
+      if (pounceWho) setTimeout(() => msg.focus(), 50);
+    }
+    // Privacy
+    {
+      const p = panes.privacy;
+      const list = el('div', { class: 'card-list' });
+      const draw = () => {
+        list.innerHTML = '';
+        S.settings.blocked.forEach(n => list.appendChild(el('div', { class: 'card' }, el('span', { class: 'grow', text: n }), el('button', { class: 'btn tiny silver', text: 'Unblock', onclick: () => { toggleBlock(n); draw(); } }))));
+        if (!S.settings.blocked.length) list.appendChild(el('div', { class: 'note', text: 'You haven’t blocked anyone.' }));
+      };
+      draw();
+      const n = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
+      p.append(el('p', { class: 'hint', text: 'Blocked members can’t IM you or invite you, and you won’t see their messages in chat rooms. Use Invisible status to hide from everyone.' }),
+        list, el('div', { class: 'row' }, n, el('button', { class: 'btn small red', text: 'Block', onclick: () => { const v = n.value.trim(); if (v && !blocked(v)) { toggleBlock(v); n.value = ''; draw(); } } })));
+    }
+    // General
+    {
+      const p = panes.general;
+      const idleSel = el('select', {}, [5, 10, 15, 30, 60].map(m => el('option', { value: m, text: `${m} minutes` })));
+      idleSel.value = S.settings.prefs.idleMinutes;
+      idleSel.onchange = () => { S.settings.prefs.idleMinutes = Number(idleSel.value); saveSettings(); };
+      p.append(
+        el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
+        el('div', { class: 'row' }, el('span', { text: 'Show me as idle after' }), idleSel),
+        el('h4', { text: 'Keyboard tips', style: { marginTop: '14px' } }),
+        el('p', { class: 'hint', text: 'Enter sends, Shift+Enter makes a new line. Right-click anyone in your lists for more options. Type /help in a room for commands.' }));
+    }
+
+    w.append(tabs, body);
+    show(tab);
+  }
+  $('prefsBtn').onclick = () => openPrefs('profile');
+  $('addBuddyBtn').onclick = async e => {
+    const n = await ask({ title: 'Add a Buddy', label: 'Screen name of your new buddy:', placeholder: 'Screen name' });
+    if (!n || !n.trim()) return;
+    const r = await api('info', { name: n.trim() });
+    if (!r.ok) return;
+    addBuddy(r.body.name, S.settings.groups[0]);
+    toast(`Added ${r.body.name} to ${S.settings.groups[0].name}. Right-click them to move groups.`);
+  };
+
+  // =====================================================================
+  //  Pets, Bubbles (points) and My Little Galaxy
+  // =====================================================================
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, attrs = {}, ...kids) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+    for (const k of kids.flat()) if (k) e.append(k.nodeType ? k : String(k));
+    return e;
+  };
+  const PET_COLORS = {
+    aqua: ['#d6f4ff', '#5cc6f5', '#1b8fd6'], mint: ['#dcfff1', '#7fe3b8', '#2fa877'], sunset: ['#ffe6d4', '#ffa07a', '#ef5f5a'],
+    lilac: ['#f3eaff', '#c3a6ff', '#8a63e6'], gold: ['#fff8d0', '#ffd75e', '#e39b00'],
+  };
+  const HEAD_TOP = { bubblet: 22, cloudlet: 24, sproutling: 32, starling: 20 };
+  const EYE_Y = { bubblet: 58, cloudlet: 60, sproutling: 62, starling: 58 };
+  let gid = 0;
+
+  function petSVG(pet, size = 76) {
+    const sp = HEAD_TOP[pet.species] !== undefined ? pet.species : 'bubblet';
+    const pal = PET_COLORS[pet.color] || PET_COLORS.aqua;
+    const lvl = Math.max(1, Math.min(5, pet.level || 1));
+    const id = 'pg' + (++gid);
+    const px = Math.round(size * (0.8 + lvl * 0.05));
+    const s = sv('svg', { viewBox: '-12 -16 124 124', width: px, height: px, style: 'overflow:visible;display:block' });
+    s.appendChild(sv('defs', {},
+      sv('linearGradient', { id, x1: 0, y1: 12, x2: 0, y2: 96, gradientUnits: 'userSpaceOnUse' },
+        sv('stop', { offset: '0', 'stop-color': pal[0] }), sv('stop', { offset: '.45', 'stop-color': pal[1] }), sv('stop', { offset: '1', 'stop-color': pal[2] })),
+      sv('radialGradient', { id: id + 'a' }, sv('stop', { offset: '0', 'stop-color': pal[1], 'stop-opacity': '.55' }), sv('stop', { offset: '1', 'stop-color': pal[1], 'stop-opacity': '0' }))));
+    const fill = `url(#${id})`;
+    if (lvl >= 2) s.appendChild(sv('circle', { cx: 50, cy: 58, r: 40 + lvl * 4, fill: `url(#${id}a)` }));
+    if (lvl >= 5) ['#ff8fb1', '#ffd75e', '#8ff05c', '#5cc6f5', '#c3a6ff'].forEach((c, i) => s.appendChild(sv('circle', { cx: 50, cy: 58, r: 50 + i * 2.2, fill: 'none', stroke: c, 'stroke-width': 2, opacity: .35 })));
+    s.appendChild(sv('ellipse', { cx: 50, cy: 96, rx: 30, ry: 5, fill: 'rgba(0,40,90,.18)' })); // shadow
+
+    // body
+    if (sp === 'bubblet') s.appendChild(sv('path', { d: 'M50 22 C74 22 88 44 88 66 C88 86 72 94 50 94 C28 94 12 86 12 66 C12 44 26 22 50 22 Z', fill }));
+    if (sp === 'cloudlet') {
+      const g = sv('g', { fill });
+      [[28, 66, 20], [50, 48, 26], [73, 62, 20], [50, 72, 24], [34, 78, 16], [66, 78, 16]].forEach(([cx, cy, r]) => g.appendChild(sv('circle', { cx, cy, r })));
+      s.appendChild(g);
+    }
+    if (sp === 'sproutling') {
+      s.appendChild(sv('path', { d: 'M50 34 C50 26 51 22 50 14', stroke: '#3f9c2a', 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' }));
+      s.appendChild(sv('ellipse', { cx: 40, cy: 15, rx: 11, ry: 5.5, fill: '#7fdc52', transform: 'rotate(-28 40 15)' }));
+      s.appendChild(sv('ellipse', { cx: 61, cy: 12, rx: 11, ry: 5.5, fill: '#5fc23a', transform: 'rotate(24 61 12)' }));
+      s.appendChild(sv('circle', { cx: 50, cy: 64, r: 31, fill }));
+    }
+    if (sp === 'starling') {
+      const pts = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 21 : 40; pts.push(`${(50 + r * Math.cos(a)).toFixed(1)},${(60 + r * Math.sin(a)).toFixed(1)}`); }
+      s.appendChild(sv('polygon', { points: pts.join(' '), fill, stroke: fill, 'stroke-width': 11, 'stroke-linejoin': 'round' }));
+    }
+    // gloss + face
+    const top = HEAD_TOP[sp], ey = EYE_Y[sp];
+    s.appendChild(sv('ellipse', { cx: 38, cy: top + 16, rx: 13, ry: 7, fill: '#fff', opacity: .6, transform: `rotate(-20 38 ${top + 16})` }));
+    s.appendChild(sv('g', { class: 'pet-eyes' },
+      sv('ellipse', { cx: 40, cy: ey, rx: 4.6, ry: 5.8, fill: '#10304f' }), sv('ellipse', { cx: 60, cy: ey, rx: 4.6, ry: 5.8, fill: '#10304f' }),
+      sv('circle', { cx: 41.6, cy: ey - 2, r: 1.7, fill: '#fff' }), sv('circle', { cx: 61.6, cy: ey - 2, r: 1.7, fill: '#fff' })));
+    s.appendChild(sv('ellipse', { cx: 31, cy: ey + 8, rx: 5, ry: 3, fill: '#ff8fb1', opacity: .55 }));
+    s.appendChild(sv('ellipse', { cx: 69, cy: ey + 8, rx: 5, ry: 3, fill: '#ff8fb1', opacity: .55 }));
+    s.appendChild(sv('path', { d: `M45 ${ey + 9} Q50 ${ey + 14} 55 ${ey + 9}`, stroke: '#10304f', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }));
+
+    // accessories
+    const t = top;
+    const emo = (txt, x, y, fs) => sv('text', { x, y, 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, txt);
+    if (pet.hat === 'party') s.append(
+      sv('polygon', { points: `50,${t - 26} 37,${t + 4} 63,${t + 4}`, fill: '#ff8fb1', stroke: '#fff', 'stroke-width': 1.5 }),
+      sv('path', { d: `M43 ${t - 6} L57 ${t - 10} M40 ${t + 1} L60 ${t - 3}`, stroke: '#ffe066', 'stroke-width': 2.5 }),
+      sv('circle', { cx: 50, cy: t - 27, r: 4.5, fill: '#ffe066' }));
+    if (pet.hat === 'bow') s.appendChild(emo('🎀', 68, t + 4, 22));
+    if (pet.hat === 'flowers') s.appendChild(emo('🌸🌼🌸', 50, t + 2, 12));
+    if (pet.hat === 'crown') s.appendChild(emo('👑', 50, t - 4, 22));
+    if (pet.hat === 'halo') s.appendChild(sv('ellipse', { cx: 50, cy: t - 11, rx: 17, ry: 5, fill: 'none', stroke: '#ffd75e', 'stroke-width': 4, opacity: .95 }));
+    if (pet.hat === 'shades') s.append(
+      sv('rect', { x: 31, y: ey - 7, width: 17, height: 11, rx: 4, fill: '#173a5e', opacity: .92 }),
+      sv('rect', { x: 52, y: ey - 7, width: 17, height: 11, rx: 4, fill: '#173a5e', opacity: .92 }),
+      sv('path', { d: `M48 ${ey - 3} L52 ${ey - 3}`, stroke: '#173a5e', 'stroke-width': 2 }),
+      sv('path', { d: `M34 ${ey - 5} L39 ${ey - 5}`, stroke: '#fff', 'stroke-width': 1.5, opacity: .7 }));
+    if (pet.hat === 'headphones') s.append(
+      sv('path', { d: `M20 ${ey - 2} C20 ${t - 10} 80 ${t - 10} 80 ${ey - 2}`, stroke: '#4a5a6e', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' }),
+      sv('rect', { x: 13, y: ey - 10, width: 11, height: 18, rx: 5, fill: '#ff6f61' }), sv('rect', { x: 76, y: ey - 10, width: 11, height: 18, rx: 5, fill: '#ff6f61' }));
+    // sparkles for higher levels
+    if (lvl >= 3) {
+      const spots = [[8, 30], [92, 40], [16, 86], [88, 84], [50, -6], [2, 60]].slice(0, lvl === 3 ? 3 : 6);
+      spots.forEach(([x, y], i) => { const e = emo('✦', x, y, 10 + (i % 2) * 4); e.setAttribute('fill', '#fff7b0'); e.setAttribute('class', 'pet-spark'); e.style.animationDelay = (i * .4) + 's'; s.appendChild(e); });
+    }
+    return s;
+  }
+
+  function habitatInto(box, pet, petSize = 72, decor = true) {
+    box.className = (box.classList.contains('habitat') ? 'habitat ' : '') + 'home-' + (pet.home || 'sky');
+    box.innerHTML = '';
+    if (decor && pet.home === 'aquarium') for (let i = 0; i < 6; i++) { const s = 4 + Math.random() * 7; box.appendChild(el('span', { class: 'mini-bubble', style: { left: Math.random() * 95 + '%', width: s + 'px', height: s + 'px', animationDuration: 5 + Math.random() * 6 + 's', animationDelay: -Math.random() * 8 + 's' } })); }
+    if (decor && pet.home === 'starry') for (let i = 0; i < 14; i++) box.appendChild(el('span', { class: 'mini-star', style: { left: Math.random() * 100 + '%', top: Math.random() * 60 + '%', animationDelay: -Math.random() * 3 + 's' } }));
+    if (pet.home === 'sky') box.appendChild(el('span', { style: { position: 'absolute', left: '62%', top: '14%', width: '46px', height: '14px', borderRadius: '50%', background: 'rgba(255,255,255,.85)', filter: 'blur(2px)' } }));
+    const anim = el('div', { class: 'pet-anim' }, petSVG(pet, petSize));
+    box.append(el('div', { class: 'pet-stage' }, anim), el('div', { class: 'gloss' }));
+    return anim;
+  }
+
+  const pts = n => `🫧 ${n}`;
+  function drawPet() {
+    const e = S.me && S.me.eco; if (!e) return;
+    const anim = habitatInto($('habitat'), e.pet, 72);
+    $('habitat').onclick = ev => {
+      anim.classList.remove('happy'); void anim.offsetWidth; anim.classList.add('happy');
+      if (!S.settings.prefs.muted) tone([880, 1175], { gap: .07, dur: .12, vol: .06 });
+      const r = $('habitat').getBoundingClientRect();
+      for (let i = 0; i < 3; i++) {
+        const h = el('span', { class: 'heart', text: ['💖', '💗', '✨'][i], style: { left: (ev.clientX - r.left - 8) + 'px', top: (ev.clientY - r.top - 10) + 'px', animationDelay: i * .12 + 's' } });
+        h.style.setProperty('--dx', (i - 1) * 18 + 'px');
+        $('habitat').appendChild(h);
+        setTimeout(() => h.remove(), 1500);
+      }
+    };
+    $('petName').textContent = '';
+    $('petName').append(e.pet.name + ' ', el('span', { class: 'lvl', text: '★'.repeat(e.pet.level) }));
+    $('points').textContent = pts(e.points);
+  }
+  $('petName').onclick = async () => {
+    const n = await ask({ title: 'Name Your Pet', label: 'What should your pet be called?', value: S.me.eco.pet.name });
+    if (n && n.trim()) { const r = await api('petname', { name: n.trim() }); if (r.ok) setEco(r.body.eco); }
+  };
+  function setEco(eco) {
+    S.me.eco = eco;
+    drawPet();
+    if (wins.has('shop')) drawShop();
+    if ($('galaxy').classList.contains('on') && S.galaxyOwner === S.me.name) showGalaxy(S.me.name, eco.galaxy);
+  }
+
+  // daily sign-on bonus
+  async function claimDaily() {
+    if (!S.me) return;
+    const r = await api('daily', {}, { quiet: true });
+    if (!r.ok) return;
+    setEco(r.body.eco);
+    if (!r.body.awarded) return;
+    sfx('welcome');
+    const { el: w } = makeWindow('daily', { title: 'Daily Sign-On Bonus', width: 300, height: 290, x: innerWidth / 2 - 150, y: innerHeight / 2 - 160 });
+    const hab = el('div', { class: 'habitat', style: { height: '110px', cursor: 'default' } });
+    w.append(el('div', { class: 'body', style: { textAlign: 'center' } },
+      hab,
+      el('div', { style: { fontSize: '22px', fontWeight: 700, color: '#0a6fb5', marginTop: '8px' }, text: `+${r.body.amount} Bubbles 🫧` }),
+      el('div', { style: { fontSize: '13px', color: '#3d6584' }, text: r.body.streak > 1 ? `🔥 ${r.body.streak}-day streak! Come back tomorrow for more.` : 'Sign on every day to build a streak and earn more!' })),
+      el('div', { class: 'foot' }, el('button', { class: 'btn small', text: '🛍 Pet Shop', onclick: () => { w.close(); openShop('pet'); } }), el('button', { class: 'btn small green', text: 'Yay!', onclick: () => w.close() })));
+    const anim = habitatInto(hab, r.body.eco.pet, 70);
+    setTimeout(() => anim.classList.add('happy'), 300);
+  }
+  setInterval(claimDaily, 30 * 60000); // catches midnight for people who stay signed on
+
+  // ---------- galaxy ----------
+  const GX_NEBULA = {
+    aqua: ['#4fd1ff', '#7ef0c8', '#6f8bff'],
+    aurora: ['#5ef0b0', '#b27bff', '#3fd6e8'],
+    sunset: ['#ff9f80', '#ff6fb5', '#ffd36e'],
+  };
+  const PLANET_BG = {
+    bubble: 'radial-gradient(circle at 35% 30%, rgba(255,255,255,.95) 0 10%, rgba(190,240,255,.4) 32%, rgba(120,210,255,.28) 62%, rgba(255,255,255,.75) 100%)',
+    meadow: 'radial-gradient(circle at 70% 66%, #3e9f2a 0 16%, transparent 17%), radial-gradient(circle at 28% 70%, #2f8fd6 0 13%, transparent 14%), radial-gradient(circle at 35% 30%, #d4ffad, #5cc23a 60%, #2f7d14)',
+    ocean: 'radial-gradient(ellipse 30% 10% at 62% 58%, rgba(255,255,255,.55), transparent 70%), radial-gradient(ellipse 26% 8% at 38% 74%, rgba(255,255,255,.45), transparent 70%), radial-gradient(circle at 35% 30%, #a8ecff, #1f8fe0 60%, #0b4f9e)',
+    candy: 'repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 5px, transparent 5px 11px), radial-gradient(circle at 35% 30%, #ffe0f0, #ff79b5 60%, #d0337e)',
+    ice: 'radial-gradient(circle at 66% 62%, rgba(255,255,255,.9) 0 6%, transparent 7%), radial-gradient(circle at 35% 30%, #ffffff, #c9f1ff 55%, #74c2ec)',
+    ringed: 'radial-gradient(circle at 35% 30%, #f2e8ff, #b897ff 60%, #6d48d6)',
+  };
+  function planetEl(key, size = 44) {
+    const p = el('div', { class: 'gplanet bicon', style: { width: size + 'px', height: size + 'px', borderRadius: '50%', background: PLANET_BG[key] || PLANET_BG.ocean, boxShadow: '0 4px 14px rgba(0,0,0,.35), inset -4px -6px 10px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.5)', overflow: 'visible' } });
+    const face = sv('svg', { viewBox: '0 0 40 40', width: size, height: size, style: 'position:absolute;inset:0;overflow:visible' },
+      sv('circle', { cx: 15, cy: 20, r: 1.9, fill: '#10304f' }), sv('circle', { cx: 25, cy: 20, r: 1.9, fill: '#10304f' }),
+      sv('ellipse', { cx: 11, cy: 24, rx: 2.4, ry: 1.4, fill: '#ff8fb1', opacity: .6 }), sv('ellipse', { cx: 29, cy: 24, rx: 2.4, ry: 1.4, fill: '#ff8fb1', opacity: .6 }),
+      sv('path', { d: 'M17.5 24 Q20 26.5 22.5 24', stroke: '#10304f', 'stroke-width': 1.3, fill: 'none', 'stroke-linecap': 'round' }));
+    p.appendChild(face);
+    if (key === 'ringed') p.appendChild(el('div', { style: { position: 'absolute', left: '50%', top: '50%', width: size * 1.75 + 'px', height: size * .5 + 'px', borderRadius: '50%', border: `${Math.max(2, size / 14)}px solid rgba(255,230,170,.85)`, transform: 'translate(-50%,-50%) rotate(-16deg)', boxShadow: '0 0 8px rgba(255,230,170,.5)', pointerEvents: 'none' } }));
+    return p;
+  }
+  function sunBody(size, open) {
+    const b = el('div', { class: 'bicon sunb', style: { width: size + 'px', height: size + 'px', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fffbe0 0 12%, #ffe07a 40%, #ffab2e 80%, #f08a00)', boxShadow: '0 0 30px rgba(255,210,100,.8), inset -5px -7px 12px rgba(200,90,0,.3)' } });
+    b.appendChild(sv('svg', { viewBox: '0 0 40 40', width: size, height: size, style: 'position:absolute;inset:0' },
+      open ? [sv('circle', { cx: 15, cy: 19, r: 2, fill: '#7a3b00' }), sv('circle', { cx: 25, cy: 19, r: 2, fill: '#7a3b00' })]
+        : [sv('path', { d: 'M12.5 19.5 Q15 17 17.5 19.5', stroke: '#7a3b00', 'stroke-width': 1.5, fill: 'none', 'stroke-linecap': 'round' }), sv('path', { d: 'M22.5 19.5 Q25 17 27.5 19.5', stroke: '#7a3b00', 'stroke-width': 1.5, fill: 'none', 'stroke-linecap': 'round' })],
+      sv('ellipse', { cx: 11, cy: 24, rx: 2.6, ry: 1.5, fill: '#ff7a59', opacity: .55 }), sv('ellipse', { cx: 29, cy: 24, rx: 2.6, ry: 1.5, fill: '#ff7a59', opacity: .55 }),
+      sv('path', { d: 'M17 24 Q20 27 23 24', stroke: '#7a3b00', 'stroke-width': 1.4, fill: 'none', 'stroke-linecap': 'round' })));
+    return b;
+  }
+  function sunEl(kind, scale = 1) {
+    const w = el('div', { class: 'sun-wrap' });
+    if (kind === 'twin') {
+      const s = 54 * scale;
+      w.appendChild(el('div', { class: 'sun-glow', style: { width: s * 4 + 'px', height: s * 4 + 'px' } }));
+      const t = el('div', { class: 'twin' });
+      for (const dx of [-0.62, 0.62]) t.appendChild(el('div', { style: { position: 'absolute', left: dx * s - s / 2 + 'px', top: -s / 2 + 'px' } }, sunBody(s, dx > 0)));
+      w.appendChild(t);
+    } else {
+      const s = (kind === 'bright' ? 92 : 68) * scale;
+      w.appendChild(el('div', { class: 'sun-glow', style: { width: s * 2.6 + 'px', height: s * 2.6 + 'px' } }));
+      if (kind === 'bright') w.appendChild(el('div', { class: 'sun-rays', style: { width: s * 2.3 + 'px', height: s * 2.3 + 'px' } }));
+      const b = sunBody(s, kind === 'bright');
+      b.style.position = 'absolute'; b.style.left = -s / 2 + 'px'; b.style.top = -s / 2 + 'px';
+      w.appendChild(b);
+    }
+    return w;
+  }
+
+  function showGalaxy(owner, g) {
+    const own = S.me && owner === S.me.name;
+    S.galaxyOwner = owner;
+    const root = $('galaxy');
+    root.className = 'on gx-' + (GX_NEBULA[g.theme] ? g.theme : 'aqua');
+    root.innerHTML = '';
+    const neb = GX_NEBULA[g.theme] || GX_NEBULA.aqua;
+    [[18, 30, 420], [78, 62, 480], [52, 18, 340]].forEach(([x, y, s], i) => root.appendChild(el('div', { class: 'nebula', style: { left: `calc(${x}% - ${s / 2}px)`, top: `calc(${y}% - ${s / 2}px)`, width: s + 'px', height: s + 'px', background: neb[i] } })));
+    const nStars = 80 + (g.decos.includes('stardust') ? 120 : 0);
+    for (let i = 0; i < nStars; i++) {
+      const s = Math.random() < .85 ? 1.5 + Math.random() * 1.5 : 3 + Math.random() * 2;
+      root.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: s + 'px', height: s + 'px', animationDuration: 2 + Math.random() * 4 + 's', animationDelay: -Math.random() * 5 + 's' } }));
+    }
+    if (g.decos.includes('stardust')) for (let i = 0; i < 18; i++) root.appendChild(el('div', { class: 'gx-deco pet-spark', text: '✦', style: { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', color: '#fff6c0', fontSize: 8 + Math.random() * 10 + 'px', animationDelay: -Math.random() * 3 + 's' } }));
+
+    // orbits
+    const slots = 1 + g.orbits;
+    const r0 = 135;
+    const rMax = Math.max(r0 + 40, Math.min(innerWidth / 2 - 70, (innerHeight * 0.4) / 0.42));
+    const step = slots > 1 ? (rMax - r0) / (slots - 1) : 0;
+    const center = el('div', { class: 'gx-center' });
+    const plane = el('div', { class: 'gx-plane' });
+    for (let i = 0; i < slots; i++) {
+      const r = r0 + i * step;
+      plane.appendChild(el('div', { class: 'ring' + (i < g.planets.length ? ' used' : ''), style: { width: r * 2 + 'px', height: r * 2 + 'px' } }));
+    }
+    g.planets.forEach((key, i) => {
+      const r = r0 + i * step, dur = 28 + i * 14 + 's', delay = -(i * 7.3 + 3) + 's';
+      const holder = el('div', { class: 'holder', style: { left: r + 'px', top: '0px', animationDuration: dur, animationDelay: delay } },
+        el('div', { class: 'up', title: S.shop[`planet:${key}`]?.name || '' }, planetEl(key, 40 + (i % 3) * 6)));
+      plane.appendChild(el('div', { class: 'orbit', style: { animationDuration: dur, animationDelay: delay } }, holder));
+    });
+    const addOrbiter = (emoji, r, dur, size, delay = 0) => {
+      const holder = el('div', { class: 'holder', style: { left: r + 'px', animationDuration: dur + 's', animationDelay: delay + 's' } }, el('div', { class: 'up', style: { fontSize: size + 'px' } }, emoji));
+      plane.appendChild(el('div', { class: 'orbit', style: { animationDuration: dur + 's', animationDelay: delay + 's' } }, holder));
+    };
+    if (g.decos.includes('rocket')) addOrbiter('🚀', rMax + 46, 16, 26, -4);
+    if (g.decos.includes('satellite')) addOrbiter('🛰️', rMax + 24, 36, 22, -20);
+    center.append(plane, sunEl(g.sun));
+    if (!g.planets.length) center.appendChild(el('div', { class: 'empty-note', style: { top: '92px' }, text: own ? 'Your galaxy is waiting for planets! Open the Galaxy Shop ✨' : 'No planets yet.' }));
+    root.appendChild(center);
+    if (g.decos.includes('ufo')) root.appendChild(el('div', { class: 'gx-deco float-y', text: '🛸', style: { right: '9%', top: '20%', fontSize: '40px' } }));
+    if (g.decos.includes('whale')) root.appendChild(el('div', { class: 'gx-deco whale', style: { left: '0', top: '16%' } }, el('div', { class: 'float-y', text: '🐋', style: { fontSize: '56px' } })));
+    if (g.decos.includes('comet')) root.appendChild(el('div', { class: 'gx-deco comet', text: '☄️', style: { left: '0', top: '0', fontSize: '34px' } }));
+
+    // bar + hint
+    const bar = el('div', { class: 'gx-bar' }, el('span', { class: 'title', text: own ? '🪐 My Little Galaxy' : `🪐 ${owner}’s Galaxy` }));
+    if (own) bar.append(el('span', { class: 'points', text: pts(S.me.eco.points) }), el('button', { class: 'btn small galaxy', text: '🛍 Galaxy Shop', onclick: () => openShop('galaxy') }));
+    bar.appendChild(el('button', { class: 'btn small silver', text: '✕ Back to Chat', onclick: closeGalaxy }));
+    root.append(bar, el('div', { class: 'gx-hint', text: own ? `Galaxy level ${g.orbits} · ${g.planets.length}/${slots} orbits filled · Earn Bubbles by signing on every day` : `Visiting ${owner}’s little galaxy ✨` }));
+    S.galaxyData = g;
+  }
+  function closeGalaxy() { $('galaxy').classList.remove('on'); $('galaxy').innerHTML = ''; S.galaxyOwner = null; }
+  $('galaxyBtn').onclick = $('galaxyBtn2').onclick = () => showGalaxy(S.me.name, S.me.eco.galaxy);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('galaxy').classList.contains('on') && !openPop && !document.querySelector('.float')) closeGalaxy(); });
+  let gxResize = null;
+  addEventListener('resize', () => { clearTimeout(gxResize); gxResize = setTimeout(() => { if (S.galaxyOwner) showGalaxy(S.galaxyOwner, S.galaxyData); }, 250); });
+
+  // ---------- shop ----------
+  const SHOP_TABS = {
+    pet: [['species', '🐣 Pets'], ['color', '🎨 Colors'], ['hat', '🎀 Accessories'], ['home', '🏡 Homes'], ['grow', '⭐ Grow']],
+    galaxy: [['planet', '🪐 Planets'], ['sun', '☀️ Suns'], ['deco', '🚀 Decorations'], ['theme', '🌌 Themes'], ['orbits', '⭕ Upgrades']],
+  };
+  const DECO_EMOJI = { stardust: '✨', rocket: '🚀', satellite: '🛰️', comet: '☄️', ufo: '🛸', whale: '🐋' };
+  let shopState = { section: 'pet', tab: 'species' };
+  function openShop(section, tab) {
+    shopState = { section, tab: tab || SHOP_TABS[section][0][0] };
+    makeWindow('shop', { title: section === 'pet' ? '🛍 Pet Shop' : '🛍 Galaxy Shop', width: 600, height: 540 });
+    drawShop();
+  }
+  function drawShop() {
+    const w = wins.get('shop'); if (!w) return;
+    const { section, tab } = shopState;
+    w.setTitle(section === 'pet' ? '🛍 Pet Shop' : '🛍 Galaxy Shop');
+    [...w.children].slice(1).forEach(c => c.remove());
+    const e = S.me.eco;
+    const head = el('div', { class: 'shop-head' },
+      el('span', { class: 'points', text: pts(e.points) }),
+      el('span', { style: { flex: 1, color: '#3d6584' }, text: e.streak > 1 ? `🔥 ${e.streak}-day streak` : 'Sign on daily to earn Bubbles' }),
+      el('button', { class: 'btn tiny ' + (section === 'pet' ? 'galaxy' : ''), text: section === 'pet' ? '🪐 Galaxy Shop' : '🐣 Pet Shop', onclick: () => { shopState = { section: section === 'pet' ? 'galaxy' : 'pet', tab: SHOP_TABS[section === 'pet' ? 'galaxy' : 'pet'][0][0] }; drawShop(); } }));
+    const tabs = el('div', { class: 'tabs' });
+    for (const [k, label] of SHOP_TABS[section]) tabs.appendChild(el('button', { class: 'tab' + (k === tab ? ' on' : ''), text: label, onclick: () => { shopState.tab = k; drawShop(); } }));
+    const grid = el('div', { class: 'shop-grid' });
+    for (const [id, it] of Object.entries(S.shop).filter(([, it]) => it.cat === tab)) grid.appendChild(shopItem(id, it, e));
+    w.append(head, tabs, el('div', { class: 'body' }, grid));
+  }
+  function shopItem(id, it, e) {
+    const key = id.split(':')[1];
+    const owned = e.owned.includes(id);
+    const pet = e.pet, g = e.galaxy;
+    let prev, equipped = false, label = null, action = null;
+    if (it.cat === 'species') { prev = petSVG({ ...pet, species: key, hat: '', level: 1 }, 54); equipped = pet.species === key; }
+    else if (it.cat === 'color') { prev = petSVG({ ...pet, color: key, hat: '', level: 1 }, 54); equipped = pet.color === key; }
+    else if (it.cat === 'hat') { prev = petSVG({ ...pet, hat: key, level: 1 }, 54); equipped = pet.hat === key; }
+    else if (it.cat === 'home') { prev = el('div', { class: 'habitat', style: { width: '110px', height: '62px', cursor: 'default' } }); habitatInto(prev, { ...pet, home: key, level: 1 }, 38, true); equipped = pet.home === key; }
+    else if (it.cat === 'grow') { prev = petSVG({ ...pet, level: Math.min(5, pet.level + 1) }, 52); }
+    else if (it.cat === 'planet') { prev = planetEl(key, 44); equipped = g.planets.includes(key); }
+    else if (it.cat === 'sun') { prev = el('div', { style: { position: 'relative', width: '64px', height: '64px' } }, el('div', { style: { position: 'absolute', left: '32px', top: '32px' } }, sunEl(key, .55))); equipped = g.sun === key; }
+    else if (it.cat === 'deco') { prev = el('div', { style: { fontSize: '36px' }, text: DECO_EMOJI[key] || '✨' }); equipped = g.decos.includes(key); }
+    else if (it.cat === 'theme') { prev = el('div', { class: 'gx-' + key, style: { width: '56px', height: '56px', borderRadius: '50%', boxShadow: '0 2px 10px rgba(0,0,0,.3), inset 0 0 0 2px rgba(255,255,255,.6)' } }); equipped = g.theme === key; }
+    else if (it.cat === 'orbits') { prev = el('div', { style: { fontSize: '36px' }, text: '🪐' }); }
+
+    let btn;
+    if (it.levels) {
+      const cur = it.cat === 'grow' ? pet.level : g.orbits;
+      const maxed = cur > it.levels.length;
+      const price = maxed ? 0 : it.levels[cur - 1];
+      label = it.cat === 'grow' ? `Level ${cur} of ${it.levels.length + 1}` : `${1 + g.orbits} orbits now`;
+      btn = el('button', { class: 'btn tiny green', disabled: maxed || e.points < price, text: maxed ? 'Maxed out! ✨' : `Upgrade · 🫧 ${price}`, onclick: () => buy(id) });
+    } else if (!owned) {
+      btn = el('button', { class: 'btn tiny green', disabled: e.points < it.price, text: `Buy · 🫧 ${it.price}`, onclick: () => buy(id) });
+    } else {
+      const multi = ['hat', 'planet', 'deco'].includes(it.cat);
+      if (multi) action = equipped ? (it.cat === 'hat' ? 'Take off' : 'Put away') : (it.cat === 'hat' ? 'Wear' : 'Show');
+      else action = equipped ? 'In use ✓' : 'Use';
+      btn = el('button', { class: 'btn tiny ' + (equipped ? 'silver' : ''), disabled: equipped && !multi, text: action, onclick: () => equip(id) });
+    }
+    return el('div', { class: 'item' + (equipped ? ' eq' : '') },
+      el('div', { class: 'prev' }, prev), el('div', { class: 'nm', text: it.name }), el('div', { class: 'ds', text: label || it.desc }), btn);
+  }
+  async function buy(id) {
+    const r = await api('buy', { item: id });
+    if (!r.ok) return;
+    setEco(r.body.eco);
+    const it = S.shop[id];
+    toast(`${it.levels ? 'Upgraded' : 'Got'} ${it.name}! ✨`);
+    if (!S.settings.prefs.muted) tone([784, 988, 1319], { gap: .06, dur: .2, vol: .07 });
+    if (it.cat === 'planet' && !r.body.eco.galaxy.planets.includes(id.split(':')[1])) toast('Your orbits are full, so it’s in storage. Buy More Orbits to show it!', { ms: 6000 });
+  }
+  async function equip(id) {
+    const r = await api('equip', { item: id });
+    if (r.ok) setEco(r.body.eco);
+  }
+  $('petShopBtn').onclick = () => openShop('pet');
+
+  // ---------- start ----------
+  setMode(false);
+  autoSignOn().then(ok => { if (!ok) $(localStorage.aeroName ? 'pwIn' : 'nameIn').focus(); });
+})();
+</script>
+</body>
+</html>

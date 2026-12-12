@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.json.tmp
+accounts.json
+rooms.json
+history.json

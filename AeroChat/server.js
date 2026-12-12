@@ -1,0 +1,653 @@
+// AeroChat server: no dependencies. Run standalone with `node server.js`,
+// or require() it and call start() (the desktop app does this on the host PC).
+// Listens on 127.0.0.1 and this PC's Tailscale IP only (not the home LAN).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT) || 8790;
+let DATA_DIR = __dirname;
+const MAX_HISTORY = 150;
+const ROOM_CAP = 23; // classic member-room limit
+const MAX_ROOMS = 40;
+const DEFAULT_ROOMS = ['Lobby', 'Sky Lounge', 'Gaming', 'Music'];
+const FONTS = ['Segoe UI', 'Comic Sans MS', 'Georgia', 'Courier New', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Impact'];
+const SIZES = ['s', 'm', 'l', 'xl'];
+const STATUSES = ['available', 'away', 'busy', 'invisible'];
+const NAME_RE = /^[A-Za-z][A-Za-z0-9 .\-_]{1,19}$/;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const IMAGE_RE = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+const STARTER_ICONS = ['😎', '🐱', '🐶', '🦊', '🐼', '🐸', '🐧', '🦄', '🌻', '🍀', '🌈', '⭐', '🎮', '🎧', '🚀', '🐢'];
+const STARTER_BGS = ['#5cc6f5', '#7ed957', '#f7a8d8', '#ffd36e', '#b9a6ff', '#7fe3d6'];
+
+// ---------- shop catalog (prices live here so they can't be changed from the page) ----------
+const SHOP = {
+  // pet
+  'species:bubblet':   { cat: 'species', name: 'Bubblet', price: 0, desc: 'A wobbly aqua jelly. Your first friend!' },
+  'species:cloudlet':  { cat: 'species', name: 'Cloudlet', price: 150, desc: 'A fluffy little cloud that floats along.' },
+  'species:sproutling':{ cat: 'species', name: 'Sproutling', price: 200, desc: 'A round buddy with a fresh leaf sprout.' },
+  'species:starling':  { cat: 'species', name: 'Starling', price: 300, desc: 'A tiny star who fell from your galaxy.' },
+  'color:aqua':   { cat: 'color', name: 'Aqua', price: 0, desc: 'Classic glassy blue.' },
+  'color:mint':   { cat: 'color', name: 'Mint', price: 60, desc: 'Fresh minty green.' },
+  'color:sunset': { cat: 'color', name: 'Sunset', price: 60, desc: 'Warm peach and coral.' },
+  'color:lilac':  { cat: 'color', name: 'Lilac', price: 60, desc: 'Soft dreamy purple.' },
+  'color:gold':   { cat: 'color', name: 'Gold', price: 150, desc: 'Shiny and fancy.' },
+  'hat:party':      { cat: 'hat', name: 'Party Hat', price: 40, desc: 'Every day is a party.' },
+  'hat:bow':        { cat: 'hat', name: 'Big Bow', price: 40, desc: 'A cute bow on top.' },
+  'hat:flowers':    { cat: 'hat', name: 'Flower Crown', price: 60, desc: 'Fresh from the meadow.' },
+  'hat:shades':     { cat: 'hat', name: 'Cool Shades', price: 70, desc: 'Too cool for school.' },
+  'hat:headphones': { cat: 'hat', name: 'Headphones', price: 80, desc: 'Vibing to chillwave.' },
+  'hat:halo':       { cat: 'hat', name: 'Halo', price: 120, desc: 'A little angel.' },
+  'hat:crown':      { cat: 'hat', name: 'Crown', price: 200, desc: 'Royalty of the chat.' },
+  'home:sky':      { cat: 'home', name: 'Sky', price: 0, desc: 'Blue sky and soft clouds.' },
+  'home:aquarium': { cat: 'home', name: 'Aquarium', price: 100, desc: 'Bubbly water home.' },
+  'home:meadow':   { cat: 'home', name: 'Meadow', price: 100, desc: 'Green hills and sunshine.' },
+  'home:starry':   { cat: 'home', name: 'Starry Night', price: 150, desc: 'Twinkling stars.' },
+  'upgrade:grow':  { cat: 'grow', name: 'Grow Up', levels: [100, 200, 350, 500], desc: 'Your pet grows bigger and sparklier.' },
+  // galaxy
+  'sun:little': { cat: 'sun', name: 'Little Sun', price: 0, desc: 'A sleepy little sun.' },
+  'sun:bright': { cat: 'sun', name: 'Bright Sun', price: 150, desc: 'Big, happy and glowing.' },
+  'sun:twin':   { cat: 'sun', name: 'Twin Suns', price: 400, desc: 'Two suns dancing together.' },
+  'planet:bubble': { cat: 'planet', name: 'Bubble Planet', price: 80, desc: 'A see-through bubble world.' },
+  'planet:meadow': { cat: 'planet', name: 'Meadow Planet', price: 100, desc: 'Grassy and green.' },
+  'planet:ocean':  { cat: 'planet', name: 'Ocean Planet', price: 120, desc: 'All water, all waves.' },
+  'planet:candy':  { cat: 'planet', name: 'Candy Planet', price: 150, desc: 'Sweet pink swirls.' },
+  'planet:ice':    { cat: 'planet', name: 'Ice Planet', price: 150, desc: 'Frosty and sparkly.' },
+  'planet:ringed': { cat: 'planet', name: 'Ringed Planet', price: 220, desc: 'Fancy rings all around.' },
+  'deco:stardust':  { cat: 'deco', name: 'Stardust', price: 60, desc: 'Extra twinkles everywhere.' },
+  'deco:rocket':    { cat: 'deco', name: 'Rocket', price: 70, desc: 'Zooms around your galaxy.' },
+  'deco:satellite': { cat: 'deco', name: 'Satellite', price: 80, desc: 'Beeps quietly in orbit.' },
+  'deco:comet':     { cat: 'deco', name: 'Comet', price: 90, desc: 'Streaks by now and then.' },
+  'deco:ufo':       { cat: 'deco', name: 'UFO', price: 120, desc: 'Friendly visitors.' },
+  'deco:whale':     { cat: 'deco', name: 'Space Whale', price: 250, desc: 'Drifts gently through the stars.' },
+  'theme:aqua':   { cat: 'theme', name: 'Aqua Space', price: 0, desc: 'Deep blue glassy space.' },
+  'theme:aurora': { cat: 'theme', name: 'Aurora', price: 120, desc: 'Green and violet glow.' },
+  'theme:sunset': { cat: 'theme', name: 'Sunset Nebula', price: 120, desc: 'Pink and orange clouds.' },
+  'upgrade:orbits': { cat: 'orbits', name: 'More Orbits', levels: [100, 200, 300, 450], desc: 'Room for another planet.' },
+};
+const STARTER_ITEMS = ['species:bubblet', 'color:aqua', 'home:sky', 'sun:little', 'theme:aqua'];
+const STARTER_POINTS = 100;
+
+function eco(acc) {
+  if (!acc.eco) {
+    acc.eco = {
+      points: STARTER_POINTS, owned: [...STARTER_ITEMS],
+      pet: { name: 'Bubbles', species: 'bubblet', color: 'aqua', hat: '', home: 'sky', level: 1 },
+      galaxy: { sun: 'little', theme: 'aqua', planets: [], decos: [], orbits: 1 },
+      daily: { last: '', streak: 0 },
+    };
+  }
+  return acc.eco;
+}
+const ecoView = acc => { const e = eco(acc); return { points: e.points, owned: e.owned, pet: e.pet, galaxy: e.galaxy, streak: e.daily.streak }; };
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const orbitSlots = g => 1 + g.orbits; // 2 to start, up to 6
+
+const accounts = new Map(); // lower name -> account
+const rooms = new Map();    // room name -> { name, topic, private, messages }
+const sessions = new Map(); // token -> session
+const loginFails = new Map();
+
+// ---------- persistence ----------
+const file = n => path.join(DATA_DIR, n);
+function load() {
+  try { for (const a of JSON.parse(fs.readFileSync(file('accounts.json'), 'utf8'))) accounts.set(a.name.toLowerCase(), a); } catch { /* first run */ }
+  try {
+    for (const r of JSON.parse(fs.readFileSync(file('rooms.json'), 'utf8'))) {
+      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, messages: (r.messages || []).slice(-MAX_HISTORY) });
+    }
+  } catch { /* first run */ }
+  for (const n of DEFAULT_ROOMS) if (!rooms.has(n)) rooms.set(n, { name: n, topic: '', private: false, messages: [] });
+}
+const dirty = { accounts: false, rooms: false };
+let saveTimer = null;
+function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
+function flush(sync) {
+  const jobs = [];
+  if (dirty.accounts) jobs.push(['accounts.json', [...accounts.values()]]);
+  if (dirty.rooms) jobs.push(['rooms.json', [...rooms.values()]]);
+  dirty.accounts = dirty.rooms = false;
+  for (const [name, data] of jobs) {
+    const f = file(name), json = JSON.stringify(data);
+    if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
+    else fs.writeFile(f + '.tmp', json, err => { if (!err) fs.rename(f + '.tmp', f, () => {}); });
+  }
+}
+
+// ---------- helpers ----------
+const now = () => Date.now();
+const rand = (n = 24) => crypto.randomBytes(n).toString('hex');
+const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const cleanML = (s, max) => String(s ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, max);
+const lower = s => String(s || '').toLowerCase();
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function cleanStyle(st) {
+  st = st && typeof st === 'object' ? st : {};
+  return {
+    b: !!st.b, i: !!st.i, u: !!st.u,
+    size: SIZES.includes(st.size) ? st.size : 'm',
+    font: FONTS.includes(st.font) ? st.font : FONTS[0],
+    color: HEX.test(st.color) ? st.color : '#0b3354',
+    bg: HEX.test(st.bg) ? st.bg : '',
+  };
+}
+function warnLevel(acc) {
+  return Math.max(0, (acc.warn || 0) - Math.floor((now() - (acc.warnTs || 0)) / 120000)); // drops 1% every 2 min
+}
+function iconDesc(acc) {
+  const i = acc.icon || {};
+  return i.type === 'image' ? { type: 'image', v: i.v } : { type: 'emoji', emoji: i.emoji || '🙂', bg: i.bg || '#5cc6f5' };
+}
+const blocks = (acc, otherLower) => Array.isArray(acc.settings?.blocked) && acc.settings.blocked.map(lower).includes(otherLower);
+
+const online = () => [...sessions.values()].filter(s => s.res);
+const sessionOf = key => online().find(s => s.key === key);
+const visible = s => s.status !== 'invisible';
+
+function personInfo(s) {
+  const r = rooms.get(s.room);
+  return {
+    name: s.acc.name, status: s.status, away: s.away, mood: s.mood, idleSince: s.idleSince,
+    warn: warnLevel(s.acc), room: r && !r.private ? r.name : null, icon: iconDesc(s.acc),
+  };
+}
+const everyoneFor = viewer => online().filter(s => visible(s) || s === viewer).map(personInfo);
+const peopleIn = (room, viewer) => online().filter(s => s.room === room && (visible(s) || s === viewer)).map(personInfo);
+const countIn = room => online().filter(s => s.room === room).length;
+function roomsFor(viewer) {
+  return [...rooms.values()].filter(r => !r.private || viewer.room === r.name).map(r => ({
+    name: r.name, topic: r.topic, private: r.private,
+    count: online().filter(s => s.room === r.name && visible(s)).length, cap: ROOM_CAP,
+  }));
+}
+
+function send(s, event, data) { if (s.res) s.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
+function refresh() {
+  for (const s of online()) {
+    send(s, 'buddies', { list: everyoneFor(s) });
+    send(s, 'rooms', { list: roomsFor(s) });
+    if (s.room) send(s, 'people', { room: s.room, list: peopleIn(s.room, s) });
+  }
+}
+function pushMsg(roomName, msg) {
+  const r = rooms.get(roomName);
+  if (!r) return;
+  r.messages.push(msg);
+  if (r.messages.length > MAX_HISTORY) r.messages.splice(0, r.messages.length - MAX_HISTORY);
+  save('rooms');
+  for (const s of online()) if (s.room === roomName) send(s, 'msg', { room: roomName, ...msg });
+}
+function leaveRoom(s) {
+  const old = s.room;
+  if (!old) return;
+  s.room = null;
+  if (visible(s)) pushMsg(old, { sys: 'leave', from: s.acc.name, ts: now() });
+  if (!DEFAULT_ROOMS.includes(old) && countIn(old) === 0) { rooms.delete(old); save('rooms'); } // empty member rooms vanish
+}
+function enterRoom(s, name) {
+  if (s.room === name) return;
+  leaveRoom(s);
+  s.room = name;
+  const r = rooms.get(name);
+  send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages });
+  if (visible(s)) pushMsg(name, { sys: 'join', from: s.acc.name, ts: now() });
+  refresh();
+}
+function pickLobby() {
+  for (let i = 1; ; i++) {
+    const name = i === 1 ? 'Lobby' : `Lobby ${i}`;
+    if (!rooms.has(name)) rooms.set(name, { name, topic: '', private: false, messages: [] });
+    if (countIn(name) < ROOM_CAP) return name;
+  }
+}
+
+// ---------- http ----------
+function readBody(req, cb, limit = 4096) {
+  let body = '';
+  req.on('data', d => { body += d; if (body.length > limit) req.destroy(); });
+  req.on('end', () => { try { cb(JSON.parse(body)); } catch { cb(null); } });
+}
+const json = (res, code, data) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+const fail = (res, code, error) => json(res, code, { error });
+
+const INDEX = path.join(__dirname, 'public', 'index.html');
+
+function login(req, res) {
+  readBody(req, body => {
+    if (!body) return fail(res, 400, 'Bad request.');
+    const name = clean(body.name, 20);
+    if (!NAME_RE.test(name)) return fail(res, 400, 'Screen names are 2–20 letters, numbers, spaces, dots or dashes, starting with a letter.');
+    const key = lower(name);
+    const lock = loginFails.get(key);
+    if (lock && lock.until > now()) return fail(res, 429, 'Too many tries. Wait a minute and try again.');
+    let acc = accounts.get(key);
+
+    if (body.create) {
+      if (acc) return fail(res, 409, 'That screen name is already taken. Try another!');
+      const pw = String(body.password || '');
+      if (pw.length < 4 || pw.length > 64) return fail(res, 400, 'Passwords need 4–64 characters.');
+      const salt = rand(16);
+      acc = {
+        name, salt, hash: hashPw(pw, salt), created: now(), lastSeen: now(),
+        profile: '', icon: { type: 'emoji', emoji: pick(STARTER_ICONS), bg: pick(STARTER_BGS) },
+        settings: {}, offline: [], remember: [], warn: 0, warnTs: 0,
+      };
+      accounts.set(key, acc);
+      save('accounts');
+    } else {
+      if (!acc) return fail(res, 404, 'No member has that screen name. Click "Get a Screen Name" to make it yours.');
+      let ok = false;
+      if (body.rememberToken) ok = (acc.remember || []).includes(sha(body.rememberToken));
+      else {
+        const a = Buffer.from(hashPw(body.password || '', acc.salt), 'hex'), b = Buffer.from(acc.hash, 'hex');
+        ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+      }
+      if (!ok) {
+        const f = loginFails.get(key) || { n: 0, until: 0 };
+        f.n++; if (f.n >= 5) { f.until = now() + 60000; f.n = 0; }
+        loginFails.set(key, f);
+        return fail(res, 401, body.rememberToken ? 'Your saved sign-on expired. Please type your password.' : 'Incorrect password.');
+      }
+      loginFails.delete(key);
+    }
+
+    const token = rand();
+    sessions.set(token, {
+      token, key, acc, res: null, room: null, status: 'available', away: '', mood: '', idleSince: null,
+      signOnAt: 0, msgTimes: [], imFrom: new Map(), autoSent: new Map(), made: now(),
+    });
+    let remember = null;
+    if (body.remember) {
+      remember = rand();
+      acc.remember = [...(acc.remember || []).slice(-9), sha(remember)];
+      save('accounts');
+    } else if (body.rememberToken) remember = body.rememberToken;
+    json(res, 200, { session: token, name: acc.name, remember, created: !!body.create });
+  });
+}
+
+function events(req, res, url) {
+  const s = sessions.get(url.searchParams.get('s') || '');
+  if (!s) { res.writeHead(401); return res.end('signed off'); }
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+
+  if (s.res) { const old = s.res; s.res = null; old.end(); } // same session reconnecting
+  for (const other of online()) {                           // same screen name elsewhere: bump it off
+    if (other !== s && other.key === s.key) {
+      send(other, 'kicked', { reason: 'You signed on from another location.' });
+      const old = other.res;
+      other.kicked = true;
+      other.res = null;
+      old.end();
+      leaveRoom(other);
+      sessions.delete(other.token);
+    }
+  }
+  s.res = res;
+  if (!s.signOnAt) s.signOnAt = now();
+  const acc = s.acc;
+  send(s, 'hello', {
+    now: now(),
+    me: { name: acc.name, created: acc.created, profile: acc.profile, icon: iconDesc(acc), settings: acc.settings || {}, warn: warnLevel(acc), eco: ecoView(acc) },
+    shop: SHOP,
+    offline: acc.offline || [],
+  });
+  if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
+  const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP ? s.room : pickLobby();
+  s.room = null;
+  enterRoom(s, target);
+
+  const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+  res.on('close', () => {
+    clearInterval(ping);
+    if (s.res !== res) return; // replaced by a newer connection
+    s.res = null;
+    if (s.kicked) return;
+    const room = s.room;
+    leaveRoom(s);
+    s.room = room; // rejoin the same room on reconnect
+    acc.lastSeen = now();
+    save('accounts');
+    refresh();
+  });
+}
+
+function api(req, res) {
+  readBody(req, body => {
+    const s = body && sessions.get(body.s);
+    if (!s || (!s.res && body.type !== 'signoff')) return fail(res, 401, 'You are signed off.');
+    const acc = s.acc;
+    const ok = () => { res.writeHead(204); res.end(); };
+
+    const rateOk = () => {
+      const lvl = warnLevel(acc);
+      if (lvl >= 100) return 'Your warning level is 100%. Cool down for a bit.';
+      const limit = Math.max(2, Math.round(8 * (1 - lvl / 125)));
+      s.msgTimes = s.msgTimes.filter(t => now() - t < 5000);
+      if (s.msgTimes.length >= limit) return 'Slow down a little!';
+      s.msgTimes.push(now());
+      return null;
+    };
+
+    switch (body.type) {
+      case 'say': {
+        const text = clean(body.text, 500);
+        if (!text || !s.room) return ok();
+        const err = rateOk(); if (err) return fail(res, 429, err);
+        const roll = /^\/\/roll\b(.*)$/i.exec(text);
+        if (roll) {
+          const dice = Math.min(15, Math.max(1, Number((/-dice\s*(\d+)/i.exec(roll[1]) || [])[1]) || 2));
+          const sides = Math.min(999, Math.max(2, Number((/-sides\s*(\d+)/i.exec(roll[1]) || [])[1]) || 6));
+          const results = Array.from({ length: dice }, () => 1 + crypto.randomInt(sides));
+          pushMsg(s.room, { sys: 'roll', from: acc.name, text: `rolled ${dice} ${sides}-sided ${dice === 1 ? 'die' : 'dice'}: ${results.join(' ')}`, ts: now() });
+          return ok();
+        }
+        const me = /^\/me\s+/i.test(text);
+        pushMsg(s.room, { from: acc.name, text: me ? text.replace(/^\/me\s+/i, '') : text, style: cleanStyle(body.style), me: me || undefined, ts: now() });
+        return ok();
+      }
+      case 'room': {
+        const name = clean(body.room, 24).replace(/[^\w .\-'!?&#]/g, '').trim();
+        if (!name) return fail(res, 400, 'Pick a room name.');
+        let r = rooms.get(name) || [...rooms.values()].find(x => lower(x.name) === lower(name));
+        if (!r) {
+          if (rooms.size >= MAX_ROOMS) return fail(res, 400, 'There are too many rooms right now.');
+          r = { name, topic: '', private: !!body.private, messages: [] };
+          rooms.set(name, r);
+          save('rooms');
+        } else if (r.name !== s.room && countIn(r.name) >= ROOM_CAP) {
+          return fail(res, 409, `"${r.name}" is full (${ROOM_CAP} people). Try another room!`);
+        }
+        enterRoom(s, r.name);
+        return ok();
+      }
+      case 'topic': {
+        const r = rooms.get(s.room);
+        if (!r) return ok();
+        r.topic = clean(body.text, 80);
+        pushMsg(r.name, { sys: 'topic', from: acc.name, text: r.topic, ts: now() });
+        refresh();
+        return ok();
+      }
+      case 'typing': {
+        if (!visible(s)) return ok();
+        for (const x of online()) if (x.room === s.room && x !== s) send(x, 'typing', { room: s.room, name: acc.name });
+        return ok();
+      }
+      case 'im': {
+        const key = lower(body.to);
+        const tacc = accounts.get(key);
+        const text = clean(body.text, 1000);
+        if (!tacc) return fail(res, 404, `There's no member named ${clean(body.to, 20)}.`);
+        if (!text) return ok();
+        if (blocks(tacc, s.key)) return fail(res, 404, `${tacc.name} is not available right now.`);
+        const err = rateOk(); if (err) return fail(res, 429, err);
+        const m = { from: acc.name, to: tacc.name, text, style: cleanStyle(body.style), ts: now() };
+        const t = sessionOf(key);
+        if (!t) {
+          tacc.offline = [...(tacc.offline || []), m].slice(-50);
+          save('accounts');
+          return json(res, 202, { offline: true });
+        }
+        send(t, 'im', m);
+        if (t !== s) send(s, 'im', m);
+        t.imFrom.set(s.key, now());
+        if (t.status === 'away' && t.away && now() - (t.autoSent.get(s.key) || 0) > 5 * 60000) {
+          t.autoSent.set(s.key, now());
+          const auto = { from: tacc.name, to: acc.name, text: t.away, ts: now(), auto: true };
+          send(s, 'im', auto);
+          send(t, 'im', auto);
+        }
+        return ok();
+      }
+      case 'imtyping': {
+        const t = sessionOf(lower(body.to));
+        if (t && !blocks(t.acc, s.key)) send(t, 'imtyping', { from: acc.name });
+        return ok();
+      }
+      case 'status': {
+        if (body.status !== undefined) {
+          if (!STATUSES.includes(body.status)) return fail(res, 400, 'Unknown status.');
+          const wasVisible = visible(s);
+          s.status = body.status;
+          if (s.status !== 'away') s.autoSent.clear();
+          if (s.room && wasVisible !== visible(s)) pushMsg(s.room, { sys: visible(s) ? 'join' : 'leave', from: acc.name, ts: now() });
+        }
+        if (body.away !== undefined) s.away = cleanML(body.away, 300).trim();
+        if (body.mood !== undefined) s.mood = clean(body.mood, 80);
+        refresh();
+        return ok();
+      }
+      case 'idle': {
+        const secs = Math.min(86400, Math.max(0, Number(body.idleSeconds) || 0));
+        s.idleSince = body.idle ? now() - secs * 1000 : null;
+        refresh();
+        return ok();
+      }
+      case 'profile': {
+        acc.profile = cleanML(body.profile, 2000);
+        save('accounts');
+        return ok();
+      }
+      case 'icon': {
+        if (body.image) {
+          if (!IMAGE_RE.test(body.image) || body.image.length > 60000) return fail(res, 400, 'That picture is too big. Try a smaller one.');
+          acc.icon = { type: 'image', data: body.image, v: ((acc.icon && acc.icon.v) || 0) + 1 };
+        } else {
+          const emoji = clean(body.emoji, 16);
+          if (!emoji || /[\w<>"'&]/.test(emoji)) return fail(res, 400, 'Pick an emoji.');
+          acc.icon = { type: 'emoji', emoji, bg: HEX.test(body.bg) ? body.bg : '#5cc6f5', v: (acc.icon && acc.icon.v) || 0 };
+        }
+        save('accounts');
+        refresh();
+        return json(res, 200, { icon: iconDesc(acc) });
+      }
+      case 'settings': {
+        const st = body.settings;
+        if (!st || typeof st !== 'object' || Array.isArray(st)) return fail(res, 400, 'Bad settings.');
+        acc.settings = st;
+        save('accounts');
+        return ok();
+      }
+      case 'info': {
+        const t = accounts.get(lower(body.name));
+        if (!t) return fail(res, 404, 'No member by that name.');
+        const ts = sessionOf(lower(body.name));
+        const on = ts && (visible(ts) || ts === s) && !blocks(t, s.key);
+        return json(res, 200, {
+          name: t.name, created: t.created, lastSeen: t.lastSeen, profile: t.profile, icon: iconDesc(t), warn: warnLevel(t),
+          online: !!on, status: on ? ts.status : 'offline', away: on ? ts.away : '', mood: on ? ts.mood : '',
+          idleSince: on ? ts.idleSince : null, signOnAt: on ? ts.signOnAt : null,
+          pet: eco(t).pet, galaxy: eco(t).galaxy,
+        });
+      }
+      case 'directory': {
+        const list = [...accounts.values()].map(t => {
+          const ts = sessionOf(lower(t.name));
+          const on = !!ts && (visible(ts) || ts === s);
+          return { name: t.name, online: on, status: on ? ts.status : 'offline', mood: on ? ts.mood : '', icon: iconDesc(t), profile: (t.profile || '').slice(0, 160), lastSeen: t.lastSeen };
+        }).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+        return json(res, 200, { list });
+      }
+      case 'warn': {
+        const key = lower(body.name);
+        const t = accounts.get(key);
+        if (!t || key === s.key) return fail(res, 400, 'You can’t warn that member.');
+        const last = s.imFrom.get(key);
+        if (!last || now() - last > 10 * 60000) return fail(res, 403, `You can only warn someone right after they IM you.`);
+        s.imFrom.delete(key);
+        const level = Math.min(100, warnLevel(t) + (body.anon ? 3 : 10));
+        t.warn = level; t.warnTs = now();
+        save('accounts');
+        const ts = sessionOf(key);
+        if (ts) send(ts, 'warned', { by: body.anon ? null : acc.name, level });
+        refresh();
+        return json(res, 200, { level });
+      }
+      case 'invite': {
+        const r = rooms.get(s.room);
+        if (!r) return ok();
+        const names = (Array.isArray(body.to) ? body.to : [body.to]).slice(0, 20).map(lower);
+        let sent = 0;
+        for (const key of names) {
+          const t = sessionOf(key);
+          if (!t || t === s || blocks(t.acc, s.key)) continue;
+          send(t, 'invite', { from: acc.name, room: r.name, private: r.private, message: clean(body.message, 140) });
+          sent++;
+        }
+        return json(res, 200, { sent });
+      }
+      case 'daily': { // once per calendar day (host PC's clock); streaks add up to +70
+        const e = eco(acc);
+        const d = new Date(), today = dayKey(d);
+        if (e.daily.last === today) return json(res, 200, { awarded: false, eco: ecoView(acc) });
+        const y = new Date(d); y.setDate(d.getDate() - 1);
+        e.daily.streak = e.daily.last === dayKey(y) ? e.daily.streak + 1 : 1;
+        e.daily.last = today;
+        const amount = 50 + 10 * Math.min(e.daily.streak - 1, 7);
+        e.points += amount;
+        save('accounts');
+        return json(res, 200, { awarded: true, amount, streak: e.daily.streak, eco: ecoView(acc) });
+      }
+      case 'buy': {
+        const e = eco(acc), id = String(body.item || ''), it = SHOP[id];
+        if (!it) return fail(res, 404, 'That item isn’t in the shop.');
+        let price;
+        if (it.levels) {
+          const cur = it.cat === 'grow' ? e.pet.level : e.galaxy.orbits;
+          if (cur > it.levels.length) return fail(res, 400, 'Already fully upgraded!');
+          price = it.levels[cur - 1];
+        } else {
+          if (e.owned.includes(id)) return fail(res, 400, 'You already own that.');
+          price = it.price;
+        }
+        if (e.points < price) return fail(res, 400, `You need ${price - e.points} more Bubbles for that.`);
+        e.points -= price;
+        const key = id.split(':')[1];
+        if (it.cat === 'grow') e.pet.level++;
+        else if (it.cat === 'orbits') e.galaxy.orbits++;
+        else {
+          e.owned.push(id);
+          // put new things on right away
+          if (['species', 'color', 'home'].includes(it.cat)) e.pet[it.cat] = key;
+          else if (it.cat === 'hat') e.pet.hat = key;
+          else if (it.cat === 'sun' || it.cat === 'theme') e.galaxy[it.cat] = key;
+          else if (it.cat === 'planet' && e.galaxy.planets.length < orbitSlots(e.galaxy)) e.galaxy.planets.push(key);
+          else if (it.cat === 'deco') e.galaxy.decos.push(key);
+        }
+        save('accounts');
+        return json(res, 200, { eco: ecoView(acc), price });
+      }
+      case 'equip': {
+        const e = eco(acc), id = String(body.item || ''), it = SHOP[id];
+        if (!it || !e.owned.includes(id)) return fail(res, 400, 'You don’t own that yet.');
+        const key = id.split(':')[1];
+        if (['species', 'color', 'home'].includes(it.cat)) e.pet[it.cat] = key;
+        else if (it.cat === 'hat') e.pet.hat = e.pet.hat === key ? '' : key;
+        else if (it.cat === 'sun' || it.cat === 'theme') e.galaxy[it.cat] = key;
+        else if (it.cat === 'planet') {
+          const i = e.galaxy.planets.indexOf(key);
+          if (i >= 0) e.galaxy.planets.splice(i, 1);
+          else if (e.galaxy.planets.length >= orbitSlots(e.galaxy)) return fail(res, 400, 'All your orbits are full. Buy More Orbits, or put a planet away first.');
+          else e.galaxy.planets.push(key);
+        } else if (it.cat === 'deco') {
+          const i = e.galaxy.decos.indexOf(key);
+          if (i >= 0) e.galaxy.decos.splice(i, 1); else e.galaxy.decos.push(key);
+        }
+        save('accounts');
+        return json(res, 200, { eco: ecoView(acc) });
+      }
+      case 'petname': {
+        const name = clean(body.name, 16);
+        if (!name) return fail(res, 400, 'Give your pet a name.');
+        eco(acc).pet.name = name;
+        save('accounts');
+        return json(res, 200, { eco: ecoView(acc) });
+      }
+      case 'signoff': {
+        if (body.forget && body.rememberToken) {
+          acc.remember = (acc.remember || []).filter(h => h !== sha(body.rememberToken));
+          save('accounts');
+        }
+        sessions.delete(s.token);
+        ok();
+        if (s.res) s.res.end();
+        return;
+      }
+      default: return fail(res, 400, 'Unknown request.');
+    }
+  }, 80000);
+}
+
+function icon(req, res, name) {
+  const acc = accounts.get(lower(decodeURIComponent(name)));
+  const m = acc && acc.icon && acc.icon.type === 'image' && /^data:(image\/\w+);base64,(.*)$/.exec(acc.icon.data);
+  if (!m) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': m[1], 'Cache-Control': 'max-age=86400' });
+  res.end(Buffer.from(m[2], 'base64'));
+}
+
+function handler(req, res) {
+  const url = new URL(req.url, 'http://x');
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return fs.createReadStream(INDEX).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/events') return events(req, res, url);
+  if (req.method === 'GET' && url.pathname.startsWith('/icon/')) return icon(req, res, url.pathname.slice(6));
+  if (req.method === 'POST' && url.pathname === '/login') return login(req, res);
+  if (req.method === 'POST' && url.pathname === '/api') return api(req, res);
+  res.writeHead(404); res.end('not found');
+}
+
+// ---------- start ----------
+function tailscaleIPs() {
+  const out = [];
+  for (const addrs of Object.values(os.networkInterfaces())) {
+    for (const a of addrs || []) {
+      if (a.family !== 'IPv4') continue;
+      const [x, y] = a.address.split('.').map(Number);
+      if (x === 100 && y >= 64 && y <= 127) out.push(a.address); // 100.64.0.0/10 = Tailscale
+    }
+  }
+  return out;
+}
+
+// Starts listening. Resolves with the addresses it bound; a host that is already
+// in use (say, another copy of the server) is reported in `failed` instead.
+function start({ dataDir, log = console.log } = {}) {
+  if (dataDir) { fs.mkdirSync(dataDir, { recursive: true }); DATA_DIR = dataDir; }
+  load();
+  // Forget sessions that have been disconnected for an hour.
+  setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();
+  const hosts = ['127.0.0.1', ...tailscaleIPs()];
+  const servers = [];
+  return Promise.all(hosts.map(host => new Promise(resolve => {
+    const srv = http.createServer(handler);
+    srv.once('error', err => resolve({ host, error: err.code || String(err) }));
+    srv.listen(PORT, host, () => { servers.push(srv); log(`AeroChat listening on http://${host}:${PORT}`); resolve({ host }); });
+  }))).then(results => ({
+    port: PORT,
+    bound: results.filter(r => !r.error).map(r => r.host),
+    failed: results.filter(r => r.error),
+    online: () => online().length,
+    stop: () => { flush(true); servers.forEach(srv => srv.close()); },
+  }));
+}
+
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts }; // _accounts: for tests
+
+if (require.main === module) {
+  start().then(r => {
+    r.failed.forEach(f => console.log(`Could not listen on ${f.host}: ${f.error}`));
+    if (!r.bound.some(h => h !== '127.0.0.1')) console.log('(Tailscale not connected: only this PC can join right now)');
+  });
+  const bye = () => { flush(true); process.exit(0); };
+  process.on('SIGINT', bye);
+  process.on('SIGTERM', bye);
+}
