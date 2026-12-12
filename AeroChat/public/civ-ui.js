@@ -318,6 +318,12 @@ window.AeroCiv = function (A) {
   const TYPE_COLOR = { lush: '#43b02a', crystal: '#a46bff', ocean: '#1f8fe0', desert: '#e39a2d', frozen: '#5fb8e0', volcanic: '#e2583c', mystery: '#8a4fd0' };
   const typeBadge = t => el('span', { class: 'cv-badge', style: { background: TYPE_COLOR[t] || '#19a7e0' }, text: ST.PTYPES[t].name });
   function floatText(text, x, y) {
+    if (window.AeroScene) {
+      const parts = String(text).replace(/^\+/, '').split(/\s{2,}/).filter(Boolean);
+      parts.forEach((t, i) => setTimeout(() => AeroScene.float('+' + t, { x: x + 40 + (i % 2 ? 26 : -26) * Math.min(i, 1), y: y + 14 - i * 6 }), i * 180));
+      for (let k = 0; k < 3; k++) AeroScene.pop(document.body, x + 40 + (Math.random() - .5) * 50, y + 20 + (Math.random() - .5) * 30, k * 120);
+      return;
+    }
     const f = el('div', { class: 'cv-float', text, style: { left: x + 'px', top: y + 'px' } });
     document.body.appendChild(f); setTimeout(() => f.remove(), 1500);
   }
@@ -719,8 +725,10 @@ window.AeroCiv = function (A) {
     drawColony();
   }
   async function act(type, data = {}, { sound = true } = {}) {
+    const at = document.activeElement, rect = at && at.tagName === 'BUTTON' ? at.getBoundingClientRect() : null;
     const r = await api('civ.' + type, { planet: colony.planet.id, ...data });
     if (!r.ok) return null;
+    if (rect && window.AeroScene && (type === 'build' || type === 'upgrade' || type === 'farmup')) AeroScene.float(type === 'build' ? '🏗️ Building!' : '⬆ Upgrading!', { x: rect.left + rect.width / 2, y: rect.top }, '#0b6fae');
     setMe(r.body.me);
     if (r.body.colony) colony = r.body.colony;
     if (sound) ding([660, 880]);
@@ -759,6 +767,7 @@ window.AeroCiv = function (A) {
     if (c.theme === 'starry' || c.theme === 'aurora') for (let i = 0; i < 40; i++) sc.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 50 + '%', width: '2px', height: '2px', animationDuration: 2 + Math.random() * 3 + 's' } }));
     else [[10, 14, 160], [60, 8, 220], [35, 24, 120]].forEach(([x, y, w], i) => sc.appendChild(el('div', { class: 'cloud2', style: { top: y + '%', width: w + 'px', height: w / 3.5 + 'px', animationDuration: 70 + i * 25 + 's', animationDelay: -(x * 1.2) + 's' } })));
     const ground = el('div', { class: 'cv-ground', style: { background: GROUND[P.type] || GROUND.lush, filter: P.hue ? `hue-rotate(${P.hue}deg)` : '' } });
+    const fx = window.AeroScene ? colonyFx(sc, ground, c) : null;
     sc.appendChild(ground);
     const placed = []; // [node, f (0-1 across), drop (px below the ground line)]
     const list = c.buildings, n = list.length;
@@ -808,10 +817,55 @@ window.AeroCiv = function (A) {
       const lineAt = x => top + R - Math.sqrt(Math.max(0, R * R - (x - cx) ** 2));
       const k = Math.min(1, Hs / 700);
       for (const [node, f, drop] of placed) { const x = f * area; node.style.left = x + 'px'; node.style.top = lineAt(x) + drop * k + 'px'; }
+      if (fx) fx(area, top, lineAt);
     };
     requestAnimationFrame(sc.relayout);
     sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`)));
     return sc;
+  }
+
+  // ---------- Stage 4: colony scene life (visual only) ----------
+  const THEME_PHOTO = { day: ['a61', 'saturate(1.15)', '50% 0%'], sunset: ['a5', 'sepia(.45) hue-rotate(-40deg) saturate(1.9)', '50% 20%'], aurora: ['a28', 'hue-rotate(-50deg) saturate(1.4) brightness(.85)', '40% 30%'], starry: ['a28', 'brightness(.55) saturate(1.2)', '60% 20%'] };
+  // surface strips for the ground (bottom of the photo: grass, water, sand)
+  const GROUND_PHOTO = { lush: ['a61', 'saturate(1.25)'], ocean: ['a58', 'saturate(1.2)'], desert: ['a61', 'sepia(.8) saturate(1.8) hue-rotate(-14deg)'] };
+  function colonyFx(sc, ground, c) {
+    const P = c.planet, th = THEME_PHOTO[c.theme || 'day'] || THEME_PHOTO.day, gp = GROUND_PHOTO[P.type] || PLANET_PHOTO[P.type] || PLANET_PHOTO.lush;
+    const IMG = AeroScene.IMG;
+    // photo sky behind everything, photo surface on the big round ground (it pans slowly: the planet turns)
+    sc.insertBefore(el('img', { class: 'ph-sky', src: IMG(th[0]), alt: '', style: { filter: th[1], objectPosition: th[2] } }), sc.firstChild);
+    ground.classList.add('ph');
+    const gimg = el('img', { class: 'cvg-ph', src: IMG(gp[0]), alt: '', style: { filter: gp[1] } });
+    ground.append(gimg, el('span', { class: 'cvg-gl' }));
+    // a little moon on a tilted orbit, and a supply shuttle that keeps landing
+    const moon = el('div', { class: 'ph-moon' }, el('img', { src: IMG('a43'), alt: '' }));
+    const shuttle = el('div', { class: 'ph-shuttle' }, shipSVG('colony', 'aqua', 36));
+    sc.append(moon, shuttle);
+    // aliens on their way: the mothership grows in the sky as it gets closer
+    let ufo = null;
+    if (c.invasion) {
+      const inv = c.invasion, cd = el('span', { class: 'cd' });
+      ufo = el('div', { class: 'ph-ufo go sky' }, ufoArt(inv.faction), cd);
+      sc.appendChild(ufo);
+      const upd = () => {
+        const t = now(), f = Math.max(0, Math.min(1, (t - (inv.spawn || t)) / Math.max(1, inv.hitAt - (inv.spawn || t))));
+        ufo.style.setProperty('--f', f.toFixed(3));
+        cd.textContent = inv.hitAt > t ? fmtDur(inv.hitAt - t) : 'battle!';
+        ufo.classList.toggle('hit', t >= inv.hitAt);
+      };
+      upd(); live.push(upd);
+      const cdb = el('b'), tick = () => { cdb.textContent = inv.hitAt > now() ? fmtDur(inv.hitAt - now()) : 'now!'; };
+      tick(); live.push(tick);
+      sc.appendChild(el('div', { class: 'ph-alert top', role: 'status' }, el('span', { class: 'ufo-mini' }),
+        el('span', {}, `${ST.FACTIONS[inv.faction] ? ST.FACTIONS[inv.faction].name : 'Aliens'} incoming! `, cdb),
+        el('button', { class: 'defbtn', text: c.own ? '🛸 Defend' : '🛡️ Send help', onclick: () => (c.own ? openHangar() : openMap(P.id)) })));
+    }
+    return (area, top, lineAt) => {
+      const cx = area / 2;
+      gimg.style.height = Math.max(120, sc.clientHeight - top + 10) + 'px'; // only the strip you can see, so it shows the photo's ground
+      Object.assign(moon.style, { left: area * .78 + 'px', top: top * .32 + 'px' });
+      for (const [k, v] of Object.entries({ '--sx': area * .08, '--sy': top * .12, '--ex': cx + 70, '--ey': lineAt(cx + 70) - 14 })) shuttle.style.setProperty(k, v + 'px');
+      if (ufo) Object.assign(ufo.style, { left: area * .64 + 'px', top: top * .66 + 'px' });
+    };
   }
 
   function side(c) {

@@ -76,3 +76,11 @@ Each returns an SVG element, uses unique gradient ids, and has a CSS-only fallba
 ## Stage order after this
 2 art library, then 3 chat/social screens, then 4 galaxy/gameplay, then 5 main menu + YouTube music (needs CSP `frame-src https://www.youtube-nocookie.com https://www.youtube.com` and `script-src https://www.youtube.com`), then 6 testing.
 Working copy: `C:\Users\Fekre\aero-chat` (tests run from there with `desktop\node_modules\.bin\electron.cmd tests\<file>.js`); mirror to this repo folder and commit. Not installed live until Joey OKs a reinstall.
+
+## Stage 4 (done 2026-12-12): the approved photo prototype in the real app
+- Photos: 24 Asadal stock photos (Joey holds a licence) in `public/img/aNN.jpg`, served at `/img/aNN.jpg` (server.js accepts only `a` + digits + `.jpg`).
+- `public/scene.css` + `public/scene.js` (`window.AeroScene`: `photo`, `pop`, `zap`, `float`, `IMG`, `RM`). Loaded after chat.css / art.js.
+- 4a: drifting photo backdrops with rising bubbles (sign-on a61, chat a15), clearer glass panes, pet strolls (every 4.2 s, faces where it walks) and blinks; hearts were already there.
+- 4b (civ-ui.js): photo planets (`PLANET_PHOTO`: type photo + CSS filter, gloss, rim), screen backdrops (`SCREEN_PHOTO`), star map `mapFx`: flowing lanes (2 nearest systems), ship routes, docked ships orbit your colonies, launch/arrival bubble pops, motherships drifting on the server's spawn→hitAt clock with countdown, defenders circling and zapping, alert pill with Defend.
+- 4c: colony `colonyFx`: photo sky per theme (`THEME_PHOTO`), photo ground strip that pans (`GROUND_PHOTO`), orbiting moon, landing shuttle, mothership growing in the sky + alert pill during invasions, striped shimmering bars, glowing build bubbles, floating +numbers (one per resource) with bubble pops, "Building!/Upgrading!" floats.
+- Reduced motion and `aero-lowfx` turn the movement off. No rules, server calls or saved values changed. All node + UI tests pass.

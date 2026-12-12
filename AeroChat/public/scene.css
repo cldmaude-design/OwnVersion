@@ -155,3 +155,43 @@ html.aero-lowfx body.ph #app > .col.win, html.aero-lowfx body.ph #app > .stack >
 /* the star map photo sits back so planets and ships read first */
 #galaxy.ph > .ph-scene.space .kb { filter: brightness(.5) saturate(1.25) blur(1.5px); }
 #galaxy.ph > .ph-scene.space::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(4,20,70,0) 30%, rgba(4,16,60,.55)); }
+
+/* ---------- colony scene ---------- */
+#galaxy.ph .cv-scene .ph-sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: phDrift 50s ease-in-out infinite alternate; }
+#galaxy.ph .cv-scene .cloud2 { background: rgba(255,255,255,.55); }
+.cv-ground.ph { overflow: hidden; }
+.cv-ground.ph .cvg-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: phPan 60s ease-in-out infinite alternate; }
+@keyframes phPan { from { object-position: 0% 30%; } to { object-position: 100% 30%; } }
+.cv-ground.ph .cvg-gl { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, rgba(255,255,255,.45), rgba(255,255,255,0) 14%), radial-gradient(circle, rgba(0,30,80,0) 60%, rgba(0,30,80,.35) 72%);
+  box-shadow: inset 0 18px 30px rgba(255,255,255,.4); }
+.ph-moon { position: absolute; width: 0; height: 0; z-index: 1; pointer-events: none; }
+.ph-moon img { position: absolute; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; object-fit: cover; object-position: 50% 40%;
+  border: 1px solid rgba(255,255,255,.8); box-shadow: 0 0 14px rgba(160,255,200,.8), inset -6px -8px 12px rgba(0,30,80,.4);
+  offset-path: path('M -150 0 A 150 34 0 1 0 150 0 A 150 34 0 1 0 -150 0'); offset-rotate: 0deg; animation: phMoon 22s linear infinite; }
+@keyframes phMoon { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.ph-shuttle { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 6px rgba(160,230,255,.95)); animation: phLand 14s ease-in-out infinite 2s; }
+@keyframes phLand {
+  0% { transform: translate(var(--sx), var(--sy)) scale(.5); opacity: 0; }
+  8% { opacity: 1; }
+  45% { transform: translate(var(--ex), calc(var(--ey) - 60px)) scale(1); opacity: 1; }
+  60% { transform: translate(var(--ex), var(--ey)) scale(.75); opacity: 1; }
+  68%, 100% { transform: translate(var(--ex), var(--ey)) scale(.3); opacity: 0; } }
+.ph-ufo.sky { z-index: 3; transition: none; }
+.ph-ufo.sky .ph-ufo-art { scale: calc(.45 + .75 * var(--f, 0)); }
+.ph-ufo.sky .cd { top: calc(14px + 40px * var(--f, 0)); }
+body > .ph-pop { position: fixed; z-index: 9000; }
+/* shimmering progress bars and build rings */
+#galaxy.civ .cv-bar i { position: relative; overflow: hidden; transition: width .6s; }
+#galaxy.civ .cv-bar i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,.45) 0 6px, rgba(255,255,255,0) 6px 12px); background-size: 17px 17px; animation: phStripes 1s linear infinite; }
+@keyframes phStripes { to { background-position: 17px 0; } }
+#galaxy.civ .cv-bld.building .bub { animation: phGlow 1.6s ease-in-out infinite; }
+@keyframes phGlow { 50% { box-shadow: 0 0 0 3px rgba(97,194,53,.45), 0 0 18px rgba(160,255,120,.8); } }
+@media (prefers-reduced-motion: reduce) {
+  #galaxy.ph .cv-scene .ph-sky, .cv-ground.ph .cvg-ph, .ph-moon img, #galaxy.civ .cv-bar i::after, #galaxy.civ .cv-bld.building .bub { animation: none; }
+  .ph-shuttle { display: none; }
+}
+.cv-ground.ph .cvg-ph { height: 30%; animation-name: phPanB; }
+@keyframes phPanB { from { object-position: 0% 100%; } to { object-position: 100% 100%; } }
+#galaxy.ph .cv-found h2, #galaxy.ph .cv-found .sub { text-shadow: 0 2px 8px rgba(0,30,80,.85), 0 0 2px rgba(0,30,80,.7); }
+#galaxy.ph .cv-legend { text-shadow: 0 1px 3px rgba(0,0,0,.9); }
