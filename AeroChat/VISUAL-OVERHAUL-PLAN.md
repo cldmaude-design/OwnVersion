@@ -44,6 +44,13 @@ Written 2026-12-12 from a first look at the code (nothing has been changed yet).
 - `/design.html` has an "Art library" gallery; `tests/ui-art-shot.js` renders it (157 pieces, 0 fallbacks, 0 duplicate or broken ids, no page errors) and screenshots it. server-test, ui-design-shot, ui-chat-test, ui-civ-test pass.
 - Not wired into the game screens yet (Stage 3/4 do that: load `<script src="/art.js">` before civ-ui.js and swap `planetArt/shipSVG/alienSVG/colonistSVG` and the emoji for AeroArt calls).
 
+## Stage 3: DONE (2026-12-12)
+- `public/chat.css` (new, loaded after aero.css; served at /chat.css): sign-on, chat windows, room/people/buddy lists (AIM rows kept: group headers, status orbs, counts), chat log (frosted sheet, host/galaxy/dice lines as pills, own lines tinted, new lines slide in), composer, me panel, pet pod, floating windows (spring open), pill tabs, cards, popovers, profile, shop boutique, toasts, phone + reduced-motion rules.
+- `index.html`: loads /art.js before civ-ui.js (AeroArt is now global for Stage 4). Sign-on: island backdrop scene + rising bubbles + glossy ringed planet logo + tagline. Pet homes draw an AeroArt backdrop (sky/sea/sky+hills/starry) over the old CSS one. Buddy Info: island banner (theme picked from the name), bigger icon, online chip. Shop: berry "shop" zone, "Bubble Boutique"/"Starlight Market" sign, items on a lit plinth with Using/Owned badges, rocket/UFO decor drawn by AeroArt. Inventory = new "🎒 My Stuff" tab in both shops (everything owned, grouped, Use/Wear/Show work there). Toasts: icon orb (ok/err/info/bubbles), time bar, click to close, max 4.
+- No ids, events, server calls or saved values changed. server.js: only the /chat.css route.
+- Tests: new `tests/ui-chat-skin-shot.js` (9 checks, screenshots s3-*.png; phone: W=420 H=860 PRE=s3m). All older node and ui tests pass, no page errors.
+- Left for later: the phone layout of the main chat is still the old squeezed two-column grid (Stage 6); galaxy planets/suns in the Galaxy Shop still use the old CSS art (Stage 4).
+
 ## Art direction (rules for Stage 2 and later)
 **Lighting.** One sun, top left. Every object gets: (1) a base gradient lit from the top left, (2) a soft specular ellipse at about 30%/25%, (3) an aqua or zone-color rim light on the lower right, (4) a soft blue contact shadow below. Never pure black: the darkest ink is `--ocean-900` or `--zone-deep`.
 

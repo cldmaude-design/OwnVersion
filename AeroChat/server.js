@@ -610,7 +610,7 @@ function handler(req, res) {
     return fs.createReadStream(path.join(__dirname, 'public', 'civ-ui.js')).pipe(res);
   }
   // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8' };
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8' };
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname);
   if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {
     const file = path.join(__dirname, 'public', url.pathname.slice(1));
