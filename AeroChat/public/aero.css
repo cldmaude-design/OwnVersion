@@ -268,6 +268,25 @@ input[type=text], input[type=password], textarea, select { transition: border-co
 .aero-scene.sea   { background: linear-gradient(var(--sky-400), var(--aqua-400) 46%, var(--aqua-600) 47%, var(--ocean-500) 75%, var(--ocean-700)); }
 .aero-scene.cave  { background: radial-gradient(ellipse at 50% 120%, rgba(178,107,255,.55), transparent 60%), linear-gradient(#2a1460, #3d1f80 50%, #14305e); }
 
+/* ---- art library (art.js): sizing + CSS-only fallbacks ---- */
+svg.art { display: inline-block; vertical-align: middle; overflow: visible; }
+svg.art-backdrop { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.art-fb { display: inline-block; vertical-align: middle; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff 0 8%, transparent 22%), radial-gradient(circle at 35% 30%, var(--sky-200), var(--sky-500) 55%, var(--sky-800));
+  box-shadow: inset -2px -3px 6px rgba(82,222,240,.45), 0 3px 8px rgba(6,60,110,.25); }
+.art-fb-ship, .art-fb-alienship { aspect-ratio: 3 / 2; border-radius: 50% 60% 60% 50% / 50%; }
+.art-fb-building { border-radius: 50% 50% 12% 12%; background: var(--gloss-soft), linear-gradient(var(--sky-200), var(--grass-500) 70%, var(--grass-700)); }
+.art-fb-crop { border-radius: 50% 50% 30% 30%; background: radial-gradient(ellipse 30% 40% at 50% 40%, var(--grass-400), transparent 70%), linear-gradient(transparent 60%, #8a5420 61%); }
+.art-fb-icon { background: radial-gradient(circle at 35% 30%, #fff, var(--sun-500) 60%, var(--warn)); }
+.art-fb-alien { background: radial-gradient(circle at 35% 30%, #e6ffd6, var(--grass-500) 60%, var(--grass-700)); }
+.art-fb-backdrop { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; background: linear-gradient(160deg, #0d3a8a, #0b2a6a 45%, #12507e); }
+.art-fb-planet.is-lush { background: radial-gradient(circle at 35% 30%, #e6ffc6, var(--grass-500) 55%, var(--grass-700)); }
+.art-fb-planet.is-desert { background: radial-gradient(circle at 35% 30%, #fff3c8, #f5b94e 55%, #a8580c); }
+.art-fb-planet.is-frozen { background: radial-gradient(circle at 35% 30%, #fff, #bfeaff 55%, #4f9fd6); }
+.art-fb-planet.is-volcanic { background: radial-gradient(circle at 35% 30%, #ffc4a6, #e2583c 55%, #5e1a16); }
+.art-fb-planet.is-crystal, .art-fb-planet.is-mystery { background: radial-gradient(circle at 35% 30%, #fdf0ff, var(--crystal-500) 55%, #3b1f8a); }
+.art-float { animation: aero-float 5s var(--ease-float, ease-in-out) infinite; }
+
 @keyframes aero-float   { 50% { transform: translateY(-8px); } }
 @keyframes aero-spin    { to { transform: rotate(360deg); } }
 @keyframes aero-twinkle { 0%,100% { opacity: .2; transform: scale(.6) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }

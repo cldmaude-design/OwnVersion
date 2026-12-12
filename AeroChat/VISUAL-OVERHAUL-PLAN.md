@@ -38,6 +38,12 @@ Written 2026-12-12 from a first look at the code (nothing has been changed yet).
 - `server.js`: serves `/aero.css`, `/art.js`, `/design.html` and `/art/<a-z0-9->.<svg|webp|png>` (regex only, so no path tricks), with art cached for a day.
 - Tests: server-test and all ui-* tests pass with no page errors; `tests/ui-design-shot.js` screenshots the guide and probes the routes.
 
+## Stage 2: DONE (2026-12-12)
+- `public/art.js` (global `AeroArt`, also `art`): planet (ocean, lush, desert, frozen, volcanic, crystal, gas, mushroom, mystery + aliases jungle/ice/lava; halo, terminator, rim, specular, clouds, split front/back rings, moon, face, unexplored), backdrop (nebula/space with 6 system palettes by index, sky/sea/island with the 7 colony themes day/sunset/aurora/starry/candy/sakura/galaxy, cave), ship (7 distinct hulls: dart, beetle, whale, capsule hauler, drill barrel, arrow, ringed cruiser; all 10 paints; engine glow, gloss, rim, pilot face), alien + alienShip (5 factions), building (all 22 BUILD keys, levels 1 to 5 change size and add parts, flag at 3, gold sparkles at 5), crop (9 crops, stages 0 to 3), icon (9 resources + seeds, decor, bubbles), decor (15 kinds incl. the 5 trophies), colonist(hue).
+- Seeded variety (string or number seed), unique ids per call, `AeroArt.markup()` for HTML strings, `AeroArt.lists` of every kind. Anything that throws falls back to a CSS-only `.art-fb` element (styles in aero.css).
+- `/design.html` has an "Art library" gallery; `tests/ui-art-shot.js` renders it (157 pieces, 0 fallbacks, 0 duplicate or broken ids, no page errors) and screenshots it. server-test, ui-design-shot, ui-chat-test, ui-civ-test pass.
+- Not wired into the game screens yet (Stage 3/4 do that: load `<script src="/art.js">` before civ-ui.js and swap `planetArt/shipSVG/alienSVG/colonistSVG` and the emoji for AeroArt calls).
+
 ## Art direction (rules for Stage 2 and later)
 **Lighting.** One sun, top left. Every object gets: (1) a base gradient lit from the top left, (2) a soft specular ellipse at about 30%/25%, (3) an aqua or zone-color rim light on the lower right, (4) a soft blue contact shadow below. Never pure black: the darkest ink is `--ocean-900` or `--zone-deep`.
 
