@@ -220,3 +220,82 @@ html.hm .ph-gate .gl { transform: none !important; }
 html.hm #signon::after, html.hm .ph-gate::after { content: "Wallpaper: Soap bubbles in the sky, Basile Morin, CC BY-SA 4.0"; position: fixed; right: 10px; bottom: 6px; z-index: 5;
   font: 11px "Segoe UI", Tahoma, sans-serif; color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.8); pointer-events: none; }
 html.hm .ph-bub { display: none !important; }
+
+/* ---------- pass 3: one window, not five (judges: "panels without caption buttons"), denser spacing ---------- */
+/* the chat is one window: Vista's extended glass frame fills the client area, the panes sit inside it */
+html.hm #app { inset: 0 !important; padding: 8px !important; gap: 6px !important; grid-template-columns: 200px 1fr 240px;
+  background: linear-gradient(rgba(185, 215, 240, .62), rgba(150, 190, 225, .55)) !important;
+  backdrop-filter: blur(6px) saturate(120%); -webkit-backdrop-filter: blur(6px) saturate(120%); }
+html.hm #app .stack { gap: 6px !important; }
+html.hm body.ph #app > .col.win, html.hm body.ph #app > .stack > .win, html.hm #app > .col.win, html.hm #app > .stack > .win {
+  background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border: 1px solid #8e9fb5 !important; border-radius: 3px !important; padding: 0 !important; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .55) !important; }
+html.hm #app .win > :not(.titlebar) { border-left: 0 !important; border-right: 0 !important; }
+html.hm #app .win > :last-child { border-bottom: 0 !important; }
+html.hm #app .win > .titlebar + * { border-top: 1px solid #c5d2e0 !important; }
+/* pane headers: the light Live list header, not a window title */
+html.hm #app .titlebar, html.hm body.ph #app .titlebar {
+  background: linear-gradient(#fdfeff, #e8eff7) !important; color: #1e3287 !important; text-shadow: none !important;
+  min-height: 24px !important; padding: 2px 6px !important; font-weight: 600 !important; }
+html.hm #app .titlebar .sub { color: #6d6d6d !important; font-weight: 400 !important; }
+html.hm #app .titlebar .tb-btn { min-height: 19px; height: 19px; color: #1e1e1e !important; font-weight: 400 !important; }
+html.hm #app .titlebar .tb-btn:hover { background: linear-gradient(#eaf6fd, #bee6fd) !important; border-color: #3c7fb1 !important; }
+
+/* Star Colonies side panes: the same pane treatment */
+html.hm .win.cv-side, html.hm .win.cv-card, html.hm .ph-side .cv-card {
+  background: #fff !important; border: 1px solid #8e9fb5 !important; border-radius: 3px !important; padding: 0 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: 0 0 0 5px rgba(160, 200, 235, .7), 0 0 0 6px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .35) !important; }
+html.hm .cv-side > :not(.titlebar), html.hm .cv-card > :not(.titlebar) { border-left: 0 !important; border-right: 0 !important; }
+html.hm .cv-side > :last-child, html.hm .cv-card > :last-child { border-bottom: 0 !important; }
+html.hm .cv-side > .titlebar, html.hm .cv-card > .titlebar { background: linear-gradient(#fdfeff, #e8eff7) !important; color: #1e3287 !important; text-shadow: none !important; padding: 2px 6px !important; min-height: 24px; font-weight: 600 !important; }
+
+/* pop-up windows keep a real Vista frame, with the Vista close caption button */
+html.hm .float .titlebar .xbtn { min-width: 43px; height: 18px !important; min-height: 18px; padding: 0 !important; margin: -4px -4px 0 6px; border-radius: 0 0 4px 4px !important; font-size: 12px !important; line-height: 16px; }
+
+/* denser, like the real apps */
+html.hm .list { padding: 2px 2px 4px !important; }
+html.hm .list li, html.hm body.ph .list li { min-height: 20px !important; padding: 0 4px !important; margin: 0 2px !important; gap: 5px !important; }
+html.hm body.ph #rooms li { min-height: 20px !important; gap: 5px !important; }
+html.hm .room-av, html.hm body.ph .room-av { width: 16px !important; height: 16px !important; }
+html.hm .bicon { transform: scale(.85); }
+html.hm #log { padding: 4px 2px !important; }
+html.hm #log .line { padding: 0 6px !important; line-height: 1.45 !important; }
+html.hm .group-h, html.hm body.ph .group-h { padding: 1px 4px !important; margin: 1px 0 0 !important; }
+html.hm .pet-pod { padding: 4px !important; gap: 3px !important; }
+html.hm .me-panel { padding: 4px !important; gap: 3px !important; }
+html.hm .newroom { padding: 4px !important; }
+html.hm .composer { padding: 3px 4px 4px !important; gap: 4px; }
+html.hm .fmt { padding: 2px 4px !important; }
+html.hm .cv-side .body, html.hm .cv-card .body { padding: 6px 8px !important; }
+html.hm .cv-sec { margin: 4px 0 !important; padding: 4px 6px !important; }
+
+/* the photo credit lives in About now (CC BY-SA asks for a credit "reasonable to the medium") */
+html.hm #signon::after, html.hm .ph-gate::after { content: none !important; }
+html.hm .hm-foot { display: flex; gap: 12px; justify-content: flex-start; padding: 6px 26px 10px; border-top: 1px solid #e3e9f1; background: #fff; }
+html.hm .hm-foot button { background: none; border: 0; padding: 0; color: #0066cc; font: 11px "Segoe UI", Tahoma, sans-serif; cursor: pointer; }
+html.hm .hm-foot button:hover { text-decoration: underline; }
+.hm-dlg-back { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(0, 0, 0, .15); }
+.hm-dlg { width: min(360px, calc(100vw - 24px)); border-radius: 7px 7px 4px 4px; background: rgba(160, 200, 235, .9); border: 1px solid rgba(0, 0, 0, .55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), 0 5px 16px rgba(0, 0, 0, .4); padding: 0 6px 6px; font: 12px "Segoe UI", Tahoma, sans-serif; color: #1e1e1e; }
+.hm-dlg .hm-dt { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 2px; text-shadow: 0 0 6px #fff, 0 0 3px #fff; }
+.hm-dlg .hm-db { background: #fff; border: 1px solid #8e9fb5; padding: 12px 14px; }
+.hm-dlg h3 { margin: 0 0 6px; font: 300 18px "Segoe UI Light", "Segoe UI", sans-serif; color: #1e3287; }
+.hm-dlg p { margin: 0 0 8px; }
+.hm-dlg a { color: #0066cc; }
+.hm-dlg .hm-x { min-width: 43px; height: 18px; margin-top: -4px; border: 1px solid #4f1209; border-top: 0; border-radius: 0 0 4px 4px; color: #fff; font-size: 12px; cursor: pointer;
+  background: linear-gradient(#e8a493, #d0705a 49%, #b9452c 50%, #d2734f); text-shadow: 0 0 2px #000; }
+.hm-dlg .hm-ok { float: right; min-width: 75px; min-height: 23px; border: 1px solid #707070; border-radius: 3px; background: linear-gradient(#f2f2f2, #ebebeb 49%, #dddddd 50%, #cfcfcf); font: 12px "Segoe UI", Tahoma, sans-serif; cursor: pointer; }
+.hm-dlg .hm-ok:hover { background: linear-gradient(#eaf6fd, #d9f0fc 49%, #bee6fd 50%, #a7d9f5); border-color: #3c7fb1; }
+
+/* map legend: small drawn markers instead of emoji */
+html.hm .cv-legend .lg::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; border-radius: 50%; }
+html.hm .cv-legend .lg-mine::before { background: radial-gradient(circle at 35% 30%, #c8f2a2, #3f9a14); border: 1px solid #2f7a12; }
+html.hm .cv-legend .lg-friend::before { background: #fff; border: 1px solid #3c7fb1; border-radius: 2px; }
+html.hm .cv-legend .lg-unk::before { background: #8e9fb5; border: 1px solid #5d6670; }
+/* buddy-list toolbar fits on one row */
+html.hm #app { grid-template-columns: 200px 1fr 250px !important; }
+html.hm .titlebar:has(#addBuddyBtn) .tb-btn { padding: 0 5px !important; }
+html.hm .me-panel .me-row { min-height: 0; align-items: center; }
+html.hm .item.eq::before, html.hm .item.owned:not(.eq)::before { border-radius: 2px !important; background: #fff !important; color: #2f7a12 !important; border: 1px solid #8fd863 !important; box-shadow: none !important; font-weight: 400 !important; text-shadow: none !important; }

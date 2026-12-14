@@ -612,7 +612,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       el('button', { class: 'btn small silver', text: '⌂ Fit', onclick: () => { cam = fit(); apply(); } }),
       me.home ? el('button', { class: 'btn small green', text: '🏡 My colony', onclick: () => openColony(me.home) }) : el('button', { class: 'btn small green', text: '🚀 Found a colony', onclick: openFound })));
     root.appendChild(el('div', { class: 'cv-legend' },
-      el('span', { text: '🟢 Your colonies · 🏷 Friends’ colonies · ❔ Unexplored' }),
+      el('span', {}, el('span', { class: 'lg lg-mine', text: '🟢 Your colonies' }), ' · ', el('span', { class: 'lg lg-friend', text: '🏷 Friends’ colonies' }), ' · ', el('span', { class: 'lg lg-unk', text: '❔ Unexplored' })),
       el('span', { text: (n => `${n} ${n === 1 ? 'colony' : 'colonies'}, ${planets.filter(p => p.explored).length} of ${planets.length} planets explored. Drag to move, scroll to zoom.`)(planets.filter(p => p.owner).length) })));
     mapPlanets = new Map(planets.map(p => [p.id, p]));
     for (const tr of r.body.traffic || []) {

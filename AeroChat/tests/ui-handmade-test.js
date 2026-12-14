@@ -104,6 +104,8 @@ app.whenReady().then(async () => {
   await a.loadURL('http://127.0.0.1:8799/' + Q); await b.loadURL('http://127.0.0.1:8799/' + Q);
   await wait(900);
   await shot(a, '2-signon'); await audit(a, 'sign-on');
+  const ab = await js(a, `document.querySelector('.hm-about')?.click(); await new Promise(r => setTimeout(r, 300)); const d = document.querySelector('.hm-dlg'); const t = d ? d.textContent : ''; document.querySelector('.hm-dlg .hm-ok')?.click(); return { credit: /Basile Morin/.test(t) && /CC BY-SA 4\.0/.test(t), closed: !document.querySelector('.hm-dlg-back') };`);
+  if (!CLASSIC) check(ab && ab.credit && ab.closed, 'sign-on: About AeroChat credits the wallpaper (CC BY-SA) and closes ' + JSON.stringify(ab));
   // 3. chat with two people
   for (const [w, n] of [[a, 'Marina'], [b, 'Coralie']]) {
     await js(w, `modeBtn.click(); nameIn.value = '${n}'; pwIn.value = 'bubbles1'; pw2In.value = 'bubbles1'; signonBtn.click();`);

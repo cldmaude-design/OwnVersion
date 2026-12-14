@@ -48,6 +48,29 @@
     if (el.classList.contains('badge') && !el.classList.contains('hm-dot') && el.querySelector('.hm-emo') && !el.textContent.replace(/\p{Extended_Pictographic}|\ufe0f|\s/gu, '')) el.classList.add('hm-dot');
   }
 
+  // About AeroChat: credits live here (a link under the sign-on, like Messenger's sign-in footer).
+  function about() {
+    if (document.querySelector('.hm-dlg-back')) return;
+    const back = document.createElement('div'); back.className = 'hm-dlg-back';
+    back.innerHTML = '<div class="hm-dlg" role="dialog" aria-label="About AeroChat"><div class="hm-dt"><span>About AeroChat</span><button class="hm-x" aria-label="Close">✕</button></div>' +
+      '<div class="hm-db"><h3>AeroChat</h3><p>A chat for friends, with pets and Star Colonies.</p>' +
+      '<p>Wallpaper: <a href="https://commons.wikimedia.org/wiki/File:Soap_bubbles_in_the_sky.jpg" target="_blank" rel="noopener">Soap bubbles in the sky</a> by Basile Morin, ' +
+      '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, via Wikimedia Commons.</p>' +
+      '<p>Other photos: Asadal stock, used under licence. Diorama photo: Auroa.</p><button class="hm-ok">OK</button><div style="clear:both"></div></div></div>';
+    const close = () => back.remove();
+    back.addEventListener('click', e => { if (e.target === back || e.target.closest('.hm-x, .hm-ok')) close(); });
+    addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); removeEventListener('keydown', k); } });
+    document.body.appendChild(back);
+    back.querySelector('.hm-ok').focus();
+  }
+  function footer() {
+    const win = document.querySelector('#signon .win');
+    if (!win || win.querySelector('.hm-foot')) return;
+    const f = document.createElement('div'); f.className = 'hm-foot';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'About AeroChat'; b.className = 'hm-about'; b.onclick = about;
+    f.appendChild(b); win.appendChild(f);
+  }
+
   // Rule 4: one glossy primary per screen.
   const PRIMARY = '.genter, #signonBtn';
   let queued = false;
@@ -58,6 +81,7 @@
     document.querySelectorAll('.cv-res .cv-chip').forEach(c => { scrub(c); words(c); });
     document.querySelectorAll('.gx-bar .badge').forEach(words);
     document.querySelectorAll(PRIMARY).forEach(b => b.classList.add('hm-primary'));
+    footer();
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(pass); } };
   function start() {
