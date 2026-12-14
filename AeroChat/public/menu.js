@@ -78,10 +78,10 @@
     const card = mk('div', 'gcard');
     const globe = mk('div', 'gglobe'); globe.appendChild(pic('a84', ''));
     const title = mk('div', 'gtitle'); title.innerHTML = 'Aero<b>Chat</b>';
-    const tag = mk('div', 'gtag', { text: 'Your friends, your pets, your little galaxy.' });
+    const tag = mk('div', 'gtag', { text: 'Chat rooms, buddies, pets and Star Colonies.' });
     const enter = mk('button', 'genter', { text: 'Enter', onclick: () => go() });
     ui.gateMusic = mk('button', 'gmusic', { onclick: () => { set.on = !set.on; save(); paint(); } });
-    const hint = mk('div', 'ghint', { text: 'Press Enter or click to float in' });
+    const hint = mk('div', 'ghint', { text: 'Press Enter to continue' });
     card.append(globe, title, tag, enter, ui.gateMusic, hint);
     g.appendChild(card);
     document.body.appendChild(g);

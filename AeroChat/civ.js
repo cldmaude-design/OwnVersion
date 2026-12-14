@@ -261,7 +261,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pickW = items => { const tot = items.reduce((a, [, w]) => a + w, 0); let r = rand() * tot; for (const [v, w] of items) { if ((r -= w) <= 0) return v; } return items[items.length - 1][0]; };
 
 // ---------- world generation ----------
-const SYS_NAMES = ['Bubblegum Nebula', 'Kiwi Cluster', 'Marshmallow Reach', 'Sparkle Drift', 'Lemon Lagoon', 'Cotton Cloud', 'Minty Expanse', 'Peach Halo', 'Blueberry Belt', 'Jellybean Arc', 'Sunny Shoals', 'Velvet Veil'];
+// Names for NEW worlds (2026-12-14 hand-made pass). The live world keeps its names unless tools/rename-systems.js is run.
+const SYS_NAMES = ['Cirrus Reach', 'Clearwater', 'Meadow Cluster', 'Coral Shoals', 'Aqua Drift', 'Highland Halo', 'Glacier Run', 'Bluewater', 'Dewfall', 'Evergreen Arc', 'Sunrise Belt', 'Harbor Lights'];
 const SYL_A = ['Zi', 'Mo', 'Lu', 'Pi', 'Ko', 'Bu', 'Fi', 'Nu', 'Ta', 'Wo', 'Qu', 'Ri', 'Sa', 'Yo', 'Ve', 'Gli', 'Plu', 'Zu'];
 const SYL_B = ['bo', 'ra', 'li', 'mi', 'zo', 'na', 'pa', 'ku', 'ri', 'lo', 'bi', 'zz', 'mo', 'te'];
 const SYL_C = ['', '', '', ' Prime', ' II', ' Minor', 'ia', 'on', 'ix', ' Major', 'a', 'us'];

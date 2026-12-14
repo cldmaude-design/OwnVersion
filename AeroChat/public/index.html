@@ -407,6 +407,8 @@
 <link rel="stylesheet" href="/aero.css">
 <link rel="stylesheet" href="/chat.css">
 <link rel="stylesheet" href="/scene.css">
+<link rel="stylesheet" href="/handmade.css">
+<script src="/handmade.js"></script>
 </head>
 <body>
 
@@ -420,9 +422,9 @@
     <div class="signon-body">
       <div class="logo"></div>
       <div class="brand">Aero<b>Chat</b></div>
-      <div class="signon-tag">Your friends, your pets, your little galaxy.</div>
+      <div class="signon-tag">Sign on with your screen name and password.</div>
       <label class="field">Screen Name
-        <input type="text" id="nameIn" maxlength="20" placeholder="e.g. SkyDreamer" autocomplete="username">
+        <input type="text" id="nameIn" maxlength="20" autocomplete="username">
       </label>
       <label class="field">Password
         <input type="password" id="pwIn" maxlength="64" autocomplete="current-password">
@@ -444,7 +446,7 @@
     <div class="titlebar"><span class="orb"></span><span class="grow">Chat Rooms</span></div>
     <ul class="list" id="rooms"></ul>
     <form class="newroom" id="newRoom">
-      <input type="text" id="newRoomIn" maxlength="24" placeholder="Find or make a room…">
+      <input type="text" id="newRoomIn" maxlength="24" placeholder="Room name">
       <button type="button" class="lockbtn" id="lockBtn" title="Private room (not listed)">🔒</button>
       <button class="btn small">Go</button>
     </form>
@@ -474,7 +476,7 @@
     <div id="typing"></div>
     <div class="fmt" id="fmtBar"></div>
     <div class="composer">
-      <textarea id="msgIn" maxlength="500" placeholder="Say something nice… (Enter to send, /help for commands)"></textarea>
+      <textarea id="msgIn" maxlength="500" placeholder="Type a message here (Enter sends, /help for commands)"></textarea>
       <button class="btn green" id="sendBtn">Send</button>
     </div>
   </div>
@@ -2141,7 +2143,7 @@
       label = it.cat === 'grow' ? `Level ${cur} of ${it.levels.length + 1}` : `${1 + g.orbits} orbits now`;
       btn = el('button', { class: 'btn tiny green', disabled: maxed || e.points < price, text: maxed ? 'Maxed out! ✨' : `Upgrade · 🫧 ${price}`, onclick: () => buy(id) });
     } else if (!owned) {
-      btn = el('button', { class: 'btn tiny green', disabled: e.points < it.price, text: `Buy · 🫧 ${it.price}`, onclick: () => buy(id) });
+      btn = el('button', { class: 'btn tiny green', disabled: e.points < it.price, text: `Buy (${it.price})`, onclick: () => buy(id) });
     } else {
       const multi = ['hat', 'planet', 'deco'].includes(it.cat);
       if (multi) action = equipped ? (it.cat === 'hat' ? 'Take off' : 'Put away') : (it.cat === 'hat' ? 'Wear' : 'Show');

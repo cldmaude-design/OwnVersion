@@ -613,7 +613,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       me.home ? el('button', { class: 'btn small green', text: '🏡 My colony', onclick: () => openColony(me.home) }) : el('button', { class: 'btn small green', text: '🚀 Found a colony', onclick: openFound })));
     root.appendChild(el('div', { class: 'cv-legend' },
       el('span', { text: '🟢 Your colonies · 🏷 Friends’ colonies · ❔ Unexplored' }),
-      el('span', { text: `${planets.filter(p => p.owner).length} colonies · ${planets.filter(p => p.explored).length}/${planets.length} planets explored · drag to move, scroll to zoom` })));
+      el('span', { text: (n => `${n} ${n === 1 ? 'colony' : 'colonies'}, ${planets.filter(p => p.explored).length} of ${planets.length} planets explored. Drag to move, scroll to zoom.`)(planets.filter(p => p.owner).length) })));
     mapPlanets = new Map(planets.map(p => [p.id, p]));
     for (const tr of r.body.traffic || []) {
       const node = el('div', { class: 'cv-traffic' }, shipSVG(tr.cls, tr.paint, 30), el('span', { class: 'who', text: tr.mine ? tr.name : tr.owner }));
@@ -658,7 +658,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         : el('div', { class: 'small', text: 'No ships yet. Build a Spaceport, then ships in the Hangar.' })));
     const trophies = Object.values(me.trophies || {}).reduce((a, n) => a + (n || 0), 0);
     side.appendChild(el('div', { class: 'ph-scard' }, el('div', { class: 'ct' }, 'Alien activity', trophies ? el('span', { class: 'troph', text: '★ ' + trophies + (trophies > 1 ? ' trophies' : ' trophy') }) : null),
-      el('div', { class: 'small', text: invs.length ? invs.map(i => (i.name || 'Aliens') + ' → ' + i.planetName + ' in ' + fmtDur(Math.max(0, i.hitAt - now()))).join(' · ') : 'All quiet. The cute aliens are napping.' })));
+      el('div', { class: 'small', text: invs.length ? invs.map(i => (i.name || 'Aliens') + ' → ' + i.planetName + ' in ' + fmtDur(Math.max(0, i.hitAt - now()))).join(' · ') : 'No raids right now.' })));
     side.appendChild(el('div', { class: 'ph-scard grow' }, el('div', { class: 'ct', text: 'Galaxy log' }),
       el('div', { class: 'small ph-glog' }, (me.log || []).slice(0, 12).map(l => el('div', { text: l.icon + ' ' + l.text })))));
   }
@@ -1363,7 +1363,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const d = c.derived;
     const sec = el('div', { class: 'cv-sec' }, el('h4', { text: '🛡️ Defense' }));
     sec.append(el('div', { class: 'kv' },
-      el('b', { text: 'Colony' }), el('span', { text: `${d.defense} (turrets, shields and plucky colonists)` }),
+      el('b', { text: 'Colony' }), el('span', { text: `${d.defense} (turrets, shields and colonists)` }),
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
     if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '👾 Aliens sometimes visit growing colonies. A Defense Turret (Cozy) or a Defender ship will keep your things safe.' }));
     const tr = Object.entries(c.trophies || {}).filter(([, n]) => n > 0);

@@ -72,7 +72,7 @@
     const im = mk('img'); im.src = IMG('insta'); im.alt = 'A handmade Frutiger Aero diorama'; pic.appendChild(im);
     const cap = mk('span', 'cap'); cap.textContent = 'Made by Auroa'; pic.appendChild(cap);
     body.parentNode.insertBefore(wrap, body); wrap.append(pic, body);
-    const tag = body.querySelector('.signon-tag'); if (tag) tag.textContent = 'Sign in to see who’s floating around.';
+    const tag = body.querySelector('.signon-tag'); if (tag) tag.textContent = 'Sign in with your screen name to see who’s online.';
     const so = document.getElementById('signon');
     [['a59', 'l', '46% 70%'], ['a58', 'r', '72% 24%']].forEach(([n, side, pos]) => {
       const b = mk('div', 'ph-fishbub ' + side), i = mk('img'); i.src = IMG(n); i.alt = ''; i.style.objectPosition = pos; b.appendChild(i); so.appendChild(b);
