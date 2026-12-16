@@ -15,6 +15,13 @@ Read this before changing anything. It is the process that has worked, plus the 
 | President sprite | `public/pres.js` | `PARTS` must match `civ.js` `PRES_PARTS`. |
 | Desktop app | `desktop/` | Bundles server + page as extraResources. |
 
+## The Legacy Journey build (branch `aerochat-legacy`, see LEGACY-PLAN.md)
+- Work in the **test copy** `C:\Users\Fekre\aero-legacy`, never in `aero-chat` (that is the live working copy). Run it: `set PORT=8791` then `node server.js` in that folder (own `accounts.json` / `world.json`). Open http://127.0.0.1:8791
+- `tools/sync.js` in the test copy points at the worktree `C:\Users\Fekre\Downloads\TestBuild-legacy` (branch `aerochat-legacy`) and **refuses `hot`**. Never build the installer from it.
+- Tests `require` the code next to them (`path.join(__dirname, '..', ...)`), so a test in either folder tests that folder. Test ports: legacy 8781/8782, ui-tour moved to 8783 (8791 is the test copy server).
+- Rules: `legOf(p)` reads the Legacy state **without writing it**, so a player who never accepts is never changed. `tests/civ-legacy-migrate-test.js` proves it against `tests/fixtures/civ-pre-legacy.js` (= live civ.js at d46f22b): same replies, same events, byte-identical world.json. Keep it passing on every change.
+- New-galaxy planets are `g<gen>p<n>` with their own counter (`world.galaxies[gen].nextId`), so the old `world.nextId` sequence never moves. Planets carry `gal`; no `gal` = the old galaxy. Glassed planets carry `glass` and no colony.
+
 ## How a Star Colonies feature is built (the pattern)
 1. **Rules first, in `civ.js`.** Numbers go in `CFG`. Player fields added later get a default in `player()` (old saves).
    New `case` in `api()`; validate everything (`get()`, `clean(text, max)`, integer checks), return `err(msg, code)` on bad input.
@@ -51,6 +58,10 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Older test scripts need `AEROCHAT_TEST_SIGNUP=1` (invite codes); `invite-test` must run without it.
 - When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
 - Ask before installing (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
+- Going live without babysitting: start a background node watcher that waits until AeroChat.exe is gone (Joey quits from the tray), backs up %APPDATA%\AeroChat (json + Local Storage), runs AeroChat-Setup.exe /S, then starts the app. To change the live world by hand (raid, event), edit world.json in that same closed window: the running server keeps the world in memory and overwrites the file.
+- `index.html` hides every `.pane` (`display: none` unless `.on`): never use `pane` as a class name in civ screens (the Legacy boarding screen was blank because of it).
+- Copying the project with robocopy `/XD dist` also drops `desktop/node_modules/electron/dist` (no electron.exe: every ui test fails in 0 s).
+- tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
 ## Cost habits
 - Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.

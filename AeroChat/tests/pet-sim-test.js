@@ -1,4 +1,4 @@
-// Pet life simulation (fast-forwards days). Usage: node tests/pet-sim-test.js C:/Users/Fekre/aero-chat/pet.js
+// Pet life simulation (fast-forwards days). Usage: node tests/pet-sim-test.js C:/Users/Fekre/aero-legacy/pet.js
 const P = require(process.argv[2]);
 const H = P.HOUR;
 let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

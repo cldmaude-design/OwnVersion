@@ -225,6 +225,15 @@ ever accepts the offer. Write that test first.
 
 ---
 
+## Progress
+
+**Stage 1 built 2026-12-16** in the test copy (`aero-legacy`, port 8791), waiting for Joey to play it.
+- Rules in `civ.js` (`CFG.legacy`, cases `legacyoffer` / `legacydismiss` / `legacyboard` / `legacyland` / `legacystrip`), screens in `civ-ui.js` (offer card on the Star Map, boarding screen, a words-only glassing placeholder with Skip, landfall, crew + hulk in the colony overview).
+- Joey 2026-12-16: once the old worlds are glassed, **nothing carries over but the starter crate, a few citizens, the pet and you**. So tech, ships, trophies, stats and resources are cleared (kept only in `legacy.memorial`), and the **Legacy Charters are built but switched off** (`CFG.legacy.chartersOn = false`) until Joey decides.
+- Citizens: the live game only counts colonists, so a colony's people are named from its planet id when needed (up to 30 per colony to choose from). Traits are flavour for now and hidden until known.
+- Provisional answers, until Joey decides (§9): everyone who leaves lands in **one shared new galaxy** (gen 1), each traveller leaves alone; the old galaxy keeps running as it does now (no slow glassing); the journey is **once** (`legacyOpen` is false after gen 0).
+- **Balance problem for stage 4:** with the crate (60 Food, 40 Metal, 20 Minerals, 0 Energy) the only thing a new colony can build is a Farming Station; a dome needs 60 Metal, a generator 30 Minerals, a mine Energy, and the hulk can only be stripped once a dome stands. Alone, a player can never make Metal. Needs a decision before anyone plays past landfall.
+
 ## 9. Open questions for Joey
 
 1. Can several players travel together, or does each leave alone? (Travelling as a group is a much

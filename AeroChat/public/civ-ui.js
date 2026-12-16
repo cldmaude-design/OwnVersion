@@ -21,6 +21,31 @@ window.AeroCiv = function (A) {
   #galaxy.civ { background: radial-gradient(circle at 50% 40%, #3fb6e8 0, #1172c4 25%, #0a3f8f 55%, #061f55 85%, #03133a); }
   #galaxy.civ .gx-bar { width: max-content; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); }
   .cv-nav { display: flex; gap: 4px; }
+  /* Legacy Journey (stage 1, placeholder look; the cinematic is stage 2). Content on solid white, word labels. */
+  .cv-lg-offer { position: absolute; left: 14px; bottom: 14px; z-index: 6; width: 330px; background: #fff; color: #1b2033; border: 2px solid #1b2033; box-shadow: 4px 4px 0 #1b2033; padding: 12px 14px; font-size: 13px; }
+  .cv-lg-offer h3, .cv-lg h3 { margin: 0 0 6px; font-size: 16px; }
+  .cv-lg-offer p { margin: 0 0 8px; }
+  .cv-lg-offer .row, .cv-lg .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .cv-lg { position: absolute; inset: 100px 0 0; overflow-y: auto; display: flex; justify-content: center; padding: 10px 16px 30px; }
+  .cv-lg .lgpane { width: min(900px, 100%); background: #fff; color: #1b2033; border: 2px solid #1b2033; box-shadow: 4px 4px 0 #1b2033; padding: 16px 18px; font-size: 13px; align-self: flex-start; }
+  .cv-lg .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cv-lg ul { margin: 4px 0 10px; padding-left: 18px; }
+  .cv-lg .cits { max-height: 320px; overflow-y: auto; border: 2px solid #1b2033; padding: 6px 8px; }
+  .cv-lg .cit { display: flex; gap: 6px; align-items: center; padding: 2px 0; cursor: pointer; }
+  .cv-lg .grp { font-weight: 700; margin-top: 6px; }
+  .cv-lg .count { font-weight: 700; }
+  .cv-lg .warn { color: #a3361b; font-weight: 700; }
+  .cv-lg .sites { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0; }
+  .cv-lg .site { border: 2px solid #1b2033; padding: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .cv-lg .site.on { box-shadow: 0 0 0 3px #2f9be0; }
+  .cv-glass { position: absolute; inset: 0; z-index: 20; background: #0d0f14; color: #f4f1e8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; font-size: 18px; }
+  .cv-glass .line { opacity: 0; transition: opacity 1.2s; max-width: 640px; }
+  .cv-glass .line.on { opacity: 1; }
+  .cv-glass.white { background: #f4f1e8; color: #0d0f14; transition: background .4s; }
+  .cv-glass .skip { position: absolute; right: 18px; bottom: 18px; }
+  .cv-pl.glass .cvp { filter: grayscale(1) brightness(1.5) contrast(.8) !important; }
+  .cv-crew { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cv-crew span { background: #fff; border: 2px solid #1b2033; padding: 2px 6px; font-size: 12px; }
   .cv-nav .btn.on { box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255,255,255,.8); }
   .cv-res { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); pointer-events: none; }
   .cv-res > * { pointer-events: auto; } /* the bar's empty box must not swallow clicks on the tabs under it */
@@ -421,7 +446,7 @@ window.AeroCiv = function (A) {
     volcanic: ['a79', 'hue-rotate(175deg) saturate(1.9)'], mystery: ['a28', 'saturate(1.3)', '60% 50%'], unknown: ['a43', 'grayscale(.85) blur(2px) brightness(.7)'],
   };
   // backdrop photo for each Star Colonies screen
-  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false], pres: ['a84', false], logi: ['a84', false] };
+  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], legacy: ['a28', true], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false], pres: ['a84', false], logi: ['a84', false] };
 const framed = () => !!window.AeroScene && innerWidth > 860;
   // pixel stage 3: pixel sprites from tools/pixel-civ.js when the pixel look is on (html.px)
   const PX = () => document.documentElement.classList.contains('px');
@@ -577,9 +602,129 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     nameIn.focus();
   }
 
+
+  // ---------- the Legacy Journey (stage 1: the smallest screens that make it playable) ----------
+  function legacyOfferCard() {
+    const box = el('div', { class: 'cv-lg-offer' },
+      el('h3', { text: 'The Legacy Journey of Discovery' }),
+      el('p', { text: 'Something is coming for this galaxy. A Legacy Ship can carry you, your pet and four citizens to a new one. Everything else stays behind, and will not survive.' }),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn small green', text: 'Read the offer', onclick: () => openBoard() }),
+        el('button', { class: 'btn small silver', text: 'Not now', onclick: async () => { const r = await api('civ.legacydismiss', {}); if (r.ok) { setMe(r.body.me); box.remove(); } } })));
+    return box;
+  }
+  async function openBoard() {
+    const r = await api('civ.legacyoffer', {});
+    if (!r.ok) return;
+    setMe(r.body.me);
+    const o = r.body.offer, root = frame('legacy', 'Legacy Ship');
+    const chosen = new Set(), want = () => Math.min(o.crew + (charter && charter === 'veteran' ? 1 : 0), o.citizens.length);
+    let charter = (o.charters.find(c => c.ok) || {}).id || null, sure = false;
+    const count = el('span', { class: 'count' }), go = el('button', { class: 'btn green', text: 'Board the Legacy Ship' }), msg = el('div', { class: 'warn' });
+    const upd = () => { count.textContent = `${chosen.size} of ${want()} chosen`; go.disabled = chosen.size !== want(); go.textContent = sure ? 'Yes: leave everything and go' : 'Board the Legacy Ship'; msg.textContent = sure ? 'This cannot be undone. Your colonies, buildings, research, ships and resources will all be lost.' : ''; };
+    const cits = el('div', { class: 'cits' });
+    for (const col of o.colonies) {
+      cits.appendChild(el('div', { class: 'grp', text: `${col.name} (${col.pop} colonists)` }));
+      for (const c of o.citizens.filter(x => x.colony === col.name)) {
+        const cb = el('input', { type: 'checkbox' });
+        cb.onchange = () => { if (cb.checked && chosen.size >= want()) cb.checked = false; cb.checked ? chosen.add(c.id) : chosen.delete(c.id); sure = false; upd(); };
+        cits.appendChild(el('label', { class: 'cit' }, cb, el('span', { text: c.name })));
+      }
+    }
+    const chartersBox = o.charters.length ? el('div', {}, el('h3', { text: 'Choose one Legacy Charter' }), o.charters.map(c => el('label', { class: 'cit', title: c.ok ? '' : c.needText },
+      el('input', { type: 'radio', name: 'lgch', disabled: !c.ok, checked: c.id === charter, onchange: () => { charter = c.id; sure = false; upd(); } }),
+      el('span', { text: `${c.name}: ${c.desc}${c.ok ? '' : ' (needs: ' + c.needText + ')'}` })))) : null;
+    go.onclick = async () => {
+      if (!sure) { sure = true; upd(); return; }
+      go.disabled = true;
+      const b = await api('civ.legacyboard', { citizens: [...chosen], charter });
+      if (!b.ok) { go.disabled = false; return; }
+      setMe(b.body.me);
+      openGlassing(b.body.glassing);
+    };
+    const crate = Object.entries(o.crate).map(([k, v]) => `${v} ${ST.RES[k].name}`).join(', ');
+    root.appendChild(el('div', { class: 'cv-lg' }, el('div', { class: 'lgpane' },
+      el('h3', { text: 'Begin the Legacy Journey of Discovery' }),
+      el('div', { class: 'cols' },
+        el('div', {},
+          el('b', { text: 'Who comes' }), el('ul', {}, el('li', { text: 'You, your president, as you are now' }), el('li', { text: 'Your pet' }), el('li', { text: `${o.crew} citizens you choose` })),
+          el('b', { text: 'What you land with' }), el('ul', {}, el('li', { text: `One crate: ${crate}` }), el('li', { text: 'The Landing Hulk: the ship itself, room for 4' })),
+          el('b', { text: 'What is lost forever' }), el('ul', {}, el('li', { text: 'Every colony, building and crop' }), el('li', { text: 'Every citizen who stays behind' }), el('li', { text: 'All research, ships, trophies and resources' }), el('li', { text: 'Your trades and contracts' })),
+          el('p', { text: 'Boarding is free. You can only do it once.' }), chartersBox),
+        el('div', {}, el('div', { class: 'row' }, el('b', { text: 'Choose who comes with you' }), count), cits)),
+      el('div', { class: 'row', style: { marginTop: '12px' } }, go, el('button', { class: 'btn silver', text: 'Not yet', onclick: () => openMap() }), msg))));
+    upd();
+  }
+  // placeholder for the stage 2 cinematic: the same beats in words, about 25 seconds, Skip always in the same place
+  function openGlassing(g) {
+    const ov = el('div', { class: 'cv-glass' }), lines = [
+      `Night over ${g.colonies.join(', ')}. The lights are on.`,
+      'A black ring unfolds across the sky, far too large. Everyone stops and looks up.',
+      'The column falls.',
+      '', // white
+      'Morning. A mirror where the city was. No buildings. No people. No sound.',
+      `${g.lost} citizens stayed behind. ${g.crew.join(', ')} sleep in cryo.`,
+      'Years pass in the dark between galaxies.',
+    ];
+    const nodes = lines.map(t => el('div', { class: 'line', text: t }));
+    let done = false;
+    const finish = () => { if (done) return; done = true; ov.remove(); openLanding(); };
+    ov.append(...nodes, el('button', { class: 'btn small silver skip', text: 'Skip', onclick: finish }));
+    document.body.appendChild(ov);
+    lines.forEach((t, i) => setTimeout(() => {
+      if (done) return;
+      if (!t) { ov.classList.add('white'); setTimeout(() => ov.classList.remove('white'), 1500); return; }
+      nodes.forEach(n => n.classList.remove('on')); nodes[i].classList.add('on');
+    }, 600 + i * 3500));
+    setTimeout(() => { if (!done) ov.append(el('button', { class: 'btn green', text: 'Wake up', onclick: finish })); }, 600 + lines.length * 3500);
+  }
+  async function openLanding() {
+    const r = await api('civ.state', {});
+    if (!r.ok) return;
+    setMe(r.body.me);
+    const L = me.legacy || {}, sites = L.survey || [];
+    if (L.stage !== 'cryo') return openColony();
+    const root = frame('legacy', 'Landfall');
+    let pick = sites[0] && sites[0].id;
+    const box = el('div', { class: 'sites' }), nameIn = el('input', { type: 'text', maxlength: 20, placeholder: 'Name your new world' });
+    const draw = () => {
+      box.innerHTML = '';
+      for (const s of sites) box.appendChild(el('div', { class: 'site' + (s.id === pick ? ' on' : ''), onclick: () => { pick = s.id; draw(); } },
+        planetArt(s, 70, { face: false }), el('b', { text: s.name }), el('div', { text: `${ST.PTYPES[s.type].name} world in ${s.system}` }),
+        el('div', { text: `Habitability ${s.habBase}` }), el('div', { text: 'Deposits: ' + s.deposits.map(d => ST.RES[d.res].name).join(', ') })));
+    };
+    draw();
+    const go = el('button', { class: 'btn green', text: 'Land here', onclick: async () => {
+      go.disabled = true;
+      const x = await api('civ.legacyland', { planet: pick, name: nameIn.value });
+      go.disabled = false;
+      if (!x.ok) return;
+      setMe(x.body.me); colony = x.body.colony; colTab = 'overview'; mapCam = null; mapSel = null; // a new galaxy: the old camera means nothing here
+      ding([392, 523, 659]);
+      drawColony();
+    } });
+    root.appendChild(el('div', { class: 'cv-lg' }, el('div', { class: 'lgpane' },
+      el('h3', { text: 'The crew is waking up' }),
+      el('p', { text: `The Legacy Ship has surveyed ${sites.length} worlds in the Home Cluster of a new galaxy. Choose where to put down. ${(L.crew || []).join(', ')} are with you.` }),
+      box, el('div', { class: 'row' }, el('span', { text: 'Name:' }), nameIn, go))));
+  }
+  function legacyCrewSec(c) {
+    const sec = el('div', { class: 'cv-sec' }, el('h4', { text: 'The crew of the Legacy Ship' }),
+      el('div', { class: 'cv-crew' }, c.crew.map(x => el('span', { title: x.traitName ? x.traitName : 'You will get to know them.', text: x.name + (x.traitName ? ` (${x.traitName})` : '') }))));
+    const hulk = c.own && c.buildings.find(b => b.kind === 'hulk');
+    if (hulk) {
+      const dome = c.buildings.some(b => b.kind === 'dome' && b.level >= 1);
+      sec.appendChild(el('div', { class: 'row', style: { marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center' } },
+        el('span', { style: { fontSize: '12px' }, text: dome ? 'The Landing Hulk can be stripped for Metal. It is your crew’s only roof besides the dome.' : 'Build a Habitat Dome before you can strip the Landing Hulk for Metal.' }),
+        el('button', { class: 'btn tiny', disabled: !dome, text: 'Strip the hulk', onclick: async () => { const x = await api('civ.legacystrip', { planet: c.planet.id }); if (x.ok) { setMe(x.body.me); colony = x.body.colony; drawColony(); } } })));
+    }
+    return sec;
+  }
+
   // ---------- star map ----------
   async function openMap(focusId) {
     if (!(await ensure())) return;
+    if (me.legacy && me.legacy.stage === 'cryo') return openLanding();
     const r = await api('civ.map');
     if (!r.ok) return;
     setMe(r.body.me);
@@ -602,15 +747,17 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     root.appendChild(card);
     const nodes = new Map();
     for (const p of planets) {
-      const n = el('div', { class: 'cv-pl' + (p.mine ? ' mine' : '') + (p.invasion ? ' invaded' : '') + (!p.explored && p.type ? ' detected' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, title: p.explored ? p.name : p.type ? `Unexplored ${ST.PTYPES[p.type].name} planet` : 'Unexplored planet' },
+      const n = el('div', { class: 'cv-pl' + (p.mine ? ' mine' : '') + (p.glass ? ' glass' : '') + (p.invasion ? ' invaded' : '') + (!p.explored && p.type ? ' detected' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, title: p.explored ? p.name : p.type ? `Unexplored ${ST.PTYPES[p.type].name} planet` : 'Unexplored planet' },
         planetArt(!p.explored && p.type ? { ...p, explored: true } : p, Math.round(32 * p.size), { face: p.explored }),
         p.invasion ? el('div', { class: 'alien' }, alienSVG(p.invasion.faction, 26)) : null,
+        p.glass ? el('span', { class: 'tag', text: 'Glass: ' + p.glass.colony }) : null,
         p.owner ? el('span', { class: 'tag', text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.owner) }) : null);
       n.onpointerdown = e => e.stopPropagation();
       n.onclick = e => { e.stopPropagation(); select(p); };
       nodes.set(p.id, n);
       world.appendChild(n);
     }
+    if (me.legacy && me.legacy.offer) root.appendChild(legacyOfferCard());
     function select(p) {
       mapSel = p.id;
       nodes.forEach((n, id) => n.classList.toggle('sel', id === p.id));
@@ -634,6 +781,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
             el('b', { text: 'Deposits' }), el('span', {}, p.deposits.map(d => el('div', { text: `${R(d.res).icon} ${R(d.res).name} · ${ST.RICH[d.rich]}` }))),
             p.owner ? [el('b', { text: 'Colony' }), el('span', { text: `${p.mine ? 'Yours' : p.owner + '’s'} · ${p.pop} colonists · development ${p.dev}` })] : [el('b', { text: 'Colony' }), el('span', { text: 'Nobody lives here yet' })],
             p.discoveredBy ? [el('b', { text: 'Settled by' }), el('span', { text: p.discoveredBy })] : null));
+        if (p.glass) { body.appendChild(el('p', { class: 'cv-lg-glass', text: `Glassed by the Harrow. This was ${p.glass.by}’s colony, ${p.glass.colony}. Nothing lives here now.` })); card.appendChild(body); return; }
         if (p.invasion) { const inv = (me.invasions || []).find(i => i.id === p.invasion.id); if (inv) body.appendChild(invasionBanner(inv, p.mine, true)); }
         if (p.mine) body.appendChild(el('button', { class: 'btn green small', text: '🏡 Open colony', onclick: () => openColony(p.id) }));
         else if (p.owner) body.appendChild(el('button', { class: 'btn small', text: `👋 Visit ${p.owner}’s colony`, onclick: () => openColony(p.id) }));
@@ -842,6 +990,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   // ---------- colony ----------
   async function openColony(id) {
     if (!(await ensure())) return;
+    if (me.legacy && me.legacy.stage === 'cryo') return openLanding();
     id = id || me.home;
     if (!id) return openFound();
     const r = await api('civ.colony', { planet: id });
@@ -1311,6 +1460,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   function overview(body, c) {
     const d = c.derived, tiers = ST.CFG.tiers, tier = tiers[d.tier], next = tiers[d.tier + 1];
     if (c.invasion) body.appendChild(invasionBanner(c.invasion, c.own));
+    if (c.crew) body.appendChild(legacyCrewSec(c));
     const hab = el('div', { class: 'cv-hab', title: 'Habitability, from 0 to 100. Settled at 40, Thriving at 65, Paradise at 85. Each tier adds building spots and production, and unlocks new buildings and skies.' }, el('i', { style: { width: d.habTotal + '%' } }), tiers.slice(1).map(t => el('b', { style: { left: t.min + '%' }, text: `${t.emoji} ${t.name}` })));
     const sec = el('div', { class: 'cv-sec' }, el('h4', {}, `💖 Habitability: ${d.habTotal} / 100`, el('span', { style: { fontWeight: 400, color: '#3d6584' }, text: `· ${tier.emoji} ${tier.name}` })), hab);
     if (next) {
@@ -1431,6 +1581,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     for (const b of c.buildings.filter(x => !x.done)) {
       const def = ST.BUILD[b.kind];
       const acts = el('div', { class: 'acts' });
+      if (def.fixed) { yours.appendChild(el('div', { class: 'cv-row', 'data-b': b.id }, PX() ? el('div', { class: 'ic' }, pxImg('px-b-' + b.kind, 40)) : el('div', { class: 'ic', text: def.icon }), el('div', { class: 'grow' }, el('b', { text: def.name }), el('div', { text: def.desc })))); continue; }
       if (!def.decor && b.level < ST.CFG.maxLevel) {
         const cost = scaleCost(def.cost, b.level + 1);
         acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(buildMs(b.kind, b.level + 1))}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
@@ -1445,6 +1596,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Build something new' }));
     const grid = el('div', { class: 'cv-grid' });
     for (const [k, def] of Object.entries(ST.BUILD)) {
+      if (def.hidden) continue;
       const tierLock = (def.tier || 0) > d.tier, have = def.decor && c.buildings.some(b => b.kind === k);
       let why = '';
       if (def.trophy && !(me.trophies || {})[def.trophy]) why = `🏆 Beat the ${ST.FACTIONS[def.trophy].name}`;
@@ -2262,7 +2414,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     if (current !== 'colony' || !colony || !colony.own || !inCiv()) { if (tab) colTab = tab; await openColony(); }
     else if (tab && colTab !== tab) { colTab = tab; drawColony(); }
   }
-  async function toCiv() { if (!inCiv()) await (me && me.home ? openColony() : openFound()); }
+  async function toCiv() { if (!inCiv()) await (me && (me.home || (me.legacy && me.legacy.stage === 'cryo')) ? openColony() : openFound()); }
   const CHAPTERS = [
     { id: 'basics', icon: '👋', name: 'Welcome aboard', desc: 'Land your colony and learn your way around.', steps: [
       { go: toCiv, t: 'Welcome, Captain! 👋', text: 'This tour shows you around Star Colonies. A glowing outline shows where to look or click. You can leave any time with ✕, and come back from the 📖 Tutorial button.' },

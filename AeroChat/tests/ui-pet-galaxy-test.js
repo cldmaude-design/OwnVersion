@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata2');
 fs.rmSync(DATA, { recursive: true, force: true });
-const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const chat = require(require('path').join(__dirname, '..', 'server.js'));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 app.whenReady().then(async () => {

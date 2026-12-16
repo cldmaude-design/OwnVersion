@@ -5,7 +5,7 @@
 // The working copy (this folder) is the source of truth.
 const fs = require('fs'), path = require('path');
 const SRC = path.join(__dirname, '..');
-const REPO = 'C:/Users/Fekre/Downloads/OutThereSharedWrecks/AeroChat';
+const REPO = 'C:/Users/Fekre/Downloads/TestBuild-legacy/AeroChat'; // LEGACY TEST COPY: worktree on branch aerochat-legacy
 const LIVE = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'aerochat', 'resources', 'server');
 const SERVER_FILES = ['server.js', 'civ.js', 'pet.js']; // changing these needs a restart (reinstall)
 const SKIP = /^(node_modules|dist|data-backup|uidata-|testdata-|\.runlogs|.*\.png$|.*\.json$|.*\.exe$)/;
@@ -23,6 +23,7 @@ function walk(dir, rel = '') {
 const same = (a, b) => fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b));
 const files = walk(SRC).filter(f => /\.(js|html|css|md|nsh|ps1)$/.test(f) || f === 'desktop/package.json');
 const mode = process.argv[2];
+if (mode === 'hot') { console.log('REFUSED: this is the Legacy test copy (aero-legacy). It must never touch the installed live app.'); process.exit(1); }
 
 const repoDiff = files.filter(f => fs.existsSync(path.join(SRC, f)) && !same(path.join(SRC, f), path.join(REPO, f)));
 console.log(`repo folder: ${repoDiff.length ? repoDiff.length + ' changed: ' + repoDiff.join(', ') : 'in sync'}`);
