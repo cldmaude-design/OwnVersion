@@ -1780,9 +1780,14 @@
       drawPreview();
       let bg = S.me.icon.bg || ICON_BGS[0];
       const grid = el('div', { class: 'icon-grid' });
+      const LAST_AV = 'pxLastAvatar'; // the last avatar saved here, so a picture can be swapped back
+      const lastAvatar = () => { try { const v = JSON.parse(localStorage.getItem(LAST_AV)); if (v && typeof v === 'object') return v; } catch {} return AeroAvatar.fromName(S.me.name); };
+      let backBtn = null;
       const setIcon = async data => {
+        if (data.avatar) try { localStorage.setItem(LAST_AV, JSON.stringify(data.avatar)); } catch {}
         const r = await api('icon', data);
         if (r.ok) { S.me.icon = r.body.icon; drawPreview(); drawMe(); }
+        if (backBtn) backBtn.style.display = S.me.icon.type === 'image' ? '' : 'none';
         return r.ok;
       };
       const avBox = window.AeroAvatar && document.documentElement.classList.contains('px')
@@ -1812,6 +1817,11 @@
       prof.value = S.me.profile || '';
       const saveProf = el('button', { class: 'btn small green', text: 'Save Profile', onclick: async () => { const r = await api('profile', { profile: prof.value }); if (r.ok) { S.me.profile = prof.value; toast('Profile saved.'); } } });
       const upload = el('div', { class: 'row' }, el('button', { class: 'btn small silver', text: '🖼 Use my own picture…', onclick: () => file.click() }), file);
+      if (avBox) {
+        backBtn = el('button', { class: 'btn small green', text: '↩ Use my avatar instead', onclick: () => setIcon({ avatar: lastAvatar() }).then(ok => { if (ok) toast('Back to your avatar.'); }) });
+        backBtn.style.display = S.me.icon.type === 'image' ? '' : 'none';
+        upload.appendChild(backBtn);
+      }
       if (avBox) p.append(preview, el('h4', { text: 'Avatar' }), avBox, el('h4', { text: 'Or use your own picture' }), upload,
         el('h4', { text: 'Profile' }), prof, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } }, saveProf));
       else p.append(preview,
