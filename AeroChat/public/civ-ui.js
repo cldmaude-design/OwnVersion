@@ -7,6 +7,8 @@ window.AeroCiv = function (A) {
   let me = null;           // { res, home, colonies, log }
   let colony = null;       // last colony view
   let colTab = 'overview';
+  let sideHidden = (() => { try { return localStorage.cvSideHidden === '1'; } catch { return false; } })(); // colony panel hidden: see the whole world
+  const setSideHidden = v => { sideHidden = !!v; try { localStorage.cvSideHidden = sideHidden ? '1' : '0'; } catch { /* private mode */ } };
   let mapCam = null;       // { x, y, k } so the map keeps its place between visits
   let mapSel = null;
   let live = [];           // functions run every second while a screen is open
@@ -97,6 +99,17 @@ window.AeroCiv = function (A) {
   .cv-scene .title { position: absolute; left: 16px; bottom: 14px; color: #fff; text-shadow: 0 2px 6px rgba(0,30,80,.7); z-index: 2; }
   .cv-scene .title .nm { font-size: 22px; font-weight: 700; }
   .cv-side { position: absolute; right: 12px; top: 110px; bottom: 12px; width: 430px; display: flex; flex-direction: column; min-height: 0; z-index: 3; }
+  .cv-side .tabs .cv-hidebtn { margin-left: auto; opacity: .8; }
+  .cv-reopen { position: absolute; right: 12px; top: 110px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; max-width: 280px; }
+  .cv-reopen .cv-showbtn { display: inline-flex; align-items: center; gap: 6px; }
+  .cv-reopen .cnt { background: #ff5a5a; color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 700; line-height: 17px; }
+  .cv-reopen.ping .cv-showbtn { animation: cvPing .5s ease-in-out 3; }
+  @keyframes cvPing { 50% { transform: scale(1.12); } }
+  .cv-needs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .cv-need { display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.82); color: #1d4f74; border-radius: 999px; padding: 3px 10px 3px 6px; font: 12px/1.3 inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(0,40,90,.2); text-align: left; }
+  .cv-need.hot { background: #fff6cf; border-color: #ffc861; color: #6b4300; font-weight: 600; }
+  .cv-need.red { background: #ffe1dc; border-color: #ff8a75; color: #8a1d0c; }
+  .cv-need:hover { filter: brightness(1.05); transform: translateX(-2px); }
   .cv-side .body { flex: 1; overflow-y: auto; padding: 10px 12px; background: rgba(255,255,255,.75); min-height: 0; }
   .cv-sec { margin-bottom: 12px; }
   .cv-sec > h4 { margin: 0 0 6px; color: var(--aqua-deep); font-size: 13px; display: flex; align-items: center; gap: 6px; }
@@ -783,7 +796,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     if (c.own) resBar(root);
     const wrap = el('div', { class: 'cv-colony' });
     root.insertBefore(wrap, root.querySelector('.gx-bar'));
-    wrap.append(scene(c), side(c));
+    wrap.classList.toggle('nopane', sideHidden);
+    wrap.append(scene(c), sideHidden ? reopen(c) : side(c));
     const b = document.querySelector('.cv-side .body'); if (b) b.scrollTop = keepScroll;
   }
 
@@ -849,7 +863,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     sc.relayout = () => {
       const W = sc.clientWidth, Hs = sc.clientHeight;
       if (!W) return;
-      const area = innerWidth > 860 && !framed() ? Math.max(320, W - 454) : W, cx = area / 2, R = area * .95, top = Hs * (innerWidth > 860 ? .56 : .66);
+      const area = innerWidth > 860 && !framed() && !sideHidden ? Math.max(320, W - 454) : W, cx = area / 2, R = area * .95, top = Hs * (innerWidth > 860 ? .56 : .66);
       Object.assign(ground.style, { left: cx - R + 'px', top: top + 'px', width: R * 2 + 'px', height: R * 2 + 'px' });
       const lineAt = x => top + R - Math.sqrt(Math.max(0, R * R - (x - cx) ** 2));
       const k = Math.min(1, Hs / 700);
@@ -919,9 +933,53 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const T = c.own ? [['overview', '🏡 Overview'], ['build', '🔨 Build'], ['farm', '🌱 Farm'], ['mine', '⛏️ Mine'], ['log', '📜 Log']] : [['overview', '🏡 Overview']];
     if (!T.some(([k]) => k === colTab)) colTab = 'overview';
     for (const [k, label] of T) tabs.appendChild(el('button', { class: 'tab' + (k === colTab ? ' on' : ''), text: label, onclick: () => { colTab = k; drawColony(); document.querySelector('.cv-side .body').scrollTop = 0; } }));
+    tabs.appendChild(el('button', { class: 'tab cv-hidebtn', title: 'Hide this panel and see your whole colony. A bell shows up when something needs you.', text: '⟩ Hide', onclick: () => { setSideHidden(true); drawColony(); } }));
     const body = el('div', { class: 'body' });
     ({ overview, build, farm, mine, log })[colTab](body, c);
     box.append(tabs, body);
+    return box;
+  }
+
+  // What needs the player while the panel is hidden. hot = counts on the bell; the rest are gentle hints.
+  function colonyNeeds(c) {
+    const out = [], t = now();
+    if (c.invasion) out.push({ k: 'raid', icon: '🚨', text: `${ST.FACTIONS[c.invasion.faction] ? ST.FACTIONS[c.invasion.faction].name : 'Raiders'} incoming!`, tab: 'overview', hot: true, red: true });
+    if (!c.own) return out;
+    const ripe = c.plots.filter(p => p.crop && p.ready && p.ready <= t).length;
+    if (ripe) out.push({ k: 'ripe', icon: '🌾', text: `${ripe} crop${ripe > 1 ? 's' : ''} ready to harvest`, tab: 'farm', hot: true });
+    const done = c.buildings.filter(b => b.done && b.done <= t).length;
+    if (done) out.push({ k: 'done', icon: '🏗️', text: `${done} construction${done > 1 ? 's' : ''} finished`, tab: 'build', hot: true });
+    const d = c.derived, keys = Object.keys(d.rates || {}).filter(k => d.rates[k] > 0);
+    const full = keys.filter(k => bufNow(k) >= d.caps[k] * .98), most = keys.filter(k => !full.includes(k) && bufNow(k) >= d.caps[k] * .6);
+    if (full.length) out.push({ k: 'full', icon: '📦', text: `Storage full: ${full.map(k => ST.RES[k].icon).join(' ')} collect now`, tab: 'overview', hot: true });
+    else if (most.length) out.push({ k: 'most', icon: '🧺', text: `Plenty to collect: ${most.map(k => ST.RES[k].icon).join(' ')}`, tab: 'overview' });
+    const empty = c.plots.filter(p => !p.crop).length;
+    if (empty) out.push({ k: 'empty', icon: '🌱', text: `${empty} empty plot${empty > 1 ? 's' : ''}`, tab: 'farm' });
+    const busy = c.buildings.filter(b => b.done && b.done > t).length;
+    if (busy < (d.builders || 1)) out.push({ k: 'idle', icon: '🔨', text: 'Builders are free', tab: 'build' });
+    return out;
+  }
+  function reopen(c) {
+    const box = el('div', { class: 'cv-reopen' });
+    const open = tab => { setSideHidden(false); if (tab) colTab = tab; drawColony(); };
+    const bell = el('span', { class: 'cnt' });
+    const btn = el('button', { class: 'btn small cv-showbtn', title: 'Show the colony panel again', onclick: () => open() }, '⟨ Show panel', bell);
+    const list = el('div', { class: 'cv-needs' });
+    box.append(btn, list);
+    let sig = null, hotN = -1;
+    const upd = () => {
+      const n = colonyNeeds(c), s = n.map(x => x.k + x.text).join('|');
+      if (s === sig) return;
+      sig = s;
+      const hot = n.filter(x => x.hot).length;
+      bell.textContent = hot ? '🔔 ' + hot : '';
+      bell.style.display = hot ? '' : 'none';
+      if (hotN >= 0 && hot > hotN) { box.classList.remove('ping'); void box.offsetWidth; box.classList.add('ping'); ding([880, 1100]); }
+      hotN = hot;
+      list.innerHTML = '';
+      for (const x of n) list.appendChild(el('button', { class: 'cv-need' + (x.hot ? ' hot' : '') + (x.red ? ' red' : ''), title: 'Open the panel there', onclick: () => open(x.tab) }, el('span', { class: 'ic', text: x.icon }), el('span', { text: x.text })));
+    };
+    upd(); live.push(upd);
     return box;
   }
 
@@ -1704,6 +1762,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   const inCiv = () => $('galaxy').classList.contains('civ');
   async function toColony(tab) {
     if (!me || !me.home) return;
+    if (sideHidden) { setSideHidden(false); if (current === 'colony' && colony && colony.own && inCiv()) drawColony(); }
     if (current !== 'colony' || !colony || !colony.own || !inCiv()) { if (tab) colTab = tab; await openColony(); }
     else if (tab && colTab !== tab) { colTab = tab; drawColony(); }
   }

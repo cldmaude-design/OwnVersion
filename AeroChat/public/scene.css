@@ -398,3 +398,8 @@ body.ph .ph-so .linkish { align-self: center; }
 /* on the chat screen the pill sits in the empty top edge instead of over the message box */
 body:has(#app.on):not(:has(#galaxy.on)) .ph-music { top: 0; bottom: auto; border-radius: 0 0 14px 14px; }
 body:has(#app.on):not(:has(#galaxy.on)) .ph-music .mvid { top: 36px; bottom: auto; }
+/* colony panel hidden: the planet gets the whole window */
+@media (min-width: 861px) {
+  #galaxy.civ.ph .cv-colony.nopane .cv-scene { width: 100%; flex: 1; }
+  #galaxy.civ.ph .cv-colony.nopane .cv-reopen { top: 12px; right: 12px; }
+}
