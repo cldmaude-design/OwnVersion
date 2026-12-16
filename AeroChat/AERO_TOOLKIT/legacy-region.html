@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legacy Journey — one region, valley style</title>
+<meta name="claude:search" content="Pixel-art concept test for a game colony scene: one temperate-valley region drawn as a flat build strip with buildings standing on it and five overlapping backdrop layers behind, with a time-of-day slider and a pan slider that shows the parallax. Drawn procedurally on canvas with ordered dithering. Concept art for a scale check, not a shipped game screen.">
+<style>
+:root{--ink:#1e1e1e;--muted:#6d6d6d;--head:#1e3287;--edge:#8e9fb5;--sep:#e3e9f1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:#20313f;font:12px "Segoe UI",Tahoma,sans-serif;color:var(--ink);padding:18px}
+h1,h2,h3{font-family:"Segoe UI Light","Segoe UI",sans-serif;color:var(--head);font-weight:400;margin:0}
+.wrap{max-width:1000px;margin:0 auto}
+.top{color:#dfeaf2;margin:0 0 14px}
+.top h1{font-size:21px;color:#eaf6fb;margin-bottom:5px}
+.top p{margin:0;font-size:11px;max-width:760px;line-height:1.55}
+.frame{background:rgba(160,200,235,.55);border:1px solid rgba(0,0,0,.55);border-radius:7px 7px 3px 3px;padding:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);margin-bottom:16px}
+.client{background:#fff;border:1px solid var(--edge);border-radius:3px}
+.head{padding:8px 12px;border-bottom:1px solid var(--sep)}
+.head h2{font-size:17px}
+.head p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.body{padding:12px}
+.shot{display:block;width:100%;height:auto;image-rendering:pixelated;border:1px solid #1b2033;background:#070a10}
+.bar{display:flex;align-items:center;gap:10px;margin-top:10px}
+.lab{min-width:74px;color:#333}
+.btn{font:12px "Segoe UI",sans-serif;padding:3px 12px;border:1px solid #707070;border-radius:3px;
+ background:linear-gradient(#f2f2f2,#ebebeb 50%,#dddddd 50%,#cfcfcf);cursor:pointer}
+.btn:hover{background:linear-gradient(#eaf6fd,#bee6fd 50%,#a7d9f5 50%,#bee6fd);border-color:#3c7fb1}
+input[type=range]{flex:1;accent-color:#3c7fb1}
+.clock{font:13px "Segoe UI",sans-serif;min-width:96px;text-align:right}
+.clock b{font-weight:600}
+.keys{display:flex;gap:12px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px solid var(--sep);font-size:11px;color:#333}
+.keys span{display:flex;align-items:center;gap:5px}
+.sw{width:11px;height:11px;border:1px solid #1b2033;display:inline-block}
+.foot{margin:11px 0 0;padding-top:9px;border-top:1px solid var(--sep);font-size:11px;line-height:1.6}
+.foot b{font-weight:600}
+table.sc{border-collapse:collapse;margin-top:10px;font-size:11px;width:100%}
+table.sc th,table.sc td{border:1px solid var(--sep);padding:3px 7px;text-align:left}
+table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
+.note{background:#f1f8fd;border:1px solid #99defd;border-radius:3px;padding:7px 10px;font-size:11px;color:#2b4a63;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><h1>Two regions, one renderer</h1>
+<p>The layered-overlap approach from PIXEL-PAINTED &sect;5d, built on the day-cycle renderer and its clock. One flat build strip carries the Landing Hulk, a dome, a generator and a farm plot; five scenery layers sit behind it, each overlapping the one behind rather than stacking as bands. Switch <b>Region</b> to see the same colony on a second biome, and drag <b>Pan</b> to see the layers separate.</p></div>
+<div class="note">Concept art, drawn from code. Nothing here is in the live build. Backdrop is never clickable, so only the flat strip carries buildings.</div>
+<div class="frame"><div class="client">
+<div class="head"><h2>Landfall site</h2><p>Flat build strip, overlapping backdrop, hazy horizon. Night holds to 04:15 &middot; Dawn 06:30 &middot; Noon 13:00 &middot; Golden hour 18:30 &middot; Night 21:30</p></div>
+<div class="body">
+<canvas id="live" class="shot" width="512" height="288"></canvas>
+<div class="bar">
+<button class="btn" id="play">Play</button>
+<input type="range" id="t" min="0" max="1439" value="780" step="1">
+<span class="clock"><b id="hhmm">13:00</b> <span id="phase" style="color:#6d6d6d"></span></span>
+</div>
+<div class="bar">
+<span class="lab">Region</span>
+<select id="reg" style="flex:1;font:12px 'Segoe UI',sans-serif;padding:2px 4px;border:1px solid #707070;border-radius:3px">
+<option value="valley">Temperate valley</option>
+<option value="highland">Highland</option>
+</select>
+</div>
+<div class="bar">
+<span class="lab">Pan</span>
+<input type="range" id="pan" min="-130" max="130" value="0" step="1">
+<span class="clock"><b id="panv">0</b> px</span>
+</div>
+<div class="keys">
+<span><i class="sw" style="background:#86c8de"></i>Dawn</span>
+<span><i class="sw" style="background:#3fb6ef"></i>Noon, vibrant</span>
+<span><i class="sw" style="background:#f6c98a"></i>Golden hour</span>
+<span><i class="sw" style="background:#152944"></i>Night, lights on</span>
+</div>
+<table class="sc">
+<tr><th>Thing</th><th>Height on screen</th><th>Reads as</th></tr>
+<tr><td>Colonist</td><td>9 px</td><td>the unit everything else is measured against</td></tr>
+<tr><td>Generator</td><td>19 px</td><td>about two people</td></tr>
+<tr><td>Dome</td><td>24 px</td><td>a building you could walk into</td></tr>
+<tr><td>Landing Hulk</td><td>36 px</td><td>a ship, parked, four people wide</td></tr>
+<tr><td>Near hill, right</td><td>~78 px of visible slope</td><td>a walk, not a backdrop prop</td></tr>
+<tr><td>Horizon haze line</td><td>y 150 of 288</td><td>a world that does not end in frame</td></tr>
+</table>
+<p class="foot"><b>What to look for.</b> Whether the colony reads as a small thing in a large place. The hulk is 36 px against a right-hand hill of roughly 78 px of visible slope and a horizon that never curves &mdash; the curved <b>lineAt(x)</b> is gone, so the ground is flat and the planet stops reading as a tiny globe. <b>Pan</b> moves six layers at six speeds: far ridges barely move, the build strip tracks the camera one for one. Every layer overdraws the one behind it down to the bottom of the frame, so no gap can render black.
+<br><br><b>What the second region cost.</b> Highland is one entry in <b>REGIONS</b>: six crest functions, a desaturate-and-cool tint per ramp role, and four switches. No new art, no second set of palettes &mdash; the tint rides the time-of-day blend, so the biome is free across all four keyframes. Honest exception: two things had to be written once, for both regions, and are code rather than data &mdash; the back edge of the strip can be trees <i>or</i> a boulder line, and far crests can take a pale cap. Budget a small library of those switches rather than assuming every biome is a palette. The buildings, the crate and the colonists are the same pixels in both.</p></p>
+</div></div></div>
+</div>
+<script>
+var W=512,H=288;
+var B=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+function dith(x,y){return (B[y&3][x&3]+0.5)/16;}
+function hex(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+function ramp(a){return a.map(hex);}
+function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};}
+function noise(seed){var p=new Float32Array(65536),r=mul(seed),i;
+ for(i=0;i<65536;i++)p[i]=r();
+ return function(x,y){var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,
+  u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),
+  g=function(a,b){return p[(a&255)+(b&255)*256];},
+  a=g(xi,yi),b2=g(xi+1,yi),c=g(xi,yi+1),d=g(xi+1,yi+1),
+  t1=a+(b2-a)*u,t2=c+(d-c)*u;return t1+(t2-t1)*v;};}
+function fbm(n,x,y,o){var s=0,a=.5,f=1,t=0;for(var i=0;i<o;i++){s+=a*n(x*f,y*f);t+=a;a*=.5;f*=2;}return s/t;}
+function Buf(id){var cv=document.getElementById(id);if(!cv)return null;
+ var cx=cv.getContext('2d'),im=cx.createImageData(W,H),d=im.data,i;
+ for(i=3;i<d.length;i+=4)d[i]=255;
+ return {cx:cx,im:im,d:d,
+  px:function(x,y,c){x|=0;y|=0;if(x<0||y<0||x>=W||y>=H)return;var i=(y*W+x)*4;this.d[i]=c[0];this.d[i+1]=c[1];this.d[i+2]=c[2];},
+  pick:function(r,t,x,y){t=t<0?0:t>1?1:t;var f=t*(r.length-1),i=Math.floor(f);
+    if(f-i>dith(x|0,y|0))i=Math.min(i+1,r.length-1);return r[i];},
+  put:function(x,y,r,t){this.px(x,y,this.pick(r,t,x,y));},
+  mix:function(x,y,c,k){x|=0;y|=0;if(x<0||y<0||x>=W||y>=H||k<=0)return;if(k>1)k=1;
+    var i=(y*W+x)*4;this.d[i]+=(c[0]-this.d[i])*k;this.d[i+1]+=(c[1]-this.d[i+1])*k;this.d[i+2]+=(c[2]-this.d[i+2])*k;},
+  done:function(){this.cx.putImageData(this.im,0,0);}};}
+function lerpC(a,b,k){return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];}
+
+/* ============ the region catalog ============
+   A region is DATA: six crest functions, a ramp tint per role, and a handful of
+   switches. No region gets its own art. The tint rides the time-of-day palette, so
+   a region costs one entry here and nothing per hour. What is NOT data, and had to
+   be written once for both: the back edge can be trees or boulders, and far crests
+   can take a pale cap. Those are two code paths, not two art sets. */
+function tintRamp(rmp,t){ if(!t) return rmp;
+ return rmp.map(function(c){
+   var l=c[0]*.3+c[1]*.59+c[2]*.11, d=t.d||0;
+   var r0=(c[0]+(l-c[0])*d)*t.c[0], g0=(c[1]+(l-c[1])*d)*t.c[1], b0=(c[2]+(l-c[2])*d)*t.c[2];
+   var lf=(t.g||0)*255;
+   return [Math.max(0,Math.min(255,r0+lf)),Math.max(0,Math.min(255,g0+lf)),Math.max(0,Math.min(255,b0+lf))];
+ });
+}
+var REGIONS={
+ valley:{
+  name:'Temperate valley',
+  back:'trees', scrub:.60, cap:0, flowers:760, scree:0,
+  tint:null,
+  crest:{
+   far1:function(s,fbm,n){return 118+9*Math.sin(s/88)+5*Math.sin(s/29+1.7)+8*fbm(n,s/44,3,2);},
+   far2:function(s,fbm,n){return 129+12*Math.sin(s/61+2.2)+6*Math.sin(s/19)+8*fbm(n,s/36,7,2);},
+   mid1:function(s,fbm,n){return 150-26*Math.exp(-Math.pow((s-96)/130,2))-14*Math.exp(-Math.pow((s-330)/150,2))+5*fbm(n,s/30,11,2);},
+   mid2:function(s,fbm,n){return 162-20*Math.exp(-Math.pow((s-430)/160,2))-10*Math.exp(-Math.pow((s-190)/120,2))+5*fbm(n,s/26,19,2);},
+   nearR:function(s,fbm,n){return 206-78*Math.exp(-Math.pow((s-556)/236,2))-10*Math.exp(-Math.pow((s-392)/90,2))+5*fbm(n,s/24,5,2);},
+   nearL:function(s,fbm,n){return 204-56*Math.exp(-Math.pow((s+26)/190,2))+6*fbm(n,s/22,27,2);}}},
+ highland:{
+  name:'Highland',
+  back:'rocks', scrub:.80, cap:11, flowers:120, scree:150,
+  /* colder, greyer, barer. every ramp is the valley's, desaturated and cooled. */
+  tint:{far:{d:.60,c:[.95,.98,1.10]},
+        mid:{d:.70,c:[.90,.96,1.06],g:-.02},
+        near:{d:.74,c:[.92,.96,1.04],g:-.025},
+        grass:{d:.76,c:[.96,.99,.99],g:-.02},
+        soil:{d:.46,c:[.97,.98,1.05]}},
+  crest:{
+   far1:function(s,fbm,n){return 100+15*Math.sin(s/70)+9*Math.sin(s/21+1.1)+11*fbm(n,s/38,3,2);},
+   far2:function(s,fbm,n){return 117+17*Math.sin(s/49+1.4)+10*Math.sin(s/15)+10*fbm(n,s/30,7,2);},
+   mid1:function(s,fbm,n){return 142-34*Math.exp(-Math.pow((s-128)/118,2))-19*Math.exp(-Math.pow((s-358)/136,2))+7*fbm(n,s/26,11,2);},
+   mid2:function(s,fbm,n){return 157-27*Math.exp(-Math.pow((s-452)/146,2))-15*Math.exp(-Math.pow((s-198)/104,2))+7*fbm(n,s/22,19,2);},
+   nearR:function(s,fbm,n){return 208-94*Math.exp(-Math.pow((s-566)/212,2))-14*Math.exp(-Math.pow((s-398)/82,2))+7*fbm(n,s/20,5,2);},
+   nearL:function(s,fbm,n){return 206-70*Math.exp(-Math.pow((s+18)/172,2))+8*fbm(n,s/19,27,2);}}}
+};
+
+/* ============ one region: temperate valley ============ */
+/* Layers, back to front, each overdrawing the one behind it to the bottom of the frame:
+   0 sky + cumulus + moons      par 0.00
+   1 far ridges, heavy haze     par 0.08
+   2 second ridge line          par 0.16
+   3 mid hill lobes             par 0.28
+   4 near hills, left + right   par 0.46
+   5 treeline behind the strip  par 0.70
+   6 THE FLAT BUILD STRIP       par 1.00   <- buildings, citizens, path live only here
+   7 foreground fringe          par 1.30   <- flowers only, no blade tufts          */
+function region(id,S,PAN,R){
+ var b=Buf(id); if(!b)return;
+ var n=noise(11),n2=noise(31),n3=noise(53),n4=noise(71),r=mul(1234),x,y,i;
+ var T=R.tint||{};
+ var SKY=ramp(S.sky),CLOUD=ramp(S.cloud),
+     FAR=tintRamp(ramp(S.far),T.far),   MID=tintRamp(ramp(S.mid),T.mid),
+     NEAR=tintRamp(ramp(S.near),T.near),GRASS=tintRamp(ramp(S.grass),T.grass),
+     SOIL=tintRamp(ramp(S.soil),T.soil),METAL=ramp(S.metal);
+ var hor=150, LX=S.lx, NIGHT=S.night, HAZE=SKY[SKY.length-2];
+ var CAPC=lerpC(SKY[SKY.length-1],[255,255,255],.4), CR8=R.crest;
+ var ROCK=tintRamp(tintRamp(ramp(S.soil),T.soil),{d:.80,c:[.96,1.0,1.08],g:-.01});
+ function lump(cx5,cy5,rw,rh,rmp){                     /* one lit stone, used everywhere */
+   for(var yy=-rh;yy<=1;yy++)for(var xx=-rw;xx<=rw;xx++){
+     var rn=xx/rw, rm=yy/rh;
+     if(rn*rn+rm*rm>1) continue;
+     var lit2=Math.max(0,Math.min(1,.5+(-(rn*LX+rm*1.1))*.55));
+     b.put(cx5+xx,cy5+yy,rmp,.10+lit2*.60);
+     if(lit2>.94&&rm<-.3) b.px(cx5+xx,cy5+yy,rmp[rmp.length-1]);
+   }
+   for(var x5=-rw-1;x5<=rw+1;x5++) b.mix(cx5+x5,cy5+2,[6,10,12],S.shadow*.85);
+ }
+ var STRIP=198;                       /* the flat ground line. no curve, ever. */
+
+ /* ---- 0. sky ---- */
+ for(y=0;y<hor+30;y++)for(x=0;x<W;x++)
+   b.put(x,y,SKY,y/hor*.98+(fbm(n,x/90,y/50,3)-.5)*.13);
+ /* cumulus: thresholded noise, lit top edge, cool flat underside */
+ for(y=4;y<120;y++)for(x=0;x<W;x++){
+   var sx0=x+PAN*.04;
+   var bandv=Math.exp(-Math.pow((y-48)/30,2))+Math.exp(-Math.pow((y-92)/18,2))*.58;
+   var c=fbm(n2,sx0/46,y/26,4), v=c*bandv*1.62-.58;
+   if(v>0){
+     var above=fbm(n2,sx0/46,(y-4)/26,4)*Math.exp(-Math.pow((y-4-48)/30,2))*1.62-.58;
+     var lift=Math.max(0,Math.min(1,v*2.1+(48-y)/90));
+     if(above<=0) lift=Math.min(1,lift+.45);
+     b.put(x,y,CLOUD,.18+lift*.95);
+   }
+ }
+ function disc(cx2,cy2,rad,pal,sh,al){
+   for(var yy=-rad-1;yy<=rad+1;yy++)for(var xx=-rad-1;xx<=rad+1;xx++){
+     var dd=Math.sqrt(xx*xx+yy*yy);
+     if(dd<=rad) b.mix(cx2+xx,cy2+yy,b.pick(pal,(.5+(-(xx*LX+yy*.8))/(rad*2.6)+sh)*.8+fbm(n3,(cx2+xx)/7,(cy2+yy)/7,2)*.22,cx2+xx,cy2+yy),al);
+     else if(dd<=rad+1) b.mix(cx2+xx,cy2+yy,[255,255,255],(.10+NIGHT*.12)*al);
+   }
+ }
+ if(S.moon>.02){
+   var mA=Math.min(1,S.moon);
+   disc(Math.round(398-PAN*.04),40,10+Math.round(NIGHT*3),ramp(['#8a7a5e','#b9a47c','#dcc79a','#ffd79a','#fff0d2']),.05,mA);
+   disc(Math.round(437-PAN*.04),64,4+Math.round(NIGHT*2),ramp(['#5e6c78','#8496a4','#b9c7d2','#e6edf2']),.02,mA);
+ }
+
+ /* ---- the one function every land layer uses ----
+    lit from the slope of its own crest line, dark at the base, hazed toward the sky. */
+ function land(o){
+   var xx,yy;
+   for(xx=0;xx<W;xx++){
+     var sx=xx+o.par*PAN;
+     var top=o.top(sx);
+     if(top>=H) continue;
+     var slope=(o.top(sx+4)-o.top(sx-4))/8;
+     var lit=-Math.max(-1,Math.min(1,slope*1.9))*LX;     /* sun-facing slope is brighter */
+     for(yy=Math.round(top);yy<H;yy++){
+       var d=yy-top;
+       var cl=Math.floor(fbm(o.n,sx/o.ts,yy/(o.ts*.72),3)*o.q)/o.q;
+       var t=o.base+lit*o.lit+cl*o.tex-d*o.fall;
+       b.put(xx,yy,o.ramp,t);
+       if(o.out&&d>1){
+         var cb=Math.floor(fbm(o.n,sx/o.ts,(yy+1)/(o.ts*.72),3)*o.q)/o.q;
+         if(cl>cb) b.mix(xx,yy+1,o.ramp[0],.5);
+       }
+       if(o.cap>0&&d<o.cap) b.mix(xx,yy,CAPC,(1-d/o.cap)*.62*Math.max(0,Math.min(1,(132-top)/16)));
+       if(o.haze>0) b.mix(xx,yy,HAZE,o.haze);
+     }
+   }
+ }
+
+ /* ---- 1 + 2. far ridges ---- */
+ land({par:.08,n:n,ts:17,q:4,base:.62,lit:.10,tex:.16,fall:.004,haze:.52,cap:R.cap,ramp:FAR,
+   top:function(s){return CR8.far1(s,fbm,n);}});
+ land({par:.16,n:n2,ts:15,q:4,base:.58,lit:.16,tex:.20,fall:.005,haze:.34,cap:R.cap,ramp:FAR,
+   top:function(s){return CR8.far2(s,fbm,n2);}});
+
+ /* ---- 3. mid hill lobes: three, overlapping, the middle one lowest so the valley opens ---- */
+ land({par:.28,n:n3,ts:12,q:5,base:.52,lit:.22,tex:.34,fall:.0055,haze:.20,ramp:MID,
+   top:function(s){return CR8.mid1(s,fbm,n3);}});
+ land({par:.34,n:n3,ts:11,q:5,base:.48,lit:.26,tex:.38,fall:.006,haze:.12,ramp:MID,
+   top:function(s){return CR8.mid2(s,fbm,n2);}});
+
+ /* ---- 4. near hills: a big mass from the right, a rounder one from the left ---- */
+ function nearHill(par,topFn,nn,haze,baseT){
+   land({par:par,n:nn,ts:9,q:6,base:baseT,lit:.30,tex:.46,fall:.0042,haze:haze,ramp:NEAR,out:true,top:topFn});
+   /* clumped tree line hugging the crest */
+   for(var xx=0;xx<W;xx++){
+     var sx=xx+par*PAN, tp=topFn(sx);
+     for(var yy=Math.round(tp)-6;yy<tp+5;yy++){
+       var tr=fbm(nn,sx/5.5,yy/3.2,2)-(tp-yy)/10;
+       if(tr>R.scrub){ b.put(xx,yy,NEAR,.16+fbm(nn,sx/4,yy/3,2)*.40); b.mix(xx,yy+1,NEAR[0],.45); }
+     }
+   }
+ }
+ nearHill(.46,function(s){return CR8.nearR(s,fbm,n4);},n4,.07,.46);
+ nearHill(.52,function(s){return CR8.nearL(s,fbm,n3);},n3,.05,.44);
+
+ /* ---- 5. back edge of the strip, with a gap where the path comes through.
+        trees in the valley, a boulder line in the highland. one switch, two code paths. ---- */
+ var gapX=272;
+ if(R.back==='trees'){
+   for(x=0;x<W;x++){
+     var sx=x+.70*PAN, gap=Math.exp(-Math.pow((x-(gapX+PAN))/30,2)); /* the gap tracks the path */
+     var h2=(17+9*fbm(n4,sx/16,41,2))*(1-gap*.96);
+     if(h2<2) continue;
+     var crown=Math.round(STRIP-h2);
+     for(y=crown;y<STRIP+2;y++){
+       var cl3=Math.floor(fbm(n4,sx/5.5,y/3.6,3)*5)/5;
+       if(cl3-(crown+2-y)/7 < .30) continue;
+       b.put(x,y,NEAR,.02+cl3*.26);                     /* darker than the hill behind */
+       if(cl3>Math.floor(fbm(n4,sx/5.5,(y+1)/3.6,3)*5)/5) b.mix(x,y+1,[0,0,0],.35);
+     }
+   }
+ } else {
+   for(x=0;x<W;x++){                                    /* a low scree bank behind the boulders */
+     var sxb=x+.70*PAN;
+     var hb2=4+5*fbm(n4,sxb/20,51,2);
+     for(y=Math.round(STRIP-hb2);y<STRIP+2;y++) b.put(x,y,ROCK,.14+fbm(n4,sxb/7,y/4,3)*.34);
+   }
+   for(i=0;i<40;i++){                                   /* boulders, lit on the sun side */
+     var ox=(i*13.7+fbm(n4,i*3.1,7,2)*26)%W, rw=4+((fbm(n4,i*5.3,13,2)*7)|0), rh=3+((fbm(n4,i*2.7,23,2)*4)|0);
+     var oxs=((ox-.70*PAN)%W+W)%W;
+     if(Math.abs(oxs-(gapX+PAN))<26) continue;          /* keep the path mouth clear */
+     var oy=STRIP-1-((fbm(n4,i*7.9,31,2)*3)|0);
+     lump(oxs,oy,rw,rh,ROCK);
+   }
+ }
+
+ /* ================= 6. THE FLAT BUILD STRIP ================= */
+ /* the playable plane. drop = 0: no curve, no uneven burial. */
+ for(x=0;x<W;x++){
+   for(y=STRIP;y<H;y++){
+     var sx2=x+PAN, dpt=(y-STRIP)/(H-STRIP), sc=5+dpt*7;
+     var cl4=Math.floor(fbm(n2,sx2/sc,y/(sc*.66),3)*6)/6;
+     var cb2=Math.floor(fbm(n2,sx2/sc,(y+1)/(sc*.66),3)*6)/6;
+     b.put(x,y,GRASS,.22+dpt*.34+cl4*.70);
+     if(cl4>cb2) b.mix(x,y+1,GRASS[0],.5);
+     if(y<STRIP+7) b.mix(x,y,GRASS[0],(1-(y-STRIP)/7)*.42);   /* the treeline's own shade */
+   }
+ }
+ /* meadow flowers across the whole strip, denser toward the front */
+ for(i=0;i<R.flowers;i++){
+   var mfx=((r()*W+PAN)%W+W)%W, mfy=STRIP+4+r()*r()*(H-STRIP-4);
+   var mp=r(); var mc=mp<.45?S.warm:(mp<.75?[244,250,210]:[236,242,248]);
+   var mk=(.5+(mfy-STRIP)/(H-STRIP)*.5)*(1-NIGHT*.55);
+   b.mix(mfx,mfy,mc,mk);
+   if(mfy>STRIP+40) b.mix(mfx+1,mfy,mc,mk*.4);
+ }
+ if(R.scree) for(i=0;i<R.scree;i++){                  /* loose stone, clustered, not confetti */
+   var stx=((r()*W+PAN)%W+W)%W, sty=STRIP+8+r()*r()*(H-STRIP-10);
+   if(fbm(n4,stx/30,sty/16,2)<.46) continue;
+   var dp3=(sty-STRIP)/(H-STRIP);
+   lump(stx,sty,1+Math.round(dp3*2.4),1+Math.round(dp3*1.6),ROCK);
+ }
+ /* the dirt path: front to back, through the back-edge gap. the reference's main depth cue. */
+ for(y=STRIP;y<H;y++){
+   var tp2=(y-STRIP)/(H-STRIP);
+   var pcx=gapX+PAN*(1-tp2*.1)-96*Math.pow(tp2,1.45)+16*Math.sin(tp2*3.1);
+   var half2=1.5+21*Math.pow(tp2,1.45);
+   for(x=Math.round(pcx-half2);x<=Math.round(pcx+half2);x++){
+     var e2=1-Math.abs(x-pcx)/(half2+.001);
+     if(e2<=0) continue;
+     var rut=fbm(n3,x/7,y/4,3);
+     if(e2<.3&&rut<.5) continue;                       /* ragged, dithered edge */
+     b.put(x,y,SOIL,.30+e2*.42+rut*.38);
+     if(e2<.42) b.mix(x,y,GRASS[1],.35);
+   }
+ }
+ /* ---- buildings. all of them stand on the strip and nothing else does. ---- */
+ var P=Math.round(PAN);
+ /* cast shadows first, swinging with the sun */
+ function shadow(cx4,cy4,rx,ry){
+   for(var yy=cy4-ry-1;yy<=cy4+ry+1;yy++)for(var xx=cx4-rx-2;xx<=cx4+rx+2;xx++){
+     var ddx=(xx+LX*rx*.55-cx4)/rx, ddy=(yy-cy4)/ry, dd=Math.sqrt(ddx*ddx+ddy*ddy);
+     if(dd<1) b.mix(xx,yy,[10,18,14],Math.min(1,(1-dd)*2)*S.shadow);
+   }
+ }
+ /* -- the Landing Hulk: blunt cryo-ark, nose dug into a soil mound -- */
+ var x0=40+P,x1=172+P, axY=224;
+ function axis(u){return axY-16*u;}
+ function halfOf(u){return 4.5+14*Math.sin(Math.PI*Math.pow(u,.55));}
+ shadow(Math.round((x0+x1)/2),238,70,8);
+ for(x=x0+6;x<x1-4;x++) b.mix(x,236,[6,14,10],S.shadow*1.15);
+ for(x=x0+14;x<x1-10;x++) b.mix(x,237,[6,14,10],S.shadow*.8);
+ for(x=x0;x<=x1;x++){
+   if(x<0||x>=W) continue;
+   var u=(x-x0)/(x1-x0), cy=axis(u), hf=halfOf(u), ht=hf*.86, hb=hf;
+   for(y=Math.round(cy-ht);y<=Math.round(cy+hb);y++){
+     var inner=(y-(cy-ht))/(ht+hb), pl=fbm(n3,x/15,y/10,3);
+     var t3=.18+(1-inner)*.62+pl*.24+(LX<0?(1-u)*.10:u*.10);
+     if(inner<.10) t3=.97-NIGHT*.25;                   /* the one specular */
+     if(inner>.76) t3*=.48;
+     b.put(x,y,METAL,t3);
+   }
+   if(x>128+P&&x<164+P){                               /* dorsal fin */
+     var fh=Math.round(12*Math.sin(Math.PI*(x-128-P)/36));
+     for(y=Math.round(axis(u)-halfOf(u)*.86)-fh;y<Math.round(axis(u)-halfOf(u)*.86);y++)
+       b.put(x,y,METAL,.30+(y-(axis(u)-halfOf(u)*.86-fh))/(fh+1)*.42);
+   }
+   if((x-x0)%24===0) for(y=Math.round(cy-ht)+3;y<Math.round(cy+hb)-2;y++) b.mix(x,y,[10,13,22],.45);
+ }
+ var blist=[.34,.54,.74];
+ for(i=0;i<blist.length;i++){
+   var u2=blist[i],bx2=Math.round(x0+u2*(x1-x0)),by2=Math.round(axis(u2)-halfOf(u2)*.16);
+   for(y=-5;y<=5;y++)for(x=-5;x<=5;x++){
+     var d5=Math.sqrt(x*x+y*y*1.3);
+     if(d5<=4) b.put(bx2+x,by2+y,METAL,.42+(-(x*LX+y))/11);
+     else if(d5<=5) b.mix(bx2+x,by2+y,[10,13,22],.5);
+   }
+   for(y=-1;y<=1;y++)for(x=-1;x<=1;x++) b.px(bx2+x,by2+y,S.warm);
+   if(NIGHT>.05) for(var gy=-6;gy<=6;gy++)for(var gx=-6;gx<=6;gx++)
+     b.mix(bx2+gx,by2+gy,S.warm,Math.max(0,.30-(gx*gx+gy*gy)/110)*NIGHT);
+ }
+ for(x=24+P;x<70+P;x++){                                /* soil mound over the nose */
+   var mh=Math.round(8*Math.sin(Math.PI*(x-24-P)/46));
+   for(y=232-mh;y<240;y++) b.put(x,y,SOIL,.26+fbm(n2,x/7,y/5,3)*.44);
+ }
+ for(y=axis(1)-30;y<axis(1)-12;y++){b.px(x1-6,y,METAL[4]);b.px(x1-5,y,METAL[2]);}
+ b.px(x1-6,Math.round(axis(1))-31,S.warm);
+ var legs=[[.30,7],[.56,8],[.80,7]];                    /* landing struts: it stands on the strip */
+ for(i=0;i<legs.length;i++){
+   var lu=legs[i][0], lx2=Math.round(x0+lu*(x1-x0)), lbot=Math.round(axis(lu)+halfOf(lu))+legs[i][1];
+   for(y=Math.round(axis(lu)+halfOf(lu))-1;y<lbot;y++){ b.px(lx2,y,METAL[2]); b.px(lx2+1,y,METAL[4]); }
+   for(x=lx2-3;x<=lx2+4;x++) b.px(x,lbot,METAL[1]);
+   for(x=lx2-4;x<=lx2+5;x++) b.mix(x,lbot+1,[6,14,10],S.shadow);
+ }
+ for(i=0;i<22;i++){                                     /* ramp */
+   var rx2=x1-8+i, ry2=Math.round(axis(1))+8+Math.round(i*.8);
+   for(x=rx2;x<rx2+2;x++)for(y=ry2;y<ry2+2;y++) b.put(x,y,METAL,.50-i*.009);
+ }
+ for(i=0;i<200;i++){                                    /* smoke, still venting */
+   var tt=r(),smy=axis(.15)-22-tt*70,smx=x0+34+Math.sin(tt*5)*12*tt+r()*7-3;
+   b.mix(smx,smy,lerpC([226,236,240],[150,168,182],NIGHT),(1-tt)*(.34-NIGHT*.14));
+ }
+ /* -- dome: front row, the first real building -- */
+ var dcx=250+P, dby=256, drx=27, dry=24;
+ shadow(dcx,dby+2,drx+6,6);
+ var DOME=ramp(S.dome);
+ for(y=dby-dry;y<=dby;y++)for(x=dcx-drx;x<=dcx+drx;x++){
+   var nx=(x-dcx)/drx, ny=(y-dby)/dry;
+   if(nx*nx+ny*ny>1) continue;
+   var sh3=Math.max(0,Math.min(1,.52+(-(nx*LX*.9+ny*1.0))*.5));
+   var t4=.14+sh3*.80+fbm(n4,x/9,y/7,2)*.14;
+   if(sh3>.92&&ny<-.45) t4=.99;                         /* the one gloss */
+   b.put(x,y,DOME,t4);
+ }
+ for(x=dcx-drx;x<=dcx+drx;x++){                         /* rim */
+   var nx2=(x-dcx)/drx; if(nx2*nx2>1) continue;
+   for(y=dby+1;y<=dby+3;y++) b.put(x,y,METAL,.30+(dby+3-y)*.12);
+ }
+ for(i=0;i<3;i++){                                      /* lit ports */
+   var px3=dcx-13+i*13, py3=dby-7;
+   for(y=py3;y<py3+4;y++)for(x=px3;x<px3+5;x++) b.px(x,y,lerpC([120,150,160],S.warm,.35+NIGHT*.65));
+   if(NIGHT>.05) for(var q1=-7;q1<=7;q1++)for(var q2=-7;q2<=7;q2++)
+     b.mix(px3+2+q1,py3+2+q2,S.warm,Math.max(0,.26-(q1*q1+q2*q2)/150)*NIGHT);
+ }
+ /* -- generator: back row, two stacks -- */
+ var gx0=312+P, gy0=206, gw=26, gh=19;
+ for(y=gy0+gh-3;y<gy0+gh+4;y++)for(x=gx0-5;x<gx0+gw+5;x++){
+   var pdx=(x-(gx0+gw/2))/(gw/2+5), pdy=(y-(gy0+gh))/4;
+   if(pdx*pdx+pdy*pdy<1) b.put(x,y,SOIL,.30+fbm(n2,x/8,y/4,2)*.40);
+ }
+ shadow(gx0+gw/2,gy0+gh+1,gw-2,4);
+ for(y=gy0;y<gy0+gh;y++)for(x=gx0;x<gx0+gw;x++){
+   var iv=(x-gx0)/gw, jv=(y-gy0)/gh;
+   var t5=.26+(1-jv)*.46+(LX>0?(1-iv):iv)*.22+fbm(n3,x/8,y/6,2)*.16;
+   b.put(x,y,METAL,t5);
+ }
+ for(x=gx0+4;x<gx0+8;x++) for(y=gy0-7;y<gy0;y++) b.put(x,y,METAL,.34);
+ for(x=gx0+16;x<gx0+20;x++) for(y=gy0-5;y<gy0;y++) b.put(x,y,METAL,.30);
+ for(y=gy0+6;y<gy0+11;y++)for(x=gx0+9;x<gx0+17;x++) b.px(x,y,lerpC([110,140,150],S.warm,.4+NIGHT*.6));
+ if(NIGHT>.05) for(var w1=-8;w1<=8;w1++)for(var w2=-8;w2<=8;w2++)
+   b.mix(gx0+13+w1,gy0+8+w2,S.warm,Math.max(0,.24-(w1*w1+w2*w2)/190)*NIGHT);
+ /* -- farm plot: back right, tilled field with standing rows -- */
+ var fx0=372+P, fy0=206, fw=86, fh2=24;
+ for(y=fy0;y<fy0+fh2;y++)for(x=fx0;x<fx0+fw;x++){
+   if(x<0||x>=W) continue;
+   var ex=Math.min(x-fx0,fx0+fw-1-x), ey=Math.min(y-fy0,fy0+fh2-1-y);
+   if(Math.min(ex,ey)<1.5&&fbm(n4,x/4,y/3,2)>.52) continue;      /* softened rim only */
+   b.put(x,y,SOIL,.14+fbm(n2,x/11,y/4,3)*.30);
+ }
+ for(i=0;i<5;i++){                                               /* standing rows, darker than the meadow */
+   var ry3=fy0+5+i*4;
+   for(x=fx0+2;x<fx0+fw-2;x++){
+     var hgt=3+Math.round(fbm(n4,x/5,ry3/4,2)*1.6);
+     for(y=ry3-hgt;y<=ry3;y++) b.put(x,y,GRASS,.26+fbm(n4,x/3,y/2,2)*.34);
+     b.mix(x,ry3+1,[0,0,0],.5);
+   }
+ }
+ for(i=0;i<2;i++){ var px4=fx0+i*(fw-2);                         /* two corner posts */
+   for(y=fy0+fh2-10;y<fy0+fh2;y++){ b.px(px4,y,SOIL[4]); b.px(px4+1,y,SOIL[2]); } }
+ for(x=fx0;x<fx0+fw;x+=3) b.mix(x,fy0+fh2-10,SOIL[3],.5);
+ /* -- four colonists, 9 px, the scale unit -- */
+ var crew=[[232,266],[244,270],[286,240],[196,246]];
+ var SUIT=[hex('#d8e4ec'),hex('#9fb4c6'),hex('#cdf0e2'),hex('#b9c7d2')];
+ for(i=0;i<crew.length;i++){
+   var cx3=crew[i][0]+P,cy3=crew[i][1],s=SUIT[i];
+   for(x=-4;x<=4;x++) b.mix(cx3+x+LX*3,cy3+1,[10,18,14],Math.max(0,S.shadow*(1-Math.abs(x)/5)));
+   b.px(cx3,cy3-8,lerpC([232,206,176],[180,160,138],NIGHT)); b.px(cx3+1,cy3-8,lerpC([214,186,154],[160,140,120],NIGHT));
+   b.px(cx3,cy3-9,[60,52,44]); b.px(cx3+1,cy3-9,[60,52,44]);
+   var dim=1-NIGHT*.48;
+   for(y=cy3-7;y<cy3-1;y++){b.px(cx3,y,[s[0]*dim,s[1]*dim,s[2]*dim]);
+     b.px(cx3+1,y,[s[0]*.72*dim,s[1]*.72*dim,s[2]*.72*dim]);}
+   b.px(cx3,cy3-1,[40,46,58]); b.px(cx3+1,cy3-1,[40,46,58]);
+ }
+ /* -- supply crate, with its lamp -- */
+ var kx=300+P, ky=262;
+ var CR=ramp(['#5c4a28','#8a6f3c','#b89a58','#e4c07c','#ffd79a']);
+ for(y=ky;y<ky+12;y++)for(x=kx;x<kx+18;x++) b.put(x,y,CR,.78-(y-ky)/12*.5);
+ for(x=kx;x<kx+18;x++){b.mix(x,ky,[255,241,214],.6);b.mix(x,ky+11,[26,22,14],.6);}
+ for(y=ky;y<ky+12;y++){b.mix(kx,y,[26,22,14],.5);b.mix(kx+17,y,[26,22,14],.5);}
+ for(x=kx+3;x<kx+15;x++) b.mix(x,ky+5,[90,72,40],.7);
+ if(NIGHT>.05){
+   b.mix(kx+18,ky-2,[255,236,190],NIGHT);
+   for(y=-14;y<=14;y++)for(x=-14;x<=14;x++)
+     b.mix(kx+18+x,ky-2+y,S.warm,Math.max(0,.34-(x*x+y*y)/520)*NIGHT);
+ }
+
+ /* ---- 7. foreground fringe: flowers only. the blade tufts read as loose squares
+        sitting on top of the ground instead of growing out of it, so they are gone. ---- */
+ for(i=0;i<190;i++){
+   var fx2=((r()*W+1.30*PAN)%W+W)%W, fy2=H-1-r()*r()*52;
+   var pal=r()<.62?S.warm:[232,246,250], k3=.9-NIGHT*.45;
+   b.mix(fx2,fy2,pal,k3); b.mix(fx2+1,fy2,pal,k3*.45); b.mix(fx2,fy2-1,pal,k3*.45);
+ }
+ b.done();
+}
+
+/* ============ the clock: same four keyframes, three new ramps (near, soil, dome) ============ */
+var KEY=[
+ {m:0,p:{
+  sky:['#060b16','#0a1322','#0f1d33','#152944','#1e3a58','#2b5070','#3f6b8c'],
+  cloud:['#0e1726','#19283e','#27405c','#3a5a78','#56788f'],
+  far:['#16202e','#1d2a3a','#243346','#2d3e52'],
+  mid:['#0e1f1c','#132a24','#18352b','#1f4232','#27503a'],
+  near:['#07120f','#0b1a15','#0f241b','#142e22','#193829','#1f4430'],
+  grass:['#060f0c','#0a1812','#0f2418','#15321f','#1d4228','#275533','#33693f'],
+  soil:['#100e0c','#191511','#221c17','#2c251d','#383025'],
+  dome:['#0a1018','#101a26','#182838','#22394e','#305068','#456b86','#6b94ad'],
+  metal:['#0c101a','#141a2a','#1f2a3e','#2e3c54','#44546e','#5d7088','#8296aa'],
+  lx:.6,ly:-1,shadow:.26,shlen:1.8,night:1,moon:2,warm:[255,205,130]}},
+ {m:390,p:{
+  sky:['#2d6f96','#3e8cb0','#5cabc9','#86c8de','#b2dfea','#d6f0f2','#eefaf7'],
+  cloud:['#93b6cb','#b7d5e4','#dcecf4','#f2fafc','#ffffff'],
+  far:['#55788e','#6b8fa3','#80a3b5','#97b8c6'],
+  mid:['#1d4038','#28574a','#33705d','#3e8268','#4a9474'],
+  near:['#13302a','#1a4133','#23543c','#2d6846','#3a7d50','#4a925c'],
+  grass:['#14301d','#1b4526','#265f2e','#357f38','#4b9f44','#6fc054','#a3da72'],
+  soil:['#3a2e25','#4c3d30','#5e4c3b','#726049','#8a7458'],
+  dome:['#243b4a','#2f5366','#3d6e85','#5290a8','#6fb2c8','#9ad4e2','#d2f0f6'],
+  metal:['#161b2b','#242d44','#3a4760','#55657e','#7a8aa0','#a8b7c7','#d6e2ec'],
+  lx:-1,ly:-.45,shadow:.42,shlen:2.6,night:.18,moon:.9,warm:[255,215,154]}},
+ {m:780,p:{
+  sky:['#0f6fc0','#1f93de','#3fb6ef','#6fd6f7','#a6ecfb','#d2f9fd','#eeffff'],
+  cloud:['#5f97c4','#8fc4e8','#cbeaff','#f6fdff','#ffffff'],
+  far:['#3f7fae','#579ac2','#73b4d4','#92cde2'],
+  mid:['#0a5c2a','#0f7d3a','#179e49','#1fb554','#28c75f'],
+  near:['#0a4a1c','#0f6a26','#158a30','#1fae3b','#2cd049','#49ea5e'],
+  grass:['#0b3a14','#11591c','#1a8023','#25a82c','#34d037','#58f04a','#8cff6e'],
+  soil:['#4a3524','#60452d','#775839','#8e6c46','#a78156'],
+  dome:['#17536e','#1d7194','#2a97b8','#3fbad6','#63d8ea','#9bf0f6','#e2ffff'],
+  metal:['#161b2b','#242d44','#3a4760','#55657e','#7a8aa0','#b4c3d2','#e4eef6'],
+  lx:-.3,ly:-1,shadow:.38,shlen:1.2,night:0,moon:0,warm:[255,221,160]}},
+ {m:1110,p:{
+  sky:['#28567e','#3f7596','#6f96a6','#a8ae9c','#dcae7a','#f6c98a','#ffe6bd'],
+  cloud:['#7d5f5c','#ab7a68','#d8a177','#ffd79a','#fff1d6'],
+  far:['#5f6376','#737688','#8a8896','#a099a1'],
+  mid:['#2a3636','#38463c','#495742','#5b6a49','#6e7d50'],
+  near:['#1f2a24','#2c372a','#3b4830','#4d5b36','#60703e','#778548'],
+  grass:['#1a2419','#2a3520','#3e4a26','#57632e','#75803a','#99a04c','#c2c06a'],
+  soil:['#2e2620','#42362a','#574536','#6e5742','#8a6c4e'],
+  dome:['#283036','#3a4146','#4e5450','#676a5c','#8a8873','#b5ab90','#e8d3ab'],
+  metal:['#1b1a26','#2e2a3a','#473f52','#665a6a','#8d8089','#b6a9a8','#e2d6cb'],
+  lx:1,ly:-.3,shadow:.5,shlen:3.4,night:.12,moon:.35,warm:[255,215,154]}},
+ {m:1290,p:null},{m:1440,p:null}];
+KEY.splice(1,0,{m:255,p:null});
+KEY.forEach(function(k){if(!k.p)k.p=KEY[0].p;});
+function lerpHex(a,b,k){var A=hex(a),Bc=hex(b);
+ return '#'+[0,1,2].map(function(i){var v=Math.round(A[i]+(Bc[i]-A[i])*k).toString(16);return v.length<2?'0'+v:v;}).join('');}
+function blend(a,b,k){
+ var o={},keys=['sky','cloud','far','mid','near','grass','soil','dome','metal'];
+ keys.forEach(function(n){o[n]=a[n].map(function(h,i){return lerpHex(h,b[n][i],k);});});
+ ['lx','ly','shadow','shlen','night','moon'].forEach(function(n){o[n]=a[n]+(b[n]-a[n])*k;});
+ o.warm=[0,1,2].map(function(i){return a.warm[i]+(b.warm[i]-a.warm[i])*k;});
+ return o;
+}
+function atMinute(m){
+ for(var i=0;i<KEY.length-1;i++) if(m>=KEY[i].m&&m<=KEY[i+1].m){
+   var k=(m-KEY[i].m)/(KEY[i+1].m-KEY[i].m);
+   return blend(KEY[i].p,KEY[i+1].p,k*k*(3-2*k));
+ }
+ return KEY[0].p;
+}
+function phaseName(m){
+ if(m<270||m>=1320) return 'night';
+ if(m<420) return 'dawn';
+ if(m<660) return 'morning';
+ if(m<900) return 'midday';
+ if(m<1140) return 'afternoon';
+ if(m<1260) return 'golden hour';
+ return 'dusk';
+}
+var slider=document.getElementById('t'),hhmm=document.getElementById('hhmm'),
+    phase=document.getElementById('phase'),playBtn=document.getElementById('play'),
+    panEl=document.getElementById('pan'),panV=document.getElementById('panv'),
+    regEl=document.getElementById('reg'),
+    pending=null,timer=null;
+function show(m,p){
+ hhmm.textContent=('0'+Math.floor(m/60)).slice(-2)+':'+('0'+(m%60)).slice(-2);
+ phase.textContent=phaseName(m);
+ panV.textContent=p;
+ region('live',atMinute(m),p,REGIONS[regEl.value]||REGIONS.valley);
+}
+function request(){ if(pending)return; pending=requestAnimationFrame(function(){pending=null;show(+slider.value,+panEl.value);}); }
+slider.addEventListener('input',request);
+panEl.addEventListener('input',request);
+regEl.addEventListener('change',request);
+playBtn.addEventListener('click',function(){
+ if(timer){clearInterval(timer);timer=null;playBtn.textContent='Play';return;}
+ playBtn.textContent='Pause';
+ timer=setInterval(function(){slider.value=(+slider.value+6)%1440;request();},90);
+});
+try{ var now=new Date(); slider.value=now.getHours()*60+now.getMinutes(); }catch(e){}
+show(+slider.value,+panEl.value);
+</script>
+</body>
+</html>
