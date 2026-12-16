@@ -42,7 +42,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
 
   // ---- research ----
   r = await A.api('civ.state', { static: true });
-  check('static has tech tree + ships + factions', Object.keys(r.body.static.TECH).length === 30 && r.body.static.SHIPS.explorer && r.body.static.FACTIONS.robot);
+  check('static has tech tree + ships + factions', Object.keys(r.body.static.TECH).length === 36 && r.body.static.SHIPS.explorer && r.body.static.FACTIONS.robot);
   check('old saves get new fields', Array.isArray(r.body.me.tech) && Array.isArray(r.body.me.ships) && r.body.me.fleetCap === 3);
   r = await A.api('civ.research', { tech: 'scanners' });
   check('research needs Science', r.status === 400 && /Science/.test(r.body.error), r.body.error);
@@ -176,7 +176,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   check('battle resolved: won', rep && rep.won && rep.faction === 'blob' && rep.helpers.includes('Bolt'), JSON.stringify(rep && [rep.defRoll, rep.alienRoll]));
   check('winner gets resources + Bubbles', rep.loot && rep.loot.food > 0 && chat._accounts.get('astra').eco.points > bub0);
   check('first win gives a trophy', pa.trophies.blob === 1 && rep.trophy);
-  check('helper rewarded too', pb.reports[0] && pb.reports[0].helped && chat._accounts.get('bolt').eco.points === bubB + 10);
+  check('helper rewarded too', pb.reports[0] && pb.reports[0].helped && chat._accounts.get('bolt').eco.points === bubB + 20);
   const bship = pb.ships.find(s => s.id === bdef.id);
   check('helper ship scraped and flying home', bship.hp < 220 && bship.mission && bship.mission.back > Date.now() - 5);
   await wait(150);

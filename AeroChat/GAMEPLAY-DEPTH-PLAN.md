@@ -1,5 +1,7 @@
 # Star Colonies — gameplay depth plan (Content Level 1)
 
+> **Built 2026-12-16 in light form on branch `claude/aero-ultralight`. What shipped, and what is softer than this plan: `ULTRALIGHT-UPDATE.md`.**
+
 Written 2026-12-16 from a read of `civ.js` at `ee229c7`. Line numbers are from that commit and will move.
 Companion doc (same content, with a stage diagram): https://claude.ai/artifact/SdVZpHDW979aXDTPGymoSg
 

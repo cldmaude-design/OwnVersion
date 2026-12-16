@@ -69,6 +69,7 @@ app.whenReady().then(async () => {
   check(p1 && p1.say.length > 3, 'building sign pops up: ' + (p1 && p1.say));
   await shot('2-building');
 
+  const nMoney0 = pn.res.money; // before walking about: the owner's president is close enough to meet on the way
   // arrow keys
   await key('Right', 900);
   const p2 = await pos();
@@ -82,7 +83,6 @@ app.whenReady().then(async () => {
   await js(`const i = document.querySelector('.cv-psay'); i.value = 'Hello Boltburg!'; [...document.querySelectorAll('.cv-pbar button')].find(b => /Talk/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 700)); return true;`);
   check(await js(`const b = document.querySelector('.cv-walker:not(.cv-guest) .cv-pbub'); return b && b.textContent;`) === 'Hello Boltburg!', 'talk shows a speech bubble');
   // walk up to the owner's president: handshake + Money
-  const nMoney0 = pn.res.money;
   const pr = await js(`const r = document.querySelector('.cv-pres-in').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 4 };`);
   w.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
   w.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });

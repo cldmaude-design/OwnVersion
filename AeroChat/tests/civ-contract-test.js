@@ -16,6 +16,7 @@ const H = 3600000;
   const C = (type, d = {}) => civ.api('cora', 'Cora', { type: 'civ.' + type, ...d });
   A('found', { ptype: 'lush', name: 'Astraville' }); B('found', { ptype: 'desert', name: 'Boltburg' }); C('found', { ptype: 'ocean', name: 'Coral' });
   const pa = W.players.astra, pb = W.players.bolt;
+  { const bp = W.planets[pb.home], mb = bp.colony.buildings.find(b => b.kind === 'mine'); mb.dep = bp.deposits.findIndex(d => d.res === 'metal'); } // the starter mine may pick Minerals; this test measures Metal
   let r = A('state', { static: true });
   check('contract rules sent to the page', r.static.contract && r.static.contract.graceMin === 10);
   r = A('contractoffer', { pay: { metal: 20 }, res: 'metal', share: 80, hours: 2, to: 'bolt' });

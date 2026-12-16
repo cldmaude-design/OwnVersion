@@ -225,7 +225,7 @@ window.AeroCiv = function (A) {
   @keyframes cvLunge { 40% { margin-left: 14px; } }
   .cv-walker.slapped .body, .cv-pres-in.slapped { animation: cvSlapped .5s ease-out; }
   @keyframes cvSlapped { 20% { rotate: -18deg; } 45% { rotate: 12deg; } 70% { rotate: -6deg; } }
-  .cv-walk-say { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%) scale(.6); opacity: 0; transition: .2s; background: #fff; border: 2px solid #1b2033; padding: 3px 7px; font: 700 11px sans-serif; color: #1b2033; white-space: nowrap; box-shadow: 2px 2px 0 rgba(0,0,0,.25); }
+  .cv-walk-say { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%) scale(.6); opacity: 0; pointer-events: none; z-index: 8; transition: .2s; background: #fff; border: 2px solid #1b2033; padding: 3px 7px; font: 700 11px sans-serif; color: #1b2033; white-space: nowrap; box-shadow: 2px 2px 0 rgba(0,0,0,.25); }
   .cv-walk-say.on { opacity: 1; transform: translateX(-50%) scale(1); }
   .cv-scene.cv-visiting { cursor: pointer; }
   .cv-hi { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 14px; animation: cvHop .5s ease-in-out 3; }
@@ -355,6 +355,40 @@ window.AeroCiv = function (A) {
   .cv-traffic .who { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 9px; font-weight: 700; color: #fff; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
   .cv-pick { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .cv-pick label { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+  /* ---- ultralight update: clipping fixes ---- */
+  #galaxy.civ .gx-bar { z-index: 7; }
+  #galaxy.civ .cv-res { z-index: 4; }
+  .cv-bld .bub { zoom: var(--z, 1); }
+  html.px .ph-moon.pxmoon::before, html.px .ph-moon.pxmoon::after { display: none; }
+  html.px .ph-moon.pxmoon img { border: 0; background: none; outline: 0; }
+  .cv-bld .nm { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+  html.px .cv-bld .bub.pxb .lv { right: 8%; top: auto; bottom: 2px; border-radius: 0; border: 2px solid #1b2033; line-height: 13px; height: 17px; }
+  .cv-scene .ph-alert.top { left: calc(var(--open, 100%) / 2); max-width: calc(var(--open, 100vw) - 24px); box-sizing: border-box; }
+  .cv-scene .ph-alert.top > span:not(.ufo-mini) { min-width: 0; }
+  .cv-scene .cv-pbar { left: calc(var(--open, 100%) / 2); max-width: calc(var(--open, 100vw) - 24px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
+  .cv-scene .title { max-width: calc(var(--open, 100vw) - 32px); }
+  .cv-scene.hasbar .title { bottom: 64px; }
+  html.px .ph-bcard .ic { display: grid; place-items: center; position: static; margin: 0; width: 44px; height: 44px; flex: none; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  html.px .cv-row.ph-bcard { flex-direction: row; flex-wrap: wrap; align-items: flex-start; padding: 8px; gap: 6px 8px; }
+  html.px .ph-bcard .grow { flex: 1; padding: 0; min-height: 44px; }
+  html.px .ph-bcard .acts { flex: 1 1 100%; padding: 0; gap: 5px; }
+  html.px .cv-hangar > .win > .titlebar, html.px .cv-rpanel > .titlebar, html.px .cv-hub > .titlebar { padding: 5px 10px; color: #fff; }
+  /* ---- ultralight update: new controls ---- */
+  .cv-preps { display: grid; gap: 5px; margin-top: 7px; }
+  .cv-prep { display: block; text-align: left; width: 100%; padding: 5px 8px; border: 2px solid #1b2033; background: #fff; color: #10304f; font: 12px/1.35 inherit; font-family: inherit; cursor: pointer; }
+  .cv-prep:hover { background: #fff6cf; }
+  .cv-prep b { display: block; }
+  .cv-prep small { color: #8a1d0c; }
+  .cv-prep.chosen { background: #eaffdf; border-color: #3c8f10; cursor: default; }
+  .cv-hint { font-size: 12px; margin: 4px 0; padding: 3px 7px; background: rgba(255,255,255,.75); border-left: 3px solid #ffb03a; }
+  .cv-alertok { font-size: 12px; font-weight: 700; color: #2f7d14; }
+  .cv-plot.wilted { filter: saturate(.45); }
+  .cv-tech.shut { background: repeating-linear-gradient(45deg, #e6ebf0 0 7px, #d3dbe4 7px 14px); color: #7d8fa3; opacity: .8; }
+  .cv-or { position: absolute; transform: translate(-50%, -50%); font: 700 10px/16px sans-serif; padding: 0 6px; background: #fff; border: 1px solid #8e9fb5; color: #3d6584; }
+  .cv-proj { border: 2px solid #7fc4ea; background: linear-gradient(#f2fbff, #dff3ff); }
+  .cv-daylight { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+  .cv-colonist.named { pointer-events: auto; cursor: help; }
+  @media (max-width: 1140px) { #galaxy.civ .gx-bar .title { font-size: 15px !important; } .cv-nav { flex-wrap: wrap; justify-content: center; gap: 0; } #galaxy.civ .gx-bar { gap: 2px; padding-left: 8px; padding-right: 8px; } #galaxy.civ .gx-bar .btn { padding-left: 5px; padding-right: 5px; } }
   @media (max-width: 860px) {
     .cv-nav .lbl, .cv-back .lbl, .cv-tutbtn .lbl { display: none; }
     #galaxy.civ .gx-bar .title { font-size: 14px; }
@@ -422,7 +456,9 @@ window.AeroCiv = function (A) {
   };
   // backdrop photo for each Star Colonies screen
   const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false], pres: ['a84', false], logi: ['a84', false] };
-const framed = () => !!window.AeroScene && innerWidth > 860;
+  const framed = () => !!window.AeroScene && innerWidth > 860;
+  // the classic look puts the planet in its own box beside the panel; the pixel look runs the planet under the panel
+  const boxed = () => framed() && $('galaxy').classList.contains('ph');
   // pixel stage 3: pixel sprites from tools/pixel-civ.js when the pixel look is on (html.px)
   const PX = () => document.documentElement.classList.contains('px');
   const pxImg = (name, w, h, cls = '') => el('img', { class: 'px-spr ' + cls, src: '/art/' + name + '.png', alt: '', draggable: 'false', style: { width: w + 'px', height: (h || w) + 'px' } });
@@ -512,16 +548,24 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     root.appendChild(bar);
     requestAnimationFrame(fitUnderBar); setTimeout(fitUnderBar, 250); // again once the skins have restyled the chips
   }
-  // When the resource bar wraps to more rows (narrow window), push the colony panel / reopen box down so the bar never covers the tabs.
+  // The top of every screen is a stack: nav bar, resource bar, (raid pill), then panels. Any of them can wrap to more rows in a
+  // narrow window, so each one is placed under the real bottom edge of the one above instead of at a fixed height.
+  const UNDER_BAR = '.cv-side, .cv-reopen, .cv-hub, .cv-rpanel, .cv-hangar, .cv-card, .ph-side, .cv-found, .cv-scene .ph-alert.top, .cv-tv';
   function fitUnderBar() {
-    const bar = document.querySelector('#galaxy.civ .cv-res'); if (!bar) return;
-    const bottom = bar.getBoundingClientRect().bottom + 6;
-    for (const e of document.querySelectorAll('#galaxy.civ .cv-side, #galaxy.civ .cv-reopen')) {
-      const cs = getComputedStyle(e); if (cs.position !== 'absolute') continue;
+    const G = $('galaxy'); if (!G || !G.classList.contains('civ')) return;
+    const nav = G.querySelector('.gx-bar'), bar = G.querySelector('.cv-res');
+    const pushBelow = (e, y) => {
+      if (getComputedStyle(e).position !== 'absolute') return;
       e.style.top = ''; const r = e.getBoundingClientRect();
-      if (r.top < bottom) e.style.top = (parseFloat(getComputedStyle(e).top) + bottom - r.top) + 'px';
-    }
+      if (r.width && r.top < y) e.style.top = (parseFloat(getComputedStyle(e).top) || 0) + y - r.top + 'px';
+    };
+    let y = nav ? nav.getBoundingClientRect().bottom + 6 : 0;
+    if (bar) { pushBelow(bar, y); y = bar.getBoundingClientRect().bottom + 6; }
+    G.querySelectorAll(UNDER_BAR).forEach(e => pushBelow(e, y));
+    const pill = G.querySelector('.cv-scene .ph-alert.top'), tv = G.querySelector('.cv-tv'); // both start at the top left: the TV goes under the pill when they'd touch
+    if (pill && tv) { const a = pill.getBoundingClientRect(), b = tv.getBoundingClientRect(); if (b.right > a.left - 6 && b.top < a.bottom) pushBelow(tv, a.bottom + 8); }
   }
+  const underBar = () => { const b = document.querySelector('#galaxy.civ .cv-res') || document.querySelector('#galaxy.civ .gx-bar'); return b ? b.getBoundingClientRect().bottom : 0; };
   function stopLive() { live = []; }
   addEventListener('resize', () => { const sc = document.querySelector('#galaxy.civ .cv-scene'); if (sc && sc.relayout) sc.relayout(); fitUnderBar(); });
   setInterval(() => {
@@ -574,7 +618,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       el('div', { class: 'sub', text: 'Your colonists are packed and ready! Pick where to land. The galaxy is shared with everyone in AeroChat, so you can visit your friends’ colonies on the Star Map.' }),
       box,
       el('div', { class: 'cv-launch' }, el('span', { text: 'Planet name:' }), nameIn, go)));
-    nameIn.focus();
+    nameIn.focus(); requestAnimationFrame(fitUnderBar);
   }
 
   // ---------- star map ----------
@@ -880,6 +924,15 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const b = document.querySelector('.cv-side .body'); if (b) b.scrollTop = keepScroll;
   }
 
+  // a soft tint over the Sunny Day sky: dawn, clear noon, dusk, night. Behind the planet, so nothing gets harder to read.
+  function daylight(h = new Date().getHours() + new Date().getMinutes() / 60) {
+    const stops = [[0, '14,28,92', .5], [5, '30,44,120', .42], [6.5, '255,170,140', .34], [8.5, '255,235,190', .1], [10, '255,255,255', 0], [16, '255,255,255', 0], [18, '255,150,90', .34], [19.5, '150,80,150', .4], [21, '24,34,104', .46], [24, '14,28,92', .5]];
+    let i = 0; while (i < stops.length - 2 && h >= stops[i + 1][0]) i++;
+    const [a, ca, oa] = stops[i], [b, cb, ob] = stops[i + 1], f = (h - a) / (b - a), A1 = ca.split(',').map(Number), B1 = cb.split(',').map(Number);
+    const col = A1.map((v, k) => Math.round(v + (B1[k] - v) * f)).join(','), o = oa + (ob - oa) * f;
+    return `linear-gradient(rgba(${col},${o.toFixed(2)}), rgba(${col},${(o * .55).toFixed(2)}))`;
+  }
+  const BLD_SHORT = { dome: 'Dome', farm: 'Farm', mine: 'Mine', solar: 'Generator', storage: 'Storage', market: 'Market', spaceport: 'Spaceport', oxygen: 'Garden', water: 'Purifier', lab: 'Lab', turret: 'Turret', park: 'Park', climate: 'Climate', shield: 'Shield', flowers: 'Flowers', fountain: 'Fountain', statue: 'Statue', lanterns: 'Lanterns' };
   const GROUND = {
     lush: 'radial-gradient(circle at 50% 2%, #b5f08f, #61c235 8%, #3e9f2a 20%, #2f7d14 40%)',
     crystal: 'radial-gradient(circle at 50% 2%, #f4e6ff, #c39bff 8%, #9b6bff 22%, #6d48d6 40%)',
@@ -897,14 +950,14 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     else [[10, 14, 160], [60, 8, 220], [35, 24, 120]].forEach(([x, y, w], i) => sc.appendChild(el('div', { class: 'cloud2', style: { top: y + '%', width: w + 'px', height: w / 3.5 + 'px', animationDuration: 70 + i * 25 + 's', animationDelay: -(x * 1.2) + 's' } })));
     const ground = el('div', { class: 'cv-ground', style: { background: GROUND[P.type] || GROUND.lush, filter: P.hue ? `hue-rotate(${P.hue}deg)` : '' } });
     const fx = window.AeroScene ? colonyFx(sc, ground, c) : null;
+    if ((c.theme || 'day') === 'day') sc.appendChild(el('div', { class: 'cv-daylight', style: { background: daylight() } })); // the free sky follows your clock
     sc.appendChild(ground);
     const placed = []; // [node, f (0-1 across), drop (px below the ground line)]
     const spots = { blds: [], cols: [] }; // for a visiting president: what's where
     const list = c.buildings, n = list.length;
     list.forEach((b, i) => {
       const def = ST.BUILD[b.kind];
-      const f = n === 1 ? .5 : .07 + .86 * (i / (n - 1));
-      const row = i % 2; // two rows so many buildings still fit
+      const f = n === 1 ? .5 : .07 + .86 * (i / (n - 1)), row = i % 2; // relayout() spreads them over 2 or 3 rows
       const size = def.decor ? 38 : 40 + Math.min(4, b.level) * 4;
       const bub = el('div', { class: 'bub', style: { width: size + 'px', height: size + 'px', fontSize: size * .55 + 'px' } });
       if (b.kind === 'statue' && b.level && c.own) { const pet = petSVG({ ...S.me.eco.pet, hat: '' }, size * .8); pet.style.filter = 'grayscale(1) brightness(1.25) contrast(.9)'; bub.appendChild(pet); }
@@ -918,7 +971,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         upd(); live.push(upd);
       }
       const node = el('div', { class: 'cv-bld' + (b.done ? ' building' : ''), style: { zIndex: 2 + row }, title: `${def.name}${b.level ? (def.decor ? '' : ' · level ' + b.level) : ' · being built'}` },
-        bub, el('span', { class: 'nm', text: def.name.replace(/^(Habitat|Farming|Mining|Energy|Resource|Research|Recreation|Climate|Environment|Water|Oxygen) /, '') }));
+        bub, el('span', { class: 'nm', text: BLD_SHORT[b.kind] || def.name }));
       if (c.own) node.onclick = () => { colTab = b.kind === 'farm' ? 'farm' : b.kind === 'mine' ? 'mine' : 'build'; drawColony(); setTimeout(() => document.querySelector(`[data-b="${b.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); };
       sc.appendChild(node);
       placed.push([node, f, 10 + row * 46]);
@@ -936,8 +989,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       placed.push([crops, .5, 150]);
     }
     const shown = Math.min(14, Math.floor(c.pop));
-    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); const cf = .1 + Math.random() * .8; placed.push([n, cf, 70 + Math.random() * 60]); spots.cols.push({ f: cf, n }); }
-    if (c.own && S.me.eco) { const pet = el('div', { class: 'cv-pet' }, petSVG(S.me.eco.pet, 54)); sc.appendChild(pet); placed.push([pet, .5, 135]); }
+    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist' + ((c.people || [])[i] ? ' named' : ''), title: (c.people || [])[i] || '', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); const cf = .1 + Math.random() * .8; placed.push([n, cf, 70 + Math.random() * 60]); spots.cols.push({ f: cf, n }); }
+    if (c.own && c.pet !== false && S.me.eco) { const pet = el('div', { class: 'cv-pet' }, petSVG(S.me.eco.pet, 54)); sc.appendChild(pet); placed.push([pet, .5, 135]); }
     if (c.ownerPres && window.AeroPres && !c.own) { // your own president walks (visitLayer); a friend's stands here unless they're out walking
       const pr = el('div', { class: 'cv-pres-in', title: c.own ? 'Your president. Click to change the outfit.' : `President ${c.owner}` }, el('span', { class: 'who', text: c.own ? '🎩 You' : '🎩 ' + c.owner }), AeroPres.node(c.ownerPres, 2, 'wave'));
       if (c.own) pr.onclick = () => openPres();
@@ -950,16 +1003,25 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     sc.relayout = () => {
       const W = sc.clientWidth, Hs = sc.clientHeight;
       if (!W) return;
-      const area = innerWidth > 860 && !framed() && !sideHidden ? Math.max(320, W - 454) : W, cx = area / 2, R = area * .95, top = Hs * (innerWidth > 860 ? .56 : .66);
+      const sideW = document.querySelector('.cv-colony .cv-side')?.offsetWidth || 0; // the panel covers this much of the planet
+      const area = innerWidth > 860 && !boxed() && !sideHidden ? Math.max(320, W - (sideW || 430) - 24) : W, cx = area / 2, R = area * .95, top = Hs * (innerWidth > 860 ? .56 : .66);
       Object.assign(ground.style, { left: cx - R + 'px', top: top + 'px', width: R * 2 + 'px', height: R * 2 + 'px' });
       const lineAt = x => top + R - Math.sqrt(Math.max(0, R * R - (x - cx) ** 2));
       const k = Math.min(1, Hs / 700);
-      for (const [node, f, drop] of placed) { const x = f * area; node.style.left = x + 'px'; node.style.top = lineAt(x) + drop * k + 'px'; }
+      const nB = list.length, rows = nB * 84 > area * 1.5 ? 3 : 2, zoom = Math.max(.6, Math.min(1, area * .9 * rows / (nB * (rows === 3 ? 124 : 100))));
+      const half = Math.min(.12, 46 * zoom / area + .01); // keeps the first and last building fully on screen
+      placed.forEach(([node, f0, drop0], i) => {
+        const bld = i < nB, f = bld && nB > 1 ? half + (1 - 2 * half) * (i / (nB - 1)) : f0, row = i % rows;
+        const x = f * area, drop = bld ? 10 + row * 72 * Math.max(.75, zoom) : drop0 + (rows === 3 ? 70 : 30);
+        if (bld) { node.style.setProperty('--z', zoom.toFixed(3)); node.style.zIndex = 2 + row; spots.blds[i].f = f; }
+        node.style.left = x + 'px'; node.style.top = lineAt(x) + drop * k + 'px';
+      });
+      sc.style.setProperty('--open', area + 'px'); // the raid pill and the action bar centre on the open part
       if (fx) fx(area, top, lineAt);
-      sc.geo = { area, top, lineAt, k };
+      sc.geo = { area, top, lineAt, k, low: rows === 3 ? 50 : 20 }; // low: how much further down the open grass starts
       if (sc.onGeo) sc.onGeo();
     };
-    requestAnimationFrame(sc.relayout);
+    requestAnimationFrame(sc.relayout); requestAnimationFrame(fitUnderBar);
     sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`)));
     if (me && me.pres && window.AeroPres) visitLayer(sc, c, spots); // you walk on your own colonies and on friends'
     if (window.AeroPres) guestLayer(sc, c, spots);
@@ -977,7 +1039,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   const nearBld = (spots, f) => { let best = null, bd = .045; for (const s of spots.blds) { const dd = Math.abs(s.f - f); if (dd < bd) { bd = dd; best = s; } } return best; };
   function visitLayer(sc, c, spots) {
     const P = c.planet, myName = (S.me && S.me.name) || 'You';
-    if (!walkAt || walkAt.planet !== P.id) walkAt = c.own ? { planet: P.id, f: .42, d: 128 } : { planet: P.id, f: .12, d: 110 };
+    if (!walkAt || walkAt.planet !== P.id) walkAt = c.own ? { planet: P.id, f: .42, d: 165, start: true } : { planet: P.id, f: .12, d: 165, start: true };
     const W = walkAt;
     let tf = W.f, td = W.d, dir = 1, mode = '', keys = {}, waveUntil = 0, lastStop = null, greeting = false;
     const body = el('div', { class: 'body' });
@@ -1010,7 +1072,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const g = sc.geo; if (!g) return;
       const r = sc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       tf = Math.max(.03, Math.min(fMax(), x / g.area));
-      td = Math.max(20, Math.min(170, (y - g.lineAt(x)) / g.k + 44));
+      td = Math.max(20, Math.min(230, (y - g.lineAt(x)) / g.k + 44));
     });
     const onKey = e => {
       if (!sc.isConnected) return removeEventListener('keydown', onKey), removeEventListener('keyup', onKey);
@@ -1037,7 +1099,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         const sp = 260 / g.area; // fraction per second
         if (keys.ArrowLeft) tf = W.f - .05; if (keys.ArrowRight) tf = W.f + .05;
         if (keys.ArrowUp) td = W.d - 20; if (keys.ArrowDown) td = W.d + 20;
-        const fm = fMax(); tf = Math.max(.03, Math.min(fm, tf)); td = Math.max(20, Math.min(170, td));
+        const fm = fMax(); tf = Math.max(.03, Math.min(fm, tf)); td = Math.max(20, Math.min(230, td));
+        if (W.start) { W.start = false; td = W.d = 165 + g.low; } // begin on the open grass, below the buildings and their names
         const df = tf - W.f, dd = td - W.d, moving = Math.abs(df) > .002 || Math.abs(dd) > 1;
         if (moving) {
           W.f += Math.sign(df) * Math.min(Math.abs(df), sp * dt);
@@ -1159,6 +1222,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       el('button', { class: 'btn tiny', title: 'Flirt with the president next to you', text: '😘 Flirt', onclick: () => emote('flirt') }),
       el('button', { class: 'btn tiny', title: 'Slap the president next to you (just for fun, nobody gets hurt)', text: '🖐 Slap', onclick: () => emote('slap') }));
     sc.appendChild(bar);
+    let tvWas = null;
     sc.addEventListener('click', e => { const g = e.target.closest('.cv-guest'); if (g) picked = g.dataset.id || null; });
     let last = performance.now();
     const step = t => {
@@ -1185,6 +1249,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       { // the action bar: visitors always have it; the owner only while someone is visiting
         const show = !c.own || guests.size > 0, to = show ? target() : null;
         bar.style.display = show ? '' : 'none';
+        sc.classList.toggle('hasbar', show); // the planet name moves up out of the bar's way
+        if (tv !== tvWas) { tvWas = tv; if (tv) fitUnderBar(); }
         aim.textContent = to ? `🎯 ${nameOf(to)}` : c.own ? '🎯 click a visitor' : '';
         for (const [id, g] of guests) g.n.classList.toggle('aimed', id === to);
         if (spots.pres) spots.pres.n.classList.toggle('aimed', !c.own && to === c.ownerKey);
@@ -1244,7 +1310,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     return (area, top, lineAt) => {
       const cx = area / 2;
       if (gimg) gimg.style.height = Math.max(120, sc.clientHeight - top + 10) + 'px'; // only the strip you can see, so it shows the photo's ground
-      Object.assign(moon.style, { left: area * .78 + 'px', top: top * .32 + 'px' });
+      Object.assign(moon.style, { left: area * .84 + 'px', top: Math.max(top * .32, Math.min(top * .62, underBar() + 120)) + 'px' }); // clear of the resource bar and the raid pill
       for (const [k, v] of Object.entries({ '--sx': area * .08, '--sy': top * .12, '--ex': cx + 70, '--ey': lineAt(cx + 70) - 14 })) shuttle.style.setProperty(k, v + 'px');
       if (ufo) Object.assign(ufo.style, { left: area * .64 + 'px', top: top * .66 + 'px' });
     };
@@ -1306,8 +1372,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     return box;
   }
 
-  const FACT = [['housing', '🏠', 'Housing'], ['food', '🌱', 'Food'], ['energy', '⚡', 'Energy'], ['env', '🌿', 'Environment'], ['tech', '🧪', 'Technology'], ['infra', '🏗️', 'Infrastructure']];
-  const FACT_CAP = { housing: 20, food: 20, energy: 10, env: 32, tech: 12, infra: 20 };
+  const FACT = [['housing', '🏠', 'Housing'], ['food', '🌱', 'Food'], ['energy', '⚡', 'Energy'], ['env', '🌿', 'Environment'], ['tech', '🧪', 'Technology'], ['infra', '🏗️', 'Infrastructure'], ['pet', '🐾', 'Your pet'], ['industry', '⛏️', 'Industry']];
+  const FACT_CAP = { housing: 20, food: 20, energy: 10, env: 32, tech: 12, infra: 20, pet: 5, industry: 20 };
   function overview(body, c) {
     const d = c.derived, tiers = ST.CFG.tiers, tier = tiers[d.tier], next = tiers[d.tier + 1];
     if (c.invasion) body.appendChild(invasionBanner(c.invasion, c.own));
@@ -1321,7 +1387,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const fac = el('div', { class: 'cv-fac' });
     fac.append(el('span', { text: '🪐' }), el('span', { text: 'Planet', title: FACT_TIP.planet }), el('div', { class: 'cv-bar blue' }, el('i', { style: { width: Math.min(100, c.planet.habBase / 40 * 100) + '%' } })), el('span', { text: `+${c.planet.habBase}` }));
     for (const [k, ic, label] of FACT) {
-      const v = d.hab[k];
+      const v = d.hab[k]; if (v == null || (!v && (k === 'pet' || k === 'industry'))) continue;
       fac.append(el('span', { text: ic }), el('span', { text: label, title: FACT_TIP[k] }), el('div', { class: 'cv-bar' + (v < 0 ? ' neg' : '') }, el('i', { style: { width: Math.min(100, Math.abs(v) / FACT_CAP[k] * 100) + '%' } })), el('span', { text: (v >= 0 ? '+' : '') + v }));
     }
     sec.appendChild(fac);
@@ -1358,7 +1424,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       grid.appendChild(cell);
     }
     prod.appendChild(grid);
-    if (keys.some(k => bufNow(k) >= d.caps[k] - .5)) prod.appendChild(el('div', { class: 'cv-warn', text: '📦 Storage is full, so some production is going to waste. Collect, or build Resource Storage.' }));
+    if (keys.some(k => bufNow(k) >= d.caps[k] - .5)) prod.appendChild(el('div', { class: 'cv-warn', text: `📦 Storage is full. ${Math.round((LT().overflowKeep || 0) * 100)}% of the extra still reaches your stockpile (not rares), for ${LT().offlineHours} hours after you were last here. Collect, or build Resource Storage.` }));
     prod.appendChild(el('button', { class: 'btn green', text: '✨ Collect everything', onclick: async e => {
       const x = e.clientX, y = e.clientY;
       const r = await act('collect', {}, { sound: false });
@@ -1382,6 +1448,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       return el('label', { style: { fontSize: '12px', display: 'flex', gap: '4px', alignItems: 'center' } }, label, el('select', { onchange: e => act(kind, { [kind]: e.target.value }) },
         el('option', { value: '', text: 'none' }), mineK.map(x => el('option', { value: x.split(':')[1], selected: cur === x.split(':')[1], text: `${ST.COSMETICS[x].icon} ${ST.COSMETICS[x].name}` }))));
     };
+    if (me.colonies.length > 1) cust.appendChild(el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, c.pet ? '🐾 Your pet lives here.' : el('button', { class: 'btn tiny', text: '🐾 Move your pet here', title: 'Your pet raises habitability and crops where it lives', onclick: () => act('petpost') })));
     const cosRow = el('div', { class: 'row', style: { marginTop: '8px', gap: '10px', flexWrap: 'wrap' } }, pickCos('flag', '🚩 Flag', c.flag), pickCos('hat', '🎩 Hats', c.hat),
       el('button', { class: 'btn tiny galaxy', text: '🛍️ More in the shop', onclick: () => openHub('shop') }));
     cust.append(th, cosRow, el('div', { style: { marginTop: '8px' } }, el('button', { class: 'btn tiny silver', text: '✎ Rename planet', onclick: async () => {
@@ -1491,7 +1558,10 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         bar.style.width = g * 100 + '%'; icon.style.transform = `scale(${.4 + .6 * g})`;
         const isReady = p.ready <= now();
         tile.classList.toggle('ready', isReady);
-        left.textContent = isReady ? '✨ Ready!' : fmtDur(p.ready - now());
+        const wilted = isReady && p.wilt && now() > p.wilt;
+        tile.classList.toggle('wilted', !!wilted); if (wilted) tile.classList.remove('ready');
+        left.textContent = wilted ? `Wilted · ${Math.round(LT().wiltYield * 100)}% left` : !isReady ? fmtDur(p.ready - now()) : p.wilt ? `✨ ${fmtDur(p.wilt - now()).replace(/ \d+s$/, '')} fresh` : '✨ Ready!';
+        tile.title = isReady ? (wilted ? 'Still worth harvesting, but at its best it gives twice as much.' : 'Ripe and at its best.') : '';
       };
       tile.onclick = async e => {
         if (p.ready > now()) return toast(`${cr.name} needs ${fmtDur(p.ready - now())} more.`);
@@ -1508,7 +1578,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const y = c.yields[k];
       body.appendChild(el('div', { class: 'cv-row', style: y.locked ? { opacity: .6 } : {} }, el('div', { class: 'ic', text: cr.icon }),
         el('div', { class: 'grow' }, el('b', { text: cr.name }), cr.likes.includes(c.planet.type) ? el('span', { style: { color: '#2f7d14', fontWeight: 700 }, text: ' · loves this planet!' }) : null,
-          el('div', { text: `⏱ ${fmtDur(y.ms)} · gives ${amtList(y.yield)}` }),
+          el('div', { text: `⏱ ${fmtDur(y.ms)} · gives ${amtList(y.yield)} · fresh for ${cr.window}h` }),
           el('div', { style: { color: '#3d6584' }, text: y.locked ? '🔒 ' + y.locked : Object.keys(cr.seed).length ? 'Seeds: ' + amtList(cr.seed) : 'Free seeds' }))));
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Farm upgrades' }));
@@ -1646,11 +1716,11 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     } else head.append(el('span', { class: 'ic', text: '🧑‍🔬' }), el('div', { class: 'grow', text: `Pick something to research. Science comes from Research Labs, Moonberries and exploring. You have 🧪 ${fmtN(me.res.science)}.` }));
     const COLW = 150, ROWH = 104, TOP = 46;
     const branches = Object.keys(ST.BRANCHES);
-    const W = branches.length * COLW, Ht = TOP + 5 * ROWH;
+    const W = branches.length * COLW, Ht = TOP + 6 * ROWH;
     const tree = el('div', { class: 'cv-tree', style: { width: W + 'px', height: Ht + 'px' } });
-    const pos = id => { const t = ST.TECH[id]; return { x: branches.indexOf(t.b) * COLW + COLW / 2, y: TOP + (t.t - 1) * ROWH + 40 }; };
+    const pos = id => { const t = ST.TECH[id]; return { x: branches.indexOf(t.b) * COLW + COLW / 2, y: TOP + (t.alt ? 5 : t.t - 1) * ROWH + 40 }; };
     const lines = sv('svg', { class: 'cv-lines', width: W, height: Ht });
-    for (const [id, t] of Object.entries(ST.TECH)) for (const req of t.req) {
+    for (const [id, t] of Object.entries(ST.TECH)) for (const req of t.alt ? [] : t.req) { // a pair shares its first half's lines
       const a = pos(req), b = pos(id), same = ST.TECH[req].b === t.b, done = me.tech.includes(req);
       lines.appendChild(sv('path', { d: same ? `M${a.x} ${a.y + 32} L${b.x} ${b.y - 32}` : `M${a.x} ${a.y + 32} C${a.x} ${b.y - 4}, ${b.x} ${a.y + 36}, ${b.x} ${b.y - 32}`, stroke: done ? '#61c235' : 'rgba(61,101,132,.45)', 'stroke-width': same ? 3 : 2, 'stroke-dasharray': same ? '' : '5 4', fill: 'none' }));
     }
@@ -1658,18 +1728,19 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     branches.forEach((b, i) => tree.appendChild(el('div', { class: 'cv-bhead', style: { left: i * COLW + 'px', width: COLW + 'px' }, text: `${ST.BRANCHES[b].icon} ${ST.BRANCHES[b].name}` })));
     for (const [id, t] of Object.entries(ST.TECH)) {
       const done = me.tech.includes(id), busy = me.research && me.research.id === id, avail = !done && t.req.every(x => me.tech.includes(x));
-      const p = pos(id);
-      const node = el('div', { class: `cv-tech ${done ? 'done' : busy ? 'busy' : avail ? 'avail' : 'locked'}${techSel === id ? ' sel' : ''}`, style: { left: p.x + 'px', top: p.y + 'px' }, title: t.desc, onclick: () => { techSel = id; drawResearch(); } },
-        el('div', { class: 'ti', text: done ? '✅' : avail || busy ? t.icon : '🔒' }), el('div', { class: 'tn', text: t.name }));
+      const p = pos(id), shut = !done && (t.excludes || []).some(x => me.tech.includes(x) || (me.research && me.research.id === x));
+      if (t.alt) tree.appendChild(el('span', { class: 'cv-or', style: { left: p.x + 'px', top: p.y - ROWH / 2 + 'px' }, text: 'or' }));
+      const node = el('div', { class: `cv-tech ${done ? 'done' : busy ? 'busy' : shut ? 'shut' : avail ? 'avail' : 'locked'}${techSel === id ? ' sel' : ''}`, style: { left: p.x + 'px', top: p.y + 'px' }, title: t.desc, onclick: () => { techSel = id; drawResearch(); } },
+        el('div', { class: 'ti', text: done ? '✅' : (avail || busy) && !shut ? t.icon : '🔒' }), el('div', { class: 'tn', text: t.name }));
       tree.appendChild(node);
     }
     const scroller = el('div', { class: 'body cv-tscroll' }, tree);
-    wrap.append(el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `Technology Tree · ${me.tech.length} / ${Object.keys(ST.TECH).length} researched` })), head, scroller);
+    wrap.append(el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `Technology Tree · ${me.tech.length} / ${Object.values(ST.TECH).filter(t => !t.alt).length} researched` })), head, scroller);
     root.appendChild(wrap);
     scroller.scrollLeft = sx; scroller.scrollTop = sy;
     if (techSel) {
       const t = ST.TECH[techSel], id = techSel, done = me.tech.includes(id), cost = ST.TIER_COST[t.t].cost, mins = ST.TIER_COST[t.t].mins;
-      const missing = t.req.filter(x => !me.tech.includes(x));
+      const missing = t.req.filter(x => !me.tech.includes(x)), pair = (t.excludes || [])[0], shut = !done && pair && me.tech.includes(pair);
       root.appendChild(el('div', { class: 'win cv-card cv-tcard' },
         el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: t.name }), el('button', { class: 'xbtn', text: '✕', onclick: () => { techSel = null; drawResearch(); } })),
         el('div', { class: 'body' },
@@ -1677,7 +1748,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
           el('div', { style: { textAlign: 'center', marginBottom: '8px' } }, el('span', { class: 'cv-badge', style: { background: '#7a5cf0' }, text: `${ST.BRANCHES[t.b].icon} ${ST.BRANCHES[t.b].name} · tier ${t.t}` })),
           el('p', { style: { fontSize: '13px', margin: '0 0 8px' }, text: t.desc }),
           t.req.length ? el('div', { style: { fontSize: '12px', marginBottom: '6px' } }, 'Needs: ', t.req.map((x, i) => [i ? ', ' : '', el('b', { style: { color: me.tech.includes(x) ? '#2f7d14' : '#b3301a' }, text: (me.tech.includes(x) ? '✓ ' : '') + ST.TECH[x].name })])) : null,
-          done ? el('div', { style: { color: '#2f7d14', fontWeight: 700 }, text: '✅ Researched' }) : [
+          pair && !done ? el('div', { class: 'cv-hint', text: shut ? `Closed: you chose ${ST.TECH[pair].name}.` : `One or the other: researching this closes ${ST.TECH[pair].name} for good.` }) : null,
+          done ? el('div', { style: { color: '#2f7d14', fontWeight: 700 }, text: '✅ Researched' }) : shut ? null : [
             el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, 'Costs ', costEl(cost), ` · takes ${fmtDur(mins * 60000 / ST.CFG.speed)}`),
             el('button', { class: 'btn small green', disabled: !!missing.length || !!me.research || !canPay(cost), text: me.research ? 'Scientists busy' : missing.length ? '🔒 Locked' : '🔬 Research', onclick: async () => { const x = await api('civ.research', { tech: id }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } })])));
     }
@@ -1708,6 +1780,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         const miss = Math.ceil(st.maxHp - s.hp);
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
         if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
+        if (miss > 0) { const bc = Math.max(1, Math.ceil(miss * LT().repairBubblesPerHp)); acts.append(el('button', { class: 'btn tiny', disabled: bubbles() < bc, title: 'Pay with Bubbles instead', text: `🔧 Repair · 🫧 ${bc}`, onclick: async () => setBubbles(await shipAct('shiprepair', { ship: s.id, pay: 'bubbles' })) })); }
         const others = myCols.filter(p => p.id !== s.at);
         if (others.length && s.hp > 0) acts.append(el('select', { onchange: e => { if (e.target.value) shipAct('send', { ship: s.id, mission: 'station', planet: e.target.value }); } }, el('option', { value: '', text: '⚓ Station at…' }), others.map(p => el('option', { value: p.id, text: `${p.name} (${fmtDur(travelMs(distP(mapPlanets.get(s.at), p), st.spd))})` }))));
         if (c.combat && s.hp > 0) acts.append(el('button', { class: 'btn tiny galaxy', text: '🛡️ Fly to any world', onclick: () => { toast('Click any discovered world on the Star Map, then 🛡️ Fly here.'); openMap(); } }));
@@ -1722,7 +1795,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
           status,
           el('div', { class: 'cv-hp' }, el('span', { text: `❤ ${s.hp}/${st.maxHp}` }), el('div', { class: 'cv-bar' + (s.hp < st.maxHp / 3 ? ' neg' : '') }, el('i', { style: { width: Math.max(0, s.hp / st.maxHp * 100) + '%' } }))),
           statBars(st), acts),
-        !s.mission ? el('button', { class: 'btn tiny silver', title: 'Scrap (get 25% back)', text: '🗑', style: { alignSelf: 'flex-start' }, onclick: async () => { const y = await A.ask({ title: 'Scrap ship', label: `Scrap ${s.name}? You get back 25% of what it cost. Type YES to confirm.`, ok: 'Scrap' }); if (y && /^yes$/i.test(y.trim())) shipAct('shipscrap', { ship: s.id }); } }) : null));
+        !s.mission ? el('button', { class: 'btn tiny silver', title: 'Scrap (get 25% back)', text: 'Scrap', style: { alignSelf: 'flex-start' }, onclick: async () => { const y = await A.ask({ title: 'Scrap ship', label: `Scrap ${s.name}? You get back 25% of what it cost. Type YES to confirm.`, ok: 'Scrap' }); if (y && /^yes$/i.test(y.trim())) shipAct('shipscrap', { ship: s.id }); } }) : null));
     }
     const left = el('div', { class: 'win' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `My Fleet · ${me.ships.length} / ${me.fleetCap} ships` })), fleet);
     const yard = el('div', { class: 'body' });
@@ -1771,14 +1844,29 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         el('div', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: f.desc }),
         el('div', { class: 'cv-vs' }, el('span', { text: `👾 ${inv.strength}` }), el('div', { class: 'cv-bar ' + (winning ? '' : 'neg') }, el('i', { style: { width: Math.min(100, inv.defense.total / Math.max(1, inv.strength) * 50) + '%' } })), el('span', { text: `🛡️ ${inv.defense.total}` })),
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `${winning ? 'You have the edge, but battles carry risk. Damaged ships can still be lost if the line breaks.' : (own ? 'They outgun you. If they break through they take supplies, kill colonists and wreck buildings' + (inv.wipeRisk ? ', and an undefended outpost can be wiped out' : '') + '. Build turrets, station fighting ships here, or call for help.' : 'This colony is outgunned. Send ships to hold the line.')}${inv.helpers.length ? ' Helping: ' + inv.helpers.join(', ') + '.' : ''}` }),
+        f.counterHint ? el('div', { class: 'cv-hint', text: f.counterHint }) : null,
+        inv.alert ? el('div', { class: 'cv-alertok', text: `✓ Garrison Alert: +${Math.round(LT().alert * 100)}% colony defense because you’re here` }) : null,
+        own && !onMap ? prepBox(inv) : null,
         onMap ? null : own ? el('button', { class: 'btn tiny galaxy', style: { marginTop: '4px' }, text: '🛸 Go to Hangar', onclick: openHangar })
           : el('button', { class: 'btn tiny green', style: { marginTop: '4px' }, text: '🛡️ Send help', onclick: () => openMap(inv.planet) })));
+  }
+  const LT = () => ST.CFG.light || {};
+  const setBubbles = b => { if (b && typeof b.bubbles === 'number' && S.me.eco) S.me.eco.points = b.bubbles; };
+  function prepBox(inv) { // one choice per raid, with its price spelled out
+    const box = el('div', { class: 'cv-preps' });
+    if (inv.prep) { const p = ST.PREPS[inv.prep]; box.appendChild(el('div', { class: 'cv-prep chosen' }, el('b', { text: `${p.icon} ${p.name}` }), p.desc)); }
+    else for (const [k, p] of Object.entries(ST.PREPS)) box.appendChild(el('button', { class: 'cv-prep', title: 'One choice per raid', onclick: () => act('prep', { prep: k }) }, el('b', { text: `${p.icon} ${p.name}` }), p.desc + ' ', el('small', { text: p.cost })));
+    if (colony && colony.shieldReady) box.appendChild(el('button', { class: 'btn tiny', disabled: bubbles() < LT().shieldBubbles, title: 'Cancels this raid. Once per colony per day.', text: `🫧 Emergency Shield · ${LT().shieldBubbles} Bubbles`, onclick: async () => {
+      const y = await A.ask({ title: 'Emergency Shield', label: `Spend ${LT().shieldBubbles} Bubbles to turn this raid away? Type YES to confirm.`, ok: 'Raise the shield' });
+      if (y && /^yes$/i.test(y.trim())) { const b = await act('bubbleshield'); setBubbles(b); }
+    } }));
+    return box;
   }
   function defenseSec(c) {
     const d = c.derived;
     const sec = el('div', { class: 'cv-sec' }, el('h4', { text: '🛡️ Defense' }));
     sec.append(el('div', { class: 'kv' },
-      el('b', { text: 'Colony' }), el('span', { text: `${d.defense} (turrets, shields and colonists)` }),
+      el('b', { text: 'Colony' }), el('span', { text: d.def ? [['base', d.def.core], ['turrets', d.def.turret], ['shields', d.def.shield], ['research', d.def.tech]].filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} ${k}`).join(' + ') + ` = ${d.defense}` : String(d.defense) }),
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
     if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
     if (c.own && me.protectedUntil > now()) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e6f6ff' }, text: `🛡️ New-arrival protection: no raids for ${fmtDur(me.protectedUntil - now())}. Use it to build defenses.` }));
@@ -1793,6 +1881,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       el('div', { class: 'grow' },
         el('b', { text: `${rp.won ? '🛡️ Held' : rp.wiped ? '☠️ Colony lost' : '💥 Raided'} at ${rp.planet}${rp.helped ? ` (helping ${rp.owner})` : ''}` }),
         el('div', { text: `${f.name}: strength ${rp.strength}, rolled ${rp.alienRoll}. Defense ${rp.base} + ships ${rp.shipPower}, rolled ${rp.defRoll}.` }),
+        rp.alert || rp.prep ? el('div', { text: [rp.alert ? 'Garrison Alert' : '', rp.prep && ST.PREPS[rp.prep] ? ST.PREPS[rp.prep].name : ''].filter(Boolean).join(' · ') }) : null,
         rp.ships.length ? el('div', { text: 'Ships: ' + rp.ships.map(s => `${s.name} (${s.owner}) ${s.destroyed ? '💀 destroyed' : `−${s.dmg}❤`}`).join(', ') }) : el('div', { text: 'No ships defended.' }),
         rp.helpers.length ? el('div', { text: '🤝 Helpers: ' + rp.helpers.join(', ') }) : null,
         rp.won ? el('div', { style: { color: '#2f7d14' }, text: `Rewards: ${amtList(rp.loot || {})}  🫧 ${rp.bubbles || 0}${rp.trophy ? '  🏆 trophy!' : ''}` })
@@ -1801,7 +1890,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
             rp.killed && !rp.wiped ? el('div', { text: `Colonists killed: ${rp.killed}` }) : null,
             rp.damaged && rp.damaged.length ? el('div', { text: 'Wrecked: ' + rp.damaged.map(d => `${d.icon} ${d.name} → ${d.level ? 'L' + d.level : 'destroyed'}`).join(', ') }) : null,
             rp.shipsLost && rp.shipsLost.length ? el('div', { text: 'Ships lost: ' + rp.shipsLost.map(x => `${x.name} (${x.owner})`).join(', ') }) : null,
-            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: 'You were away, so the damage was limited.' }) : null),
+            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: 'You were away, so losses were halved and no buildings were hit.' }) : null,
+            rp.hint ? el('div', { style: { color: '#3d6584' }, text: 'Next time: ' + rp.hint }) : null),
         el('small', { text: new Date(rp.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })));
   }
 
@@ -1861,6 +1951,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: 'Open one every day for a bigger crate. Day 7 includes Quantum Cores.' })),
       dy.opened ? null : el('button', { class: 'btn green', text: '📦 Open', onclick: () => hubAct('daily', {}, b => { ding([523, 659, 784, 1047]); toast(`📦 Day ${b.streak}! You got ${amtList(b.got)}`, { ms: 5000 }); }) })));
     body.appendChild(eventCard());
+    body.appendChild(projectCard());
     if ((me.tut || []).length < CHAPTERS.length) body.appendChild(el('div', { class: 'cv-row', style: { marginBottom: '12px' } }, el('div', { class: 'ic', text: '📖' }), el('div', { class: 'grow' }, el('b', { text: 'New here, or forgot something?' }), el('div', { style: { color: '#3d6584' }, text: `The tutorial walks you through everything, with a small reward per chapter. ${(me.tut || []).length} / ${CHAPTERS.length} done.` })), el('div', { class: 'acts' }, el('button', { class: 'btn tiny green', text: '📖 Tutorial', onclick: () => openTutMenu() }))));
     const sec = el('div', { class: 'cv-sec' }, el('h4', { text: `🧭 Captain’s Guide · ${hub.quests.filter(q => q.claimed).length} / ${hub.quests.length}` }));
     const sorted = [...hub.quests].sort((a, b) => (a.claimed - b.claimed) || (b.done - a.done));
@@ -1894,7 +1985,20 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     }
     return card;
   }
-  function driveForm() {
+  function projectCard() { // the galaxy builds one thing at a time, together
+    const P = hub.project, j = P && P.now;
+    if (!P) return el('span');
+    const card = el('div', { class: 'cv-sec cv-event cv-proj' });
+    if (!j) { card.append(el('h4', { text: '🪐 Galaxy projects: all finished!' })); }
+    else card.append(
+      el('div', { class: 'h' }, el('span', { class: 'big', text: j.icon }), el('div', { class: 'grow' }, el('h4', { text: j.name }), el('div', { style: { fontSize: '12px' }, text: `Galaxy project · stage ${j.stage} of ${j.stages}. When it’s done: ${j.desc}` }))),
+      el('div', { class: 'cv-vs', style: { margin: '6px 0 2px' } }, el('span', { text: '🏗️' }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: Math.min(100, j.given / j.goal * 100) + '%' } })), el('span', { text: `${fmtN(j.given)} / ${fmtN(j.goal)}` })),
+      el('div', { style: { fontSize: '11px', color: '#3d6584', margin: '2px 0 6px' }, text: `${j.helpers} helper${j.helpers === 1 ? '' : 's'} this stage · your share: ${fmtN(j.mine)} · everyone who helps gets 🫧 15 per stage` }),
+      driveForm({ label: '🏗️ Give to the project', act: 'pledge', bub: true, done: b => { setBubbles(b); ding([523, 784, 1047]); toast(`🏗️ Thank you! +${fmtN(b.points)} points.`); } }));
+    if (P.done.length) card.append(el('div', { style: { fontSize: '12px' }, text: 'Finished: ' + P.done.map(x => `${x.icon} ${x.name}`).join(', ') }));
+    return card;
+  }
+  function driveForm(o = null) {
     const keys = Object.keys(ST.EV_POINTS).filter(k => (me.res[k] || 0) >= 1);
     const inputs = {};
     const box = el('div', { class: 'cv-give' });
@@ -1903,10 +2007,14 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       inputs[k] = inp;
       box.appendChild(el('label', { title: `${R(k).name}: ${ST.EV_POINTS[k]} point${ST.EV_POINTS[k] > 1 ? 's' : ''} each` }, `${R(k).icon} `, inp, el('small', { text: `×${ST.EV_POINTS[k]}` })));
     }
-    return el('div', {}, box, el('button', { class: 'btn small green', text: '🏮 Give to the Lantern', onclick: () => {
+    const bubIn = o && o.bub && bubbles() > 0 ? el('input', { type: 'number', min: 0, max: bubbles(), placeholder: '0' }) : null;
+    if (bubIn) box.appendChild(el('label', { title: `Bubbles: ${LT().bubblePoints} points each` }, '🫧 ', bubIn, el('small', { text: `×${LT().bubblePoints}` })));
+    return el('div', {}, box, el('button', { class: 'btn small green', text: o ? o.label : '🏮 Give to the Lantern', onclick: () => {
       const give = {};
       for (const [k, inp] of Object.entries(inputs)) { const v = Math.floor(Number(inp.value) || 0); if (v > 0) give[k] = v; }
-      if (!Object.keys(give).length) return toast('Type how much you want to give.');
+      const bub = bubIn ? Math.floor(Number(bubIn.value) || 0) : 0;
+      if (!Object.keys(give).length && !bub) return toast('Type how much you want to give.');
+      if (o) return hubAct(o.act, { give, bubbles: bub }, o.done);
       hubAct('eventgive', { give }, b => { ding([523, 784]); toast(`🏮 Thank you! +${b.points} points for the Lantern.`); });
     } }));
   }
@@ -2036,7 +2144,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     return el('div', { style: { fontSize: '30px' }, text: c.icon });
   }
   function hubShop(body) {
-    body.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 8px' }, text: 'Spend Bubbles on looks for your colonies and ships. These never change how strong you are: Bubbles can’t buy resources or power. Get Bubbles from daily logins, chatting, raids and events.' }));
+    body.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 8px' }, text: 'Spend Bubbles on looks for your colonies and ships. These never change how strong you are. Bubbles can also raise an Emergency Shield during a raid warning, repair ships in the Hangar, and go to the galaxy project on the Today tab. Get Bubbles from daily logins, chatting, raids and events.' }));
     for (const [kind, title] of [['sky', '🎨 Colony skies'], ['paint', '🖌️ Ship paints'], ['hat', '🎩 Colonist hats'], ['flag', '🚩 Colony flags']]) {
       const grid = el('div', { class: 'cv-grid' });
       for (const [id, c] of Object.entries(COS()).filter(([, c]) => c.kind === kind)) {
@@ -2207,6 +2315,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     env: 'Gardens, parks, decorations and the Climate Stabilizer make the planet nicer.',
     tech: 'Research Labs and smart buildings make life easier.',
     infra: 'Storage, the Spaceport and other useful buildings.',
+    pet: 'Your pet lives in one colony and cheers it up. A happy, grown pet helps more; a sick one can’t help.',
+    industry: 'Mines and the Spaceport make the planet less pleasant, 1 point per level. The Clean Extraction research removes this.',
   };
   const STAT_TIP = { ATK: 'Attack: how hard it hits aliens.', DEF: 'Defense: adds health and helps in battles.', SPD: 'Speed: how fast it flies.', SHD: 'Shields: extra health and battle power.', CARGO: 'Cargo: how much it carries. Cargo Ships add storage where they’re docked.' };
 
@@ -2482,6 +2592,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       ding([880, 1175]);
       desktop(`🌾 ${dt.ready} crop${dt.ready === 1 ? ' is' : 's are'} ready to harvest on ${dt.name}!`);
     }
+    if (dt.kind === 'wilt') { const t = `🌾 ${dt.n} crop${dt.n === 1 ? '' : 's'} on ${dt.name} will wilt soon. Harvest for the full yield.`; toast(t, { ms: 6000 }); desktop(t); }
     if (dt.kind === 'event' && dt.event) {
       toast(`${dt.event.icon} Galaxy event: ${dt.event.name}! Open the 🌟 Hub.`, { ms: 8000 });
       ding([523, 659, 784, 1047]);

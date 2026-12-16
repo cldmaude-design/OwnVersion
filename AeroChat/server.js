@@ -1038,6 +1038,12 @@ function start({ dataDir, log = console.log } = {}) {
       if (s) send(s, 'eco', ecoView(acc));
       return eco(acc).points;
     },
+    petOf: key => { // the pet helps at one colony: civ.js only gets this snapshot
+      const acc = accounts.get(key);
+      if (!acc) return null;
+      const L = eco(acc).pet.life, v = petLife.publicView(eco(acc).pet);
+      return v.dead || v.daycare ? null : { stage: v.stage, form: v.stage === 'adult' ? L.form || 'cheery' : '', sick: v.sick };
+    },
   });
   // Keep online members' pets ticking, and tell them when their pet needs something.
   setInterval(() => {
