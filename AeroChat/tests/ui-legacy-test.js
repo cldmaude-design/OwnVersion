@@ -1,4 +1,4 @@
-// Legacy Journey stage 1 on screen: the offer on the Star Map, Not now, boarding with 4 chosen citizens, the glassing placeholder
+// Legacy Journey stage 1 on screen: the Harrow warning and arrival on the Star Map, boarding with 4 chosen citizens, the glassing placeholder
 // (Skip), landfall on a surveyed world, the colony with the crew and the Landing Hulk; a friend sees the glass. No console errors.
 // Run: desktop\node_modules\electron\dist\electron.exe tests\ui-legacy-test.js   Shots: lg-*.png
 process.env.PORT = '8782';
@@ -34,21 +34,24 @@ app.whenReady().then(async () => {
   civ.api('nova', 'Nova', { type: 'civ.found', ptype: 'lush', name: 'Bubbleton' });
   civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
   const W = civ._world(), pn = W.players.nova, oldHome = pn.home;
-  W.planets[oldHome].colony.pop = 8;
+  W.planets[oldHome].colony.pop = 8; pn.made = Date.now() - 10 * 3600000; // here before the Harrow
 
   await js(`coloniesBtn.click();`);
   await wait(1300);
   const toMap = `const nav = [...document.querySelectorAll('.cv-nav .btn')].find(x => /Map/.test(x.textContent)); nav.click(); await new Promise(r => setTimeout(r, 1300));`;
   await js(toMap);
-  check(await js(`return !!document.querySelector('.cv-lg-offer') && /Legacy Journey/.test(document.querySelector('.cv-lg-offer').textContent);`), 'the offer shows on the Star Map');
+  check(await js(`return !document.querySelector('.cv-lg-offer');`), 'no Harrow scheduled: nothing on the Star Map');
+  civ._setHarrow(Date.now() + 3600000);
+  await js(toMap);
+  check(await js(`return /Something is coming/.test((document.querySelector('.cv-lg-offer') || {}).textContent || '');`), 'scheduled: a warning with the time left');
+  await shot('1-coming');
+  civ._setHarrow(Date.now() - 1000);
+  await js(`const nav = [...document.querySelectorAll('.cv-nav .btn')].find(x => /Colony/.test(x.textContent)); nav.click(); await new Promise(r => setTimeout(r, 1300));`);
+  check(await js(`return /What is lost forever/.test((document.querySelector('.cv-lg') || {}).textContent || '');`), 'the Harrow is here: Colony opens the Legacy Ship');
+  await js(toMap);
+  check(await js(`return /The Harrow is here/.test(document.querySelector('.cv-lg-offer').textContent) && !/Not now/.test(document.querySelector('.cv-lg-offer').textContent);`), 'the Star Map card has no Not now');
   await shot('1-offer');
-  await js(`${btn('/Not now/', "document.querySelector('.cv-lg-offer')")}.click(); await new Promise(r => setTimeout(r, 600));`);
-  check(await js(`return !document.querySelector('.cv-lg-offer');`), 'Not now hides it');
-  await js(toMap);
-  check(await js(`return !document.querySelector('.cv-lg-offer');`), 'and it stays hidden on the next visit');
-  pn.legacy.dismissed = 0;
-  await js(toMap);
-  await js(`${btn('/Read the offer/')}.click(); await new Promise(r => setTimeout(r, 1200));`);
+  await js(`${btn('/Board the Legacy Ship/', "document.querySelector('.cv-lg-offer')")}.click(); await new Promise(r => setTimeout(r, 1200));`);
   check(await js(`return /What is lost forever/.test(document.querySelector('.cv-lg').textContent) && document.querySelectorAll('.cv-lg .cit input').length === 8;`), 'the boarding screen states the cost and lists 8 citizens');
   check(await js(`return ${btn('/Board the Legacy Ship/')}.disabled;`), 'Board is off until 4 are chosen');
   await js(`const cb = [...document.querySelectorAll('.cv-lg .cit input')]; for (const c of cb.slice(0, 5)) { c.checked = true; c.dispatchEvent(new Event('change')); }`);

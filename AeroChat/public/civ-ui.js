@@ -604,22 +604,27 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
 
 
   // ---------- the Legacy Journey (stage 1: the smallest screens that make it playable) ----------
-  function legacyOfferCard() {
-    const box = el('div', { class: 'cv-lg-offer' },
-      el('h3', { text: 'The Legacy Journey of Discovery' }),
-      el('p', { text: 'Something is coming for this galaxy. A Legacy Ship can carry you, your pet and four citizens to a new one. Everything else stays behind, and will not survive.' }),
-      el('div', { class: 'row' },
-        el('button', { class: 'btn small green', text: 'Read the offer', onclick: () => openBoard() }),
-        el('button', { class: 'btn small silver', text: 'Not now', onclick: async () => { const r = await api('civ.legacydismiss', {}); if (r.ok) { setMe(r.body.me); box.remove(); } } })));
-    return box;
+  function legacyOfferCard() { // the Harrow: a warning while it is coming, then the only way on is the Legacy Ship
+    const L = me.legacy || {};
+    if (!L.due) {
+      const left = el('b');
+      const upd = () => { left.textContent = fmtDur(Math.max(0, L.at - now())); };
+      upd(); live.push(upd);
+      return el('div', { class: 'cv-lg-offer' }, el('h3', { text: 'Something is coming' }),
+        el('p', {}, 'Astronomers report something vast at the edge of the galaxy. It arrives in ', left, '.'));
+    }
+    return el('div', { class: 'cv-lg-offer' },
+      el('h3', { text: 'The Harrow is here' }),
+      el('p', { text: 'It will glass every world in this galaxy. A Legacy Ship can carry you, your pet and four citizens to a new one. Everything else stays behind, and will not survive.' }),
+      el('div', { class: 'row' }, el('button', { class: 'btn small green', text: 'Board the Legacy Ship', onclick: () => openBoard() })));
   }
   async function openBoard() {
     const r = await api('civ.legacyoffer', {});
     if (!r.ok) return;
     setMe(r.body.me);
     const o = r.body.offer, root = frame('legacy', 'Legacy Ship');
-    const chosen = new Set(), want = () => Math.min(o.crew + (charter && charter === 'veteran' ? 1 : 0), o.citizens.length);
-    let charter = (o.charters.find(c => c.ok) || {}).id || null, sure = false;
+    const chosen = new Set(), want = () => Math.min(o.crew, o.citizens.length);
+    let sure = false;
     const count = el('span', { class: 'count' }), go = el('button', { class: 'btn green', text: 'Board the Legacy Ship' }), msg = el('div', { class: 'warn' });
     const upd = () => { count.textContent = `${chosen.size} of ${want()} chosen`; go.disabled = chosen.size !== want(); go.textContent = sure ? 'Yes: leave everything and go' : 'Board the Legacy Ship'; msg.textContent = sure ? 'This cannot be undone. Your colonies, buildings, research, ships and resources will all be lost.' : ''; };
     const cits = el('div', { class: 'cits' });
@@ -631,13 +636,10 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         cits.appendChild(el('label', { class: 'cit' }, cb, el('span', { text: c.name })));
       }
     }
-    const chartersBox = o.charters.length ? el('div', {}, el('h3', { text: 'Choose one Legacy Charter' }), o.charters.map(c => el('label', { class: 'cit', title: c.ok ? '' : c.needText },
-      el('input', { type: 'radio', name: 'lgch', disabled: !c.ok, checked: c.id === charter, onchange: () => { charter = c.id; sure = false; upd(); } }),
-      el('span', { text: `${c.name}: ${c.desc}${c.ok ? '' : ' (needs: ' + c.needText + ')'}` })))) : null;
     go.onclick = async () => {
       if (!sure) { sure = true; upd(); return; }
       go.disabled = true;
-      const b = await api('civ.legacyboard', { citizens: [...chosen], charter });
+      const b = await api('civ.legacyboard', { citizens: [...chosen] });
       if (!b.ok) { go.disabled = false; return; }
       setMe(b.body.me);
       openGlassing(b.body.glassing);
@@ -649,10 +651,10 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         el('div', {},
           el('b', { text: 'Who comes' }), el('ul', {}, el('li', { text: 'You, your president, as you are now' }), el('li', { text: 'Your pet' }), el('li', { text: `${o.crew} citizens you choose` })),
           el('b', { text: 'What you land with' }), el('ul', {}, el('li', { text: `One crate: ${crate}` }), el('li', { text: 'The Landing Hulk: the ship itself, room for 4' })),
-          el('b', { text: 'What is lost forever' }), el('ul', {}, el('li', { text: 'Every colony, building and crop' }), el('li', { text: 'Every citizen who stays behind' }), el('li', { text: 'All research, ships, trophies and resources' }), el('li', { text: 'Your trades and contracts' })),
-          el('p', { text: 'Boarding is free. You can only do it once.' }), chartersBox),
+          el('b', { text: 'What is lost forever' }), el('ul', {}, el('li', { text: 'Every colony, building and crop' }), el('li', { text: 'Every citizen who stays behind' }), el('li', { text: 'All research, ships, trophies and resources' }), el('li', { text: 'Flags, hats and skies from the Bubbles shop' }), el('li', { text: 'Your trades and contracts' })),
+          el('p', { text: 'The Harrow is here. Nobody who stays will survive.' })),
         el('div', {}, el('div', { class: 'row' }, el('b', { text: 'Choose who comes with you' }), count), cits)),
-      el('div', { class: 'row', style: { marginTop: '12px' } }, go, el('button', { class: 'btn silver', text: 'Not yet', onclick: () => openMap() }), msg))));
+      el('div', { class: 'row', style: { marginTop: '12px' } }, go, el('button', { class: 'btn silver', text: 'Star Map', onclick: () => openMap() }), msg))));
     upd();
   }
   // placeholder for the stage 2 cinematic: the same beats in words, about 25 seconds, Skip always in the same place
@@ -757,7 +759,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       nodes.set(p.id, n);
       world.appendChild(n);
     }
-    if (me.legacy && me.legacy.offer) root.appendChild(legacyOfferCard());
+    if (me.legacy && me.legacy.at && !me.legacy.gen) root.appendChild(legacyOfferCard());
     function select(p) {
       mapSel = p.id;
       nodes.forEach((n, id) => n.classList.toggle('sel', id === p.id));
@@ -991,11 +993,13 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   async function openColony(id) {
     if (!(await ensure())) return;
     if (me.legacy && me.legacy.stage === 'cryo') return openLanding();
+    if (me.legacy && me.legacy.due) return openBoard();
     id = id || me.home;
     if (!id) return openFound();
     const r = await api('civ.colony', { planet: id });
     if (!r.ok) return;
     setMe(r.body.me);
+    if (me.legacy && me.legacy.due) return openBoard(); // the Harrow arrived while the page was open
     if (!colony || colony.planet.id !== id) colTab = 'overview';
     colony = r.body.colony;
     drawColony();

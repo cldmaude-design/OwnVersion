@@ -16,6 +16,7 @@ const api = (k, type, data = {}) => civ.api(k, k[0].toUpperCase() + k.slice(1), 
   check('no home: no offer', !!api('zed', 'legacyoffer').error);
   api('ann', 'found', { ptype: 'lush', name: 'Annhome' }); api('bob', 'found', { ptype: 'desert', name: 'Bobland' });
   const pa = W.players.ann, pb = W.players.bob, annHome = pa.home, bobHome = pb.home;
+  pa.made = pb.made = Date.now() - 10 * 3600000; // they were here before the Harrow was scheduled
   // give Ann a second colony and some history, and Bob some dealings with Ann
   const second = Object.values(W.planets).find(p => !p.home && !p.colony);
   second.explored = true; pa.res.metal = 5000; pa.res.food = 5000; pa.res.minerals = 5000; pa.res.energy = 5000; pa.res.money = 5000;
@@ -28,17 +29,28 @@ const api = (k, type, data = {}) => civ.api(k, k[0].toUpperCase() + k.slice(1), 
   const bobMetal = pb.res.metal;
 
   r = api('ann', 'state');
-  check('players with a home are offered the journey', r.me.legacy && r.me.legacy.offer === true && r.me.legacy.gen === 0, JSON.stringify(r.me.legacy));
-  r = api('ann', 'legacydismiss');
-  check('Not now hides the offer for a week', r.me.legacy.offer === false);
-  pa.legacy.dismissed -= C.offerAgainDays * 24 * 3600000 + 1000;
-  check('and it comes back after a week', api('ann', 'state').me.legacy.offer === true);
-
+  check('no Harrow scheduled: nobody is due, no offer', r.me.legacy.due === false && r.me.legacy.at === null && !!api('ann', 'legacyoffer').error);
+  const H = 3600000;
+  civ._setHarrow(Date.now() + H);
+  r = api('ann', 'state');
+  check('Harrow scheduled: the time is shown, not due yet, the game plays on', r.me.legacy.due === false && r.me.legacy.at > Date.now() && !api('ann', 'collect', { planet: annHome }).error);
+  civ._setHarrow(Date.now() - 1000);
+  check('the Harrow arrives for every current player at the same moment', api('ann', 'state').me.legacy.due && api('bob', 'state').me.legacy.due);
+  r = api('ann', 'build', { planet: annHome, kind: 'farm' });
+  check('while it is here, the old galaxy is closed: only boarding', r.code === 409 && /Harrow/.test(r.error), JSON.stringify(r));
+  api('cyd', 'found', { ptype: 'ocean', name: 'Latecomer' });
+  r = api('cyd', 'state');
+  const tomorrow = (d => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime())(new Date());
+  check('a player who joins after it: not on their first day', r.me.legacy.due === false && r.me.legacy.at === tomorrow, JSON.stringify(r.me.legacy));
+  civ._setHarrow(Date.now() - 48 * H); W.players.cyd.made = Date.now() - 25 * H;
+  check('…but the next day they sign in', api('cyd', 'state').me.legacy.due === true);
+  civ._setHarrow(Date.now() - 1000);
+  pa.cosmetics = ['flag:star', 'sky:candy'];
   r = api('ann', 'legacyoffer');
   const o = r.offer;
-  check('the offer lists Ann’s citizens by name, crew of 4, no charters while they are off', o && o.crew === 4 && o.citizens.length >= 9 && o.citizens.every(c => / /.test(c.name)) && o.charters.length === 0, JSON.stringify(o && { n: o.citizens.length, first: o.citizens[0], ch: o.charters }));
+  check('the Legacy Ship lists Ann’s citizens by name, crew of 4', o && o.crew === 4 && o.citizens.length >= 9 && o.citizens.every(c => / /.test(c.name)), JSON.stringify(o && { n: o.citizens.length, first: o.citizens[0] }));
   check('citizens are the same every time they are asked for', JSON.stringify(api('ann', 'legacyoffer').offer.citizens) === JSON.stringify(o.citizens));
-  check('asking changes nothing in the save', pa.legacy.gen === 0 && W.planets[annHome].colony && !W.galaxies);
+  check('asking changes nothing in the save', !pa.legacy && W.planets[annHome].colony && !W.galaxies);
 
   const bobCit = api('bob', 'legacyoffer').offer.citizens;
   const ids = o.citizens.slice(0, 4).map(c => c.id), names = o.citizens.slice(0, 4).map(c => c.name);
@@ -51,7 +63,7 @@ const api = (k, type, data = {}) => civ.api(k, k[0].toUpperCase() + k.slice(1), 
   check('board: Ann and 4 citizens leave', !r.error && r.me.legacy.stage === 'cryo' && r.me.legacy.gen === 1, r.error);
   check('the reply names the glassed colonies and the crew', r.glassing && r.glassing.colonies.includes('Annhome') && r.glassing.crew.join() === names.join(), JSON.stringify(r.glassing));
   check('the glassing: Ann’s home is glass, no colony', W.planets[annHome].glass && W.planets[annHome].colony === null && W.planets[annHome].glass.colony === 'Annhome');
-  check('nothing carries over: no tech, ships, trophies, colonies or resources', pa.tech.length === 0 && pa.ships.length === 0 && Object.keys(pa.trophies).length === 0 && pa.colonies.length === 0 && pa.home === null && Object.values(pa.res).every(v => v === 0), JSON.stringify(pa.res));
+  check('nothing carries over: no tech, ships, trophies, colonies, resources or Bubbles-shop items', pa.tech.length === 0 && pa.ships.length === 0 && Object.keys(pa.trophies).length === 0 && pa.colonies.length === 0 && pa.home === null && Object.values(pa.res).every(v => v === 0) && pa.cosmetics.length === 0, JSON.stringify(pa.res));
   check('the president comes along unchanged', JSON.stringify(pa.pres) === pres0);
   check('the memorial keeps the old life', pa.legacy.memorial.colonies[0].name === 'Annhome' && pa.legacy.memorial.lostCount === 5 && pa.legacy.memorial.trophies.blob === 2 && pa.legacy.memorial.tech === 2, JSON.stringify({ l: pa.legacy.memorial.lostCount }));
   check('Bob’s trade offer to Ann came back to him', pb.res.metal === bobMetal + 100 && !W.trades.some(t => t.to === 'ann'), `${bobMetal} -> ${pb.res.metal}`);
@@ -67,7 +79,7 @@ const api = (k, type, data = {}) => civ.api(k, k[0].toUpperCase() + k.slice(1), 
   r = api('bob', 'map');
   const gl = r.planets.find(p => p.id === annHome);
   check('Bob still sees the old galaxy, with Ann’s home as glass', r.systems.length === W.systems.length && gl && gl.glass && gl.glass.by === 'Ann' && !gl.owner && !r.planets.some(p => /^g1p/.test(p.id)));
-  check('Bob cannot colonise the glass', (() => { pb.ships.push({ id: 's9', cls: 'colony', name: 'Pod', lvl: 1, hp: 30, at: bobHome, owner: 'bob', mission: null, paint: 'aqua' }); const x = api('bob', 'send', { ship: 's9', mission: 'colonize', planet: annHome }); return /glass/i.test(x.error || ''); })());
+  check('Bob cannot colonise the glass', (() => { pb.ships.push({ id: 's9', cls: 'colony', name: 'Pod', lvl: 1, hp: 30, at: bobHome, owner: 'bob', mission: null, paint: 'aqua' }); const m0 = pb.made; pb.made = Date.now(); const x = api('bob', 'send', { ship: 's9', mission: 'colonize', planet: annHome }); pb.made = m0; pb.ships.pop(); return /glass/i.test(x.error || ''); })());
 
   check('landing on an unsurveyed world refused', !!api('ann', 'legacyland', { planet: bobHome }).error);
   r = api('ann', 'legacyland', { planet: surv[0].id, name: 'New Hope' });
@@ -78,30 +90,23 @@ const api = (k, type, data = {}) => civ.api(k, k[0].toUpperCase() + k.slice(1), 
   check('one colony allowed in the new galaxy', r.me.maxColonies === C.colonies && r.me.legacy.stage === 'landed' && pa.home === surv[0].id && W.planets[pa.home].name === 'New Hope');
   check('the hulk houses 4 and makes 2 power', col.derived.housing === 4 && col.derived.supply === 2, JSON.stringify({ h: col.derived.housing, s: col.derived.supply }));
   check('the hulk cannot be built, upgraded or removed', !!api('ann', 'build', { planet: pa.home, kind: 'hulk' }).error && !!api('ann', 'upgrade', { planet: pa.home, building: 'b1' }).error && !!api('ann', 'demolish', { planet: pa.home, building: 'b1' }).error);
+  const nh = W.planets[pa.home];
+  check('every surveyed world has Metal and Minerals to mine', nh.deposits.some(d => d.res === 'metal') && nh.deposits.some(d => d.res === 'minerals'));
+  const fin = () => { for (const b of nh.colony.buildings) if (b.done) b.done = Date.now() - 1; api('ann', 'colony', { planet: pa.home }); };
+  r = api('ann', 'build', { planet: pa.home, kind: 'solar' }); fin();
+  const r2 = api('ann', 'build', { planet: pa.home, kind: 'farm' }); fin();
+  const dv = api('ann', 'colony', { planet: pa.home }).colony.derived;
+  check('the crate builds a generator and a farm, and leaves enough Metal for a mine once Energy comes in', !r.error && !r2.error && pa.res.metal >= 50 && dv.rates.energy > 0, JSON.stringify({ e: r.error || r2.error, metal: pa.res.metal, energy: dv.rates.energy }));
   check('no stripping before a dome stands', /dome/i.test(api('ann', 'legacystrip', { planet: pa.home }).error || ''));
   W.planets[pa.home].colony.buildings.push({ id: 'b9', kind: 'dome', level: 1, started: 0, done: null, dep: null });
   r = api('ann', 'legacystrip', { planet: pa.home });
-  check('strip the hulk: +120 Metal, the hulk is gone', !r.error && pa.res.metal === C.startRes.metal + C.hulkStrip.metal && !r.colony.buildings.some(b => b.kind === 'hulk'), r.error);
-  check('Ann never gets the offer again (once, for now)', api('ann', 'state').me.legacy.offer === false && !!api('ann', 'legacyoffer').error);
+  check('strip the hulk: +120 Metal, the hulk is gone', !r.error && pa.res.metal === 60 + C.hulkStrip.metal && !r.colony.buildings.some(b => b.kind === 'hulk'), r.error);
+  check('once only: Ann is never due again', api('ann', 'state').me.legacy.due === false && !!api('ann', 'legacyoffer').error);
 
-  // charters, switched on for this part
-  W.planets[bobHome].colony.pop = 8;
-  C.chartersOn = true;
   r = api('bob', 'legacyoffer');
-  check('charters on: Founder’s Ledger open to all, the others need a record', r.offer.charters.find(c => c.id === 'ledger').ok && !r.offer.charters.find(c => c.id === 'veteran').ok && !r.offer.charters.find(c => c.id === 'archivist').ok);
-  check('an unearned charter is refused', !!api('bob', 'legacyboard', { citizens: r.offer.citizens.slice(0, 5).map(c => c.id), charter: 'veteran' }).error);
-  pb.stats.wins = 5;
-  r = api('bob', 'legacyoffer');
-  const b5 = r.offer.citizens.slice(0, 5).map(c => c.id);
-  check('Veteran Crew needs 5 citizens', !!api('bob', 'legacyboard', { citizens: b5.slice(0, 4), charter: 'veteran' }).error);
-  r = api('bob', 'legacyboard', { citizens: b5, charter: 'veteran' });
-  check('Veteran Crew: 5 board', !r.error && r.me.legacy.crew.length === 5, r.error);
+  r = api('bob', 'legacyboard', { citizens: r.offer.citizens.slice(0, 4).map(c => c.id) });
   const bs = r.me.legacy.survey;
-  check('the second traveller lands in the same new galaxy, on different surveyed worlds', bs.length === 3 && bs.every(s => /^g1p/.test(s.id) && s.id !== pa.home));
-  r = api('bob', 'legacyland', { planet: bs[0].id });
-  check('Veteran Crew: traits known from the start', r.colony.crew.length === 5 && r.colony.crew.every(c => c.traitName));
-  C.chartersOn = false;
-
+  check('a second traveller lands in the same new galaxy, on different surveyed worlds', !r.error && bs.length === 3 && bs.every(s => /^g1p/.test(s.id) && s.id !== pa.home), r.error);
   civ.flush(true);
   const saved = JSON.parse(fs.readFileSync(path.join(DATA, 'world.json'), 'utf8'));
   check('it all saves', saved.galaxies && saved.players.ann.legacy.stage === 'landed' && saved.planets[annHome].glass);

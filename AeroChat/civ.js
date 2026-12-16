@@ -92,26 +92,21 @@ const CFG = {
   eventGapHours: [3, 8],    // quiet time between galaxy events
   eventFirstMin: 20,        // the first event after a restart starts this soon
   eventAwayMin: 20,         // ships that strike the mothership are away this long
-  // The Legacy Journey (LEGACY-PLAN.md): a one-time offer to flee the Harrow to a new galaxy and start again small.
-  // Joey 2026-12-16: once the old worlds are glassed, NOTHING carries over but the starter crate, a few citizens, the pet and you.
+  // The Legacy Journey (LEGACY-PLAN.md): the Harrow glasses the old galaxy once; every player flees to a new one and starts again small.
+  // Joey 2026-12-16: nothing carries over but the starter crate, a few citizens, the pet and you (no charters, Bubbles-shop items wiped).
+  // When: world.harrow.at (set with AEROCHAT_HARROW_AT=<ISO time> or +<n>m when the server starts). Everyone with a home before then
+  // gets it at that moment; a player who joins later gets it the next day they sign in after their first day.
   legacy: {
     crew: 4,                  // citizens who board (the president and the pet come anyway)
     candidates: 30,           // citizens per colony you can pick from (the rest are only names on the memorial)
-    startRes: { food: 60, metal: 40, minerals: 20 }, // the crate at landfall; everything else starts at 0
+    startRes: { food: 60, metal: 140, minerals: 50 }, // the crate: a generator + a farm now, a mine once the generator has made 20 Energy
     colonies: 1,              // colonies you can own in the new galaxy before research adds more
-    offerAgainDays: 7,        // "Not now" brings the offer back after this long
     hulkStrip: { metal: 120 },// stripping the Landing Hulk once a real dome stands
-    survey: 3,                // worlds surveyed for landfall
+    survey: 3,                // worlds surveyed for landfall (each gets Metal and Minerals deposits, like the old home worlds)
     bands: [{ id: 'home', name: 'Home Cluster', n: 6, r: 380 }, { id: 'reach', name: 'The Reach', n: 10, r: 820 }, { id: 'deep', name: 'The Deep', n: 8, r: 1260 }],
     bodies: [2, 5],           // bodies per system in the new galaxy
     memorialNames: 300,       // most lost citizens listed by name
-    // Legacy Charters: off until Joey says yes (they would carry a little of the old life over, which he ruled out for now).
-    chartersOn: false,
-    charters: {
-      ledger: { name: 'Founder’s Ledger', desc: 'The starting crate is 50% larger.', crate: 1.5 },
-      veteran: { name: 'Veteran Crew', desc: 'A fifth citizen boards, and every citizen’s trait is known from the start.', crew: 1, need: { wins: 5 }, needText: 'Hold off 5 raids' },
-      archivist: { name: 'Archivist', desc: 'The first research in the new galaxy is free and instant.', need: { branch: 1 }, needText: 'Finish a whole research branch' },
-    },
+    allowedWhileDue: ['state', 'map', 'colony', 'hub', 'pres', 'tutorial', 'legacyoffer', 'legacyboard'], // the Harrow is here: only these until you board
   },
 };
 
@@ -381,6 +376,8 @@ function load() {
   if (!world.news) world.news = [];
   if (world.event && world.event.status === 'on' && !EVENTS[world.event.kind]) world.event = null;
   world.v = 2;
+  const hw = process.env.AEROCHAT_HARROW_AT; // the Legacy Journey: when the Harrow comes (ISO time, or +<n>m from now)
+  if (hw) { const m = /^\+(\d+)m$/.exec(hw), at = m ? now() + Number(m[1]) * 60000 : Date.parse(hw); if (at) world.harrow = { at }; }
 }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
@@ -1213,13 +1210,21 @@ const STATIC = {
 // ===================== the Legacy Journey (stage 1: the rules) =====================
 // A player who never accepts the offer is never written to: legOf() reads defaults without saving them,
 // so an old save stays byte-for-byte the same (tests/civ-legacy-migrate-test.js).
-const LEG0 = Object.freeze({ gen: 0, stage: null, charter: null, dismissed: 0 });
+const LEG0 = Object.freeze({ gen: 0, stage: null });
 const legOf = p => (p && p.legacy) || LEG0;
-const legacyOpen = p => !!p.home && !legOf(p).gen && !legOf(p).stage; // once per player for now (LEGACY-PLAN §9 q3 is Joey's to answer)
+// when the Harrow comes for this player: everyone with a home before world.harrow.at gets it then; later players the day after their first
+function harrowDue(p) {
+  const h = world.harrow && world.harrow.at;
+  if (!h || !p.home || legOf(p).gen) return null;
+  if ((p.made || 0) < h) return h;
+  const d = new Date(p.made);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+}
+const legacyDue = p => { const d = harrowDue(p); return d != null && now() >= d; };
 function legacyView(p) {
-  const L = legOf(p), v = { gen: L.gen, stage: L.stage, offer: legacyOpen(p) && now() - (L.dismissed || 0) >= CFG.legacy.offerAgainDays * 24 * H };
+  const L = legOf(p), v = { gen: L.gen, stage: L.stage, due: legacyDue(p), at: harrowDue(p) };
   if (!L.gen) return v;
-  v.charter = L.charter; v.crew = (L.crew || []).map(c => c.name);
+  v.crew = (L.crew || []).map(c => c.name);
   if (L.memorial) v.memorial = { at: L.memorial.at, colonies: L.memorial.colonies.map(c => c.name), lost: L.memorial.lostCount };
   if (L.stage === 'cryo') v.survey = (L.survey || []).map(id => world.planets[id]).filter(Boolean).map(pl => ({ ...planetView(pl, null), system: world.galaxies[pl.gal].systems[pl.sys].name, band: world.galaxies[pl.gal].systems[pl.sys].band }));
   return v;
@@ -1242,19 +1247,13 @@ function citizensOf(pl, all = false) {
   return out;
 }
 const ownColonies = p => p.colonies.map(id => world.planets[id]).filter(pl => pl && pl.colony && pl.colony.owner === Object.keys(world.players).find(k => world.players[k] === p));
-function branchDone(p) { return Object.keys(BRANCHES).some(b => Object.entries(TECH).filter(([, t]) => t.b === b).every(([id]) => p.tech.includes(id))); }
-function chartersFor(p) {
-  if (!CFG.legacy.chartersOn) return [];
-  return Object.entries(CFG.legacy.charters).map(([id, c]) => ({ id, name: c.name, desc: c.desc, needText: c.needText || null,
-    ok: !c.need || ((!c.need.wins || st(p).wins >= c.need.wins) && (!c.need.branch || branchDone(p))) }));
-}
 function legacyOffer(key, p) {
   const cols = ownColonies(p);
   for (const pl of cols) settle(pl);
   return {
-    crew: CFG.legacy.crew, charters: chartersFor(p), crate: CFG.legacy.startRes,
+    crew: CFG.legacy.crew, crate: CFG.legacy.startRes,
     colonies: cols.map(pl => ({ id: pl.id, name: pl.name, pop: Math.floor(pl.colony.pop) })),
-    citizens: cols.flatMap(pl => citizensOf(pl)).map(c => ({ id: c.id, name: c.name, colony: c.colony })), // traits stay unknown until the new world (Veteran Crew reveals them)
+    citizens: cols.flatMap(pl => citizensOf(pl)).map(c => ({ id: c.id, name: c.name, colony: c.colony })), // traits stay unknown for now
   };
 }
 // The new galaxy: 24 systems in three bands round a centre, generated once for everyone who makes the crossing.
@@ -1294,13 +1293,17 @@ function surveyFor(key, gen) {
     const sys = homeSys[Math.floor(r() * homeSys.length)], slot = Object.values(world.planets).filter(pl => pl.gal === gen && pl.sys === sys).length;
     pick.push(newPlanet(r, { type: gentle[Math.floor(r() * gentle.length)], sys, slot, gal: gen }));
   }
-  for (const pl of pick) { pl.explored = true; pl.discoveredBy = pl.discoveredBy || 'Legacy Ship survey'; }
+  for (const pl of pick) {
+    pl.explored = true; pl.discoveredBy = pl.discoveredBy || 'Legacy Ship survey';
+    for (const res of ['metal', 'minerals']) if (!pl.deposits.some(d => d.res === res)) pl.deposits.unshift({ res, rich: 1 }); // like the old home worlds
+    pl.deposits = pl.deposits.slice(0, 4);
+  }
   return pick.map(pl => pl.id);
 }
 // The Harrow takes everything the player built. Other players' things are put right: their offers to this player come back,
 // contracts end the way an agreed cancel ends them, ships flying to defend a glassed colony turn round.
 function glassWorlds(key, p, t) {
-  const mem = { at: t, gen: legOf(p).gen, colonies: [], lost: [], lostCount: 0, trophies: p.trophies, stats: { ...st(p) }, tech: p.tech.length, ships: p.ships.length };
+  const mem = { at: t, gen: legOf(p).gen, colonies: [], lost: [], lostCount: 0, trophies: p.trophies, stats: { ...st(p) }, tech: p.tech.length, ships: p.ships.length, cosmetics: p.cosmetics };
   for (const pl of ownColonies(p)) {
     settle(pl, t);
     const pop = Math.floor(pl.colony.pop), dev = devOf(pl.colony);
@@ -1333,33 +1336,24 @@ function glassWorlds(key, p, t) {
     }
   }
   delete lastAt[key];
-  p.colonies = []; p.home = null; p.ships = []; p.yard = null; p.research = null; p.tech = []; p.trophies = {}; p.reports = []; p.stats = null; st(p);
+  p.colonies = []; p.home = null; p.ships = []; p.yard = null; p.research = null; p.tech = []; p.trophies = {}; p.reports = []; p.cosmetics = []; p.stats = null; st(p);
   p.res = Object.fromEntries(RES_KEYS.map(k => [k, 0]));
   return mem;
 }
 function legacyBoard(key, p, body) {
-  if (!legacyOpen(p)) return err('The Legacy Ship isn’t offered to you right now.');
-  const charters = chartersFor(p);
-  let charter = null;
-  if (CFG.legacy.chartersOn) {
-    const c = charters.find(x => x.id === String(body.charter || ''));
-    if (!c) return err('Pick a Legacy Charter.');
-    if (!c.ok) return err(`You haven’t earned ${c.name} (${c.needText}).`);
-    charter = c.id;
-  }
-  const C = charter ? CFG.legacy.charters[charter] : {};
+  if (!legacyDue(p)) return err('The Legacy Ship isn’t here for you.');
   const pool = ownColonies(p).flatMap(pl => (settle(pl), citizensOf(pl)));
-  const want = Math.min(CFG.legacy.crew + (C.crew || 0), pool.length);
+  const want = Math.min(CFG.legacy.crew, pool.length);
   const ids = Array.isArray(body.citizens) ? [...new Set(body.citizens.map(String))] : [];
   if (ids.length !== want) return err(`Choose ${want} citizens to come with you.`);
   const crew = ids.map(id => pool.find(c => c.id === id));
   if (crew.some(c => !c)) return err('One of those citizens isn’t yours to choose.');
   const t = now(), gen = legOf(p).gen + 1;
-  p.legacy = { ...legOf(p), charter, crew: crew.map(c => ({ id: c.id, name: c.name, trait: c.trait, from: c.colony, known: !!C.crew })) };
+  p.legacy = { ...legOf(p), crew: crew.map(c => ({ id: c.id, name: c.name, trait: c.trait, from: c.colony })) };
   const oldNames = ownColonies(p).map(pl => pl.name);
   const mem = glassWorlds(key, p, t);
   genGalaxy(gen);
-  Object.assign(p.legacy, { gen, stage: 'cryo', from: legOf(p).gen, boarded: t, memorial: mem, survey: surveyFor(key, gen), freeResearch: charter === 'archivist' });
+  Object.assign(p.legacy, { gen, stage: 'cryo', from: gen - 1, boarded: t, memorial: mem, survey: surveyFor(key, gen) });
   logTo(key, '🚀', `The Legacy Ship cleared the system with ${crew.map(c => c.name).join(', ')} in cryo. Behind it, the Harrow glassed ${oldNames.join(', ')}.`, true);
   broadcast(`left the galaxy on the Legacy Ship. The Harrow glassed ${oldNames.join(', ')}.`, p.name);
   save();
@@ -1373,13 +1367,12 @@ function legacyLand(key, p, body) {
   if (pl.colony) return err('Someone landed there first. Choose another world.');
   const nm = clean(body.name, 20);
   if (nm) pl.name = nm;
-  const C = L.charter ? CFG.legacy.charters[L.charter] : {};
   newColony(pl, key, p.name, ['hulk'], L.crew.length);
   pl.colony.legacy = L.gen;
-  pl.colony.crew = L.crew.map(c => ({ name: c.name, trait: c.trait, from: c.from, known: c.known }));
+  pl.colony.crew = L.crew.map(c => ({ name: c.name, trait: c.trait, from: c.from, known: false }));
   pl.discoveredBy = p.name;
   p.home = pl.id; p.colonies = [pl.id];
-  p.res = Object.fromEntries(RES_KEYS.map(k => [k, Math.round((CFG.legacy.startRes[k] || 0) * (C.crate || 1))]));
+  p.res = Object.fromEntries(RES_KEYS.map(k => [k, CFG.legacy.startRes[k] || 0]));
   Object.assign(p.legacy, { stage: 'landed', landed: now(), survey: null });
   logTo(key, '🌱', `Landfall on ${pl.name}. ${L.crew.length} colonists, one crate of supplies, and the hulk of the ship that brought you.`);
   broadcast(`🌱 the Legacy Ship came down on ${pl.name}, in a new galaxy.`, p.name);
@@ -1413,6 +1406,7 @@ function api(key, name, body) {
   me.seen = now();
   if (resolveDue()) save();
   settlePlayer(key);
+  if (world.harrow && legacyDue(me) && !CFG.legacy.allowedWhileDue.includes(t)) return err('The Harrow is here. Board the Legacy Ship.', 409);
   let planet, e, ship;
   switch (t) {
     case 'state':
@@ -1672,13 +1666,11 @@ function api(key, name, body) {
       if (me.research) return err(`Your scientists are busy with ${TECH[me.research.id].name}.`);
       const missing = tc.req.filter(r => !me.tech.includes(r));
       if (missing.length) return err(`Research ${missing.map(r => TECH[r].name).join(' and ')} first.`);
-      const free = !!(me.legacy && me.legacy.freeResearch);
-      const cost = free ? {} : techCost(id);
+      const cost = techCost(id);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       const t0 = now();
-      me.research = { id, started: t0, done: free ? t0 : t0 + techMs(id) };
-      if (free) { me.legacy.freeResearch = false; settlePlayer(key, t0); }
+      me.research = { id, started: t0, done: t0 + techMs(id) };
       save();
       return ok(key, null);
     }
@@ -2186,15 +2178,9 @@ function api(key, name, body) {
       save();
       return ok(key, planet);
     }
-    case 'legacyoffer': { // the offer: what it costs, who can come, which charters you have earned
-      if (!legacyOpen(me)) return err('The Legacy Ship isn’t offered to you right now.');
+    case 'legacyoffer': { // the Legacy Ship: what it costs and who can come
+      if (!legacyDue(me)) return err('The Legacy Ship isn’t here for you.');
       return { me: playerView(key), offer: legacyOffer(key, me) };
-    }
-    case 'legacydismiss': { // "Not now": it comes back in a week
-      if (!legacyOpen(me)) return err('The Legacy Ship isn’t offered to you right now.');
-      me.legacy = { ...legOf(me), dismissed: now() };
-      save();
-      return ok(key, null);
     }
     case 'legacyboard': return legacyBoard(key, me, body);
     case 'legacyland': return legacyLand(key, me, body);
@@ -2303,4 +2289,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp } = {}) {
   tickTimer.unref();
 }
 
-module.exports = { init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k) };
+module.exports = { init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _setHarrow: at => { if (at == null) delete world.harrow; else world.harrow = { at }; } };

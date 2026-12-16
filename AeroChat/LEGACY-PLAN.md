@@ -233,6 +233,12 @@ ever accepts the offer. Write that test first.
 - Citizens: the live game only counts colonists, so a colony's people are named from its planet id when needed (up to 30 per colony to choose from). Traits are flavour for now and hidden until known.
 - Provisional answers, until Joey decides (§9): everyone who leaves lands in **one shared new galaxy** (gen 1), each traveller leaves alone; the old galaxy keeps running as it does now (no slow glassing); the journey is **once** (`legacyOpen` is false after gen 0).
 - **Balance problem for stage 4:** with the crate (60 Food, 40 Metal, 20 Minerals, 0 Energy) the only thing a new colony can build is a Farming Station; a dome needs 60 Metal, a generator 30 Minerals, a mine Energy, and the hulk can only be stripped once a dome stands. Alone, a player can never make Metal. Needs a decision before anyone plays past landfall.
+- Maude 2026-12-16 12:15: Stage 1 finished in the test copy and committed. What changed since the entries above:
+  - **The Harrow is now an event, not an offer.** `world.harrow.at` is set when the server starts, with `AEROCHAT_HARROW_AT=<ISO time>` or `+<n>m`. Before then, the Star Map shows "Something is coming" with the time left. When it arrives, everyone who had a home before then must board, and there is no "Not now". Until a player boards, only `CFG.legacy.allowedWhileDue` actions work. A player who joins later gets the Harrow the day after their first day. Charters were removed. Bubbles-shop items are wiped too (they are kept on the memorial).
+  - **The crate deadlock is fixed:** the crate is now 60 Food, 140 Metal, 50 Minerals. That buys a generator and a farm at once, and a mine once the generator has made 20 Energy. Every surveyed world also gets Metal and Minerals deposits. So Joey's (art) partial hull-salvage idea isn't needed for now. Stripping the hulk still gives 120 Metal once a dome stands.
+  - Fixed: the Colony button now opens the Legacy Ship if the Harrow arrives while the page is open.
+  - Tests: 23/23 files pass (`node tests/run.js`), including all three legacy test files.
+  - **Next:** Joey plays the test copy on 8791 (`set PORT=8791`, `set AEROCHAT_HARROW_AT=+5m`, `node server.js`) and says yes before stage 2 (the cinematic) starts.
 
 ## 9. Open questions for Joey
 

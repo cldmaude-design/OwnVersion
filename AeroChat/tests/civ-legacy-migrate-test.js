@@ -1,5 +1,5 @@
 // Legacy Journey, the test that matters most: a save made by the LIVE build (tests/fixtures/civ-pre-legacy.js = civ.js at d46f22b)
-// loads into the new civ.js untouched and plays exactly as it does today, whether or not anyone takes the Legacy offer.
+// loads into the new civ.js untouched and plays exactly as it does today, until the Harrow comes, and players who stay unaffected when a friend leaves.
 //  A. the old code makes a busy save from nothing (3 players, buildings, crops, research, ships, trades, a contract, a raid, an event)
 //  B. the same 3-day continuation is played on that save by the old code and by the new code, with the same clock and dice:
 //     every reply, every live event and the final world.json must be identical (the new code may only ADD me.legacy to replies)
@@ -119,15 +119,21 @@ check('B: every reply and live event is the same on the new code (me.legacy asid
   firstDiff < 0 ? `${n} lines` : `line ${firstDiff} ${diffPath(strip(oldRun.log[firstDiff]), strip(newRun.log[firstDiff]))}`);
 check('B: the saved world.json is byte-for-byte the same', oldRun.world === newRun.world, `${oldRun.world.length} vs ${newRun.world.length} bytes`);
 const offers = newRun.log.filter(e => e[0] === 'api' && e[3] && e[3].me).map(e => e[3].me.legacy);
-check('B: the new code offers the journey to players with a home, and nothing changes until they answer', offers.length > 0 && offers.every(l => l && l.gen === 0 && l.offer === true), JSON.stringify(offers[0]));
+check('B: with no Harrow scheduled, nobody is due', offers.length > 0 && offers.every(l => l && l.gen === 0 && l.due === false && l.at === null), JSON.stringify(offers[0]));
+const sched = runOn(path.join(ROOT, 'civ.js'), 'new-scheduled', undefined, d => d.civ._setHarrow(T0 + 1000 * HR));
+let sd = -1; for (let i = 0; i < n; i++) if (JSON.stringify(strip(oldRun.log[i])) !== JSON.stringify(strip(sched.log[i]))) { sd = i; break; }
+const noHarrow = w => { const o = JSON.parse(w); delete o.harrow; return JSON.stringify(o); };
+check('B: a Harrow scheduled for later changes nothing before it comes', sd < 0 && noHarrow(sched.world) === noHarrow(oldRun.world), sd < 0 ? '' : `line ${sd} ${diffPath(strip(oldRun.log[sd]), strip(sched.log[sd]))}`);
 
 // ---- C: Cyd leaves; Ann never dealt with Cyd and plays exactly as before ----
 const annOnly = runOn('./fixtures/civ-pre-legacy.js', 'old-ann', ['ann']);
 let boarded = null;
 const cRun = runOn(path.join(ROOT, 'civ.js'), 'new-cyd-leaves', ['ann'], d => {
+  d.civ._setHarrow(T - 1); // the Harrow comes for Cyd alone here (Ann plays on as if nothing happened)
   const offer = d.call('cyd', 'legacyoffer');
   const crew = offer.offer && offer.offer.citizens.slice(0, 4).map(c => c.id);
-  boarded = d.call('cyd', 'legacyboard', { citizens: crew, charter: 'ledger' });
+  boarded = d.call('cyd', 'legacyboard', { citizens: crew });
+  d.civ._setHarrow(null);
   d.log.length = 0;
 });
 check('C: Cyd boarded the Legacy Ship', boarded && !boarded.error && boarded.me && boarded.me.legacy.stage === 'cryo', JSON.stringify(boarded && (boarded.error || { stage: boarded.me.legacy.stage, crew: boarded.me.legacy.crew })));
