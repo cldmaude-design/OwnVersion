@@ -51,6 +51,8 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Older test scripts need `AEROCHAT_TEST_SIGNUP=1` (invite codes); `invite-test` must run without it.
 - When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
 - Ask before installing (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
+- Going live without babysitting: start a background node watcher that waits until AeroChat.exe is gone (Joey quits from the tray), backs up %APPDATA%\AeroChat (json + Local Storage), runs AeroChat-Setup.exe /S, then starts the app. To change the live world by hand (raid, event), edit world.json in that same closed window: the running server keeps the world in memory and overwrites the file.
+- tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
 ## Cost habits
 - Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
