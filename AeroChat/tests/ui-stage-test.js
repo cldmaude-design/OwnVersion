@@ -134,6 +134,7 @@ app.whenReady().then(async () => {
   for (const [ch, tab] of [['Farming', 'Farm'], ['Mining & collecting', 'Overview']]) { await colonyTab(tab); const s = await tour(ch); check(/^4\/4/.test(s[s.length - 1]) && !/Fresh is|When storage|MISSING/.test(s.join()), `…nor does ${ch} ` + JSON.stringify(s)); }
   await click('.cv-nav .btn', 'Research', 1300); const res = await tour('tech tree'); check(/^4\/4/.test(res[res.length - 1]) && !/One or the/.test(res.join()), '…nor does Research ' + JSON.stringify(res));
   await click('.cv-nav .btn', 'Hangar', 1200); const ships = await tour('Ships & exploring'); check(/^6\/6/.test(ships[ships.length - 1]) && !/Bubbles/.test(ships.join()), '…nor does Ships & exploring ' + JSON.stringify(ships));
+  await click('.cv-nav .btn', 'Hub', 1200); const hubT = await tour('The Hub'); check(hubT.length === 9 && /^10\/10/.test(hubT[8]) && !/project/i.test(hubT.join()), '…nor does The Hub ' + JSON.stringify(hubT));
 
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');

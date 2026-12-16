@@ -1,19 +1,18 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 6. Not merged, not installed, not live.**
+Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 7: Hybrid is complete. Not merged, not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
-## Where we are (2026-12-16, sixth chat)
+## Where we are (2026-12-16, seventh chat)
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
-- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 6 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair).
-  All 32 test files pass at stage 6. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
-- **Next:** stage 7 (Projects: galaxy projects, pledging Bubbles), after the owner says yes. To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
-- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. Stage 7 has none yet. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
-  update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps.
+- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 7 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair), 7 in The Hub (galaxy projects).
+  All 34 test files pass at stage 7. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
+- **Next:** going live (below), only after the owner says yes. First merge Live's contracts fix ("before going live" in `NEXT-BUILD-HANDOFF.md`). The Galaxy 2.0 restart is built but off: it needs its own yes.
+- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
+  update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps (they are in the count, not in the list).
 - **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
-- **Still owed before going live:** a full run at stage 7 (cut off twice). The last stage's own run covers it.
 
 ## Roadmap
 | Stage | What it adds | Once live, it works if |
@@ -23,10 +22,10 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 | 3 Factions (done) | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
 | 4 Farming (done) | Fixes 5 and 6: overflow, crop freshness | Collecting still feels worth it |
 | 5 Choices (done) | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
-| **6 Bubbles and pet (done, now)** | Fixes 8 and 9 | Bubbles are being spent |
-| 7 Projects | Fix 10: galaxy projects | First project stage finished together |
+| 6 Bubbles and pet (done) | Fixes 8 and 9 | Bubbles are being spent |
+| **7 Projects (done, now)** | Fix 10: galaxy projects | First project stage finished together |
 
-## Going live (once, when stage 7 is finished; ask the owner before each step)
+## Going live (once, stage 7 is finished; ask the owner before each step)
 1. Copy the branch's changes into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo them otherwise.
    Check first that the working copy has nothing newer than `aerochat`.
    **Switch on Galaxy 2.0** in the copy that goes live: `galaxy2: true` in `CFG` (`civ.js`). It is off everywhere else. See below.

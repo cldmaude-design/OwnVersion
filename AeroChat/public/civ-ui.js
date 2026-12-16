@@ -2427,7 +2427,7 @@ window.AeroCiv = function (A) {
     quantum: 'Very rare. Found by exploring, deep mining, raids and events. For top research.',
     alientech: 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.',
     science: 'Made by Research Labs and Moonberries, and found by exploring. Spent on Research.',
-    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: ' + (lit(6) ? 'those are for chat, your pet, cosmetics, the Emergency Shield and ship repairs.' : 'those stay for chat, your pet and cosmetics.'); },
+    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: ' + (lit(6) ? `those are for chat, your pet, cosmetics, the Emergency Shield${lit(7) ? ', ship repairs and galaxy projects' : ' and ship repairs'}.` : 'those stay for chat, your pet and cosmetics.'); },
   };
   const NAV_TIP = {
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
@@ -2563,7 +2563,8 @@ window.AeroCiv = function (A) {
     { id: 'hub', icon: '🌟', name: 'The Hub', desc: 'Daily crate, goals, trading, shop and events.', steps: [
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
       { go: () => { if (hubTab !== 'today') { hubTab = 'today'; drawHub(); } }, el: () => q('.cv-crate'), t: 'Daily crate 📦', text: 'Open a free supply crate every day. Keep your streak going for bigger crates.' },
-      { el: () => q('.cv-event') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Galaxy events 🌟', text: 'Every few hours something happens. Some events give everyone a bonus, and some ask the whole galaxy to team up.' },
+      { el: () => q('.cv-event:not(.cv-proj)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Galaxy events 🌟', text: 'Every few hours something happens. Some events give everyone a bonus, and some ask the whole galaxy to team up.' },
+      { stage: 7, el: () => q('.cv-proj'), t: 'Galaxy projects 🏗️', text: 'Everyone builds these together, one at a time. Give resources or Bubbles: the small number next to each shows how many points one is worth. When a stage is finished, everyone who helped gets 15 Bubbles. When the whole project is done, every player gets its bonus for good!' },
       { el: () => secOf('.cv-hub .cv-sec h4', 'Captain'), t: 'Captain’s Guide 🧭', text: 'Goals to try next. Finish one and claim its reward here.' },
       { el: () => hubTabBtn('Trade'), t: 'Trading', text: 'Click Trade.', wait: () => current === 'hub' && hubTab === 'trade' },
       { el: () => q('.cv-hub .cv-sec'), t: 'Swap with friends 🤝', text: 'Offer resources to everyone or one friend, or send a gift. What you offer is held safely until someone accepts.' },

@@ -3,7 +3,7 @@
 **ON HOLD. Do not build, switch on, merge or install anything from stages 8 to 10 without the owner's express permission.**
 
 ## The plan (owner's decision, 2026-12-16)
-1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). 1 to 6 are done; 7 is coded but switched off.
+1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). All seven are done on the branch, not live yet.
 2. **Stages 8 to 10 are the next build.** It starts only after stages 1 to 7 are on Live, and only when the owner says so.
 
 | Stage | What | Status |
@@ -30,5 +30,5 @@
 - To pick it up: rebase it onto Live as it is then, and expect the numbers to need another look after real play.
 
 ## For stages 1 to 7, before going live
-- Live (`aerochat`) got a contracts fix at `9245e5a`, after Hybrid split off. Copying Hybrid's `civ.js` over Live's would undo it: merge them. A trial merge had no conflicts.
+- Live (`aerochat`) got a contracts fix at `9245e5a`, after Hybrid split off. Copying Hybrid's `civ.js` over Live's would undo it: merge them. A trial merge had no conflicts (again at stage 7).
 - The live world restarts once as **Galaxy 2.0**, with a one-time Migrate button: see `ULTRALIGHT-UPDATE.md`. It resets all research, so nobody is locked out of the new tier-5 partners.
