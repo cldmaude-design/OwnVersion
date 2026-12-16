@@ -28,6 +28,13 @@ the **owner**, not by me; from here on "Joey" in a note means this art session. 
   **plus one structural switch** — three regions have cost three (back edge trees/boulders, pale crest
   cap, vented ground). Spec the switch library, not just the catalog. Coast, ice, jungle and glass are
   the expensive ones left; budget four to six more switches.
+- Joey 2026-12-16 12:40 — **direction changed, from the owner.** Week 1 is now the *planet*, not
+  the galaxy: you land on an inhabited post-apocalyptic world held by twelve tribes, and the arc is
+  humble beginnings to the space age. Written up as `AeroChat/WORLD-PLAN.md` (a proposal — §12 is
+  what only the owner can settle, and §11 lists where it contradicts `LEGACY-PLAN.md`). Art for it:
+  `AERO_TOOLKIT/legacy-worldmap.html`, a generated alien world map with districts, twelve
+  territories and a landing site. Nothing built for stage 1 is wasted; landfall now hands off to the
+  world layer instead of a lot grid.
 - Joey 2026-12-16 12:12 — the read-only note below is out of date: this session was given push access to
   `TestBuild` and pushes `AERO_TOOLKIT/` art files to `aerochat-legacy` itself. Still no game code, ever.
 
