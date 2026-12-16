@@ -126,8 +126,9 @@ app.whenReady().then(async () => {
     return steps;
   };
   const steps = await tour('Survival');
-  check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|Know your|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
+  check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|Know your|Industry has|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
   for (const [ch, tab] of [['Farming', 'Farm'], ['Mining & collecting', 'Overview']]) { await colonyTab(tab); const s = await tour(ch); check(/^4\/4/.test(s[s.length - 1]) && !/Fresh is|When storage|MISSING/.test(s.join()), `…nor does ${ch} ` + JSON.stringify(s)); }
+  await click('.cv-nav .btn', 'Research', 1300); const res = await tour('tech tree'); check(/^4\/4/.test(res[res.length - 1]) && !/One or the/.test(res.join()), '…nor does Research ' + JSON.stringify(res));
 
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');

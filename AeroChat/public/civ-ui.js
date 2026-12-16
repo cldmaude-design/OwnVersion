@@ -91,6 +91,7 @@ window.AeroCiv = function (A) {
   .cv-bld .nm { font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); margin-top: 2px; white-space: nowrap; }
   .cv-bld.building .bub { animation: cvBob 1s ease-in-out infinite; }
   @keyframes cvBob { 50% { transform: translateY(-3px); } }
+  @keyframes cvBobTech { 50% { translate: 0 -3px; } } /* not transform: that one centres the card */
   .cv-colonist { position: absolute; width: 22px; height: 22px; animation: cvHop ease-in-out infinite; pointer-events: none; }
   @keyframes cvHop { 0%,100% { transform: translate(0,0); } 25% { transform: translate(8px,-6px); } 50% { transform: translate(16px,0); } 75% { transform: translate(8px,-4px) scaleX(-1); } }
   .cv-crops { position: absolute; display: flex; gap: 3px; transform: translateX(-50%); pointer-events: none; }
@@ -314,7 +315,7 @@ window.AeroCiv = function (A) {
   .cv-tech .tn { font-size: 11px; font-weight: 700; line-height: 1.15; }
   .cv-tech.done { background: linear-gradient(#d8ffc4, #8fe06a); color: #1f5a0d; }
   .cv-tech.avail { background: linear-gradient(#ffffff, #d7f0ff); color: var(--aqua-deep); box-shadow: 0 0 0 2px rgba(25,167,224,.5), 0 0 14px rgba(25,167,224,.5); }
-  .cv-tech.busy { background: linear-gradient(#fff6c8, #ffd34d); color: #6b4a00; animation: cvBob 1.2s ease-in-out infinite; }
+  .cv-tech.busy { background: linear-gradient(#fff6c8, #ffd34d); color: #6b4a00; animation: cvBobTech 1.2s ease-in-out infinite; }
   .cv-tech.locked { background: linear-gradient(#eef2f6, #cfd8e3); color: #7d8fa3; }
   .cv-tech.sel { outline: 3px solid #7a5cf0; }
   .cv-tcard { top: 120px; right: 24px; width: 280px; z-index: 5; }
@@ -2509,6 +2510,7 @@ window.AeroCiv = function (A) {
     { id: 'hab', icon: '💖', name: 'Survival', desc: 'Habitability, tiers and defense.', steps: [
       { go: () => toColony('overview'), el: () => q('.cv-hab'), t: 'Habitability', text: 'This shows how nice your colony is to live in. At Settled (40), Thriving (65) and Paradise (85) you get more building spots, more production, new buildings and new skies.' },
       { el: () => q('.cv-fac'), t: 'What makes it nicer', text: 'These add up to your habitability. Hover each one to see how to raise it.' },
+      { stage: 5, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Industry') || q('.cv-fac'), t: 'Industry has a price ⛏️', text: 'Mines and the Spaceport lower habitability by 1 point per level. Colonies from before this rule have 3 days before it starts. Domes, farms and gardens make up for it, and the Clean Extraction research removes it.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided. You get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
       { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', text: 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what. Away for 12 hours or more? Then losses are halved and no buildings are hit.' },
@@ -2517,6 +2519,7 @@ window.AeroCiv = function (A) {
     { id: 'research', icon: '🧪', name: 'Research', desc: 'Unlock upgrades on the tech tree.', steps: [
       { go: toCiv, el: () => navBtn('Research'), t: 'Research', text: 'Click Research.', wait: () => current === 'research' },
       { el: () => q('.cv-tree'), place: 'center', t: 'The tech tree', text: 'Six branches of upgrades that last forever. Green ones are done, glowing ones are ready, and 🔒 ones need earlier research first.' },
+      { stage: 5, el: () => q('.cv-or'), t: 'One or the other 🔀', text: 'At the bottom of each branch, two upgrades are joined by “or”. You can only have one of them: researching one closes the other for good. Click both to compare them before you choose.' },
       { el: () => q('.cv-tech.avail') || q('.cv-tech.busy'), t: 'Take a look', text: 'Click a glowing one to see what it does.', wait: () => !!q('.cv-tcard') },
       { el: () => q('.cv-tcard'), t: 'Start researching', text: 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' },
     ] },

@@ -123,6 +123,8 @@ app.whenReady().then(async () => {
   await clicks('Research on the card', '.cv-tcard .btn', 'Research');
   check(pn.research && pn.research.id === 'emp', 'the research started');
   check(await js(`return [...document.querySelectorAll('.cv-tech.shut')].length >= 1;`), 'its other half is closed');
+  const off = await js(`const x = n => { const r = n.getBoundingClientRect(); return r.left + r.width / 2; }, b = document.querySelector('.cv-tech.busy'); return Math.min(...[...document.querySelectorAll('.cv-or')].map(o => Math.abs(x(o) - x(b))));`);
+  check(off < 2, 'the research in progress stays in its column (' + off + ' px off)'); await shot('6b-busy');
   await clicks('the closed half', '.cv-tech.shut');
   check(await js(`return ![...document.querySelectorAll('.cv-tcard .btn')].some(b => /Research/.test(b.textContent) && !b.disabled);`), 'the closed half cannot be researched');
   check(/Closed: your scientists are working on EMP Grid/.test(await text('.cv-tcard .cv-hint')), 'and says why: ' + (await text('.cv-tcard .cv-hint')));
@@ -205,17 +207,19 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 12; i++) {
       const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
       if (!t) break;
-      steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial'); if (/Fresh is/.test(t)) await shot('14-tutorial-crops'); if (/When storage/.test(t)) await shot('15-tutorial-storage');
+      steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial'); if (/Fresh is/.test(t)) await shot('14-tutorial-crops'); if (/When storage/.test(t)) await shot('15-tutorial-storage'); if (/Industry has/.test(t)) await shot('16-tutorial-industry'); if (/One or the/.test(t)) await shot('17-tutorial-pairs');
       await js(`const n = document.querySelector('.cv-tut .next'); if (n) n.click();`); await wait(800);
     }
     await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
     return steps;
   };
   const steps = await tour('Survival');
-  check(steps.length === 6 && /^5\/6 Be there/.test(steps[4]) && /^6\/6 Know your enemy/.test(steps[5]) && !/MISSING/.test(steps.join()), 'the Survival tour explains raids and raiders' + ' ' + JSON.stringify(steps));
+  check(steps.length === 7 && /^3\/7 Industry has a price/.test(steps[2]) && /^6\/7 Be there/.test(steps[5]) && /^7\/7 Know your enemy/.test(steps[6]) && !/MISSING/.test(steps.join()), 'the Survival tour explains industry, raids and raiders' + ' ' + JSON.stringify(steps));
   await colonyTab('Farm'); const farm = await tour('Farming'); await colonyTab('Overview'); const coll = await tour('Mining & collecting');
   check(/^5\/5 Fresh is best/.test(farm[farm.length - 1]) && !/MISSING/.test(farm.join()), 'the Farming tour explains wilting ' + JSON.stringify(farm));
   check(coll.some(t => /^3\/5 When storage is full/.test(t)) && !/MISSING/.test(coll.join()), 'the collecting tour explains overflow ' + JSON.stringify(coll));
+  await click('.cv-nav .btn', 'Research', 1300); const res = await tour('tech tree');
+  check(res.some(t => /^3\/5 One or the other 🔀$/.test(t)), 'the Research tour explains the pairs ' + JSON.stringify(res));
 
   // ---------- classic look ----------
   await w.loadURL(`${BASE}/?quiet&classic`); await wait(1800);
