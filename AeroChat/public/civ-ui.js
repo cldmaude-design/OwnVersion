@@ -664,7 +664,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const side = el('div', { class: 'ph-side' });
     root.appendChild(side);
     if (card) side.appendChild(card);
-    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Bonking' };
+    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Striking' };
     const ships = (me.ships || []).slice(0, 6);
     side.appendChild(el('div', { class: 'ph-scard' }, el('div', { class: 'ct', text: 'Fleet' }),
       ships.length ? ships.map(s => el('div', { class: 'frow', title: shipStatus(s) }, shipSVG(s.cls, s.paint, 24), el('b', { text: s.name }),
@@ -930,7 +930,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   function overview(body, c) {
     const d = c.derived, tiers = ST.CFG.tiers, tier = tiers[d.tier], next = tiers[d.tier + 1];
     if (c.invasion) body.appendChild(invasionBanner(c.invasion, c.own));
-    const hab = el('div', { class: 'cv-hab', title: 'Habitability, from 0 to 100. Cozy at 40, Thriving at 65, Paradise at 85. Each tier adds building spots and production, and unlocks new buildings and skies.' }, el('i', { style: { width: d.habTotal + '%' } }), tiers.slice(1).map(t => el('b', { style: { left: t.min + '%' }, text: `${t.emoji} ${t.name}` })));
+    const hab = el('div', { class: 'cv-hab', title: 'Habitability, from 0 to 100. Settled at 40, Thriving at 65, Paradise at 85. Each tier adds building spots and production, and unlocks new buildings and skies.' }, el('i', { style: { width: d.habTotal + '%' } }), tiers.slice(1).map(t => el('b', { style: { left: t.min + '%' }, text: `${t.emoji} ${t.name}` })));
     const sec = el('div', { class: 'cv-sec' }, el('h4', {}, `💖 Habitability: ${d.habTotal} / 100`, el('span', { style: { fontWeight: 400, color: '#3d6584' }, text: `· ${tier.emoji} ${tier.name}` })), hab);
     if (next) {
       const unlock = Object.values(ST.BUILD).filter(b => (b.tier || 0) === d.tier + 1).map(b => b.icon + ' ' + b.name);
@@ -1226,7 +1226,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const m = s.mission, t = now();
     if (!m) return s.hp <= 0 ? '🔧 Needs repairs' : `⚓ Docked at ${planetName(s.at)}`;
     const verb = { explore: 'Exploring', colonize: 'Flying to settle', station: 'Moving to', defend: 'Flying to defend' }[m.type] || 'Flying to';
-    if (m.type === 'event') return `🛸 Off bonking the mothership · back in ${fmtDur(Math.max(0, m.back - t))}`;
+    if (m.type === 'event') return `🛸 Striking the mothership · back in ${fmtDur(Math.max(0, m.back - t))}`;
     if (t < m.arrive) return `🚀 ${verb} ${planetName(m.to)} · arrives in ${fmtDur(m.arrive - t)}`;
     if (m.type === 'defend' && t < m.leave) return `🛡️ Guarding ${planetName(m.to)} · battle in ${fmtDur(m.leave - t)}`;
     if (m.back && t < m.back) return `↩️ Flying home · ${fmtDur(m.back - t)}`;
@@ -1377,10 +1377,10 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     return el('div', { class: 'cv-inv' },
       el('div', { class: 'art' }, alienSVG(inv.faction, 64)),
       el('div', { class: 'grow' },
-        el('div', { class: 'h' }, `🚨 The ${f.name} are coming! `, el('span', { text: 'Arrive in ' }), cd),
+        el('div', { class: 'h' }, `🚨 ${f.name} inbound! `, el('span', { text: 'Contact in ' }), cd),
         el('div', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: f.desc }),
         el('div', { class: 'cv-vs' }, el('span', { text: `👾 ${inv.strength}` }), el('div', { class: 'cv-bar ' + (winning ? '' : 'neg') }, el('i', { style: { width: Math.min(100, inv.defense.total / Math.max(1, inv.strength) * 50) + '%' } })), el('span', { text: `🛡️ ${inv.defense.total}` })),
-        el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `${winning ? 'Looking good, but battles have some luck in them.' : (own ? 'Their strength is higher than your defense. Build turrets, station fighting ships here, or ask friends to send help!' : 'The aliens are stronger than this colony. Send some ships to help!')}${inv.helpers.length ? ' Helping: ' + inv.helpers.join(', ') + '.' : ''}` }),
+        el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `${winning ? 'You have the edge, but battles carry risk. Damaged ships can still be lost if the line breaks.' : (own ? 'They outgun you. If they break through they take supplies, kill colonists and wreck buildings' + (inv.wipeRisk ? ', and an undefended outpost can be wiped out' : '') + '. Build turrets, station fighting ships here, or call for help.' : 'This colony is outgunned. Send ships to hold the line.')}${inv.helpers.length ? ' Helping: ' + inv.helpers.join(', ') + '.' : ''}` }),
         onMap ? null : own ? el('button', { class: 'btn tiny galaxy', style: { marginTop: '4px' }, text: '🛸 Go to Hangar', onclick: openHangar })
           : el('button', { class: 'btn tiny green', style: { marginTop: '4px' }, text: '🛡️ Send help', onclick: () => openMap(inv.planet) })));
   }
@@ -1390,7 +1390,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     sec.append(el('div', { class: 'kv' },
       el('b', { text: 'Colony' }), el('span', { text: `${d.defense} (turrets, shields and colonists)` }),
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
-    if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '👾 Aliens sometimes visit growing colonies. A Defense Turret (Cozy) or a Defender ship will keep your things safe.' }));
+    if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
+    if (c.own && me.protectedUntil > now()) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e6f6ff' }, text: `🛡️ New-arrival protection: no raids for ${fmtDur(me.protectedUntil - now())}. Use it to build defenses.` }));
     const tr = Object.entries(c.trophies || {}).filter(([, n]) => n > 0);
     if (tr.length) sec.appendChild(el('div', { style: { fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' } }, '🏆 Trophies: ', tr.map(([f, n]) => el('span', { title: `${ST.FACTIONS[f].name} ×${n}` }, alienSVG(f, 24), n > 1 ? `×${n}` : ''))));
     return sec;
@@ -1400,12 +1401,17 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     return el('div', { class: 'cv-rep ' + (rp.won ? 'won' : 'lost') },
       el('div', { class: 'art' }, alienSVG(rp.faction, 40)),
       el('div', { class: 'grow' },
-        el('b', { text: `${rp.won ? '🎉 Victory' : '💫 Raided'} at ${rp.planet}${rp.helped ? ` (helping ${rp.owner})` : ''}` }),
+        el('b', { text: `${rp.won ? '🛡️ Held' : rp.wiped ? '☠️ Colony lost' : '💥 Raided'} at ${rp.planet}${rp.helped ? ` (helping ${rp.owner})` : ''}` }),
         el('div', { text: `${f.name}: strength ${rp.strength}, rolled ${rp.alienRoll}. Defense ${rp.base} + ships ${rp.shipPower}, rolled ${rp.defRoll}.` }),
-        rp.ships.length ? el('div', { text: 'Ships: ' + rp.ships.map(s => `${s.name} (${s.owner}) −${s.dmg}❤`).join(', ') }) : el('div', { text: 'No ships defended.' }),
+        rp.ships.length ? el('div', { text: 'Ships: ' + rp.ships.map(s => `${s.name} (${s.owner}) ${s.destroyed ? '💀 destroyed' : `−${s.dmg}❤`}`).join(', ') }) : el('div', { text: 'No ships defended.' }),
         rp.helpers.length ? el('div', { text: '🤝 Helpers: ' + rp.helpers.join(', ') }) : null,
         rp.won ? el('div', { style: { color: '#2f7d14' }, text: `Rewards: ${amtList(rp.loot || {})}  🫧 ${rp.bubbles || 0}${rp.trophy ? '  🏆 trophy!' : ''}` })
-          : el('div', { style: { color: '#b3301a' }, text: rp.lost && Object.keys(rp.lost).length ? `Taken: ${amtList(rp.lost)}` : 'Nothing was taken.' }),
+          : el('div', { style: { color: '#b3301a' } }, rp.wiped ? el('div', { text: `The colony was overrun. ${rp.killed || 0} colonists lost. Settle it again with a Colony Pod.` }) : null,
+            el('div', { text: rp.lost && Object.keys(rp.lost).length ? `Taken: ${amtList(rp.lost)}` : 'Nothing was taken.' }),
+            rp.killed && !rp.wiped ? el('div', { text: `Colonists killed: ${rp.killed}` }) : null,
+            rp.damaged && rp.damaged.length ? el('div', { text: 'Wrecked: ' + rp.damaged.map(d => `${d.icon} ${d.name} → ${d.level ? 'L' + d.level : 'destroyed'}`).join(', ') }) : null,
+            rp.shipsLost && rp.shipsLost.length ? el('div', { text: 'Ships lost: ' + rp.shipsLost.map(x => `${x.name} (${x.owner})`).join(', ') }) : null,
+            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: 'You were away, so the damage was limited.' }) : null),
         el('small', { text: new Date(rp.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })));
   }
 
@@ -1523,12 +1529,12 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const done = ev.attacked.includes(`${S.me.name.toLowerCase()}:${s.id}`);
       const cb = el('input', { type: 'checkbox', value: s.id, disabled: done, checked: !done });
       picks.push(cb);
-      box.appendChild(el('label', { style: done ? { opacity: .5 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · power ${Math.round(s.stats.power)}${done ? ' (already bonked)' : ''}`));
+      box.appendChild(el('label', { style: done ? { opacity: .5 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · power ${Math.round(s.stats.power)}${done ? ' (already struck)' : ''}`));
     }
-    box.appendChild(el('button', { class: 'btn small green', text: '🛸 Bonk it!', onclick: () => {
+    box.appendChild(el('button', { class: 'btn small green', text: '🛸 Strike!', onclick: () => {
       const ships = picks.filter(x => x.checked && !x.disabled).map(x => x.value);
       if (!ships.length) return toast('Pick a ship first.');
-      hubAct('eventattack', { ships }, b => { ding([880, 660, 990]); toast(`💥 Bonk! ${b.dealt} damage.`); });
+      hubAct('eventattack', { ships }, b => { ding([880, 660, 990]); toast(`💥 Hit! ${b.dealt} damage.`); });
     } }));
     return box;
   }
@@ -1731,11 +1737,11 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       { el: () => q('.cv-side button', 'Collect everything'), t: 'Collect', text: 'Press Collect everything to add it all to your resources.', wait: 'click' },
       { el: () => sideTab('Mine'), t: 'Mines', text: 'On the Mine tab you choose what each mine digs. ★★★ deposits dig fastest, and rare ones need a higher-level mine.' },
     ] },
-    { id: 'hab', icon: '💖', name: 'Happy colonists', desc: 'Habitability, tiers and defense.', steps: [
-      { go: () => toColony('overview'), el: () => q('.cv-hab'), t: 'Habitability', text: 'This shows how nice your colony is to live in. At Cozy (40), Thriving (65) and Paradise (85) you get more building spots, more production, new buildings and new skies.' },
+    { id: 'hab', icon: '💖', name: 'Survival', desc: 'Habitability, tiers and defense.', steps: [
+      { go: () => toColony('overview'), el: () => q('.cv-hab'), t: 'Habitability', text: 'This shows how nice your colony is to live in. At Settled (40), Thriving (65) and Paradise (85) you get more building spots, more production, new buildings and new skies.' },
       { el: () => q('.cv-fac'), t: 'What makes it nicer', text: 'These add up to your habitability. Hover each one to see how to raise it.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
-      { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Visitors from space 👾', text: 'Bigger colonies sometimes get visits from cute but cheeky aliens. You get a warning first. Defense Turrets and fighting ships keep your things safe.' },
+      { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided. You get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
     ] },
     { id: 'research', icon: '🧪', name: 'Research', desc: 'Unlock upgrades on the tech tree.', steps: [
       { go: toCiv, el: () => navBtn('Research'), t: 'Research', text: 'Click Research.', wait: () => current === 'research' },
@@ -1746,10 +1752,10 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     { id: 'ships', icon: '🚀', name: 'Ships & exploring', desc: 'The Hangar and the Star Map.', steps: [
       { go: toCiv, el: () => navBtn('Hangar'), t: 'The Hangar', text: 'Click Hangar.', wait: () => current === 'hangar' },
       { el: () => q('.cv-hangar > .win:last-child'), t: 'Shipyard', text: 'Build ships here once your colony has a Spaceport. Explorers find new planets, Defenders fight aliens, and Colony Pods settle new worlds.' },
-      { el: () => q('.cv-hangar > .win'), t: 'Your fleet', text: 'Each ship shows its health, stats and what it’s doing. You can upgrade, repair, repaint and rename ships here. Ships never get destroyed, only scraped up.' },
+      { el: () => q('.cv-hangar > .win'), t: 'Your fleet', text: 'Each ship shows its health, stats and what it’s doing. You can upgrade, repair, repaint and rename ships here. Ships at zero health after a lost battle are destroyed, so repair them between fights.' },
       { el: () => navBtn('Star Map'), t: 'The Star Map', text: 'Now open the Star Map.', wait: () => current === 'map' },
       { el: () => [...document.querySelectorAll('.cv-pl')].find(x => vis(x) && /^Unexplored/.test(x.dataset.tip || x.title || '')), t: 'Unexplored planets ❓', text: 'Click a “?” planet, then send an Explorer to discover it. Everyone sees who found it first!' },
-      { el: () => q('.cv-pl.mine'), t: 'Your colony on the map', text: 'When aliens are coming, a planet glows red and friends can send ships to help. A Colony Pod lets you settle an explored, empty planet.' },
+      { el: () => q('.cv-pl.mine'), t: 'Your colony on the map', text: 'When raiders are inbound, a planet glows red and friends can send ships to help. A Colony Pod lets you settle an explored, empty planet.' },
     ] },
     { id: 'hub', icon: '🌟', name: 'The Hub', desc: 'Daily crate, goals, trading, shop and events.', steps: [
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },

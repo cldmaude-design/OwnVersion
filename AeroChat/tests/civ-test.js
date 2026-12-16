@@ -63,7 +63,7 @@ async function user(name) {
   r = await A.api('civ.build', { planet: bHome, kind: 'dome' });
   check('cannot build on someone else’s colony', r.status === 403);
   r = await A.api('civ.build', { planet: home, kind: 'lab' });
-  check('tier-locked building refused', r.status === 400 && /Cozy/.test(r.body.error), r.body.error);
+  check('tier-locked building refused', r.status === 400 && /Settled/.test(r.body.error), r.body.error);
   r = await A.api('civ.build', { planet: home, kind: 'dome' });
   const res0 = r.body.me.res;
   check('build a dome: cost paid', r.status === 200 && res0.food === 80 && res0.metal === 100, JSON.stringify(res0));
@@ -164,7 +164,7 @@ async function user(name) {
   }
   r = await A.api('civ.colony', { planet: home });
   check('buildings raise habitability', r.body.colony.derived.habTotal > hab0, `${hab0} → ${r.body.colony.derived.habTotal}`);
-  check('habitability ≥ 40 unlocks Cozy', r.body.colony.derived.habTotal < 40 || r.body.colony.derived.tier >= 1);
+  check('habitability ≥ 40 unlocks Settled', r.body.colony.derived.habTotal < 40 || r.body.colony.derived.tier >= 1);
   check('power shortage lowers efficiency', (() => { const d = r.body.colony.derived; return d.demand <= d.supply ? d.powerEff === 1 : d.powerEff < 1; })(), JSON.stringify([r.body.colony.derived.supply, r.body.colony.derived.demand]));
   r = await A.api('civ.theme', { planet: home, theme: 'starry' });
   check('sky themes locked by tier', r.status === 400);

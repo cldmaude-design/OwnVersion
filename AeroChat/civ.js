@@ -1,4 +1,4 @@
-// civ.js: "Star Colonies", the cozy galaxy-building game inside AeroChat.
+// civ.js: "Star Colonies", the galaxy survival game inside AeroChat.
 // Everything here runs on the server: the page only shows results and asks for actions.
 // Timers use the server clock and are worked out lazily ("settled") whenever a colony or
 // player is read or changed, so nothing depends on anyone being online or on browser timers.
@@ -26,7 +26,7 @@ const CFG = {
   demolishRefund: 0.25,
   tiers: [
     { min: 0, name: 'Rough', slots: 6, bonus: 0, emoji: '🌱' },
-    { min: 40, name: 'Cozy', slots: 9, bonus: 0.10, emoji: '🏡' },
+    { min: 40, name: 'Settled', slots: 9, bonus: 0.10, emoji: '🏘️' },
     { min: 65, name: 'Thriving', slots: 12, bonus: 0.25, emoji: '🌈' },
     { min: 85, name: 'Paradise', slots: 16, bonus: 0.40, emoji: '✨' },
   ],
@@ -47,21 +47,30 @@ const CFG = {
   repairCostPerHp: 1,       // Metal per health point for an instant repair
   shipUpgradeGrowth: 1.6,
   // aliens
-  invasionHours: 10,        // average hours between invasions on one eligible colony
+  invasionHours: 8,         // average hours between invasions on one eligible colony
   invasionMinDev: 8,        // colonies need this much development (sum of building levels)
-  invasionGraceHours: 2,    // new colonies are left alone this long
+  invasionGraceHours: 3,    // new colonies are left alone this long
   invasionCooldownHours: 4, // and get this long of peace after a battle
-  invasionWarnMin: 40,      // warning before the aliens arrive
+  invasionWarnMin: 45,      // warning before the aliens arrive
   invasionActiveDays: 3,    // only colonies whose owner was here recently get invaded
   baseColonyDefense: 8,
   turretDefense: 15,
+  shieldDefense: 20,        // per Environment Shield level
+  // raids (Stage 4: survival rules)
+  newPlayerShieldHours: 24, // a brand-new player's colonies are never raided this long
+  mercyHours: 12,           // owner not seen this long: raid damage halved and the colony can't be wiped out
+  wipeSeverity: 0.6,        // an undefended raid at least this one-sided destroys a (non-home) colony
+  raidPopLoss: [0.1, 0.4],  // colonists lost: base + severity × extra
+  raidBuildingHits: 4,      // up to this many building levels knocked out (scaled by severity)
+  raidStealCap: [100, 4],   // stolen per resource: up to a + b × strength
+  raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // social
   giftsPerDay: 5,
   maxTrades: 5,             // open offers per player
   tradeHours: 48,           // offers expire (and are refunded) after this long
   eventGapHours: [3, 8],    // quiet time between galaxy events
   eventFirstMin: 20,        // the first event after a restart starts this soon
-  eventAwayMin: 20,         // ships that bonk the mothership are away this long
+  eventAwayMin: 20,         // ships that strike the mothership are away this long
 };
 
 const RES = {
@@ -108,7 +117,7 @@ const RICH = ['', 'Common', 'Rich', 'Rare'];
 // power = power used per level, supply = power made, crew = colonists needed per level,
 // hab = habitability points per level by factor. tier = habitability tier needed.
 const BUILD = {
-  dome: { name: 'Habitat Dome', icon: '🏠', cost: { food: 40, metal: 60 }, mins: 2, housing: 6, hab: { housing: 4 }, desc: 'Cozy homes. Room for 6 more colonists per level.' },
+  dome: { name: 'Habitat Dome', icon: '🏠', cost: { food: 40, metal: 60 }, mins: 2, housing: 6, hab: { housing: 4 }, desc: 'Pressurised living quarters. Room for 6 more colonists per level.' },
   farm: { name: 'Farming Station', icon: '🌱', cost: { metal: 40, minerals: 20 }, mins: 2, plots: 2, power: 1, crew: 1, hab: { food: 4 }, desc: '2 crop plots per level, and better harvests as it grows.' },
   mine: { name: 'Mining Facility', icon: '⛏️', cost: { metal: 50, energy: 20 }, mins: 3, power: 2, crew: 2, hab: { infra: 1 }, desc: 'Digs up a deposit over time. Higher levels reach rarer deposits.' },
   solar: { name: 'Energy Generator', icon: '🔆', cost: { metal: 40, minerals: 30 }, mins: 2, supply: 1, crew: 1, desc: 'Powers your buildings and makes Energy.' },
@@ -117,20 +126,20 @@ const BUILD = {
   oxygen: { name: 'Oxygen Garden', icon: '🫧', cost: { metal: 60, energy: 30 }, mins: 3, power: 1, crew: 1, hab: { env: 5 }, desc: 'Fresh air bubbles. Big boost to habitability.' },
   water: { name: 'Water Purifier', icon: '💧', cost: { metal: 50, minerals: 50 }, mins: 3, power: 1, crew: 1, hab: { env: 3, food: 2 }, desc: 'Clean water for people and plants.' },
   lab: { name: 'Research Lab', icon: '🧪', cost: { metal: 80, minerals: 40, energy: 40 }, mins: 4, power: 2, crew: 2, science: 10, hab: { tech: 4 }, tier: 1, desc: 'Makes Science for the research tree.' },
-  turret: { name: 'Defense Turret', icon: '🎯', cost: { metal: 100, minerals: 60, energy: 30 }, mins: 4, power: 1, crew: 1, defense: 1, hab: { infra: 1 }, tier: 1, desc: 'Fires bubbles at alien invaders. +15 colony defense per level.' },
-  park: { name: 'Recreation Park', icon: '🎡', cost: { food: 80, minerals: 60 }, mins: 4, crew: 1, hab: { infra: 4 }, tier: 1, desc: 'Somewhere fun to go. Happy colonists!' },
+  turret: { name: 'Defense Turret', icon: '🎯', cost: { metal: 100, minerals: 60, energy: 30 }, mins: 4, power: 1, crew: 1, defense: 1, hab: { infra: 1 }, desc: 'Point-defence cannon. +15 colony defense per level. Raiders target colonies without them.' },
+  park: { name: 'Recreation Park', icon: '🎡', cost: { food: 80, minerals: 60 }, mins: 4, crew: 1, hab: { infra: 4 }, tier: 1, desc: 'Keeps morale from cracking this far from home.' },
   climate: { name: 'Climate Stabilizer', icon: '🌡️', cost: { metal: 120, energy: 60, crystal: 15 }, mins: 6, power: 2, crew: 1, hab: { env: 7 }, tier: 1, desc: 'Keeps the weather just right.' },
-  shield: { name: 'Environment Shield', icon: '🛡️', cost: { metal: 150, crystal: 20, titanium: 15 }, mins: 8, power: 3, crew: 1, hab: { env: 6, infra: 2 }, tier: 2, desc: 'A glassy dome over the whole colony.' },
+  shield: { name: 'Environment Shield', icon: '🛡️', cost: { metal: 150, crystal: 20, titanium: 15 }, mins: 8, power: 3, crew: 1, guard: 1, hab: { env: 6, infra: 2 }, tier: 2, desc: 'A hardened dome over the whole colony. +20 colony defense per level.' },
   flowers: { name: 'Flower Garden', icon: '🌷', cost: { food: 30, minerals: 10 }, mins: 1, decor: true, hab: { infra: 1 }, desc: 'Pretty flowers. Decoration.' },
   fountain: { name: 'Bubble Fountain', icon: '⛲', cost: { minerals: 60, energy: 10 }, mins: 2, decor: true, hab: { infra: 2 }, tier: 1, desc: 'Bubbles forever. Decoration.' },
   statue: { name: 'Pet Statue', icon: '🗿', cost: { minerals: 120, crystal: 10 }, mins: 3, decor: true, hab: { infra: 3 }, tier: 2, desc: 'A shiny statue of your pet. Decoration.' },
   lanterns: { name: 'Star Lanterns', icon: '🏮', cost: { minerals: 80, energy: 40, quantum: 2 }, mins: 3, decor: true, hab: { infra: 3 }, tier: 3, desc: 'Glowing lanterns for a paradise colony.' },
   // trophies: earned by beating each alien faction once
-  jellylamp: { name: 'Jelly Lamp', icon: '🪼', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'blob', hab: { infra: 4 }, desc: 'A wobbly glowing lamp from the Wobblers. Trophy.' },
-  chime: { name: 'Gremlin Wind Chime', icon: '🎐', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'gremlin', hab: { infra: 4 }, desc: 'Jingles like gremlin giggles. Trophy.' },
-  sporelamp: { name: 'Spore Lantern', icon: '🏵️', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'mushroom', hab: { infra: 4 }, desc: 'Puffs sleepy sparkles at night. Trophy.' },
-  geode: { name: 'Singing Geode', icon: '🔮', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'crystal', hab: { infra: 4 }, desc: 'Hums a happy Shardling song. Trophy.' },
-  robobuddy: { name: 'Retired Beep-Bot', icon: '🤖', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'robot', hab: { infra: 4 }, desc: 'A reformed Beep-Bot who waves at everyone. Trophy.' },
+  jellylamp: { name: 'Jelly Lamp', icon: '🪼', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'blob', hab: { infra: 4 }, desc: 'A gutted Gloom Swarm bioluminescent sac, still faintly glowing. Trophy.' },
+  chime: { name: 'Reaver Blade Rack', icon: '🎐', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'gremlin', hab: { infra: 4 }, desc: 'Salvaged Rust Reaver blades, hung as a warning. Trophy.' },
+  sporelamp: { name: 'Spore Lantern', icon: '🏵️', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'mushroom', hab: { infra: 4 }, desc: 'A burnt-out Blight spore pod, sealed in glass. Trophy.' },
+  geode: { name: 'Singing Geode', icon: '🔮', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'crystal', hab: { infra: 4 }, desc: 'A Shard Hive core that still hums when raiders are near. Trophy.' },
+  robobuddy: { name: 'Null Legion Husk', icon: '🤖', cost: { minerals: 40 }, mins: 1, decor: true, trophy: 'robot', hab: { infra: 4 }, desc: 'A disabled Null Legion war frame, wired into your grid. Trophy.' },
 };
 
 // Crops. mins = grow time, yield = what one plot gives, seed = cost to plant,
@@ -194,35 +203,35 @@ const TECH = {
   terraform: { b: 'eng', t: 5, name: 'Terraforming', icon: '🌍', req: ['drones', 'hydro'], eff: { hab: 8, colonies: 1 }, desc: '+8 habitability on every colony, and own 1 more colony.' },
   engines: { b: 'ships', t: 1, name: 'Hyper Engines', icon: '🚀', req: [], eff: { shipSpeed: 0.2 }, desc: 'Ships fly 20% faster. Unlocks the Cargo Ship.' },
   deflectors: { b: 'ships', t: 2, name: 'Deflector Shields', icon: '🔵', req: ['engines'], eff: { shd: 0.25 }, desc: '+25% ship shields. Unlocks the Mining Vessel.' },
-  blasters: { b: 'ships', t: 3, name: 'Bubble Blasters', icon: '💥', req: ['deflectors', 'radar'], eff: { atk: 0.25 }, desc: '+25% ship attack. Unlocks the Interceptor.' },
+  blasters: { b: 'ships', t: 3, name: 'Pulse Cannons', icon: '💥', req: ['deflectors', 'radar'], eff: { atk: 0.25 }, desc: '+25% ship attack. Unlocks the Interceptor.' },
   cargobays: { b: 'ships', t: 4, name: 'Roomy Cargo Bays', icon: '🧺', req: ['blasters'], eff: { cargo: 0.5, shipBuild: -0.3 }, desc: '+50% cargo, and ships build 30% faster.' },
   cruiser: { b: 'ships', t: 5, name: 'Star Cruiser Plans', icon: '🌟', req: ['cargobays', 'drones'], eff: {}, desc: 'Unlocks the mighty Star Cruiser.' },
   radar: { b: 'defense', t: 1, name: 'Alien Radar', icon: '📻', req: [], eff: { warn: 0.5 }, desc: 'Invasion warnings come 50% sooner, so friends have more time to help.' },
   planetshield: { b: 'defense', t: 2, name: 'Planetary Shields', icon: '🔰', req: ['radar', 'solar'], eff: { planetDef: 25 }, desc: '+25 defense on every colony.' },
   autoturret: { b: 'defense', t: 3, name: 'Auto-Turrets', icon: '🎯', req: ['planetshield'], eff: { turret: 0.5 }, desc: 'Defense Turrets are 50% stronger.' },
-  fortify: { b: 'defense', t: 4, name: 'Fortified Domes', icon: '🏰', req: ['autoturret'], eff: { fortify: 1 }, desc: 'If aliens win, they only take half as much.' },
-  beacon: { b: 'defense', t: 5, name: 'Friendship Beacon', icon: '🕊️', req: ['fortify'], eff: { invFreq: -0.3, alienAtk: 0.15 }, desc: 'Invasions are 30% rarer, and ships fight 15% better against aliens.' },
+  fortify: { b: 'defense', t: 4, name: 'Fortified Domes', icon: '🏰', req: ['autoturret'], eff: { fortify: 1 }, desc: 'If raiders break through, every loss is halved.' },
+  beacon: { b: 'defense', t: 5, name: 'Deterrence Grid', icon: '📶', req: ['fortify'], eff: { invFreq: -0.3, alienAtk: 0.15 }, desc: 'Raids are 30% rarer, and ships fight 15% better against aliens.' },
 };
 
 // ---------- ships ----------
 const SHIPS = {
   explorer: { name: 'Explorer', icon: '🔭', role: 'Discovers new planets.', atk: 2, def: 3, spd: 8, shd: 4, cargo: 20, cost: { metal: 80, energy: 40 }, mins: 4, explore: true },
-  defender: { name: 'Defender', icon: '🛡️', role: 'Guards a colony from aliens. Send it to help friends too.', atk: 8, def: 10, spd: 4, shd: 12, cargo: 0, cost: { metal: 140, minerals: 60, energy: 40 }, mins: 6, combat: true },
+  defender: { name: 'Defender', icon: '🛡️', role: 'Guards a colony from raiders. Send it to help friends too. Can be destroyed in battle.', atk: 8, def: 10, spd: 4, shd: 12, cargo: 0, cost: { metal: 140, minerals: 60, energy: 40 }, mins: 6, combat: true },
   colony: { name: 'Colony Pod', icon: '🏳️', role: 'Founds a new colony on an explored planet. Used up when it lands.', atk: 0, def: 4, spd: 3, shd: 4, cargo: 0, cost: { food: 250, metal: 250, minerals: 100, energy: 120 }, mins: 15, tech: 'scanners', colonize: true },
   cargo: { name: 'Cargo Ship', icon: '📦', role: 'Docked at a colony, adds 250 storage there.', atk: 1, def: 5, spd: 5, shd: 6, cargo: 250, cost: { metal: 120, energy: 30 }, mins: 5, tech: 'engines' },
   miner: { name: 'Mining Vessel', icon: '⛏️', role: 'Docked at a colony, adds 25% mining there.', atk: 2, def: 6, spd: 4, shd: 8, cargo: 60, cost: { metal: 160, crystal: 10, energy: 60 }, mins: 8, tech: 'deflectors' },
-  interceptor: { name: 'Interceptor', icon: '⚡', role: 'Alien hunter: 1.5× power in battles.', atk: 16, def: 6, spd: 9, shd: 10, cargo: 0, cost: { metal: 180, titanium: 10, energy: 80 }, mins: 10, tech: 'blasters', combat: true, alien: 1.5 },
+  interceptor: { name: 'Interceptor', icon: '⚡', role: 'Raider hunter: 1.5× power in battles.', atk: 16, def: 6, spd: 9, shd: 10, cargo: 0, cost: { metal: 180, titanium: 10, energy: 80 }, mins: 10, tech: 'blasters', combat: true, alien: 1.5 },
   cruiser: { name: 'Star Cruiser', icon: '🌟', role: 'Fights, explores and hauls.', atk: 24, def: 22, spd: 6, shd: 30, cargo: 150, cost: { metal: 400, crystal: 30, titanium: 40, quantum: 5 }, mins: 25, tech: 'cruiser', combat: true, explore: true },
 };
 const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff' };
 
 // ---------- aliens ----------
 const FACTIONS = {
-  blob: { name: 'Wobblers', icon: '🟢', desc: 'Hungry jelly blobs. They mostly want snacks.', base: 25, likes: ['lush', 'ocean'], steals: ['food'], reward: { food: 150, science: 20 }, minDev: 0 },
-  gremlin: { name: 'Zip Gremlins', icon: '👾', desc: 'Tiny green pranksters who love shiny metal.', base: 35, likes: ['desert', 'volcanic'], steals: ['metal', 'energy'], reward: { metal: 150, energy: 80 }, minDev: 0 },
-  mushroom: { name: 'Sporelings', icon: '🍄', desc: 'Sleepy mushroom folk looking for somewhere damp to nap.', base: 45, likes: ['lush', 'mystery', 'ocean'], steals: ['food', 'minerals'], reward: { food: 120, minerals: 120, quantum: 2 }, minDev: 12 },
-  crystal: { name: 'Shardlings', icon: '💎', desc: 'Crystal critters who hum when happy and grab every gem in sight.', base: 60, likes: ['crystal', 'frozen'], steals: ['crystal', 'minerals'], reward: { crystal: 30, minerals: 150 }, minDev: 18 },
-  robot: { name: 'Beep-Bots', icon: '🤖', desc: 'Very polite robot invaders. They say sorry while taking your stuff.', base: 85, likes: [], steals: ['metal', 'titanium', 'energy'], reward: { titanium: 25, alientech: 3, metal: 200 }, minDev: 28 },
+  blob: { name: 'Gloom Swarm', icon: '🟢', desc: 'A ravenous bio-swarm. Strips food stores and anyone caught outside.', base: 25, likes: ['lush', 'ocean'], steals: ['food'], reward: { food: 150, science: 20 }, minDev: 0 },
+  gremlin: { name: 'Rust Reavers', icon: '👾', desc: 'Scavenger raiders who cut colonies apart for metal and power cells.', base: 35, likes: ['desert', 'volcanic'], steals: ['metal', 'energy'], reward: { metal: 150, energy: 80 }, minDev: 0 },
+  mushroom: { name: 'Blight Spores', icon: '🍄', desc: 'A fungal tide that rots crops and chokes habitats from the inside.', base: 45, likes: ['lush', 'mystery', 'ocean'], steals: ['food', 'minerals'], reward: { food: 120, minerals: 120, quantum: 2 }, minDev: 12 },
+  crystal: { name: 'Shard Hive', icon: '💎', desc: 'Crystalline drones that shatter buildings to reach the gems inside.', base: 60, likes: ['crystal', 'frozen'], steals: ['crystal', 'minerals'], reward: { crystal: 30, minerals: 150 }, minDev: 18 },
+  robot: { name: 'Null Legion', icon: '🤖', desc: 'An old machine army. Methodical, armoured, and it leaves nothing standing.', base: 85, likes: [], steals: ['metal', 'titanium', 'energy'], reward: { titanium: 25, alientech: 3, metal: 200 }, minDev: 28 },
 };
 
 // ===================== state =====================
@@ -388,7 +397,7 @@ function derive(planet) {
   const col = planet.colony, T = PTYPES[planet.type], m = modsOf(col.owner);
   const docked = dockedAt(planet);
   const cargoN = Math.min(3, docked.filter(s => s.cls === 'cargo').length), minerN = Math.min(2, docked.filter(s => s.cls === 'miner').length);
-  let supply = 0, demand = 0, crew = 0, housing = CFG.basePop, plots = 0, storage = 0, turrets = 0;
+  let supply = 0, demand = 0, crew = 0, housing = CFG.basePop, plots = 0, storage = 0, turrets = 0, guards = 0;
   const hab = { housing: 0, food: 0, energy: 0, env: 0, tech: 0, infra: 0 };
   for (const b of col.buildings) {
     const L = levelOf(b), d = BUILD[b.kind];
@@ -400,6 +409,7 @@ function derive(planet) {
     plots += (d.plots ? d.plots + (m.plotsPerFarm || 0) : 0) * L;
     if (b.kind === 'storage') storage += L;
     if (d.defense) turrets += L;
+    if (d.guard) guards += L;
     for (const [k, v] of Object.entries(d.hab || {})) hab[k] += v * L * (T.doubleHab === b.kind ? 2 : 1);
   }
   hab.env += m.hab || 0;
@@ -428,7 +438,7 @@ function derive(planet) {
   for (const k of Object.keys(rates)) rates[k] = round(rates[k], 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
-  const defense = Math.round(CFG.baseColonyDefense + turrets * CFG.turretDefense * (1 + (m.turret || 0)) + (m.planetDef || 0));
+  const defense = Math.round(CFG.baseColonyDefense + turrets * CFG.turretDefense * (1 + (m.turret || 0)) + guards * CFG.shieldDefense + (m.planetDef || 0));
   return {
     supply: round(supply, 1), demand, powerEff: round(powerEff, 3), crew, crewEff: round(crewEff, 3), housing, plots, hab, habTotal, tier, rates, caps,
     slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, builders: builders(m), cargoN, minerN,
@@ -631,9 +641,9 @@ function spawnInvasion(planet, factionKey) {
   world.invasions.push(inv);
   col.lastInv = t;
   const mins = Math.round((inv.hitAt - t) / 60000);
-  logTo(col.owner, f.icon, `${f.name} are heading for ${planet.name}! They arrive in ${mins} minutes. Strength about ${inv.strength}; your defense is ${defensePower(inv).total}. Station or send ships to help.`, true);
+  logTo(col.owner, f.icon, `${f.name} inbound to ${planet.name}! Contact in ${mins} minutes. Strength about ${inv.strength}; your defense is ${defensePower(inv).total}. If they break through they will take supplies, kill colonists and wreck buildings. Station ships or call for help.`, true);
   notify(col.owner, 'civ', { kind: 'invasion', inv: invasionView(inv) });
-  broadcast(`🚨 The ${f.name} ${f.icon} are heading for ${col.ownerName}’s colony ${planet.name}! They arrive in ${mins} minutes. Friends can send ships from the Star Map to help.`);
+  broadcast(`🚨 ${f.icon} ${f.name} inbound to ${col.ownerName}’s colony ${planet.name}! Contact in ${mins} minutes. Send ships from the Star Map to hold the line.`);
   save();
   return inv;
 }
@@ -659,7 +669,7 @@ function defensePower(inv) {
 }
 function invasionView(inv) {
   const pl = world.planets[inv.planet], f = FACTIONS[inv.faction];
-  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: inv.strength, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, defense: defensePower(inv), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
+  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: inv.strength, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
 }
 function resolveInvasion(inv) {
   const planet = world.planets[inv.planet];
@@ -671,17 +681,23 @@ function resolveInvasion(inv) {
   const defRoll = Math.round(dp.total * (0.85 + rand() * 0.3)), alienRoll = Math.round(inv.strength * (0.85 + rand() * 0.3));
   const won = defRoll >= alienRoll;
   inv.won = won;
-  // ships get bumped and scraped (never destroyed: broken ships just need repairs)
-  const shipsOut = [];
+  // Survival rules: ships take real damage and a ship at 0 health after a lost battle is destroyed.
+  const severity = won ? 0 : clamp((alienRoll - defRoll) / Math.max(1, alienRoll), 0.05, 1);
+  const mercy = t => t - (owner.seen || 0) >= CFG.mercyHours * H; // owner away: softer raid, no wipe-out
+  const away = mercy(inv.hitAt);
+  const shipsOut = [], destroyed = [];
   for (const { key, p, s } of ds) {
-    const st = shipStats(s, mods(p));
-    const dmg = Math.round(st.maxHp * clamp(inv.strength / Math.max(1, dp.total), 0.1, 1.5) * (won ? 0.25 : 0.55) * (0.6 + rand() * 0.6));
+    const sst = shipStats(s, mods(p));
+    const dmg = Math.round(sst.maxHp * clamp(inv.strength / Math.max(1, dp.total), 0.15, 1.6) * (won ? 0.3 : 0.7) * (0.6 + rand() * 0.6));
     s.hp = Math.max(0, s.hp - dmg);
-    shipsOut.push({ owner: p.name, name: s.name, cls: s.cls, dmg, hp: Math.floor(s.hp), maxHp: st.maxHp });
+    if (won && s.hp < 1) s.hp = 1; // a won battle never costs a ship
+    const lostShip = !won && s.hp <= 0;
+    shipsOut.push({ owner: p.name, name: s.name, cls: s.cls, dmg, hp: Math.floor(s.hp), maxHp: sst.maxHp, destroyed: lostShip });
+    if (lostShip) { p.ships.splice(p.ships.indexOf(s), 1); destroyed.push({ key, s }); continue; }
     if (s.mission && s.mission.type === 'defend') { // fly home
       const from = world.planets[s.mission.from];
       s.mission.leave = inv.hitAt;
-      s.mission.back = inv.hitAt + (from ? travelMs(dist(from, planet), st.spd) : 0);
+      s.mission.back = inv.hitAt + (from ? travelMs(dist(from, planet), sst.spd) : 0);
     }
   }
   const helpers = [...new Set(ds.filter(d => d.key !== inv.owner).map(d => d.key))];
@@ -703,26 +719,83 @@ function resolveInvasion(inv) {
       const ht = rand() < 0.25 || !hp.trophies[inv.faction];
       if (ht) hp.trophies[inv.faction] = (hp.trophies[inv.faction] || 0) + 1;
       addReport(k, { ...report, loot: hl, bubbles: 10, trophy: ht, helped: true });
-      logTo(k, '🛡️', `You helped ${planet.colony.ownerName} fight off the ${f.name} at ${planet.name}! Got ${amtText(hl)} and 🫧 10 Bubbles${ht ? ', and a trophy' : ''}.`, true);
+      logTo(k, '🛡️', `You helped ${planet.colony.ownerName} hold ${planet.name} against the ${f.name}. Got ${amtText(hl)} and 🫧 10 Bubbles${ht ? ', and a trophy' : ''}.`, true);
     }
     addReport(inv.owner, report);
-    logTo(inv.owner, '🎉', `${planet.name} fought off the ${f.name}! (${defRoll} vs ${alienRoll}) You got ${amtText(loot)} and 🫧 ${bub} Bubbles${trophy ? ', plus a trophy decoration' : ''}.`, true);
-    broadcast(`🎉 ${planet.name} fought off the ${f.name}!${helpers.length ? ` Thanks to ${helpers.map(k => world.players[k].name).join(', ')} for helping.` : ''}`);
+    logTo(inv.owner, '🛡️', `${planet.name} held against the ${f.name}. (${defRoll} vs ${alienRoll}) Salvage: ${amtText(loot)} and 🫧 ${bub} Bubbles${trophy ? ', plus a trophy' : ''}. Repair your ships before the next wave.`, true);
+    broadcast(`🛡️ ${planet.name} held against the ${f.name}.${helpers.length ? ` ${helpers.map(k => world.players[k].name).join(', ')} fought alongside.` : ''}`);
   } else {
-    const col = planet.colony, lost = {};
-    const capAmt = 60 + inv.strength * 3;
+    const col = planet.colony, lost = {}, isHome = owner.home === planet.id;
+    const soft = (m.fortify ? 0.5 : 1) * (away ? 0.5 : 1), sev = severity * (away ? 0.5 : 1);
+    report.severity = Math.round(severity * 100); report.mercy = away;
+    // 1) supplies stolen
+    const capAmt = CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1];
     for (const r of f.steals) {
-      let want = Math.min(capAmt, (col.buf[r] || 0) + (owner.res[r] || 0) * 0.15) * (m.fortify ? 0.5 : 1);
+      let want = Math.min(capAmt, (col.buf[r] || 0) + (owner.res[r] || 0) * CFG.raidWalletShare) * (0.5 + 0.5 * severity) * soft;
       const fromBuf = Math.min(col.buf[r] || 0, want); col.buf[r] = round((col.buf[r] || 0) - fromBuf, 3); want -= fromBuf;
       const fromWallet = Math.min(owner.res[r] || 0, want); owner.res[r] = round((owner.res[r] || 0) - fromWallet, 3);
       if (fromBuf + fromWallet >= 1) lost[r] = Math.round(fromBuf + fromWallet);
     }
     report.lost = lost;
+    // 2) would they wipe the colony out? only undefended, one-sided raids on an outpost whose owner was around recently
+    const wipe = !isHome && !ds.length && !away && severity >= CFG.wipeSeverity;
+    if (wipe) {
+      report.wiped = true; report.killed = Math.round(col.pop);
+      for (const s of [...owner.ships]) {
+        if (s.at !== planet.id) continue;
+        if (!s.mission) { owner.ships.splice(owner.ships.indexOf(s), 1); destroyed.push({ key: inv.owner, s }); continue; }
+        s.at = owner.home; if (s.mission.from === planet.id) s.mission.from = owner.home;
+      }
+      if (owner.yard && owner.yard.at === planet.id) { gain(owner.res, scaleAmt(SHIPS[owner.yard.cls].cost, 0.5)); owner.yard = null; }
+      planet.colony = null;
+      owner.colonies = owner.colonies.filter(id => id !== planet.id);
+    } else {
+      // 3) colonists killed
+      const killed = Math.min(Math.max(0, col.pop - 1), Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1] * sev) * (m.fortify ? 0.5 : 1)));
+      col.pop = round(col.pop - killed, 3);
+      report.killed = killed;
+      // 4) buildings knocked down a level (outposts can lose them entirely; the home always keeps level 1)
+      const hits = Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
+      const damaged = [];
+      for (let i = 0; i < hits; i++) {
+        const pool = col.buildings.filter(b => !b.done && b.level >= (isHome ? 2 : 1));
+        if (!pool.length) break;
+        // defenses get hit first
+        const d = pool.filter(b => BUILD[b.kind].defense || BUILD[b.kind].guard);
+        const from = d.length && rand() < 0.5 ? d : pool;
+        const b = from[Math.floor(rand() * from.length)] || pool[0];
+        b.level -= 1;
+        damaged.push({ name: BUILD[b.kind].name, icon: BUILD[b.kind].icon, level: b.level });
+        if (b.level <= 0) col.buildings.splice(col.buildings.indexOf(b), 1);
+      }
+      report.damaged = damaged;
+      syncPlots(planet);
+      // 5) unarmed ships docked here can be caught on the pad
+      for (const s of [...owner.ships]) {
+        if (s.at !== planet.id || s.mission || SHIPS[s.cls].combat) continue;
+        if (rand() < 0.5 * sev) { owner.ships.splice(owner.ships.indexOf(s), 1); destroyed.push({ key: inv.owner, s }); }
+      }
+    }
+    report.shipsLost = destroyed.map(d => ({ owner: world.players[d.key].name, name: d.s.name, cls: d.s.cls }));
     addReport(inv.owner, report);
-    for (const k of helpers) { addReport(k, { ...report, helped: true }); logTo(k, '💫', `The ${f.name} got past the defenders at ${planet.name}. Your ships are flying home for repairs.`, true); }
-    const what = Object.keys(lost).length ? `ran off with ${amtText(lost)}` : 'found nothing to take and wandered off';
-    logTo(inv.owner, f.icon, `The ${f.name} got into ${planet.name} and ${what}. (${defRoll} vs ${alienRoll}) More defense next time: turrets, Defenders, or friends!`, true);
-    broadcast(`${f.icon} The ${f.name} raided ${planet.name} and ${what}. They’ll be back!`);
+    for (const k of helpers) {
+      const mine = destroyed.filter(d => d.key === k).map(d => d.s.name);
+      addReport(k, { ...report, helped: true });
+      logTo(k, '💥', `The ${f.name} broke through at ${planet.name}.${mine.length ? ` Lost: ${mine.join(', ')}.` : ' Your surviving ships are limping home.'}`, true);
+    }
+    const parts = [];
+    if (Object.keys(lost).length) parts.push(`took ${amtText(lost)}`);
+    if (report.killed) parts.push(`killed ${report.killed} colonist${report.killed === 1 ? '' : 's'}`);
+    if (report.damaged && report.damaged.length) parts.push(`wrecked ${report.damaged.length} building level${report.damaged.length === 1 ? '' : 's'}`);
+    const ownLost = destroyed.filter(d => d.key === inv.owner);
+    if (ownLost.length) parts.push(`destroyed ${ownLost.length} ship${ownLost.length === 1 ? '' : 's'}`);
+    if (wipe) {
+      logTo(inv.owner, '☠️', `${planet.name} has fallen. The ${f.name} overran the undefended colony (${defRoll} vs ${alienRoll}). Nothing is left but the planet; you can settle it again with a Colony Pod.`, true);
+      broadcast(`☠️ ${col.ownerName}’s colony ${planet.name} was wiped out by the ${f.name}.`);
+    } else {
+      logTo(inv.owner, f.icon, `The ${f.name} broke through at ${planet.name} (${defRoll} vs ${alienRoll}) and ${parts.join(', ') || 'found little to take'}.${away ? ' You were away, so the damage was limited.' : ''} Rebuild and harden your defenses: turrets, shields, Defenders.`, true);
+      broadcast(`${f.icon} The ${f.name} raided ${planet.name}. They will be back.`);
+    }
   }
   notify(inv.owner, 'civ', { kind: 'battle', report });
   for (const k of helpers) notify(k, 'civ', { kind: 'battle', report });
@@ -759,14 +832,14 @@ const COSMETICS = {
   'flag:paw': { kind: 'flag', name: 'Paw Flag', icon: '🐾', price: 60, desc: 'A flag for your colony and your map tag.' },
   // earned in co-op events, not sold
   'flag:lantern': { kind: 'flag', name: 'Star Lantern Flag', icon: '🏮', desc: 'Earned by helping light the Great Star Lantern.' },
-  'hat:helmet': { kind: 'hat', name: 'Mothership Buster Helmets', icon: '⛑️', desc: 'Earned by helping bonk the Wobbly Mothership.' },
+  'hat:helmet': { kind: 'hat', name: 'Mothership Buster Helmets', icon: '⛑️', desc: 'Earned by helping bring down the Harrower Mothership.' },
 };
 const EVENTS = {
   festival: { name: 'Harvest Festival', icon: '🌾', desc: 'Crops come out 30% bigger everywhere!', hours: 4, eff: { cropYield: 0.3 } },
   meteor: { name: 'Meteor Shower', icon: '☄️', desc: 'Explorers bring back 60% more, and rare finds are likelier.', hours: 4, eff: { exploreLoot: 0.6, exploreRare: 0.15 } },
   orerush: { name: 'Comet Ore Rush', icon: '🌠', desc: 'Mines dig 30% faster everywhere.', hours: 4, eff: { mineRate: 0.3 } },
   drive: { name: 'Star Lantern Drive', icon: '🏮', desc: 'Everyone chips in resources to light the Great Star Lantern. Reach the goal together and every helper gets Bubbles, a reward crate and the Lantern flag.', hours: 8, coop: true },
-  mothership: { name: 'Wobbly Mothership', icon: '🛸', desc: 'A giant, mostly friendly mothership is hogging the galaxy. Send fighting ships to bonk it together! Bring it down in time and every helper gets Bubbles, loot and Buster helmets.', hours: 6, coop: true },
+  mothership: { name: 'Harrower Mothership', icon: '🛸', desc: 'A Harrower mothership has entered the galaxy and is stripping it bare. Send fighting ships to strike it together. Bring it down in time and every pilot gets Bubbles, salvage and Buster helmets.', hours: 6, coop: true },
 };
 // small thank-yous for finishing a tutorial chapter (once each)
 const TUTORIAL = { basics: { food: 40, metal: 40 }, build: { metal: 60, minerals: 40 }, farm: { food: 60 }, collect: { energy: 40, metal: 40 }, hab: { minerals: 60 }, research: { science: 30 }, ships: { metal: 80, energy: 40 }, hub: { food: 50, metal: 50 } };
@@ -775,14 +848,14 @@ const QUESTS = [
   { id: 'found', icon: '🚀', name: 'Land your first colony', reward: { metal: 60, food: 60 }, test: p => !!p.home },
   { id: 'harvest', icon: '🌾', name: 'Harvest a crop', reward: { food: 80, energy: 40 }, test: p => st(p).harvests >= 1 },
   { id: 'research', icon: '🧪', name: 'Finish your first research', reward: { science: 40 }, test: p => p.tech.length >= 1 },
-  { id: 'cozy', icon: '🏡', name: 'Make a colony Cozy (habitability 40)', reward: { metal: 150, minerals: 100 }, bubbles: 10, test: p => bestTier(p) >= 1 },
+  { id: 'cozy', icon: '🏘️', name: 'Make a colony Settled (habitability 40)', reward: { metal: 150, minerals: 100 }, bubbles: 10, test: p => bestTier(p) >= 1 },
   { id: 'spaceport', icon: '🛰️', name: 'Build a Spaceport', reward: { metal: 120, energy: 60 }, test: p => fleetCap(p) > CFG.fleetBase },
   { id: 'ship', icon: '🚀', name: 'Build your first ship', reward: { metal: 80, energy: 60 }, test: p => st(p).shipsBuilt >= 1 || p.ships.length >= 1 },
   { id: 'explore', icon: '🔭', name: 'Discover a planet', reward: { science: 40, crystal: 10 }, bubbles: 10, test: p => st(p).discoveries >= 1 },
   { id: 'cheer', icon: '💖', name: 'Cheer for a friend’s colony', reward: { food: 60, science: 10 }, test: p => st(p).cheers >= 1 },
   { id: 'trade', icon: '🤝', name: 'Trade with someone or send a gift', reward: { metal: 80, minerals: 80 }, test: p => st(p).trades >= 1 },
   { id: 'colony2', icon: '🏳️', name: 'Settle a second colony', reward: { food: 200, metal: 200 }, bubbles: 20, test: p => p.colonies.length >= 2 },
-  { id: 'defend', icon: '🛡️', name: 'Fight off an alien raid', reward: { metal: 150, energy: 100 }, bubbles: 10, test: p => st(p).wins >= 1 },
+  { id: 'defend', icon: '🛡️', name: 'Repel an alien raid', reward: { metal: 150, energy: 100 }, bubbles: 10, test: p => st(p).wins >= 1 },
   { id: 'helper', icon: '🤗', name: 'Help defend a friend’s colony', reward: { titanium: 10, science: 40 }, bubbles: 10, test: p => st(p).helped >= 1 },
   { id: 'event', icon: '🌟', name: 'Help in a co-op galaxy event', reward: { science: 60 }, bubbles: 10, test: p => st(p).events >= 1 },
   { id: 'thriving', icon: '🌈', name: 'Make a colony Thriving (habitability 65)', reward: { crystal: 25, titanium: 20 }, bubbles: 20, test: p => bestTier(p) >= 2 },
@@ -863,8 +936,8 @@ function finishEvent(success) {
         logTo(k, E.icon, `${E.name} ended before the goal (${Math.floor(ev.progress)}/${ev.goal}). Thanks for trying! Here’s ${amtText(loot)}.`);
       }
     }
-    broadcast(success ? `${E.icon} The galaxy did it! ${ev.kind === 'drive' ? 'The Great Star Lantern is shining' : 'The Wobbly Mothership wobbled away'}, thanks to ${helpers.map(k => world.players[k].name).join(', ')}.`
-      : `${E.icon} ${E.name} is over. ${Math.round(ev.progress / ev.goal * 100)}% of the way there, so close! Next time.`);
+    broadcast(success ? `${E.icon} The galaxy did it! ${ev.kind === 'drive' ? 'The Great Star Lantern is shining' : 'The Harrower Mothership is wreckage'}, thanks to ${helpers.map(k => world.players[k].name).join(', ')}.`
+      : `${E.icon} ${E.name} is over. The galaxy got ${Math.round(ev.progress / ev.goal * 100)}% of the way there.`);
   } else broadcast(`${E.icon} The ${E.name} is over. Thanks for playing!`);
   world.lastEvent = { kind: ev.kind, success: ev.success, ended: ev.ended, helpers: helpers.map(k => world.players[k] && world.players[k].name).filter(Boolean) };
   world.nextEventAt = t + Math.round((CFG.eventGapHours[0] + rand() * (CFG.eventGapHours[1] - CFG.eventGapHours[0])) * H / CFG.speed);
@@ -939,7 +1012,7 @@ function playerView(key) {
   return {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
     ships: p.ships.map(s => shipView(s, m)), reports: p.reports, trophies: p.trophies, mods: m,
-    maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen,
+    maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
     cosmetics: p.cosmetics, tut: p.tut, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(invasionView),
@@ -1471,7 +1544,7 @@ function api(key, name, body) {
     }
     case 'eventattack': {
       const ev = activeEvent();
-      if (!ev || ev.kind !== 'mothership') return err('There’s no mothership to bonk right now.');
+      if (!ev || ev.kind !== 'mothership') return err('There’s no mothership to strike right now.');
       const ids = Array.isArray(body.ships) ? body.ships.map(String).slice(0, 20) : [];
       const m = mods(me), t0 = now(), ships = [];
       for (const id of new Set(ids)) {
@@ -1495,7 +1568,7 @@ function api(key, name, body) {
       }
       ev.progress += dealt;
       ev.contrib[key] = (ev.contrib[key] || 0) + dealt;
-      logTo(key, '🛸', `Your ships bonked the Wobbly Mothership for ${dealt} damage! They’ll be back in ${CFG.eventAwayMin} minutes.`);
+      logTo(key, '🛸', `Your ships hit the Harrower Mothership for ${dealt} damage. They’ll be back in ${CFG.eventAwayMin} minutes.`);
       if (ev.progress >= ev.goal) finishEvent(true);
       else for (const k of activePlayers()) notify(k, 'civ', { kind: 'eventprogress', progress: Math.floor(ev.progress), goal: ev.goal });
       save();
@@ -1557,7 +1630,7 @@ function tick() {
     // maybe some aliens show up
     const owner = world.players[col.owner];
     if (owner && devOf(col) >= CFG.invasionMinDev && t - col.founded >= CFG.invasionGraceHours * H / CFG.speed && t - (col.lastInv || 0) >= CFG.invasionCooldownHours * H / CFG.speed
-      && t - (owner.seen || 0) < CFG.invasionActiveDays * 24 * H && !activeInvasion(p.id)) {
+      && t - (owner.seen || 0) < CFG.invasionActiveDays * 24 * H && t - (owner.made || 0) >= CFG.newPlayerShieldHours * H / CFG.speed && !activeInvasion(p.id)) {
       const chance = (30 * CFG.speed) / (CFG.invasionHours * 3600) * (1 + (mods(owner).invFreq || 0));
       if (rand() < chance) { spawnInvasion(p); changed = true; }
     }

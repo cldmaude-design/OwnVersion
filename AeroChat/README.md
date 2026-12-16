@@ -35,7 +35,7 @@ A cozy galaxy-building game inside the chat. Open it with the 🚀 Star Colonies
 
 - **Colonies:** pick a home world, then build, farm, mine and collect. Habitability tiers (Cozy, Thriving, Paradise) unlock more.
 - **Research and ships:** a 30-tech tree, a Spaceport and 7 ship types. Explore the shared Star Map and settle more planets.
-- **Aliens:** cute raiders visit growing colonies. Friends can send ships to help, and wins give loot, Bubbles and trophies.
+- **Raiders (survival rules):** alien raids hit growing colonies after a warning. A lost raid steals supplies, kills colonists, knocks building levels out and can destroy ships; an undefended outpost can be wiped out (the home colony always survives). Turrets, Environment Shields, defense research and Defenders matter. Fairness: brand-new players get 24 h of protection, and owners away 12 h+ take half damage and can't lose a colony. Friends can send ships to help; wins give salvage, Bubbles and trophies.
 - **🌟 Hub:** a daily crate, a goal list, trading and gifts, galaxy events (bonus and co-op), a Bubbles shop (looks only) and a leaderboard.
 - **📖 Tutorial:** 8 guided chapters with highlighted tooltips, plus hover tips everywhere.
 

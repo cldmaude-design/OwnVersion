@@ -73,7 +73,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   r = await A.api('civ.state');
   check('Spaceport adds fleet slots', r.body.me.fleetCap === 5);
   r = await A.api('civ.shipbuild', { planet: home, cls: 'interceptor' });
-  check('tech-locked ship refused', r.status === 400 && /Bubble Blasters/.test(r.body.error));
+  check('tech-locked ship refused', r.status === 400 && /Pulse Cannons/.test(r.body.error));
   r = await A.api('civ.shipbuild', { planet: home, cls: 'explorer' });
   check('build explorer', r.status === 200 && r.body.me.yard.cls === 'explorer' && r.body.me.res.metal === 9000 - 120 - 80);
   r = await A.api('civ.shipbuild', { planet: home, cls: 'defender' });
@@ -149,7 +149,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   const inv = civ._spawn(home, 'blob');
   await wait(150);
   check('owner warned live', A.events.some(e => e.ev === 'civ' && e.data.kind === 'invasion'));
-  check('invasion announced in chat', B.events.some(e => e.ev === 'msg' && e.data.sys === 'galaxy' && /Wobblers/.test(e.data.text)));
+  check('invasion announced in chat', B.events.some(e => e.ev === 'msg' && e.data.sys === 'galaxy' && /Gloom Swarm/.test(e.data.text)));
   r = await B.api('civ.map');
   check('map marks the invaded colony', r.body.planets.find(p => p.id === home).invasion.faction === 'blob');
   check('player view lists active invasions', r.body.me.invasions.some(i => i.id === inv.id && i.owner === 'Astra'));
@@ -184,7 +184,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   check('trophy decoration unlocked', r.status === 200, r.body && r.body.error);
   finishBuilds(home);
   r = await A.api('civ.build', { planet: home, kind: 'chime' });
-  check('trophies you haven’t won stay locked', r.status === 400 && /Zip Gremlins/.test(r.body.error));
+  check('trophies you haven’t won stay locked', r.status === 400 && /Rust Reavers/.test(r.body.error));
 
   // ---- invasion lost ----
   W.planets[bHome].colony.buf.metal = 150;
@@ -194,7 +194,51 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   r = await B.api('civ.state');
   const rep2 = r.body.me.reports[0];
   check('battle lost: aliens take some resources', rep2 && !rep2.won && rep2.lost.metal > 0 && pb.res.metal < metal0, JSON.stringify(rep2 && rep2.lost));
-  check('losses are mild', pb.res.metal > metal0 * 0.8);
+  check('raid steals a real share', pb.res.metal < metal0 * 0.95 || W.planets[bHome].colony.buf.metal < 150, `${metal0} → ${pb.res.metal}`);
+  check('raid kills colonists', rep2.killed >= 1, rep2.killed);
+  check('home colony survives any raid', !!W.planets[bHome].colony && pb.colonies.includes(bHome));
+
+  // ---- survival: outposts can fall, ships can die, buildings get wrecked ----
+  {
+    const out = Object.values(W.planets).find(p => !p.colony && !p.home && p.id !== bHome);
+    out.explored = true;
+    const pc = W.players.bolt;
+    // a defended outpost loses: the defender dies, buildings lose levels, colony stands
+    require('C:/Users/Fekre/aero-chat/civ.js');
+    out.colony = null;
+    const bk = pc.colonies.slice();
+    W.planets[out.id].colony = { owner: 'bolt', ownerName: 'Bolt', founded: Date.now() - 9e6, t: Date.now(), pop: 10, nextB: 3, theme: 'day', plots: [], buf: { metal: 50 }, farmUp: [],
+      buildings: [{ id: 'b1', kind: 'dome', level: 3, done: null, started: 0 }, { id: 'b2', kind: 'turret', level: 1, done: null, started: 0 }, { id: 'b3', kind: 'solar', level: 2, done: null, started: 0 }] };
+    pc.colonies.push(out.id);
+    const guard = { id: 'sg1', cls: 'defender', name: 'Doomed Guard', lvl: 1, hp: 30, hpT: Date.now(), at: out.id, owner: 'bolt', mission: null, paint: 'aqua' };
+    const pad = { id: 'sg2', cls: 'cargo', name: 'Pad Hauler', lvl: 1, hp: 50, hpT: Date.now(), at: out.id, owner: 'bolt', mission: null, paint: 'aqua' };
+    pc.ships.push(guard, pad);
+    civ._setRand(() => 0.2);
+    const i3 = civ._spawn(out.id, 'robot'); i3.strength = 2000; i3.hitAt = Date.now() - 1;
+    r = await B.api('civ.state');
+    const rp3 = r.body.me.reports[0];
+    check('lost battle destroys a beaten defender', !pc.ships.some(s => s.id === 'sg1') && rp3.ships.some(s => s.destroyed), JSON.stringify(rp3.ships));
+    check('defended outpost is not wiped', !!W.planets[out.id].colony && !rp3.wiped);
+    check('raid wrecks building levels', rp3.damaged && rp3.damaged.length >= 1, JSON.stringify(rp3.damaged));
+    check('ships on the pad can be lost', rp3.shipsLost.some(x => x.name === 'Pad Hauler'), JSON.stringify(rp3.shipsLost));
+    // undefended, one-sided: wiped out
+    W.planets[out.id].colony.lastInv = 0;
+    const i4 = civ._spawn(out.id, 'robot'); i4.strength = 5000; i4.hitAt = Date.now() - 1;
+    r = await B.api('civ.state');
+    const rp4 = r.body.me.reports[0];
+    check('undefended outpost is wiped out', rp4.wiped && !W.planets[out.id].colony && !pc.colonies.includes(out.id), JSON.stringify([rp4.wiped, rp4.severity]));
+    // owner away: no wipe, softer
+    W.planets[out.id].colony = { owner: 'bolt', ownerName: 'Bolt', founded: Date.now() - 9e6, t: Date.now(), pop: 10, nextB: 1, theme: 'day', plots: [], buf: {}, farmUp: [], buildings: [{ id: 'b1', kind: 'dome', level: 2, done: null, started: 0 }] };
+    pc.colonies.push(out.id);
+    const seen0 = pc.seen; pc.seen = Date.now() - 20 * 3600000;
+    const i5 = civ._spawn(out.id, 'robot'); i5.strength = 5000; i5.hitAt = Date.now() - 1;
+    civ.tick();
+    pc.seen = seen0;
+    const rp5 = pc.reports[0];
+    check('away owner: mercy, colony not wiped', rp5.mercy && !rp5.wiped && !!W.planets[out.id].colony, JSON.stringify([rp5.mercy, rp5.wiped]));
+    W.planets[out.id].colony = null; pc.colonies = bk;
+    civ._setRand(() => 0.5);
+  }
 
   // ---- repair, upgrade, paint ----
   bship.mission.back = Date.now() - 1;
@@ -237,7 +281,12 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   // ---- random invasions from the tick ----
   const col = W.planets[bHome].colony;
   while (col.buildings.reduce((a, b) => a + b.level, 0) < 8) col.buildings.push({ id: 'bx' + col.buildings.length, kind: 'flowers', level: 1, done: null, started: 0 });
-  col.founded -= 3 * 3600000; col.lastInv = 0;
+  col.founded -= 4 * 3600000; col.lastInv = 0;
+  const made0 = pb.made; pb.made = Date.now();
+  W.invasions = W.invasions.filter(i => i.planet !== bHome);
+  civ._setRand(() => 0); civ.tick(); civ._setRand(() => 0.5);
+  check('brand-new players are protected from raids', !W.invasions.some(i => i.planet === bHome && i.status === 'coming'));
+  pb.made = made0 - 30 * 3600000;
   W.invasions = W.invasions.filter(i => i.planet !== bHome);
   civ._setRand(() => 0);
   civ.tick();
