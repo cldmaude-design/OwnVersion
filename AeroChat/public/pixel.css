@@ -187,3 +187,8 @@ html.px body.ph .habitat { background: #57aaf5 !important; }
 html.px .habitat .hab-poop { line-height: 0; }
 html.px .sun-wrap img.sunb { position: absolute; }
 html.px img.sunb { box-shadow: none !important; border: 0 !important; background: none !important; border-radius: 0 !important; filter: drop-shadow(0 0 18px rgba(255,210,100,.7)); }
+
+/* ---- pixel stage 5: pixel icons for the common Star Colonies emoji (pixel.js swaps them in; the emoji text stays, hidden) ---- */
+html.px .px-ic { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.22em; overflow: hidden; text-indent: 3em; white-space: nowrap;
+  color: transparent; background: center / contain no-repeat; image-rendering: pixelated; line-height: 1; font-style: normal; }
+html.px .px-ic::selection { color: transparent; }

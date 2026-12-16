@@ -372,4 +372,4 @@ function emojis() {
   fs.writeFileSync(path.join(__dirname, 'emoji-sheet.png'), png(sh));
 }
 if (require.main === module) emojis();
-module.exports = { C, M, shade, png, hex, bay, gradient, cloud, bubble, outline, PAL, NAVY, rnd: () => rnd(), setSeed: v => { seed = v; }, OUT };
+module.exports = { C, M, shade, png, hex, bay, gradient, cloud, bubble, outline, PAL, NAVY, ICONS, EM, rnd: () => rnd(), setSeed: v => { seed = v; }, OUT };

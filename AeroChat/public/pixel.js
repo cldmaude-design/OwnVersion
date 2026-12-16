@@ -74,15 +74,55 @@
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(pass); } };
 
+
+  // ---- pixel icons for the common Star Colonies emoji (pixel stage 5; drawn by tools/pixel-icons.js -> /art/px-ic-<name>.png) ----
+  // Each emoji in a TEXT node inside the Star Colonies screens becomes <span class="px-ic">emoji</span> with the sprite as its background:
+  // the emoji stays in textContent (copy, search and tests see the same text); <option>, inputs, textareas and attributes are left alone.
+  const ICONS = { '🥕': 'carrot', '⚡': 'bolt', '🔩': 'nut', '🪨': 'rock', '💎': 'gem', '🔷': 'diamond', '✨': 'sparkle', '👾': 'alien', '🧪': 'flask', '🌱': 'sprout', '🏘': 'houses', '🌈': 'rainbow', '🏠': 'house', '⛏': 'pick', '🔆': 'bright', '📦': 'box', '🛰': 'satellite', '🫧': 'bubbles', '💧': 'drop', '🎯': 'target', '🛡': 'shield', '🏮': 'lantern', '🔮': 'crystalball', '🤖': 'robot', '🌿': 'leaf', '⭐': 'star', '🌾': 'wheat', '🌸': 'blossom', '🍄': 'mushroom', '🔁': 'repeat', '🔭': 'telescope', '🔧': 'wrench', '🚀': 'rocket', '🗺': 'map', '🕳': 'hole', '🏗': 'crane', '🌍': 'globe', '💥': 'boom', '🧺': 'basket', '🌟': 'glowstar', '🏳': 'whiteflag', '🟢': 'greendot', '🚨': 'siren', '☠': 'skull', '🌌': 'galaxy', '🥇': 'medal', '💖': 'sparkheart', '🛸': 'ufo', '🤝': 'handshake', '🎁': 'gift', '🛍': 'bags', '📖': 'book', '🪐': 'planet', '🏡': 'homegarden', '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat', '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play' };
+  const IC_RE = new RegExp('(' + Object.keys(ICONS).join('|') + ')\uFE0F?(?!\u200D)', 'g');
+  const IC_SCOPE = '#galaxy.civ, .cv-tip, .cv-tut, .cv-tutmenu, .cv-float, .ph-float';
+  const IC_SKIP = 'option, select, textarea, input, script, style, .px-ic, [contenteditable]';
+  function iconText(t) {
+    const p = t.parentElement; if (!p || p.closest(IC_SKIP) || !p.closest(IC_SCOPE)) return;
+    const s = t.data; IC_RE.lastIndex = 0; if (!IC_RE.test(s)) return;
+    IC_RE.lastIndex = 0; const frag = document.createDocumentFragment(); let at = 0, m;
+    while ((m = IC_RE.exec(s))) {
+      if (m.index > at) frag.appendChild(document.createTextNode(s.slice(at, m.index)));
+      const sp = document.createElement('span'); sp.className = 'px-ic'; sp.textContent = m[0];
+      sp.style.backgroundImage = 'url(/art/px-ic-' + ICONS[m[1]] + '.png)'; frag.appendChild(sp); at = m.index + m[0].length;
+    }
+    if (at < s.length) frag.appendChild(document.createTextNode(s.slice(at)));
+    p.replaceChild(frag, t);
+  }
+  function iconTree(node) {
+    if (node.nodeType === 3) return iconText(node);
+    if (node.nodeType !== 1 || node.matches(IC_SKIP)) return;
+    const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(iconText);
+  }
+  // runs in the MutationObserver callback (a microtask, before the next paint), so plain emoji never flash on screen
+  function icWatch(recs) {
+    const todo = new Set();
+    for (const r of recs) {
+      if (r.type === 'characterData') todo.add(r.target);
+      else if (r.type === 'attributes') { if (r.target.id === 'galaxy') todo.add(r.target); }
+      else r.addedNodes.forEach(n => todo.add(n));
+    }
+    for (const n of todo) if (n.isConnected) iconTree(n);
+  }
+
   function start() {
     if (window.AeroScene) window.AeroScene.roomPhoto = roomIcon;
     bubbles(document.getElementById('sky'), 10);
     bubbles(document.getElementById('signonScene'), 8);
     pass();
     new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, characterData: true });
+    new MutationObserver(icWatch).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    document.querySelectorAll(IC_SCOPE).forEach(iconTree);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   // pixel stickers, sent as :code: (drawn by tools/pixel-art.js -> /art/px-e-<code>.png)
   const EMOJI = ['heart', 'star', 'sparkle', 'bubble', 'globe', 'drop', 'cloud', 'sun', 'moon', 'rainbow', 'daisy', 'butterfly', 'dolphin', 'goldfish', 'clownfish', 'jellyfish', 'slime', 'cd', 'phone', 'pc', 'gamepad', 'note', 'gem', 'cherry', 'kitty', 'swan', 'penguin'];
-  window.AeroPixel = { applyCursor, roomIcon, EMOJI };
+  window.AeroPixel = { applyCursor, roomIcon, EMOJI, ICONS, iconTree };
 })();
