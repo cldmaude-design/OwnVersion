@@ -1,23 +1,24 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 2. Not merged, not installed, not live.**
+Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 3. Not merged, not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
 ## Where we are (2026-12-16, fourth chat)
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
-- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 and 2 finished (stage 2: switched on, tutorial step added). All 32 test files pass at stage 2.
-- **Next:** stage 3 (Factions). To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
-- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 3` only shows from stage 3 on. Stages 3 to 7 have none yet. Update the step counts in `ui-light-test` if one goes in Survival.
+- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 3 finished (2 and 3: switched on, a tutorial step each in Survival). All 32 test files pass at stage 3.
+- **Next:** stage 4 (Farming: overflow, crop freshness). To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
+- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. Stages 4 to 7 have none yet. Update the step counts in `ui-light-test` if one goes in Survival.
+- **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
 - **Still owed before going live:** a full run at stage 7 (cut off twice). The last stage's own run covers it.
 
 ## Roadmap
 | Stage | What it adds | Once live, it works if |
 |---|---|---|
 | 1 Look (done) | Clipping fixes, smaller buildings, footpaths, named colonists, clock sky. No rule changes | Nobody reports a broken screen |
-| **2 Raids (done, now)** | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
-| 3 Factions | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
+| 2 Raids (done) | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
+| **3 Factions (done, now)** | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
 | 4 Farming | Fixes 5 and 6: overflow, crop freshness | Collecting still feels worth it |
 | 5 Choices | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
 | 6 Bubbles and pet | Fixes 8 and 9 | Bubbles are being spent |
