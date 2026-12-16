@@ -46,7 +46,7 @@ async function user(name) {
   check('frontier types not allowed as home', r.status === 400);
   r = await A.api('civ.found', { ptype: 'lush', name: 'Astra <b>Home</b>' });
   check('found home colony', r.status === 200 && r.body.colony.own && r.body.colony.buildings.length === 4, r.body && r.body.error);
-  const home = r.body.colony.planet.id;
+  const home = r.body.colony.planet.id; W.planets[home].habBase = 20; // not left to chance: with the pet's +2 a lucky home starts out Settled
   check('planet name cleaned', !/[<>]/.test(r.body.colony.planet.name), r.body.colony.planet.name);
   check('home has metal + minerals', ['metal', 'minerals'].every(x => r.body.colony.planet.deposits.some(d => d.res === x)));
   check('starter farm gives 2 plots', r.body.colony.plots.length === 2);
