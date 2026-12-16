@@ -108,6 +108,21 @@ const CFG = {
     memorialNames: 300,       // most lost citizens listed by name
     allowedWhileDue: ['state', 'map', 'colony', 'hub', 'pres', 'tutorial', 'legacyoffer', 'legacyboard'], // the Harrow is here: only these until you board
   },
+  // The Inherited World (WORLD-PLAN.md), demo part A: the planet you landed on, your claim growing from a dot, explorers,
+  // and the first settlement step. Distances are in map widths (u: 0..1 around the planet).
+  world: {
+    genWidth: 512,            // the server's copy of the map (the page paints a finer one from the same seed)
+    tiers: ['Bare Bones', 'Small Town', 'Small City', 'Large City', 'Super Metropolis'], // the owner's ladder; the demo stops at Small Town
+    power0: 0.25, powerPerPop: 0.06, powerPerLevel: 0.04, powerPerClaim: 0.15, townPower: 1.5, // power -> reach = 11 x power^0.52 / 1024
+    seeHome: 0.07,            // how far you can see around your landing site (map widths), plus 2.5 x your reach
+    seeSite: 0.045,           // how far an explored site lets you see around it
+    claimReach: 4,            // an explored site within this many reaches of home becomes yours (a second district)
+    explorerCost: { food: 15, metal: 10 },
+    explorerBaseMin: 2, explorerMinPerTenth: 10, // travel: 2 min + 10 min per 0.1 map widths
+    explorers: [1, 2],        // explorers out at once, by settlement tier
+    finds: [8, 24],           // a few supplies found at each explored site
+    town: { pop: 10, buildings: 5, needs: ['dome', 'farm', 'solar'], claims: 1 }, // Bare Bones -> Small Town
+  },
 };
 
 const RES = {
@@ -645,6 +660,7 @@ function healShip(s, p, t) {
 function settlePlayer(key, t = now()) {
   const p = world.players[key];
   if (!p) return;
+  if (p.world && worldSettle(key, p, t)) save();
   if (p.research && p.research.done <= t) {
     const id = p.research.id;
     p.research = null;
@@ -1225,6 +1241,7 @@ function legacyView(p) {
   const L = legOf(p), v = { gen: L.gen, stage: L.stage, due: legacyDue(p), at: harrowDue(p) };
   if (!L.gen) return v;
   v.crew = (L.crew || []).map(c => c.name);
+  if (p.world) v.tier = CFG.world.tiers[p.world.tier];
   if (L.memorial) v.memorial = { at: L.memorial.at, colonies: L.memorial.colonies.map(c => c.name), lost: L.memorial.lostCount };
   if (L.stage === 'cryo') v.survey = (L.survey || []).map(id => world.planets[id]).filter(Boolean).map(pl => ({ ...planetView(pl, null), system: world.galaxies[pl.gal].systems[pl.sys].name, band: world.galaxies[pl.gal].systems[pl.sys].band }));
   return v;
@@ -1378,6 +1395,128 @@ function legacyLand(key, p, body) {
   broadcast(`🌱 the Legacy Ship came down on ${pl.name}, in a new galaxy.`, p.name);
   save();
   return ok(key, pl);
+}
+
+// ===================== the Inherited World, demo part A =====================
+// The planet a Legacy player landed on: generated from a seed by public/worldgen.js (the same code paints it on the page).
+// Saved per player in p.world: the seed, the landing spot, the scored settlement sites, which ones you explored or hold,
+// explorers on the way, and your settlement tier. Players who never landed never get one.
+const AeroWorld = require('./public/worldgen.js');
+const wrapDu = (a, b) => { const d = Math.abs(a - b) % 1; return d > 0.5 ? 1 - d : d; };
+const wdist = (a, b) => Math.hypot(wrapDu(a.u, b.u), (a.v - b.v) * 0.5); // v spans half as far as u on a 2:1 map
+function makeWorld(p) {
+  const seed = (hashStr(p.home + ':' + (p.legacy && p.legacy.landed)) % 900000) + 1000;
+  const g = AeroWorld.generate(seed, CFG.world.genWidth);
+  const caps = g.caps;
+  // land well inland (the page paints at a finer size, so a coastal pixel here can be sea there), and away from the tribes
+  const inland = s => { const x = Math.round(s.u * g.W), y = Math.round(s.v * g.H); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const yy = y + dy; if (yy < 0 || yy >= g.H || !g.isLand[yy * g.W + ((x + dx + g.W) % g.W)]) return false; } return true; };
+  const good = new Set(['strand', 'scrub', 'steppe', 'rust', 'deepw', 'bone']); // warm, mid-latitude ground: never the caps
+  let best = null, bs = -1;
+  g.sites.forEach((s, i) => {
+    if (!good.has(s.biome) || s.v < 0.28 || s.v > 0.72 || !inland(s)) return;
+    const near = Math.min(...caps.map(c => wdist(s, c)));
+    const sc = Math.min(near, 0.12) + s.q * 0.08;
+    if (sc > bs) { bs = sc; best = i; }
+  });
+  if (best == null) best = 0; // never seen on real seeds (150+ candidates each), but never crash on one
+  const sites = g.sites.map(s => ({ u: round(s.u, 4), v: round(s.v, 4), q: s.q, b: s.biome }));
+  const home = sites[best];
+  sites.splice(best, 1);
+  return { seed, landing: { u: home.u, v: home.v, b: home.b }, sites, explored: [], claimed: [], explorers: [], tier: 0, townAt: null, nextE: 0 };
+}
+const isLanded = p => legOf(p).stage === 'landed' && p.home && world.planets[p.home] && world.planets[p.home].colony;
+function worldOf(p) {
+  if (!isLanded(p)) return null;
+  if (!p.world) p.world = makeWorld(p);
+  return p.world;
+}
+const finished = b => b.kind !== 'hulk' && (!b.done || b.done <= now());
+function worldPower(p) {
+  const C = CFG.world, w = p.world, col = world.planets[p.home].colony;
+  const levels = col.buildings.filter(finished).reduce((a, b) => a + b.level, 0);
+  const pw = C.power0 + C.powerPerPop * col.pop + C.powerPerLevel * levels + C.powerPerClaim * w.claimed.length;
+  return round(pw * (w.tier >= 1 ? C.townPower : 1), 3);
+}
+const worldReach = p => AeroWorld.reach(worldPower(p));
+function townChecks(p) {
+  const T = CFG.world.town, w = p.world, col = world.planets[p.home].colony, done = col.buildings.filter(finished);
+  return [
+    { id: 'pop', text: `${T.pop} colonists`, have: Math.floor(col.pop), need: T.pop, ok: col.pop >= T.pop - 0.001 },
+    ...T.needs.map(k => ({ id: k, text: `${/^[AEIOU]/.test(BUILD[k].name) ? 'an' : 'a'} ${BUILD[k].name}`, have: done.some(b => b.kind === k) ? 1 : 0, need: 1, ok: done.some(b => b.kind === k) })),
+    { id: 'buildings', text: `${T.buildings} finished buildings`, have: done.length, need: T.buildings, ok: done.length >= T.buildings },
+    { id: 'claims', text: `${T.claims} explored site held`, have: w.claimed.length, need: T.claims, ok: w.claimed.length >= T.claims },
+  ];
+}
+function siteFind(w, i) { // what an explorer brings back from a site: the same every time for the same world
+  const r = mulberry(w.seed * 31 + i), [lo, hi] = CFG.world.finds;
+  const k = ['food', 'metal', 'minerals'][Math.floor(r() * 3)];
+  return { [k]: lo + Math.floor(r() * (hi - lo + 1)) };
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function seeCircles(p) {
+  const C = CFG.world, w = p.world;
+  return [{ u: w.landing.u, v: w.landing.v, r: round(C.seeHome + 2.5 * worldReach(p), 4) }, ...w.explored.map(i => ({ u: w.sites[i].u, v: w.sites[i].v, r: C.seeSite }))];
+}
+const seen = (p, s) => seeCircles(p).some(c => wdist(s, c) <= c.r);
+function worldSettle(key, p, t = now()) {
+  const w = p.world;
+  if (!w || !isLanded(p)) return false;
+  let changed = false;
+  for (const e of w.explorers.filter(x => x.at <= t)) {
+    w.explorers = w.explorers.filter(x => x !== e);
+    const s = w.sites[e.site];
+    if (!w.explored.includes(e.site)) w.explored.push(e.site);
+    const find = siteFind(w, e.site);
+    gain(p.res, find);
+    let held = false;
+    if (!w.claimed.includes(e.site) && wdist(s, w.landing) <= CFG.world.claimReach * worldReach(p)) { w.claimed.push(e.site); held = true; }
+    logTo(key, '🧭', `Your explorer reached a ${BIOME_NAME[s.b] || s.b} site and found ${amtText(find)}.${held ? ' It is close enough to hold: your claim grows.' : ' It is too far from home to hold, but you can see more of the land now.'}`, true);
+    changed = true;
+  }
+  if (w.tier === 0 && townChecks(p).every(c => c.ok)) {
+    w.tier = 1; w.townAt = t;
+    const nm = world.planets[p.home].name;
+    logTo(key, '🏘️', `${nm} is a ${CFG.world.tiers[1]} now. Your claim reaches further, and you can send a second explorer.`, true);
+    broadcast(`🏘️ ${nm} grew from bare bones into a ${CFG.world.tiers[1]}.`, p.name);
+    changed = true;
+  }
+  return changed;
+}
+const BIOME_NAME = { strand: 'shoreline', salt: 'salt flat', bone: 'bone desert', scrub: 'scrubland', steppe: 'steppe', rust: 'rust forest', deepw: 'deepwood', taiga: 'dark forest', tundra: 'tundra', rock: 'highland', glass: 'glassland', shoal: 'lakeside' };
+const explorerMs = d => Math.round((CFG.world.explorerBaseMin + CFG.world.explorerMinPerTenth * d * 10) * 60000 / CFG.speed);
+function worldView(key, p) {
+  const C = CFG.world, w = p.world, pw = worldPower(p), reach = AeroWorld.reach(pw), t = now();
+  const sites = [];
+  w.sites.forEach((s, i) => {
+    if (!seen(p, s)) return;
+    const d = wdist(s, w.landing);
+    sites.push({ i, u: s.u, v: s.v, q: s.q, b: s.b, name: BIOME_NAME[s.b] || s.b, explored: w.explored.includes(i), held: w.claimed.includes(i), out: w.explorers.some(e => e.site === i), dist: round(d, 4), mins: Math.round(explorerMs(d) / 60000 * 10) / 10, holdable: d <= C.claimReach * reach });
+  });
+  return {
+    seed: w.seed, landing: w.landing, name: world.planets[p.home].name, tier: w.tier, tierName: C.tiers[w.tier], nextTier: C.tiers[w.tier + 1] || null, tiers: C.tiers,
+    townAt: w.townAt, power: pw, reach: round(reach, 4), claimReach: round(C.claimReach * reach, 4), see: seeCircles(p),
+    claims: w.claimed.map(i => ({ u: w.sites[i].u, v: w.sites[i].v, r: round(reach * 0.55, 4) })),
+    sites, explorers: w.explorers.map(e => ({ id: e.id, site: e.site, sent: e.sent, at: e.at, u: w.sites[e.site].u, v: w.sites[e.site].v })),
+    slots: C.explorers[Math.min(w.tier, C.explorers.length - 1)], cost: C.explorerCost,
+    checks: w.tier === 0 ? townChecks(p) : null, now: t,
+  };
+}
+function worldExplore(key, p, body) {
+  const w = worldOf(p);
+  if (!w) return err('Your people have not landed on a world yet.');
+  const i = Number(body.site);
+  if (!Number.isInteger(i) || i < 0 || i >= w.sites.length) return err('Pick a site on the map.');
+  const s = w.sites[i];
+  if (!seen(p, s)) return err('You can’t see that far yet. Explore closer sites first.');
+  if (w.explored.includes(i)) return err('Your people have already been there.');
+  if (w.explorers.some(e => e.site === i)) return err('An explorer is already on the way there.');
+  if (w.explorers.length >= CFG.world.explorers[Math.min(w.tier, CFG.world.explorers.length - 1)]) return err(w.tier ? 'All your explorers are out.' : 'Your one explorer is out. A Small Town can send two.');
+  if (!canPay(p.res, CFG.world.explorerCost)) return err(`An explorer needs ${amtText(CFG.world.explorerCost)}.`);
+  pay(p.res, CFG.world.explorerCost);
+  const t = now();
+  w.explorers.push({ id: 'e' + (++w.nextE), site: i, sent: t, at: t + explorerMs(wdist(s, w.landing)) });
+  save();
+  return { me: playerView(key), world: worldView(key, p) };
 }
 
 // ---------- the API ----------
@@ -2184,6 +2323,13 @@ function api(key, name, body) {
     }
     case 'legacyboard': return legacyBoard(key, me, body);
     case 'legacyland': return legacyLand(key, me, body);
+    case 'world': { // the planet you landed on (demo part A)
+      const w = worldOf(me);
+      if (!w) return err('Your people have not landed on a world yet.');
+      if (worldSettle(key, me)) save();
+      return { me: playerView(key), world: worldView(key, me) };
+    }
+    case 'worldexplore': return worldExplore(key, me, body);
     case 'legacystrip': { // strip the Landing Hulk for Metal, once a real dome stands
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       const col = planet.colony, i = col.buildings.findIndex(b => b.kind === 'hulk');

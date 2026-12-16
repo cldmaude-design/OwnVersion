@@ -263,6 +263,28 @@ window.AeroCiv = function (A) {
   .cv-tv .cap { font: 700 9px sans-serif; color: #c9d6ff; text-align: center; padding-top: 2px; }
   @keyframes cvTvIn { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
   .cv-pres-in .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  .cv-world { position: absolute; left: 10px; right: 312px; top: 96px; bottom: 10px; overflow: hidden; background: #062a36; border: 2px solid #1b2033; box-shadow: 3px 3px 0 rgba(27,32,51,.45); cursor: grab; touch-action: none; }
+  .cv-world.drag { cursor: grabbing; }
+  .cv-wmap { position: absolute; left: 0; top: 0; width: 1000px; height: 500px; transform-origin: 0 0; }
+  .cv-wmap canvas { position: absolute; left: 0; top: 0; width: 1000px; height: 500px; image-rendering: pixelated; }
+  .cv-wmap svg { position: absolute; left: 0; top: 0; width: 1000px; height: 500px; overflow: visible; }
+  .cv-wmap .site { cursor: pointer; }
+  .cv-wbusy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #e8f4f6; font: 13px 'Segoe UI', sans-serif; background: rgba(6,42,54,.85); }
+  .cv-wzoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
+  .cv-wside { position: absolute; right: 10px; top: 96px; bottom: 10px; width: 292px; overflow: auto; background: #fff; border: 2px solid #1b2033; box-shadow: 3px 3px 0 rgba(27,32,51,.45); font: 12px 'Segoe UI', sans-serif; color: #1b2033; padding: 10px 12px; box-sizing: border-box; }
+  .cv-wside h3 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+  .cv-wside h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #3d5a73; }
+  .cv-wside .tier { display: inline-block; padding: 1px 6px; border: 2px solid #1b2033; background: #ffd79a; font-weight: 600; font-size: 11px; }
+  .cv-wside .ladder { display: flex; flex-direction: column; gap: 2px; }
+  .cv-wside .ladder span { padding: 2px 6px; border-left: 4px solid #cfd8e0; color: #8a97a3; }
+  .cv-wside .ladder span.done { border-color: #c79a3c; color: #1b2033; }
+  .cv-wside .ladder span.now { border-color: #c79a3c; background: #fff3dc; color: #1b2033; font-weight: 600; }
+  .cv-wside .chk { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px solid #eef2f5; }
+  .cv-wside .chk.ok { color: #2f7a3a; }
+  .cv-wside .chk b { font-weight: 600; }
+  .cv-wside .wcard { border: 2px solid #1b2033; padding: 8px; margin-top: 6px; background: #f7fafc; }
+  .cv-wside .muted { color: #5d7183; }
+  .cv-wside .row { display: flex; justify-content: space-between; padding: 1px 0; }
   .cv-logi table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; }
   .cv-logi th, .cv-logi td { padding: 4px 8px; border-bottom: 1px solid #dbe9f5; text-align: right; white-space: nowrap; }
   .cv-logi th:first-child, .cv-logi td:first-child { text-align: left; }
@@ -511,6 +533,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       b('colony', '🏡 Colony', () => openColony()),
       b('research', '🧪 Research', () => openResearch()),
       b('hangar', '🛸 Hangar', () => openHangar()),
+      me && me.legacy && me.legacy.stage === 'landed' ? b('world', '🌍 World', () => openWorld()) : null,
       b('logi', '📦 Logistics', () => openLogistics()),
       b('hub', '🌟 Hub', () => openHub()),
       b('pres', '🎩 President', () => openPres()));
@@ -2248,6 +2271,166 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     root.insertBefore(win, root.querySelector('.gx-bar'));
   }
 
+  // ---------- the Inherited World (demo part A): the planet you landed on ----------
+  // The map is painted from the world's seed by public/worldgen.js (same code as the server), turned so your landing site
+  // sits in the middle. Your claim, the sites you can see, explorers and the fog are drawn on top in an SVG.
+  let wGen = null, wView = null, wSel = null, wPending = null;
+  const WMW = 1000, WMH = 500;
+  async function openWorld() {
+    if (!(await ensure())) return;
+    const r = await api('civ.world', {}, { quiet: true });
+    if (!r.ok) return toast(r.body && r.body.error || 'The world map isn’t ready.');
+    setMe(r.body.me);
+    drawWorld(r.body.world);
+  }
+  function drawWorld(w) {
+    const root = frame('world', '🌍 ' + w.name);
+    resBar(root);
+    const keepView = wView && wView.seed === w.seed;
+    const X = u => (((u - w.landing.u + 0.5) % 1) + 1) % 1 * WMW, Y = v => v * WMH;
+    const canvas = el('canvas', { width: 768, height: 384 });
+    const svg = sv('svg', { viewBox: `0 0 ${WMW} ${WMH}` });
+    const inner = el('div', { class: 'cv-wmap' }, canvas, svg);
+    const port = el('div', { class: 'cv-world' }, inner);
+    const side = el('div', { class: 'cv-wside' });
+    root.insertBefore(port, root.querySelector('.gx-bar'));
+    root.insertBefore(side, root.querySelector('.gx-bar'));
+    // paint the planet (slow the first time: about two seconds), turned so home is in the middle
+    const paint = () => {
+      const ctx = canvas.getContext('2d'), off = wGen.off, ox = Math.round((0.5 - w.landing.u) * 768);
+      const o = ((ox % 768) + 768) % 768;
+      ctx.drawImage(off, o, 0); ctx.drawImage(off, o - 768, 0);
+    };
+    if (wGen && wGen.seed === w.seed) paint();
+    else {
+      const busy = el('div', { class: 'cv-wbusy', text: 'Mapping the planet…' });
+      port.appendChild(busy);
+      setTimeout(() => {
+        const g = window.AeroWorld.generate(w.seed, 768);
+        const off = document.createElement('canvas'); off.width = g.W; off.height = g.H;
+        const octx = off.getContext('2d'), img = octx.createImageData(g.W, g.H);
+        for (let q = 3; q < img.data.length; q += 4) img.data[q] = 255;
+        g.paint(img.data); octx.putImageData(img, 0, 0);
+        wGen = { seed: w.seed, off };
+        busy.remove(); paint();
+      }, 30);
+    }
+    // view: zoom + pan, kept across refreshes
+    if (!keepView) {
+      const pr = port.getBoundingClientRect(), see = w.see[0].r * WMW;
+      const z = Math.max(1, Math.min(14, Math.min(pr.width, pr.height) / (see * 2.3)));
+      wView = { seed: w.seed, z, tx: pr.width / 2 - X(w.landing.u) * z, ty: pr.height / 2 - Y(w.landing.v) * z };
+    }
+    const V = wView;
+    const apply = () => { inner.style.transform = `translate(${V.tx}px, ${V.ty}px) scale(${V.z})`; overlay(); };
+    const zoomAt = (f, cx, cy) => { const z = Math.max(1, Math.min(24, V.z * f)); V.tx = cx - (cx - V.tx) * z / V.z; V.ty = cy - (cy - V.ty) * z / V.z; V.z = z; apply(); };
+    port.addEventListener('wheel', e => { e.preventDefault(); const b = port.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - b.left, e.clientY - b.top); }, { passive: false });
+    let drag = null;
+    port.addEventListener('pointerdown', e => { if (e.target.closest('.site') || e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY, tx: V.tx, ty: V.ty, moved: false }; port.setPointerCapture(e.pointerId); port.classList.add('drag'); });
+    port.addEventListener('pointermove', e => { if (!drag) return; V.tx = drag.tx + e.clientX - drag.x; V.ty = drag.ty + e.clientY - drag.y; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true; inner.style.transform = `translate(${V.tx}px, ${V.ty}px) scale(${V.z})`; });
+    port.addEventListener('pointerup', () => { if (drag && !drag.moved && wSel != null) { wSel = null; side.replaceChildren(...sideKids()); overlay(); } drag = null; port.classList.remove('drag'); });
+    const zb = el('div', { class: 'cv-wzoom' },
+      el('button', { class: 'btn tiny silver', text: '+', title: 'Zoom in', onclick: () => { const b = port.getBoundingClientRect(); zoomAt(1.4, b.width / 2, b.height / 2); } }),
+      el('button', { class: 'btn tiny silver', text: '−', title: 'Zoom out', onclick: () => { const b = port.getBoundingClientRect(); zoomAt(1 / 1.4, b.width / 2, b.height / 2); } }),
+      el('button', { class: 'btn tiny silver', text: 'Home', title: 'Back to your settlement', onclick: () => { const b = port.getBoundingClientRect(); V.tx = b.width / 2 - X(w.landing.u) * V.z; V.ty = b.height / 2 - Y(w.landing.v) * V.z; apply(); } }));
+    port.appendChild(zb);
+
+    // the claim: a wobbly frontier around home (never a clean circle), plus a smaller one around each held site
+    const blob = (cx, cy, r, k) => {
+      let d = '';
+      for (let i = 0; i <= 48; i++) {
+        const a = i / 48 * Math.PI * 2, rr = r * (1 + 0.10 * Math.sin(a * 3 + k) + 0.06 * Math.sin(a * 7 + k * 2.3));
+        d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr).toFixed(2) + ' ' + (cy + Math.sin(a) * rr).toFixed(2);
+      }
+      return d + 'Z';
+    };
+    function overlay() {
+      const z = V.z, px = n => n / z;
+      svg.replaceChildren();
+      const defs = sv('defs', {},
+        sv('filter', { id: 'wsoft', x: '-50%', y: '-50%', width: '200%', height: '200%' }, sv('feGaussianBlur', { stdDeviation: 4 })),
+        sv('mask', { id: 'wfog' }, sv('rect', { x: -WMW, y: -WMH, width: WMW * 3, height: WMH * 3, fill: '#fff' }),
+          sv('g', { filter: 'url(#wsoft)' }, w.see.map(c => sv('circle', { cx: X(c.u), cy: Y(c.v), r: c.r * WMW, fill: '#000' })))));
+      svg.appendChild(defs);
+      svg.appendChild(sv('rect', { x: -WMW, y: -WMH, width: WMW * 3, height: WMH * 3, fill: '#0b1620', opacity: 0.66, mask: 'url(#wfog)' }));
+      // claim: outlines first, then the fills over them, all in one see-through group, so the shapes read as one
+      const shapes = [[X(w.landing.u), Y(w.landing.v), Math.max(w.reach * WMW, px(5)), w.seed % 7], ...w.claims.map((c, i) => [X(c.u), Y(c.v), Math.max(c.r * WMW, px(4)), i + 2])];
+      svg.appendChild(sv('g', { opacity: 0.5 },
+        shapes.map(([x, y, r, k]) => sv('path', { d: blob(x, y, r, k), fill: 'none', stroke: '#1b2033', 'stroke-width': px(3) })),
+        shapes.map(([x, y, r, k]) => sv('path', { d: blob(x, y, r, k), fill: '#ffd79a' }))));
+      // explorer routes
+      for (const e of w.explorers) {
+        svg.appendChild(sv('line', { x1: X(w.landing.u), y1: Y(w.landing.v), x2: X(e.u), y2: Y(e.v), stroke: '#fff4d6', 'stroke-width': px(1.5), 'stroke-dasharray': `${px(4)} ${px(3)}` }));
+        const f = Math.max(0, Math.min(1, (now() - e.sent) / (e.at - e.sent)));
+        const dot = sv('circle', { class: 'wexp', cx: X(w.landing.u) + (X(e.u) - X(w.landing.u)) * f, cy: Y(w.landing.v) + (Y(e.v) - Y(w.landing.v)) * f, r: px(3.5), fill: '#ffe066', stroke: '#1b2033', 'stroke-width': px(1.5) });
+        dot.dataset.id = e.id; svg.appendChild(dot);
+      }
+      // sites
+      for (const s of w.sites) {
+        const fill = s.held ? '#ffd79a' : s.explored ? '#b9a98a' : s.out ? '#ffe066' : '#f4f1e8';
+        const g = sv('g', { class: 'site' },
+          wSel === s.i ? sv('circle', { cx: X(s.u), cy: Y(s.v), r: px(9), fill: 'none', stroke: '#fff', 'stroke-width': px(2) }) : null,
+          sv('rect', { x: X(s.u) - px(4), y: Y(s.v) - px(4), width: px(8), height: px(8), fill, stroke: '#1b2033', 'stroke-width': px(2) }));
+        g.dataset.site = s.i;
+        g.addEventListener('pointerdown', e => e.stopPropagation());
+        g.addEventListener('click', () => { wSel = s.i; side.replaceChildren(...sideKids()); overlay(); });
+        svg.appendChild(g);
+      }
+      // home
+      const hx = X(w.landing.u), hy = Y(w.landing.v), hs = px(w.tier ? 8 : 6);
+      svg.appendChild(sv('rect', { x: hx - hs, y: hy - hs, width: hs * 2, height: hs * 2, fill: '#fffaf0', stroke: '#1b2033', 'stroke-width': px(2.5) }));
+      if (w.tier) svg.appendChild(sv('rect', { x: hx - hs / 2, y: hy - hs / 2, width: hs, height: hs, fill: '#c79a3c' }));
+      svg.appendChild(sv('text', { x: hx, y: hy - hs - px(5), 'text-anchor': 'middle', 'font-size': px(12), 'font-family': 'Segoe UI, sans-serif', 'font-weight': 600, fill: '#fff', stroke: '#1b2033', 'stroke-width': px(3), 'paint-order': 'stroke' }, `${w.name} · ${w.tierName}`));
+    }
+    function sideKids() {
+      const out = [el('h3', { text: w.name }), el('span', { class: 'tier', text: w.tierName })];
+      out.push(el('h4', { text: 'Settlement' }), el('div', { class: 'ladder' }, w.tiers.map((t, i) => el('span', { class: i < w.tier ? 'done' : i === w.tier ? 'now' : '', text: t + (i > 1 ? ' (later)' : '') }))));
+      if (w.checks) {
+        out.push(el('h4', { text: 'To become a ' + w.nextTier }));
+        for (const c of w.checks) out.push(el('div', { class: 'chk' + (c.ok ? ' ok' : '') }, el('span', { text: (c.ok ? '✓ ' : '○ ') + c.text }), el('b', { text: `${Math.min(c.have, c.need)} / ${c.need}` })));
+      } else out.push(el('p', { class: 'muted', text: `${w.name} became a Small Town. Small City comes in a later build.` }));
+      out.push(el('h4', { text: 'Your claim' }),
+        el('div', { class: 'row' }, el('span', { text: 'Sites held' }), el('b', { text: String(w.claims.length) })),
+        el('div', { class: 'row' }, el('span', { text: 'Power' }), el('b', { text: w.power.toFixed(2) })),
+        el('p', { class: 'muted', text: 'Your claim grows as the settlement grows. Explored sites close to home become yours.' }));
+      out.push(el('h4', { text: 'Explorers' }),
+        el('div', { class: 'row' }, el('span', { text: 'Out now' }), el('b', { text: `${w.explorers.length} of ${w.slots}` })),
+        el('div', { class: 'row' }, el('span', { text: 'Cost each' }), costEl(w.cost)));
+      for (const e of w.explorers) { const t = el('span', { class: 'muted', text: '' }); t.dataset.eta = e.at; out.push(el('div', { class: 'row' }, el('span', { text: 'To a ' + ((w.sites.find(s => s.i === e.site) || {}).name || 'site') }), t)); }
+      const s = w.sites.find(x => x.i === wSel);
+      if (s) {
+        const btn = el('button', { class: 'btn small', text: 'Send an explorer', disabled: s.explored || s.out || w.explorers.length >= w.slots || !canPay(w.cost) });
+        btn.onclick = async () => {
+          btn.disabled = true;
+          const r = await api('civ.worldexplore', { site: s.i });
+          if (!r.ok) { btn.disabled = false; return; }
+          setMe(r.body.me); drawWorld(r.body.world);
+        };
+        out.push(el('div', { class: 'wcard' }, el('b', { text: s.name[0].toUpperCase() + s.name.slice(1) }),
+          el('div', { class: 'row' }, el('span', { text: 'Site quality' }), el('span', { text: Math.round(s.q * 100) + '%' })),
+          el('div', { class: 'row' }, el('span', { text: 'Explorer trip' }), el('span', { text: fmtDur(s.mins * 60000) })),
+          el('p', { class: 'muted', text: s.held ? 'Yours. It widens your claim.' : s.explored ? 'Explored. Too far from home to hold yet.' : s.out ? 'An explorer is on the way.' : s.holdable ? 'Close enough to hold once explored.' : 'Too far to hold. Exploring it shows you the land around it.' }),
+          s.explored || s.out ? null : btn));
+      } else out.push(el('p', { class: 'muted', text: 'Click a site on the map to send an explorer. Explorers find supplies and let you see further.' }));
+      return out;
+    }
+    side.replaceChildren(...sideKids());
+    apply();
+    // explorers move every second; when one arrives, ask the server what it found
+    live.push(() => {
+      if (!port.isConnected) return;
+      let due = false;
+      for (const e of w.explorers) {
+        if (e.at <= now()) due = true;
+        const d = svg.querySelector(`.wexp[data-id="${e.id}"]`); if (!d) continue;
+        const f = Math.max(0, Math.min(1, (now() - e.sent) / (e.at - e.sent)));
+        d.setAttribute('cx', X(w.landing.u) + (X(e.u) - X(w.landing.u)) * f); d.setAttribute('cy', Y(w.landing.v) + (Y(e.v) - Y(w.landing.v)) * f);
+      }
+      for (const t of side.querySelectorAll('[data-eta]')) t.textContent = fmtDur(Number(t.dataset.eta) - now());
+      if (due && !wPending) { wPending = true; api('civ.world', {}, { quiet: true }).then(r => { wPending = false; if (r.ok && current === 'world') { setMe(r.body.me); drawWorld(r.body.world); } }); }
+    });
+  }
+
   // ---------- president (stage B): dress-up screen ----------
   let presDraft = null, presTab = 'look';
   const PRES_TABS = [['look', '🙂 Look'], ['outfit', '👔 Outfit'], ['hat', '🎩 Hat'], ['extras', '🎗️ Extras']];
@@ -2352,6 +2535,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
     colony: 'Your colony: build, farm, mine and collect.', research: 'The technology tree: permanent upgrades for everything you do.',
     hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, trading, the shop, events and the leaderboard.',
+    world: 'The planet you landed on: your claim, the sites around it, and your explorers.',
     logi: 'Total output of every colony per hour, what is stored, and what contracts send or bring in.',
     pres: 'Dress up your president: the little leader who stands in your colony. Fancy outfits cost Money.',
   };
