@@ -28,6 +28,16 @@ the **owner**, not by me; from here on "Joey" in a note means this art session. 
   **plus one structural switch** — three regions have cost three (back edge trees/boulders, pale crest
   cap, vented ground). Spec the switch library, not just the catalog. Coast, ice, jungle and glass are
   the expensive ones left; budget four to six more switches.
+- Joey 2026-12-16 12:48 — `legacy-worldmap.html` now has a **Day 0–7 week slider**. Political
+  control starts as a dot at each capital and grows outward (unclaimed land is genuinely
+  unclaimed); all twelve tribes grow alongside you through Camp → Town → City → Nation → Empire
+  and Stone → Orbital; stronger neighbours take weaker ones as vassals; settlements appear and
+  roads link them from Age 3; and **habitability rises, terraforming the map** up a biome ladder
+  that ends in four different blooms (gold, coral, jade, oxide) so a finished world is lush but
+  never Earth-green. Harrow attention is driven by the whole planet's growth *plus* terraformed
+  area — making the world beautiful is what calls the harvest.
+  **NOT yet written into `WORLD-PLAN.md` — that is the next job.** The doc still describes the
+  older full-Voronoi territory model and fixed tribe tech levels.
 - Joey 2026-12-16 12:40 — **direction changed, from the owner.** Week 1 is now the *planet*, not
   the galaxy: you land on an inhabited post-apocalyptic world held by twelve tribes, and the arc is
   humble beginnings to the space age. Written up as `AeroChat/WORLD-PLAN.md` (a proposal — §12 is

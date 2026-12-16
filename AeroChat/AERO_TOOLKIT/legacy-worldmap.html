@@ -42,6 +42,13 @@ h1,h2,h3{font-family:"Segoe UI Light","Segoe UI",sans-serif;color:var(--head);fo
 table.sc{border-collapse:collapse;margin-top:10px;font-size:11px;width:100%}
 table.sc th,table.sc td{border:1px solid var(--sep);padding:3px 7px;text-align:left;vertical-align:top}
 table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
+.ledger{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:3px 10px;margin-top:10px;
+ padding-top:9px;border-top:1px solid var(--sep);font-size:11px}
+.ledger div{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.ledger b{font-weight:600}
+.ledger u{text-decoration:none;color:#6d6d6d;margin-left:auto}
+.ledger .gone{opacity:.42;text-decoration:line-through}
+.clock{font:13px "Segoe UI",sans-serif;min-width:96px;text-align:right}
 .note{background:#f1f8fd;border:1px solid #99defd;border-radius:3px;padding:7px 10px;font-size:11px;color:#2b4a63;margin-bottom:14px}
 .chip{display:inline-block;width:9px;height:9px;border:1px solid #11202a;margin-right:4px;vertical-align:-1px}
 </style>
@@ -60,12 +67,20 @@ table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
 <button class="btn" id="bRelief" aria-pressed="true">Relief</button>
 <button class="btn" id="bRivers" aria-pressed="true">Rivers</button>
 <button class="btn" id="bIce" aria-pressed="true">Ice</button>
-<button class="btn" id="bTribes" aria-pressed="false">Territories</button>
+<button class="btn" id="bTribes" aria-pressed="true">Territories</button>
+<button class="btn" id="bTerra" aria-pressed="true">Terraforming</button>
 <button class="btn" id="bCities" aria-pressed="true">Cities</button>
 <button class="btn" id="bLabels" aria-pressed="true">Labels</button>
 <span class="spacer"></span>
 <span class="stat" id="stat">—</span>
 </div>
+<div class="bar">
+<button class="btn" id="playd">Play week</button>
+<span style="min-width:34px;color:#333">Day</span>
+<input type="range" id="day" min="0" max="7" value="0" step="1" style="flex:1;accent-color:#3c7fb1">
+<span class="clock" style="min-width:150px;text-align:right"><b id="dayv">0</b> &middot; <span id="harrow" style="color:#6d6d6d"></span></span>
+</div>
+<div id="ledger" class="ledger"></div>
 <div class="keys">
 <span><i class="sw" style="background:#0a3a45"></i>Deep</span>
 <span><i class="sw" style="background:#2a9a92"></i>Shelf</span>
@@ -111,6 +126,7 @@ function fbmW(n,x,y,o,P){var t=x/P;return fbm(n,x,y,o)*(1-t)+fbm(n,x-P,y,o)*t;}
 function ridgeW(n,x,y,o,P){var v=fbmW(n,x,y,o,P);v=1-Math.abs(v*2-1);return v*v;}
 function cl(v,a,b){return v<a?a:v>b?b:v;}
 function sm(e0,e1,x){x=cl((x-e0)/(e1-e0),0,1);return x*x*(3-2*x);}
+function lerpC(a,b,k){return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];}
 /* feature-count coordinates: P features across the whole map, square aspect */
 function CU(x,P){return x/W*P;}
 function CV(y,P){return y/H*(P/2);}
@@ -134,10 +150,27 @@ var PAL={
  peak  : ramp(['#b3aea2','#c7c2b4','#d9d4c4','#eae7d6','#f4f1e8']),
  ice   : ramp(['#b7ccd4','#cadce1','#dbeaec','#ecf5f7','#ffffff']),
  seaice: ramp(['#88aab6','#a0bdc6','#bad0d7','#d4e4e9','#ecf4f6']),
- glass : ramp(['#69798a','#85949f','#9faeb8','#b9c7d2','#dde6ec'])
+ glass : ramp(['#69798a','#85949f','#9faeb8','#b9c7d2','#dde6ec']),
+ /* full bloom. A terraformed world here is NOT an Earth meadow: four different
+    chemistries took hold in four parts of the planet, so the finished map reads
+    gold, coral, jade and oxide-red at once. No purple (START_HERE rule 6). */
+ bl0   : ramp(['#4e3310','#6d4a16','#8e6a1e','#b18f2b','#d4b544','#efd778']),
+ bl1   : ramp(['#44121d','#631c27','#873031','#ab4a3e','#c96b53','#e49478']),
+ bl2   : ramp(['#0a2f26','#104534','#176347','#20845a','#2ea670','#54c693']),
+ bl3   : ramp(['#2a1206','#43200c','#5e3312','#7d4a1a','#9e6826','#c08f3c'])
 };
-var BIO=['abyss','deep','shelf','shoal','strand','salt','bone','scrub','steppe','rust','deepw','taiga','tundra','rock','peak','ice','seaice','glass'];
+var BIO=['abyss','deep','shelf','shoal','strand','salt','bone','scrub','steppe','rust','deepw','taiga','tundra','rock','peak','ice','seaice','glass','bl0','bl1','bl2','bl3'];
 var BID={}; BIO.forEach(function(k,i){BID[k]=i;});
+/* Terraforming walks a district up this ladder. It is the same ladder the climate
+   model already uses - wetter and more alive - so a reclaimed waste ends up looking
+   like land that was always good, not like a painted-on patch. Glass is the special
+   case: vitrified ground comes back as bare bone first, never straight to forest. */
+var LADDER={salt:'bone',bone:'scrub',scrub:'steppe',steppe:'rust',rust:'deepw',
+            deepw:'bloom',strand:'scrub',glass:'bone',tundra:'taiga',taiga:'rust',
+            ice:'tundra',seaice:'shoal',rock:'rock',peak:'peak',
+            bl0:'bl0',bl1:'bl1',bl2:'bl2',bl3:'bl3'};
+var vfield=null;
+var terra=null;
 
 /* ---- the twelve. lon/lat is a wish; gen() snaps each to habitable land ---- */
 var TRIBES=[
@@ -154,6 +187,19 @@ var TRIBES=[
  {n:'The Undermarch', s:'ruin-dwellers',      lon:-158, lat: 18, c:'#8d7f96'},
  {n:'Ashkeepers',     s:'cap wardens',        lon:118, lat: -46, c:'#e0a35e'}
 ];
+
+/* starting age and growth rate per tribe, same order as TRIBES. This is a toy
+   curve for the concept map, NOT the game's economy - it exists to show that the
+   twelve develop alongside you rather than sitting at a fixed tech level. */
+var SIMC=[
+ {a0:3,g:.34},{a0:3,g:.40},{a0:2,g:.28},{a0:2,g:.22},{a0:1,g:.10},{a0:2,g:.26},
+ {a0:4,g:.30},{a0:4,g:.24},{a0:3,g:.30},{a0:2,g:.16},{a0:3,g:.20},{a0:1,g:.18}];
+var PLAYERG=.62;
+var TIERS=['Camp','Town','City','Nation','Empire'];
+var AGES=['Stone','Settlement','Forge','Engine','Grid','Atomic','Orbital'];
+function tierOf(p){return p<1.2?0:p<4?1:p<14?2:p<48?3:4;}
+function ageOf(p){return Math.max(0,Math.min(6,Math.round(Math.log(Math.max(p,.08))/Math.log(1.9))));}
+var HIST=[], DAY=0, POW=[], LORD=[], jit14=null;
 
 var elev=new Float32Array(N), temp=new Float32Array(N), wet=new Float32Array(N),
     biome=new Uint8Array(N), region=new Int8Array(N), flow=new Float32Array(N),
@@ -348,24 +394,27 @@ function gen(seed){
      }
    if(found) caps.push({t:ti,x:found[0],y:found[1],col:hex(T.c)});
  });
- region.fill(-1);
+ /* a border is not a circle: a coarse field pushes the frontier about */
+ jit14=new Float32Array(N); vfield=new Uint8Array(N);
  for(y=0;y<H;y++)for(x=0;x<W;x++){
-   i=y*W+x; if(!isLand[i]||biome[i]===BID.ice) continue;
-   var bd=1e9,bi=-1;
-   for(var c=0;c<caps.length;c++){
-     var dd=Math.pow(dxw(x,caps[c].x),2)+Math.pow((y-caps[c].y)*1.35,2);
-     if(dd<bd){bd=dd;bi=c;}
-   }
-   region[i]=bi;
+   i=y*W+x;
+   jit14[i]=fbmW(nG,CU(x,14)+6,CV(y,14)+6,3,14);
+   /* which chemistry takes hold where - nine broad provinces across the world,
+      nudged by climate so the jade one favours wet ground and gold the dry */
+   var vf=fbmW(nM,CU(x,9)+21,CV(y,9)+21,3,9)*3.1+(wet[i]-.5)*1.1+(temp[i]-.4)*.7;
+   vfield[i]=Math.max(0,Math.min(3,Math.floor(vf)));
  }
+ /* candidate settlement sites, scored. They are founded over the week by whoever
+    reaches them, which is what a settler expedition looks like from orbit. */
  towns=[];
  var tries=0;
- while(towns.length<150&&tries<60000){
+ while(towns.length<260&&tries<90000){
    tries++;
    var tx=(r()*W)|0, ty=(10+r()*(H-20))|0, j2=ty*W+tx;
    if(!isLand[j2]||biome[j2]===BID.ice||biome[j2]===BID.peak||elev[j2]>.64) continue;
-   if(r()>wet[j2]*.45+cl(temp[j2],0,1)*.45+cl(flow[j2]/120,0,.4)) continue;
-   towns.push([tx,ty,region[j2]]);
+   var q2=wet[j2]*.45+cl(temp[j2],0,1)*.45+cl(flow[j2]/120,0,.4);
+   if(r()>q2) continue;
+   towns.push({x:tx,y:ty,q:q2,o:-1,on:false});
  }
  var bestS=-1; landing=null;
  for(var s=0;s<8000;s++){
@@ -379,8 +428,79 @@ function gen(seed){
    var sc=Math.min(Math.sqrt(near),190)+prox[j3]*70+cl(temp[j3],0,1)*90+wet[j3]*60;
    if(sc>bestS){bestS=sc;landing=[lx,ly];}
  }
+ if(landing) caps.push({t:-1,x:landing[0],y:landing[1],col:hex('#ffd79a')});
+ buildHistory(seed);
+ applyDay(DAY);
  GENMS=Math.round(performance.now()-t0);
 }
+
+/* ===================== who grows into what, over a week =====================
+   Deliberately simple: every polity has one power number. It compounds at a rate
+   set by its culture, it promotes through Camp -> Town -> City -> Nation -> Empire,
+   and a much stronger neighbour can take a much weaker one as a vassal. The player
+   starts smallest and grows fastest, which is the whole fantasy: you arrive last
+   and catch up. Nothing here is the game's economy; it is a picture of one. */
+function buildHistory(seed){
+ var r=mul(seed*977+13), i, d;
+ var n=caps.length, pw=[], gr=[], lord=[];
+ for(i=0;i<n;i++){
+   var isP=caps[i].t<0, C=isP?null:SIMC[caps[i].t];
+   pw.push(isP? .25 : Math.pow(1.9,C.a0)*(.70+.60*r()));
+   gr.push(isP? PLAYERG : C.g*(.85+.30*r()));
+   lord.push(-1);
+ }
+ HIST=[];
+ for(d=0;d<=7;d++){
+   if(d>0){
+     for(i=0;i<n;i++) if(lord[i]<0) pw[i]*=Math.exp(gr[i]);
+     /* one absorption check per neighbouring pair per day */
+     for(i=0;i<n;i++){
+       if(lord[i]>=0) continue;
+       var held=0; for(var h=0;h<n;h++) if(lord[h]===i) held++;
+       for(var j=0;j<n;j++){
+         if(i===j||lord[j]>=0) continue;
+         if(caps[j].t<0) continue;          /* the player is never absorbed by the sim */
+         if(held>=3) break;                 /* one nation cannot eat the planet in a week */
+         var dd=Math.sqrt(Math.pow(dxw(caps[i].x,caps[j].x),2)+Math.pow((caps[i].y-caps[j].y)*1.3,2));
+         if(dd>260) continue;
+         if(pw[i]>pw[j]*3.2 && r()<.07){ lord[j]=i; pw[i]+=pw[j]*.30; held++; }
+       }
+     }
+   }
+   HIST.push({p:pw.slice(),l:lord.slice()});
+ }
+}
+function reachOf(p){return 11*Math.pow(Math.max(p,.05),.52);}
+function applyDay(d){
+ DAY=d; var S=HIST[d]; POW=S.p; LORD=S.l;
+ var x,y,i,c,n=caps.length;
+ var R=[],DEV=[];
+ for(c=0;c<n;c++){ R.push(reachOf(POW[c]));
+   /* nobody terraforms before they can smelt: Age 2 is where the ladder starts */
+   DEV.push(cl((ageOf(POW[ownerOf(c)])-1.6)/3.4,0,1)); }
+ if(!terra) terra=new Float32Array(N);
+ region.fill(-1); terra.fill(0);
+ for(y=0;y<H;y++)for(x=0;x<W;x++){
+   i=y*W+x; if(!isLand[i]) continue;
+   var best=-1,bs=0,bd=0, jg=1+(jit14[i]-.5)*.62;
+   for(c=0;c<n;c++){
+     var dd=Math.sqrt(Math.pow(dxw(x,caps[c].x),2)+Math.pow((y-caps[c].y)*1.30,2));
+     var sc=R[c]-dd*jg;                       /* claimed only inside the frontier */
+     if(sc>0&&sc>bs){bs=sc;best=c;bd=sc/R[c];}
+   }
+   if(biome[i]===BID.ice&&best>=0&&bd<.55) best=-1;   /* nobody holds raw ice cheaply */
+   region[i]=best;
+   /* the heartland blooms first and the frontier stays raw */
+   if(best>=0) terra[i]=cl(Math.pow(bd,.8)*DEV[best]*1.18,0,1);
+ }
+ for(var t=0;t<towns.length;t++){
+   var T=towns[t], j=T.y*W+T.x, o=region[j];
+   T.o=o;
+   /* a site is settled once its owner is big enough to have sent someone */
+   T.on = o>=0 && POW[o]>1.1+ (1-T.q)*7 + (t%5)*.9;
+ }
+}
+function ownerOf(c){ return LORD[c]>=0?ownerOf(LORD[c]):c; }
 
 /* ============================ compositing ============================ */
 function on(id){return document.getElementById(id).getAttribute('aria-pressed')==='true';}
@@ -393,11 +513,20 @@ function pick(r,t,x,y){t=cl(t,0,1);var f=t*(r.length-1),i=Math.floor(f);
 function paint(){
  var t0=performance.now(), x,y,i;
  var relief=on('bRelief'), rivers=on('bRivers'), ice=on('bIce'),
-     terr=on('bTribes'), cities=on('bCities');
+     terr=on('bTribes'), cities=on('bCities'), terraOn=on('bTerra');
  for(y=0;y<H;y++)for(x=0;x<W;x++){
    i=y*W+x;
    var bn=BIO[biome[i]];
    if(!ice&&(bn==='ice'||bn==='seaice')) bn=isLand[i]?'tundra':'shelf';
+   if(terraOn&&terra&&terra[i]>0&&isLand[i]){
+     /* dithered threshold, so the reclaimed edge frays instead of ringing */
+     var tq=terra[i]*4.35+(tex[i]-.5)*.62, steps=Math.floor(tq);
+     if(tq-steps>dith(x,y)) steps++;
+     for(var sIdx=0;sIdx<steps;sIdx++){
+       bn=LADDER[bn]||bn;
+       if(bn==='bloom') bn='bl'+vfield[i];
+     }
+   }
    var tv;
    if(!isLand[i]){
      var d=-elev[i], lo=bn==='abyss'?.52:bn==='deep'?.26:bn==='shelf'?.085:0;
@@ -409,6 +538,11 @@ function paint(){
      if(relief) tv+=(shade[i]-.5)*(bn==='ice'?1.05:.80);
    }
    px(i,pick(PAL[bn],tv,x,y));
+   if(terraOn&&terra&&terra[i]>.80&&isLand[i]&&bn.charAt(0)==='b'&&bn.charAt(1)==='l'){
+     var fk=tex[i];                                    /* flowering, drawn as flecks */
+     if(fk>.90) mixi(i,PAL['bl'+((vfield[i]+2)&3)][5],.70);
+     else if(fk<.08) mixi(i,[246,238,214],.45);
+   }
    if(bn==='glass'){                                   /* vitrified ground: one hard sheen */
      if(tex[i]>.82) mixi(i,[244,250,252],.75);
      else if(tex[i]<.20) mixi(i,[32,44,54],.40);
@@ -428,57 +562,136 @@ function paint(){
    }
  }
  if(terr){
+   /* a vassal keeps its own colour, pulled halfway to its overlord's, and the
+      hard border is drawn between OWNERS - so an empire reads as one shape */
+   var COL=[],OWN=[];
+   for(var c3=0;c3<caps.length;c3++){
+     var o3=ownerOf(c3); OWN.push(o3);
+     COL.push(o3===c3?caps[c3].col:lerpC(caps[c3].col,caps[o3].col,.55));
+   }
    for(y=0;y<H;y++)for(x=0;x<W;x++){
      i=y*W+x; var rg=region[i]; if(rg<0) continue;
-     mixi(i,caps[rg].col,.30);
-     if(region[y*W+((x+1)%W)]!==rg||region[Math.min(H-1,y+1)*W+x]!==rg) mixi(i,[12,18,24],.70);
+     mixi(i,COL[rg],.32);
+     var rr=region[y*W+((x+1)%W)], rb=region[Math.min(H-1,y+1)*W+x];
+     var dif=(rr!==rg?1:0)+(rb!==rg?1:0);
+     if(dif){
+       var hard=(rr<0||rb<0)||(rr>=0&&OWN[rr]!==OWN[rg])||(rb>=0&&OWN[rb]!==OWN[rg]);
+       mixi(i,[12,18,24],hard?.72:.30);
+     }
    }
  }
  if(cities){
+   /* roads: from Age 3 a capital is linked to its nearest own settlements */
+   for(var c4=0;c4<caps.length;c4++){
+     if(ageOf(POW[ownerOf(c4)])<3) continue;
+     var mine=[];
+     for(var t4=0;t4<towns.length;t4++){ var T4=towns[t4];
+       if(!T4.on||T4.o!==c4) continue;
+       mine.push([Math.pow(dxw(T4.x,caps[c4].x),2)+Math.pow(T4.y-caps[c4].y,2),T4]); }
+     mine.sort(function(a,b){return a[0]-b[0];});
+     for(var m4=0;m4<Math.min(3,mine.length);m4++){
+       var T5=mine[m4][1], sx=caps[c4].x, sy=caps[c4].y;
+       var ddx=T5.x-sx; if(Math.abs(ddx)>W/2) ddx-=Math.sign(ddx)*W;
+       var ddy=T5.y-sy, st=Math.max(Math.abs(ddx),Math.abs(ddy));
+       for(var q4=0;q4<=st;q4++){
+         var rx4=((Math.round(sx+ddx*q4/st)%W)+W)%W, ry4=Math.round(sy+ddy*q4/st);
+         if(ry4<0||ry4>=H||!isLand[ry4*W+rx4]) continue;
+         mixi(ry4*W+rx4,[58,44,32],.42);
+       }
+     }
+   }
    for(var ti=0;ti<towns.length;ti++){
-     var tx=towns[ti][0],ty=towns[ti][1],rg2=towns[ti][2];
-     mixi(ty*W+tx,[16,20,24],.85);
-     mixi(ty*W+((tx+1)%W),rg2>=0?caps[rg2].col:[230,220,200],.85);
+     var T=towns[ti]; if(!T.on) continue;
+     var col2=T.o>=0?caps[ownerOf(T.o)].col:[230,220,200];
+     mixi(T.y*W+T.x,[16,20,24],.85);
+     mixi(T.y*W+((T.x+1)%W),col2,.85);
+     if(POW[T.o]>26){ mixi(Math.max(0,T.y-1)*W+T.x,col2,.55);
+                      mixi(T.y*W+((T.x-1+W)%W),[16,20,24],.5); }
    }
    for(var c=0;c<caps.length;c++){
-     var C=caps[c];
-     for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++){
-       var d2=dx*dx+dy*dy; if(d2>5) continue;
+     var C=caps[c], tier=tierOf(POW[ownerOf(c)]), rad=1+tier*.62;
+     for(var dy=-3;dy<=3;dy++)for(var dx=-3;dx<=3;dx++){
+       var d2=Math.sqrt(dx*dx+dy*dy); if(d2>rad+1) continue;
        var j=Math.min(H-1,Math.max(0,C.y+dy))*W+((C.x+dx+W)%W);
-       mixi(j, d2<=1?[250,246,236]:[14,20,26], d2<=1?.95:.75);
+       mixi(j, d2<=rad-.6?[250,246,236]:[14,20,26], d2<=rad-.6?.95:.78);
      }
-     mixi(Math.max(0,C.y-1)*W+C.x,C.col,.95);
-   }
-   if(landing) for(var k=-4;k<=4;k++) if(Math.abs(k)>1){
-     mixi(landing[1]*W+((landing[0]+k+W)%W),[255,215,154],.92);
-     mixi(Math.min(H-1,Math.max(0,landing[1]+k))*W+landing[0],[255,215,154],.92);
+     mixi(Math.max(0,C.y-Math.round(rad)-1)*W+C.x,C.col,.95);
    }
  }
  cx.putImageData(im,0,0);
  drawLabels();
+ var claimed=0,ld=0;
+ for(i=0;i<N;i++){ if(isLand[i]&&biome[i]!==BID.ice){ld++; if(region[i]>=0)claimed++;} }
+ var settled=0; for(i=0;i<towns.length;i++) if(towns[i].on) settled++;
+ var tsum=0; if(terra) for(i=0;i<N;i++) if(isLand[i]) tsum+=terra[i];
  document.getElementById('stat').textContent=
-   (LANDPCT*100).toFixed(1)+'% land · '+caps.length+' tribes · '+towns.length+' settlements · generated '+GENMS+' ms, painted '+Math.round(performance.now()-t0)+' ms';
+   (LANDPCT*100).toFixed(1)+'% land · '+Math.round(claimed/ld*100)+'% of it claimed · '
+   +settled+' settlements · '+Math.round(tsum/ld*100)+'% terraformed · painted '
+   +Math.round(performance.now()-t0)+' ms';
+ drawLedger();
+}
+
+function drawLedger(){
+ var host=document.getElementById('ledger'); if(!host) return;
+ host.innerHTML='';
+ var rows=[];
+ for(var c=0;c<caps.length;c++){
+   var C=caps[c], o=ownerOf(c), isP=C.t<0;
+   rows.push({c:c,p:POW[o],name:isP?'You':TRIBES[C.t].n,col:C.col,v:o!==c,lord:o});
+ }
+ rows.sort(function(a,b){return b.p-a.p;});
+ rows.forEach(function(R){
+   var d=document.createElement('div');
+   var tag=R.v?('vassal of '+(caps[R.lord].t<0?'you':TRIBES[caps[R.lord].t].n.split(' ').pop())):
+               (TIERS[tierOf(R.p)]);
+   d.innerHTML='<i class="sw" style="background:rgb('+R.col.map(Math.round).join(',')+')"></i>'+
+     '<b'+(R.v?' class="gone"':'')+'>'+R.name+'</b> <u>'+tag+' · '+AGES[ageOf(R.p)]+'</u>';
+   host.appendChild(d);
+ });
+ /* attention is driven by the PLANET, not by you: every nation's growth, plus
+    every hectare anybody has brought back to life. Terraforming is the loudest
+    thing a civilisation can do, which is the whole trap. */
+ var att=0; for(var k=0;k<POW.length;k++) att+=POW[k];
+ var tg=0; if(terra) for(var k2=0;k2<N;k2+=7) if(isLand[k2]) tg+=terra[k2];
+ att=Math.min(100,Math.round(Math.log(Math.max(att,1))/Math.log(1.9)*11 + tg/N*7*34));
+ var hv=document.getElementById('harrow');
+ if(hv) hv.textContent='Harrow attention '+att+(att>62?' — raiding':att>38?' — surveying':'');
 }
 
 function drawLabels(){
  var host=document.getElementById('labels'); host.innerHTML='';
  if(!on('bLabels')) return;
- caps.forEach(function(C){
-   var T=TRIBES[C.t], d=document.createElement('div');
+ caps.forEach(function(C,ci){
+   if(C.t<0) return;                              /* the player gets its own label below */
+   var T=TRIBES[C.t], o=ownerOf(ci), d=document.createElement('div');
    d.className='lab'; d.style.left=(C.x/W*100)+'%';
-   d.style.top=((C.y-10+(C.t%2?13:0))/H*100)+'%';
-   d.innerHTML='<b>'+T.n+'</b><i>'+T.s+'</i>';
+   d.style.top=((C.y-11+(C.t%2?14:0))/H*100)+'%';
+   d.innerHTML='<b>'+T.n+'</b><i>'+(o!==ci?'vassal · ':TIERS[tierOf(POW[ci])]+' · ')+AGES[ageOf(POW[o])]+'</i>';
    host.appendChild(d);
  });
  if(landing){
-   var l=document.createElement('div');
+   var pc=caps.length-1, l=document.createElement('div');
    l.className='lab'; l.style.left=(landing[0]/W*100)+'%'; l.style.top=((landing[1]+12)/H*100)+'%';
-   l.innerHTML='<b style="color:#ffd79a">Landfall</b>';
+   l.innerHTML='<b style="color:#ffd79a">Landfall — you</b><i style="color:#ffd79a">'+
+     TIERS[tierOf(POW[pc])]+' · '+AGES[ageOf(POW[pc])]+'</i>';
    host.appendChild(l);
  }
 }
 function run(seed){ document.getElementById('seedv').textContent=seed; gen(seed); paint(); }
-['bRelief','bRivers','bIce','bTribes','bCities','bLabels'].forEach(function(id){
+var dayEl=document.getElementById('day'), dayV=document.getElementById('dayv'), dtimer=null;
+dayEl.addEventListener('input',function(){
+ dayV.textContent=dayEl.value; applyDay(+dayEl.value); paint();
+});
+document.getElementById('playd').addEventListener('click',function(){
+ if(dtimer){clearInterval(dtimer);dtimer=null;this.textContent='Play week';return;}
+ this.textContent='Pause';
+ var self=this;
+ dtimer=setInterval(function(){
+   var v=(+dayEl.value+1); if(v>7){v=0;}
+   dayEl.value=v; dayV.textContent=v; applyDay(v); paint();
+ },900);
+});
+['bRelief','bRivers','bIce','bTribes','bTerra','bCities','bLabels'].forEach(function(id){
  document.getElementById(id).addEventListener('click',function(){
    this.setAttribute('aria-pressed',on(id)?'false':'true'); paint();
  });
