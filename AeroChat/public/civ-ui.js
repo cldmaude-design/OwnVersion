@@ -185,6 +185,26 @@ window.AeroCiv = function (A) {
   .cv-scene.sakura { background: linear-gradient(#ffd1e3 0%, #fff0f5 50%, #d6f0ff 85%); }
   .cv-scene.galaxy { background: radial-gradient(ellipse at 30% 20%, #b56dff 0%, transparent 45%), radial-gradient(ellipse at 75% 35%, #ff6fb5 0%, transparent 40%), linear-gradient(#170a3d 0%, #3b1a7a 55%, #5b3fc4 85%); }
   .cv-hub { position: absolute; top: 110px; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(860px, calc(100vw - 24px)); z-index: 2; }
+  .cv-pres .body { display: flex; gap: 14px; align-items: flex-start; }
+  .cv-pres .pr-side { flex: 0 0 200px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px; border-radius: 10px; background: linear-gradient(#bfe6ff, #e9f7ff 60%, #b9e59a 60%, #8fcf6a); border: 1px solid #fff; box-shadow: inset 0 0 0 1px rgba(0,60,120,.15); }
+  .cv-pres .pr-stage { display: flex; align-items: flex-end; gap: 10px; min-height: 200px; }
+  .cv-pres .pr-main { flex: 1; min-width: 0; }
+  .cv-pres .pr-row { margin: 0 0 10px; }
+  .cv-pres .pr-lbl { display: block; font: 700 12px sans-serif; margin: 0 0 4px; color: #17406e; }
+  .cv-pres .pr-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cv-pres .pr-opts button { position: relative; padding: 3px 3px 14px; background: #fff; border: 2px solid #cfe2f5; border-radius: 7px; cursor: pointer; }
+  .cv-pres .pr-opts button img { display: block; image-rendering: pixelated; }
+  .cv-pres .pr-opts button.on { border-color: #2f7de0; box-shadow: 0 0 0 2px rgba(47,125,224,.3); }
+  .cv-pres .pr-opts button .tag { position: absolute; left: 0; right: 0; bottom: 1px; font: 700 9px/12px sans-serif; text-align: center; color: #17406e; white-space: nowrap; overflow: hidden; }
+  .cv-pres .pr-opts button.lock .tag { color: #8a5a00; }
+  .cv-pres .pr-opts button.lock img { opacity: .75; }
+  .cv-pres .pr-sw { display: flex; flex-wrap: wrap; gap: 5px; }
+  .cv-pres .pr-sw button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,40,90,.35); cursor: pointer; }
+  .cv-pres .pr-sw button.on { box-shadow: 0 0 0 3px #2f7de0; }
+  .cv-pres .pr-buy { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+  .cv-pres .pr-note { font-size: 11px; text-align: center; color: #17406e; }
+  .cv-pres-in { position: absolute; transform: translate(-50%, -100%); z-index: 3; cursor: pointer; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
+  .cv-pres-in .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   .cv-hub .body { flex: 1; overflow-y: auto; padding: 10px 14px; background: rgba(255,255,255,.75); min-height: 0; }
   .cv-bub { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.85); color: #4b2f9e; padding: 2px 10px; border-radius: 999px; }
   .cv-crate { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.85); border: 1px solid rgba(160,200,230,.7); }
@@ -360,7 +380,7 @@ window.AeroCiv = function (A) {
     volcanic: ['a79', 'hue-rotate(175deg) saturate(1.9)'], mystery: ['a28', 'saturate(1.3)', '60% 50%'], unknown: ['a43', 'grayscale(.85) blur(2px) brightness(.7)'],
   };
   // backdrop photo for each Star Colonies screen
-  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false] };
+  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false], pres: ['a84', false] };
 const framed = () => !!window.AeroScene && innerWidth > 860;
   // pixel stage 3: pixel sprites from tools/pixel-civ.js when the pixel look is on (html.px)
   const PX = () => document.documentElement.classList.contains('px');
@@ -425,7 +445,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       b('colony', '🏡 Colony', () => openColony()),
       b('research', '🧪 Research', () => openResearch()),
       b('hangar', '🛸 Hangar', () => openHangar()),
-      b('hub', '🌟 Hub', () => openHub()));
+      b('hub', '🌟 Hub', () => openHub()),
+      b('pres', '🎩 President', () => openPres()));
     // a little siren when one of your colonies is under threat
     setTimeout(() => {
       if (!me) return;
@@ -869,6 +890,11 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const shown = Math.min(14, Math.floor(c.pop));
     for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); placed.push([n, .1 + Math.random() * .8, 70 + Math.random() * 60]); }
     if (c.own && S.me.eco) { const pet = el('div', { class: 'cv-pet' }, petSVG(S.me.eco.pet, 54)); sc.appendChild(pet); placed.push([pet, .5, 135]); }
+    if (c.ownerPres && window.AeroPres) {
+      const pr = el('div', { class: 'cv-pres-in', title: c.own ? 'Your president. Click to change the outfit.' : `President ${c.owner}` }, el('span', { class: 'who', text: c.own ? '🎩 You' : '🎩 ' + c.owner }), AeroPres.node(c.ownerPres, 2, 'wave'));
+      if (c.own) pr.onclick = () => openPres();
+      sc.appendChild(pr); placed.push([pr, .42, 128]);
+    }
     if (c.flag && ST.COSMETICS['flag:' + c.flag]) { const fl = el('div', { class: 'cv-flag' }, el('div', { class: 'pole' }), (PX() ? el('div', { class: 'cloth pxcloth' }, pxImg('px-fl-' + c.flag, 32)) : el('div', { class: 'cloth', text: ST.COSMETICS['flag:' + c.flag].icon }))); sc.appendChild(fl); placed.push([fl, .36, 118]); }
     const tier = ST.CFG.tiers[d.tier];
     // the ground is a huge circle centred under the open part of the screen (left of the panel)
@@ -1691,6 +1717,80 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     }
   }
 
+  // ---------- president (stage B): dress-up screen ----------
+  let presDraft = null, presTab = 'look';
+  const PRES_TABS = [['look', '🙂 Look'], ['outfit', '👔 Outfit'], ['hat', '🎩 Hat'], ['extras', '🎗️ Extras']];
+  const presKeys = () => Object.keys(ST.PRES.parts);
+  const presOwned = (k, v) => !(ST.PRES.prices[k] || [])[v] || (me.pres.owned || []).includes(k + ':' + v);
+  const presClean = p => Object.fromEntries(presKeys().map(k => [k, p[k] || 0]));
+  async function openPres() {
+    if (!(await ensure())) return;
+    if (!window.AeroPres) return toast('The president art didn’t load. Try reopening AeroChat.');
+    const r = await api('civ.state', {}, { quiet: true });
+    if (r.ok) setMe(r.body.me);
+    presDraft = presClean(me.pres);
+    drawPres();
+  }
+  function drawPres() {
+    const keep = document.querySelector('.cv-pres .body'), sy = keep ? keep.scrollTop : 0;
+    const root = frame('pres', '🎩 President');
+    resBar(root);
+    const P = AeroPres, d = presDraft, saved = presClean(me.pres);
+    const unowned = presKeys().filter(k => !presOwned(k, d[k]));
+    const changed = JSON.stringify(d) !== JSON.stringify(saved);
+    // left: the president, standing and walking, and the buttons
+    const side = el('div', { class: 'pr-side' },
+      el('div', { class: 'pr-stage' }, P.node(d, 5, 'wave'), P.node(d, 3, 'walk')),
+      el('div', { class: 'pr-note', text: unowned.length ? 'Trying on: buy the new pieces to keep them.' : changed ? 'Looking sharp. Save to wear it.' : 'This is your president.' }));
+    const buy = el('div', { class: 'pr-buy' });
+    for (const k of unowned) {
+      const price = ST.PRES.prices[k][d[k]];
+      buy.appendChild(el('button', { class: 'btn small green', disabled: (me.res.money || 0) < price, title: (me.res.money || 0) < price ? `You have 🪙 ${fmtN(me.res.money || 0)}.` : '', text: `Buy ${P.NAMES[k][d[k]]} · 🪙 ${price}`, onclick: async () => {
+        const r = await api('civ.presbuy', { item: k + ':' + d[k] });
+        if (!r.ok) return;
+        setMe(r.body.me); ding([784, 988, 1319]); toast(`🎩 ${P.NAMES[k][d[k]]} is yours!`);
+        if (current === 'pres') drawPres();
+      } }));
+    }
+    buy.appendChild(el('button', { class: 'btn small', disabled: !changed || unowned.length > 0, text: '💾 Save outfit', onclick: async () => {
+      const r = await api('civ.pres', { set: d });
+      if (!r.ok) return;
+      setMe(r.body.me); presDraft = presClean(me.pres); ding([660, 880]); toast('🎩 Outfit saved.');
+      if (current === 'pres') drawPres();
+    } }));
+    if (changed) buy.appendChild(el('button', { class: 'btn small silver', text: '↩ Undo changes', onclick: () => { presDraft = presClean(me.pres); drawPres(); } }));
+    side.appendChild(buy);
+    // right: part pickers
+    const tabs = el('div', { class: 'tabs' });
+    for (const [k, label] of PRES_TABS) tabs.appendChild(el('button', { class: 'tab' + (presTab === k ? ' on' : ''), text: label, onclick: () => { presTab = k; drawPres(); } }));
+    const main = el('div', { class: 'pr-main' });
+    const pick = (k, v) => { presDraft = { ...presDraft, [k]: v }; drawPres(); };
+    const styles = (k, label) => {
+      const opts = el('div', { class: 'pr-opts' });
+      for (let v = 0; v < ST.PRES.parts[k]; v++) {
+        const price = (ST.PRES.prices[k] || [])[v] || 0, have = presOwned(k, v);
+        const b = el('button', { class: (v === d[k] ? 'on' : '') + (have ? '' : ' lock'), title: P.NAMES[k][v] + (have ? '' : ` · 🪙 ${price} (click to try it on)`), 'aria-label': `${label} ${P.NAMES[k][v]}`, onclick: () => pick(k, v) },
+          el('img', { src: P.url({ ...d, [k]: v }, 2), alt: '' }), el('span', { class: 'tag', text: have ? P.NAMES[k][v] : `🪙 ${price}` }));
+        opts.appendChild(b);
+      }
+      main.appendChild(el('div', { class: 'pr-row' }, el('span', { class: 'pr-lbl', text: label }), opts));
+    };
+    const swatches = (k, label, colours) => {
+      const sw = el('div', { class: 'pr-sw' });
+      colours.forEach((c, v) => sw.appendChild(el('button', { class: v === d[k] ? 'on' : '', style: { background: c }, title: c, 'aria-label': `${label} ${v + 1}`, onclick: () => pick(k, v) })));
+      main.appendChild(el('div', { class: 'pr-row' }, el('span', { class: 'pr-lbl', text: label }), sw));
+    };
+    if (presTab === 'look') { swatches('skin', 'Skin', P.SKIN); styles('hair', 'Hair'); swatches('hairC', 'Hair colour', P.HAIRC); }
+    if (presTab === 'outfit') { styles('suit', 'Outfit'); swatches('suitC', 'Outfit colour (also the cap)', P.SUITC); }
+    if (presTab === 'hat') styles('hat', 'Hat');
+    if (presTab === 'extras') styles('acc', 'Extra');
+    main.appendChild(el('p', { style: { fontSize: '11px', margin: '4px 0 0', color: '#2a4a6a' }, text: 'Colours and hair are free. Fancy outfits, hats and extras cost 🪙 Money. Your president stands in your colony, and soon walks around friends’ worlds when you visit.' }));
+    const body = el('div', { class: 'body' }, side, el('div', { style: { flex: '1', minWidth: '0' } }, tabs, main));
+    const win = el('div', { class: 'win cv-hub cv-pres' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: 'Your President' }), el('span', { class: 'cv-bub', text: `🪙 ${fmtN(me.res.money || 0)} Money` })), body);
+    root.insertBefore(win, root.querySelector('.gx-bar'));
+    body.scrollTop = sy;
+  }
+
   // ---------- galaxy: leaders + news ----------
   function hubGalaxy(body) {
     const tb = el('table', { class: 'cv-lead' }, el('tr', {}, ['#', 'Captain', '🏗️ Dev', '🪐', '🧪', '🏆', '🔭', '💖'].map(h => el('th', { text: h, title: { '🏗️ Dev': 'Development (all building levels)', '🪐': 'Colonies', '🧪': 'Research', '🏆': 'Trophies', '🔭': 'Planets discovered', '💖': 'Cheers received' }[h] || '' }))));
@@ -1721,6 +1821,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
     colony: 'Your colony: build, farm, mine and collect.', research: 'The technology tree: permanent upgrades for everything you do.',
     hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, trading, the shop, events and the leaderboard.',
+    pres: 'Dress up your president: the little leader who stands in your colony. Fancy outfits cost Money.',
   };
   const FACT_TIP = {
     planet: 'How friendly the planet itself is. Lush and Ocean worlds start higher; Volcanic and Frozen ones start low.',

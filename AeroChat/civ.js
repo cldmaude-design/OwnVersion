@@ -30,6 +30,12 @@ const CFG = {
   rushPerMin: 2,            // Money to finish a construction right now, per minute left
   rushMin: 5,               // the cheapest rush
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
+  // president outfits (stage B): Money price of each style; 0 = free. Colours and hair are always free.
+  presPrices: {
+    suit: [0, 0, 40, 70, 150, 50, 100, 90],   // office suit, jumpsuit, tuxedo, space suit, royal robe, lab coat, admiral uniform, gala dress
+    hat: [0, 0, 40, 25, 150, 80, 60, 20],     // none, cap, top hat, beret, crown, space helmet, captain hat, party hat
+    acc: [0, 30, 50, 90, 35, 25],             // nothing, sash, medal, cape, sunglasses, briefcase
+  },
   tiers: [
     { min: 0, name: 'Rough', slots: 6, bonus: 0, emoji: '🌱' },
     { min: 40, name: 'Settled', slots: 9, bonus: 0.10, emoji: '🏘️' },
@@ -352,6 +358,24 @@ function flush(sync) {
 }
 
 // ---------- players ----------
+// ---------- presidents (stage B) ----------
+// part counts must match public/pres.js PARTS
+const PRES_PARTS = { skin: 6, hair: 6, hairC: 10, suit: 8, suitC: 10, hat: 8, acc: 6 };
+const presPrice = (part, v) => ((CFG.presPrices[part] || [])[v]) || 0;
+function defaultPres(name) {
+  let h = 2166136261;
+  for (const ch of String(name || '').toLowerCase()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const pick = n => { h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0; return h % n; };
+  return { skin: pick(6), hair: pick(5), hairC: pick(10), suit: 0, suitC: pick(10), hat: 0, acc: 0, owned: [] };
+}
+// the president with only the parts the player may wear (anything unknown or not owned falls back)
+function presOf(p) {
+  if (!p) return null;
+  const out = {};
+  for (const [k, n] of Object.entries(PRES_PARTS)) { const v = p.pres && p.pres[k]; out[k] = Number.isInteger(v) && v >= 0 && v < n ? v : 0; }
+  return out;
+}
+
 function player(key, name) {
   let p = world.players[key];
   if (!p) p = world.players[key] = { name, res: Object.fromEntries(RES_KEYS.map(k => [k, CFG.startRes[k] || 0])), home: null, colonies: [], log: [], made: now() };
@@ -361,6 +385,8 @@ function player(key, name) {
   p.nextShip = p.nextShip || 0; p.reports = p.reports || []; p.trophies = p.trophies || {};
   p.cosmetics = p.cosmetics || []; p.quests = p.quests || []; p.cheered = p.cheered || {}; p.daily = p.daily || null; p.tut = p.tut || []; st(p);
   if (p.res.money == null) p.res.money = CFG.startRes.money;
+  if (!p.pres) p.pres = defaultPres(p.name || key);
+  if (!Array.isArray(p.pres.owned)) p.pres.owned = [];
   return p;
 }
 function logTo(key, icon, text, alert = false) {
@@ -997,7 +1023,7 @@ function colonyView(planet, viewerKey) {
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? invasionView(inv) : null,
     trophies: (world.players[col.owner] || {}).trophies || {},
-    cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null,
+    cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null, ownerPres: presOf(world.players[col.owner]),
     cheered: !!viewerKey && !!world.players[viewerKey] && (world.players[viewerKey].cheered || {})[planet.id] === dayKey(),
   };
   if (own) {
@@ -1027,7 +1053,7 @@ function playerView(key) {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
     ships: p.ships.map(s => shipView(s, m)), reports: p.reports, trophies: p.trophies, mods: m,
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
-    cosmetics: p.cosmetics, tut: p.tut, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
+    cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(invasionView),
   };
@@ -1035,7 +1061,7 @@ function playerView(key) {
 const STATIC = {
   CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense },
   RES, PTYPES, MINE, RICH, BUILD, CROPS, FARM_UP, THEMES, BRANCHES, TIER_COST, TECH, SHIPS, PAINTS, FACTIONS,
-  COSMETICS, EVENTS, EV_POINTS, TUTORIAL, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
+  COSMETICS, EVENTS, EV_POINTS, TUTORIAL, PRES: { parts: PRES_PARTS, prices: CFG.presPrices }, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
 };
 
 // ---------- the API ----------
@@ -1162,6 +1188,34 @@ function api(key, name, body) {
       if (b.level === 0) col.buildings.splice(i, 1); else b.done = null;
       save();
       return ok(key, planet);
+    }
+    case 'pres': { // dress your president: colours and hair are free, styles must be owned
+      const set = body.set && typeof body.set === 'object' ? body.set : {};
+      const next = { ...presOf(me) };
+      for (const [k, n] of Object.entries(PRES_PARTS)) {
+        if (set[k] === undefined) continue;
+        const v = set[k];
+        if (!Number.isInteger(v) || v < 0 || v >= n) return err('That outfit part doesn’t exist.');
+        if (presPrice(k, v) && !me.pres.owned.includes(k + ':' + v)) return err('Buy that first.');
+        next[k] = v;
+      }
+      Object.assign(me.pres, next);
+      save();
+      return { me: playerView(key) };
+    }
+    case 'presbuy': { // buy an outfit piece with Money, and put it on
+      const [k, vs] = String(body.item || '').split(':'), v = Number(vs);
+      if (!Object.hasOwn(CFG.presPrices, k) || !Number.isInteger(v) || v < 0 || v >= PRES_PARTS[k]) return err('That isn’t for sale.');
+      const price = presPrice(k, v);
+      if (!price) return err('That one is free: just put it on.');
+      if (me.pres.owned.includes(k + ':' + v)) return err('You already own that.');
+      const cost = { money: price };
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      pay(me.res, cost);
+      me.pres.owned.push(k + ':' + v);
+      me.pres[k] = v;
+      save();
+      return { me: playerView(key), cost };
     }
     case 'rush': { // finish a construction now, for Money
       [planet, e] = ownColony(key, body.planet); if (e) return e;
