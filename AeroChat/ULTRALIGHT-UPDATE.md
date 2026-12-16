@@ -1,27 +1,29 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 1. Not merged, not installed, not live.**
+Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 2. Not merged, not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
-## Where we are (2026-12-16, third chat)
-- **Done:** all ten fixes, the stage switch, and a test suite that runs side by side. All 32 test files pass at stage 1, and the stage-dependent ones at stage 7.
-- **Next:** step 1 of "Going live" below. One step at a time, wait for a yes.
-- **Open:** the tutorial doesn't mention the new mechanics. Write that stage's lines when stage 2 and later go live.
+## Where we are (2026-12-16, fourth chat)
+- **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
+- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 and 2 finished (stage 2: switched on, tutorial step added). All 32 test files pass at stage 2.
+- **Next:** stage 3 (Factions). To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
+- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 3` only shows from stage 3 on. Stages 3 to 7 have none yet. Update the step counts in `ui-light-test` if one goes in Survival.
+- **Still owed before going live:** a full run at stage 7 (cut off twice). The last stage's own run covers it.
 
 ## Roadmap
-| Stage | What players get | Move on when |
+| Stage | What it adds | Once live, it works if |
 |---|---|---|
-| **1 Look (now)** | Clipping fixes, smaller buildings, footpaths, named colonists, clock sky. No rule changes | Nobody reports a broken screen |
-| 2 Raids | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
+| 1 Look (done) | Clipping fixes, smaller buildings, footpaths, named colonists, clock sky. No rule changes | Nobody reports a broken screen |
+| **2 Raids (done, now)** | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
 | 3 Factions | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
 | 4 Farming | Fixes 5 and 6: overflow, crop freshness | Collecting still feels worth it |
 | 5 Choices | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
 | 6 Bubbles and pet | Fixes 8 and 9 | Bubbles are being spent |
 | 7 Projects | Fix 10: galaxy projects | First project stage finished together |
 
-## Going live (ask the owner before each step)
+## Going live (once, when stage 7 is finished; ask the owner before each step)
 1. Copy the branch's changes into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo them otherwise.
    Check first that the working copy has nothing newer than `aerochat`.
 2. `node tests/run.js all` on the PC.
@@ -29,7 +31,7 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
    (`civ.js` and `server.js` changed, so `sync.js hot` is not enough.)
 4. Check the page locally and on the Funnel URL, then watch for a few days.
 
-**Every later stage:** change `CFG.lightStage` in `civ.js`, add its tutorial lines, `node tests/run.js all`, install. Going back is the same with a lower number.
+**If something goes wrong once live:** lower `CFG.lightStage` in `civ.js`, `node tests/run.js all`, install. Later stages switch off again.
 
 ## The stage switch
 - `civ.js`: `on(stage)` guards every rule, `since(stage)` is when it started. Replaced numbers (raid timing, raid Bubbles) are in `CFG.before`.
@@ -77,6 +79,6 @@ Numbers are in `CFG` under "the ultralight update".
 - `node tests/run.js quick` while building (rules, about 10 s), the test you touched by name, `node tests/run.js all` once before a push. Groups and options: top of `tests/run.js`.
 - Another stage: `AEROCHAT_LIGHT_STAGE=7 node tests/run.js all` (PowerShell: `$env:AEROCHAT_LIGHT_STAGE=7`, and clear it afterwards). Never set it for the live app.
 - `civ-stage-test`: the old `civ.js` (`fixtures/civ-before-light.js`) and this one get the same world, clock, dice and 7,500 moves at stage 1, and every answer, save,
-  news line and Bubble must match. Then each stage's rules on, later ones off, and each grace. Delete the fixture and that part once stage 2 is live.
+  news line and Bubble must match. Then each stage's rules on, later ones off, and each grace. Delete the fixture and that part once Hybrid is live.
 - `ui-stage-test`: every screen at stage 1, fails on any control or word from a later stage. `civ-light-test`, `ui-light-test`: everything on, always stage 7.
 - Cloud session: `node tools/cloud-setup.js` once, then use the line it prints.

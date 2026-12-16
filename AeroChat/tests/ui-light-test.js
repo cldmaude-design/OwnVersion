@@ -197,6 +197,19 @@ app.whenReady().then(async () => {
   for (const [a, b] of [[1280, 800], [1024, 700], [900, 700]]) { await size(a, b); await clean(`visitor at ${a}x${b}`); await shot(`11-visit-${a}`); }
   await size(1280, 800);
 
+  // the tutorial only teaches what is live
+  await js(`document.querySelector('.cv-tutbtn').click();`); await wait(600);
+  await js(`[...document.querySelectorAll('.cv-tutmenu .cv-row')].find(r => r.textContent.includes('Survival')).querySelector('button').click();`); await wait(900);
+  const steps = [];
+  for (let i = 0; i < 12; i++) {
+    const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
+    if (!t) break;
+    steps.push(t); if (/Be there/.test(t)) await shot('13-tutorial');
+    await js(`document.querySelector('.cv-tut .next').click();`); await wait(800);
+  }
+  check(steps.length === 5 && /^5\/5 Be there/.test(steps[4]) && !/MISSING/.test(steps.join()), 'the Survival tour explains raids' + ' ' + JSON.stringify(steps));
+  await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
+
   // ---------- classic look ----------
   await w.loadURL(`${BASE}/?quiet&classic`); await wait(1800);
   if (await js(`return getComputedStyle(signon).display !== 'none' && !!signonBtn.offsetWidth;`)) { await js(`nameIn.value='Nova'; pwIn.value='bubbles1'; signonBtn.click();`); await wait(1500); }
