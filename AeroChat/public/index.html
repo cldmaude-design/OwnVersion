@@ -1025,7 +1025,7 @@
       $('roomTopic').textContent = d.topic ? '— ' + d.topic : '';
       $('log').innerHTML = '';
       // old enter/leave notices are clutter (restarts pile them up): history shows only real messages; live ones still appear
-      d.history.forEach(m => { if (m.sys === 'join' || m.sys === 'leave' || (m.sys === 'galaxy' && !m.who)) return; // old galaxy news (pre Galaxy News room) stays hidden if (m.sys || !blocked(m.from)) addLine(m, true); });
+      d.history.forEach(m => { if (m.sys === 'join' || m.sys === 'leave' || (m.sys === 'galaxy' && !m.who)) return; /* old untagged galaxy news stays hidden */ if (m.sys || !blocked(m.from)) addLine(m, true); });
       $('typing').textContent = '';
       document.querySelectorAll('#rooms li').forEach(li => li.classList.toggle('on', li.dataset.room === S.room));
     });
