@@ -33,7 +33,7 @@ ultralight ideas from the test build.
 | 10 Projects | Beacon Network, Deep-Space Relay, Orbital Ring | No per-stage art |
 
 All numbers are in `CFG` under "the ultralight update", with the value that switches a rule off.
-All ten ship together. The plan advised staging them, so watch raid reports for the first days.
+They ship in stages: see the roadmap below.
 
 ### From the test build
 - Named colonists (hover). `citizensOf` and the name lists are copied **verbatim** from `aerochat-legacy`, so the same people
@@ -45,20 +45,48 @@ All ten ship together. The plan advised staging them, so watch raid reports for 
 `tests/fixtures/world-pre-light.js` is a world saved by the real `6dfbc0d` code, and the new test loads it.
 On `aerochat-legacy`, `civ-legacy-migrate-test` compares byte for byte with pre-legacy `civ.js`: it needs a new fixture after a merge.
 
-## To go live (nothing here is done)
-1. Merge the branch into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo this otherwise.
-2. `node tests/run.js` on the PC.
-3. `civ.js` and `server.js` changed: follow "Going live" in `DEVELOPING.md` (back up `%APPDATA%\AeroChat`, rebuild, the owner quits from the tray).
+### Second chat (2026-12-16 afternoon): screen fixes and footpaths (`public/civ-ui.js` only)
+- **Buildings a tad smaller** (`zoom` tops out at .88), and `place()` in `relayout()` moves a lower building down until it clears the ones above.
+- **Footpaths** (owner's request, kept light): `townsfolk()`. One path winds from door to door and up to 14 colonists walk it. As many work as the
+  colony needs (`crew` x level). Builders go to a building site, a ripe crop calls an extra farmer, at night two in three stay in, and during a
+  raid warning everyone but the turret crew goes inside. Hovering a colonist says what they are doing. Drawing only: no rules, nothing saved.
+  The classic look has no drawn path (its ground is a photo), but people still walk. Reduced motion: they stand still.
+- Pop-up messages sit beside the colony panel. They used to cover the raid choices.
+- Research card: "Needs" printed `[object HTMLElement]`; the other half of a pair now says it is closed while the first is being researched.
+- Dusk and dawn colour sits at the horizon (the old tint turned grey). The raid pill uses its full width. The president's sign stays in the
+  window and off the colony's name. Back to Chat fits on one row at 1024 (it still wraps at 900).
 
-## State at the end of the first chat (2026-12-16 13:40)
-- **Done:** everything in the tables above. 13 rule test files pass (97 new checks in `tests/civ-light-test.js`), and the 10 Star Colonies screen tests pass.
-  Screenshots checked at 1280x800 and 1024x700, overlap scan also at 1600x900 and 900x700.
-- **Not done yet:**
-  1. A screen test that clicks the new controls (preparations, Emergency Shield, project pledge, capstone card, pet move, wilted crop). The rules behind them are tested; the buttons have only been drawn, not clicked.
-  2. A look at the dusk and night sky tint, the classic look (`?classic`), a visitor's view with the action bar, and the news TV.
-  3. The chat screen tests (`node tests/run.js ui`): not run, chat pages weren't edited. Tutorial text doesn't mention the new mechanics.
-  4. At 1024 wide, two building pairs still touch slightly, and Back to Chat wraps to a second row.
-- In a Linux sandbox the tests need `C:/Users/Fekre/aero-chat` mapped to the checkout with a `node -r` hook on `Module._resolveFilename`, and Electron under `xvfb-run` with `--no-sandbox`.
+## Roadmap: the Hybrid build goes live in stages
+**Owner, 2026-12-16 13:46: break the Hybrid build into stages.** "Hybrid" = this update. This replaces the earlier "all ten ship together".
+Stage order is a proposal based on `GAMEPLAY-DEPTH-PLAN.md`.
+
+| Stage | What players get | Move on when |
+|---|---|---|
+| 1 Look | Clipping fixes, smaller buildings, footpaths, named colonists, clock sky. No rule changes | Nobody reports a broken screen |
+| 2 Raids | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
+| 3 Factions | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
+| 4 Farming | Fixes 5 and 6: overflow, crop freshness | Collecting still feels worth it |
+| 5 Choices | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
+| 6 Bubbles and pet | Fixes 8 and 9 | Bubbles are being spent |
+| 7 Projects | Fix 10: galaxy projects | First project stage finished together |
+
+**Not built yet: the stage switch.** The branch has all ten rules on. Before stage 1 can go live it needs one number, `CFG.lightStage`, that turns the
+later rules off in `civ.js` **and** hides their buttons in `civ-ui.js`. Then each stage is a one-number change and an install. Watch out for:
+- `world.light.at` is the start of the grace for ripe crops (stage 4) and old colonies' industry cost (stage 5). With stages, each needs its own start time.
+- `civ-light-test` and `ui-light-test` should run at full stage, plus a check that stage 1 plays exactly like the live rules.
+
+## To go live (nothing here is done; ask the owner first)
+1. Build and test the stage switch, set to stage 1.
+2. Merge the branch into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo this otherwise.
+3. `node tests/run.js all` on the PC.
+4. `civ.js` and `server.js` changed: follow "Going live" in `DEVELOPING.md` (back up `%APPDATA%\AeroChat`, rebuild, the owner quits from the tray).
+5. Later stages: raise the number, run the tests, install again.
+
+## State (2026-12-16, second chat)
+- **Done:** the old "Not done yet" list. `tests/ui-light-test.js` clicks every new control with a real mouse click (a covered button fails), and checks the sky,
+  classic look, visitor view and news TV for overlaps at 1280, 1600, 1024 and 900 wide. All 30 test files pass: 13 rules, 17 screen (chat included).
+- **Not done:** the stage switch; the tutorial doesn't mention the new mechanics.
+- In a Linux sandbox the tests need `C:/Users/Fekre/aero-chat` mapped to the checkout with a `node -r` hook on `Module._resolveFilename`, and Electron 45 under `xvfb-run` with `--no-sandbox` (`npm i electron@45`, then `node node_modules/electron/install.js`).
 
 ---
 

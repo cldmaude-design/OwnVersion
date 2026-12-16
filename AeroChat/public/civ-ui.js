@@ -363,11 +363,12 @@ window.AeroCiv = function (A) {
   html.px .ph-moon.pxmoon img { border: 0; background: none; outline: 0; }
   .cv-bld .nm { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
   html.px .cv-bld .bub.pxb .lv { right: 8%; top: auto; bottom: 2px; border-radius: 0; border: 2px solid #1b2033; line-height: 13px; height: 17px; }
-  .cv-scene .ph-alert.top { left: calc(var(--open, 100%) / 2); max-width: calc(var(--open, 100vw) - 24px); box-sizing: border-box; }
+  .cv-scene .ph-alert.top { width: max-content; left: calc(var(--open, 100%) / 2); max-width: calc(var(--open, 100vw) - 24px); box-sizing: border-box; }
   .cv-scene .ph-alert.top > span:not(.ufo-mini) { min-width: 0; }
-  .cv-scene .cv-pbar { left: calc(var(--open, 100%) / 2); max-width: calc(var(--open, 100vw) - 24px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
+  .cv-scene .cv-pbar { width: max-content; left: calc(var(--open, 100%) / 2); max-width: calc(var(--open, 100vw) - 24px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
   .cv-scene .title { max-width: calc(var(--open, 100vw) - 32px); }
   .cv-scene.hasbar .title { bottom: 64px; }
+  body:has(#galaxy.civ .cv-side) #toasts { right: var(--toast-r, 18px); bottom: 64px; } /* beside the colony panel, not over its buttons */
   html.px .ph-bcard .ic { display: grid; place-items: center; position: static; margin: 0; width: 44px; height: 44px; flex: none; border: 0; border-radius: 0; background: none; box-shadow: none; }
   html.px .cv-row.ph-bcard { flex-direction: row; flex-wrap: wrap; align-items: flex-start; padding: 8px; gap: 6px 8px; }
   html.px .ph-bcard .grow { flex: 1; padding: 0; min-height: 44px; }
@@ -386,8 +387,14 @@ window.AeroCiv = function (A) {
   .cv-tech.shut { background: repeating-linear-gradient(45deg, #e6ebf0 0 7px, #d3dbe4 7px 14px); color: #7d8fa3; opacity: .8; }
   .cv-or { position: absolute; transform: translate(-50%, -50%); font: 700 10px/16px sans-serif; padding: 0 6px; background: #fff; border: 1px solid #8e9fb5; color: #3d6584; }
   .cv-proj { border: 2px solid #7fc4ea; background: linear-gradient(#f2fbff, #dff3ff); }
+  .cv-paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .cv-paths path { fill: none; stroke-linejoin: round; }
+  .cv-paths .edge { stroke: rgba(90,66,36,.28); stroke-width: 11; } .cv-paths .way { stroke: #ecd9ae; stroke-opacity: .85; stroke-width: 7; }
+  html.px .cv-paths path { shape-rendering: crispEdges; } html:not(.px) .cv-paths { display: none; } /* the classic ground is a photo */
+  .cv-colonist[data-doing] { z-index: 3; transition: opacity .3s; } .cv-colonist.still { animation-play-state: paused; } .cv-colonist.inside { opacity: 0; pointer-events: none; }
   .cv-daylight { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
   .cv-colonist.named { pointer-events: auto; cursor: help; }
+  @media (max-width: 1060px) { #galaxy.civ .gx-bar .title { display: none; } }
   @media (max-width: 1140px) { #galaxy.civ .gx-bar .title { font-size: 15px !important; } .cv-nav { flex-wrap: wrap; justify-content: center; gap: 0; } #galaxy.civ .gx-bar { gap: 2px; padding-left: 8px; padding-right: 8px; } #galaxy.civ .gx-bar .btn { padding-left: 5px; padding-right: 5px; } }
   @media (max-width: 860px) {
     .cv-nav .lbl, .cv-back .lbl, .cv-tutbtn .lbl { display: none; }
@@ -553,7 +560,8 @@ window.AeroCiv = function (A) {
   const UNDER_BAR = '.cv-side, .cv-reopen, .cv-hub, .cv-rpanel, .cv-hangar, .cv-card, .ph-side, .cv-found, .cv-scene .ph-alert.top, .cv-tv';
   function fitUnderBar() {
     const G = $('galaxy'); if (!G || !G.classList.contains('civ')) return;
-    const nav = G.querySelector('.gx-bar'), bar = G.querySelector('.cv-res');
+    const nav = G.querySelector('.gx-bar'), bar = G.querySelector('.cv-res'), sd = G.querySelector('.cv-side');
+    if (sd) document.documentElement.style.setProperty('--toast-r', (innerWidth > 860 ? innerWidth - sd.getBoundingClientRect().left + 12 : 18) + 'px');
     const pushBelow = (e, y) => {
       if (getComputedStyle(e).position !== 'absolute') return;
       e.style.top = ''; const r = e.getBoundingClientRect();
@@ -924,13 +932,16 @@ window.AeroCiv = function (A) {
     const b = document.querySelector('.cv-side .body'); if (b) b.scrollTop = keepScroll;
   }
 
-  // a soft tint over the Sunny Day sky: dawn, clear noon, dusk, night. Behind the planet, so nothing gets harder to read.
+  // a soft tint over the Sunny Day sky: dawn, clear noon, dusk, night. Strongest at the horizon when the sun is low; the ground only
+  // gets a little of it, and buildings and people none, so nothing gets harder to read.
   function daylight(h = new Date().getHours() + new Date().getMinutes() / 60) {
-    const stops = [[0, '14,28,92', .5], [5, '30,44,120', .42], [6.5, '255,170,140', .34], [8.5, '255,235,190', .1], [10, '255,255,255', 0], [16, '255,255,255', 0], [18, '255,150,90', .34], [19.5, '150,80,150', .4], [21, '24,34,104', .46], [24, '14,28,92', .5]];
+    // hour, colour high up, its strength, colour at the horizon, its strength
+    const stops = [[0, '10,18,70', .6, '40,60,150', .4], [5, '22,30,96', .52, '90,80,170', .4], [6.5, '110,120,210', .3, '255,176,130', .62], [8.5, '255,235,190', .06, '255,232,180', .25], [10, '255,255,255', 0, '255,255,255', 0],
+      [16, '255,255,255', 0, '255,240,200', 0], [18, '96,70,170', .4, '255,146,84', .68], [19.5, '58,40,130', .52, '226,96,140', .55], [21, '18,26,90', .58, '60,60,160', .45], [24, '10,18,70', .6, '40,60,150', .4]];
     let i = 0; while (i < stops.length - 2 && h >= stops[i + 1][0]) i++;
-    const [a, ca, oa] = stops[i], [b, cb, ob] = stops[i + 1], f = (h - a) / (b - a), A1 = ca.split(',').map(Number), B1 = cb.split(',').map(Number);
-    const col = A1.map((v, k) => Math.round(v + (B1[k] - v) * f)).join(','), o = oa + (ob - oa) * f;
-    return `linear-gradient(rgba(${col},${o.toFixed(2)}), rgba(${col},${(o * .55).toFixed(2)}))`;
+    const A0 = stops[i], B0 = stops[i + 1], f = (h - A0[0]) / (B0[0] - A0[0]);
+    const mix = (n, m = 1) => { const a = A0[n].split(',').map(Number), b = B0[n].split(',').map(Number); return `rgba(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')},${((A0[n + 1] + (B0[n + 1] - A0[n + 1]) * f) * m).toFixed(2)})`; };
+    return `linear-gradient(${mix(1)}, ${mix(3)} 56%, ${mix(1, .55)} 80%)`;
   }
   const BLD_SHORT = { dome: 'Dome', farm: 'Farm', mine: 'Mine', solar: 'Generator', storage: 'Storage', market: 'Market', spaceport: 'Spaceport', oxygen: 'Garden', water: 'Purifier', lab: 'Lab', turret: 'Turret', park: 'Park', climate: 'Climate', shield: 'Shield', flowers: 'Flowers', fountain: 'Fountain', statue: 'Statue', lanterns: 'Lanterns' };
   const GROUND = {
@@ -942,6 +953,79 @@ window.AeroCiv = function (A) {
     volcanic: 'radial-gradient(circle at 50% 2%, #ffc2a8, #e2583c 8%, #a8341f 22%, #6b1d12 40%)',
     mystery: 'radial-gradient(circle at 50% 2%, #d8fff0, #7ef0c8 8%, #9b6bff 24%, #4f2fa0 40%)',
   };
+  // ---------- footpaths and the people on them ----------
+  // One footpath winds from door to door. The people you see are a sample of the colony: as many work as
+  // the colony really needs, at the buildings that need them. Builders go where something is being built, a ripe crop calls an extra
+  // farmer, at night most stay in, and while a raid is on its way everybody but the gunners goes home. Drawing only: no rules, nothing saved.
+  let folkAt = null; // { planet, at: [{ f, d }] } so a redraw keeps people where they were
+  function townsfolk(sc, c, spots) {
+    const list = c.buildings, n = Math.min(14, Math.floor(c.pop)), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const find = fn => list.map((b, i) => (fn(b) ? i : -1)).filter(i => i >= 0);
+    const homes = find(b => b.kind === 'dome' && b.level), fun = find(b => b.level && (ST.BUILD[b.kind].decor || b.kind === 'park' || b.kind === 'market'));
+    const raid = c.invasion && c.invasion.hitAt > now(), hour = new Date().getHours(), night = hour >= 22 || hour < 6;
+    const name = i => (BLD_SHORT[list[i].kind] || ST.BUILD[list[i].kind].name).toLowerCase();
+    // who works where
+    const crewOf = b => (!b.level || (b.kind === 'mine' && c.own && me.tech.includes('automine')) ? 0 : (ST.BUILD[b.kind].crew || 0) * b.level);
+    const need = list.reduce((a, b) => a + crewOf(b), 0), jobs = [];
+    find(b => b.done).slice(0, 3).forEach(i => jobs.push({ i, why: 'building the ' + name(i) }));
+    if (c.plots.some(p => p.crop && p.ready <= now())) find(b => b.kind === 'farm' && b.level).slice(0, 1).forEach(i => jobs.push({ i, why: 'bringing in the harvest' }));
+    const workers = Math.round(n * Math.min(1, need / Math.max(1, c.pop)));
+    for (let k = 0; k < workers; k++) { let at = (k + .5) / workers * need; const i = list.findIndex(b => (at -= crewOf(b)) < 0); if (i >= 0) jobs.push({ i, why: 'works at the ' + name(i) }); }
+    const was = folkAt && folkAt.planet === c.planet.id ? folkAt.at : [];
+    folkAt = { planet: c.planet.id, at: [] };
+    const all = Array.from({ length: n }, (_, k) => {
+      const who = (c.people || [])[k] || '', job = jobs[k] || null, gunner = job && list[job.i].kind === 'turret';
+      const mode = raid && !gunner ? 'shelter' : night && k % 3 && !(job && list[job.i].done) ? 'asleep' : job ? 'work' : 'stroll';
+      const doing = { shelter: 'taking shelter', asleep: 'off to bed', work: job && job.why, stroll: 'day off' }[mode];
+      const node = el('div', { class: 'cv-colonist' + (who ? ' named' : ''), 'data-doing': mode, title: who ? `${who} · ${doing}` : '', style: { animationDuration: .5 + Math.random() * .3 + 's' } }, colonistSVG(k * 67 % 360), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null);
+      const spot = { f: .5, n: node, busy: mode === 'shelter' }; spots.cols.push(spot); sc.appendChild(node);
+      const at = was[k] || { f: null, d: 0 }; folkAt.at.push(at);
+      return { node, spot, at, job, mode, out: Math.random() < .5, route: [], until: 0, sp: 30 + Math.random() * 16 };
+    });
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    let feet = [], trail = [], door = []; // trail: points along the whole path; door[i] = where building i sits on it
+    const layout = (f, svg) => {
+      const g = sc.geo; feet = f; trail = []; door = [];
+      f.forEach((b, i) => { // soft S-curves between neighbouring doors
+        if (i) { const a = f[i - 1]; for (let k = 1; k < 8; k++) { const u = k / 8; trail.push({ f: a.f + (b.f - a.f) * u, d: a.d + (b.d - a.d) * u * u * (3 - 2 * u) }); } }
+        door.push(trail.length); trail.push(b);
+      });
+      for (const p of all) { if (p.at.f === null && f.length) { const s = f[p.job && p.mode === 'work' ? p.job.i : homes.length ? pick(homes) : 0]; p.at.f = s.f; p.at.d = s.d; } p.route = []; p.until = 0; }
+      const d = trail.map((q, i) => { const x = q.f * g.area; return `${i ? 'L' : 'M'}${Math.round(x)} ${Math.round(g.lineAt(x) + q.d)}`; }).join('');
+      svg.replaceChildren(...(f.length < 2 ? [] : [sv('path', { d, class: 'edge' }), sv('path', { d, class: 'way' })]));
+      draw(performance.now());
+    };
+    const go = p => { // the next errand: out to the job (or somewhere nice), then home again
+      p.out = !p.out;
+      if (!feet.length) return;
+      const home = homes.length ? homes[all.indexOf(p) % homes.length] : 0, stay = p.mode === 'shelter' || p.mode === 'asleep';
+      const to = stay || !p.out ? home : p.mode === 'work' ? p.job.i : fun.length ? pick(fun) : Math.floor(Math.random() * feet.length);
+      let from = 0; trail.forEach((q, i) => { if (Math.abs(q.f - p.at.f) < Math.abs(trail[from].f - p.at.f)) from = i; });
+      const end = door[to], way = from <= end ? trail.slice(from, end + 1) : trail.slice(end, from + 1).reverse();
+      p.in = to === home && homes.length > 0; p.stay = stay;
+      p.route = [...way, p.in ? trail[end] : { f: Math.max(.02, Math.min(.98, trail[end].f + (Math.random() - .5) * 44 / sc.geo.area)), d: trail[end].d + 8 }]; // at work they stand by the door, clear of the name
+    };
+    let last = performance.now();
+    const draw = t => {
+      const g = sc.geo, dt = Math.max(0, Math.min(.1, (t - last) / 1000)); last = t;
+      if (!g) return;
+      for (const p of all) {
+        const to = p.route[0], at = p.at;
+        if (to && !still) {
+          const dx = (to.f - at.f) * g.area, dy = to.d - at.d, len = Math.hypot(dx, dy), s = p.sp * dt * (p.mode === 'shelter' ? 2.4 : 1);
+          if (len <= s) { at.f = to.f; at.d = to.d; p.route.shift(); if (!p.route.length) p.until = t + (p.stay ? 1e9 : p.in ? 3000 + Math.random() * 5000 : 8000 + Math.random() * 12000); }
+          else { at.f += dx / len * s / g.area; at.d += dy / len * s; }
+        } else if (!to && t > p.until && !still) go(p);
+        const x = at.f * g.area, moving = p.route.length > 0;
+        p.spot.f = at.f;
+        p.node.style.left = x - 9 + 'px'; p.node.style.top = g.lineAt(x) + at.d - 22 + 'px';
+        p.node.classList.toggle('still', !moving); p.node.classList.toggle('inside', !moving && !!p.in && t < p.until);
+      }
+    };
+    const loop = t => { if (!sc.isConnected) return; if (t - last > 45) draw(t); requestAnimationFrame(loop); }; // about 20 steps a second is plenty
+    if (!still && n) requestAnimationFrame(loop);
+    return { layout };
+  }
   function scene(c) {
     const d = c.derived, P = c.planet;
     const sc = el('div', { class: 'cv-scene ' + (c.theme || 'day') });
@@ -951,7 +1035,8 @@ window.AeroCiv = function (A) {
     const ground = el('div', { class: 'cv-ground', style: { background: GROUND[P.type] || GROUND.lush, filter: P.hue ? `hue-rotate(${P.hue}deg)` : '' } });
     const fx = window.AeroScene ? colonyFx(sc, ground, c) : null;
     if ((c.theme || 'day') === 'day') sc.appendChild(el('div', { class: 'cv-daylight', style: { background: daylight() } })); // the free sky follows your clock
-    sc.appendChild(ground);
+    const paths = sv('svg', { class: 'cv-paths' });
+    sc.append(ground, paths);
     const placed = []; // [node, f (0-1 across), drop (px below the ground line)]
     const spots = { blds: [], cols: [] }; // for a visiting president: what's where
     const list = c.buildings, n = list.length;
@@ -988,8 +1073,7 @@ window.AeroCiv = function (A) {
       sc.appendChild(crops);
       placed.push([crops, .5, 150]);
     }
-    const shown = Math.min(14, Math.floor(c.pop));
-    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist' + ((c.people || [])[i] ? ' named' : ''), title: (c.people || [])[i] || '', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); const cf = .1 + Math.random() * .8; placed.push([n, cf, 70 + Math.random() * 60]); spots.cols.push({ f: cf, n }); }
+    const folk = townsfolk(sc, c, spots);
     if (c.own && c.pet !== false && S.me.eco) { const pet = el('div', { class: 'cv-pet' }, petSVG(S.me.eco.pet, 54)); sc.appendChild(pet); placed.push([pet, .5, 135]); }
     if (c.ownerPres && window.AeroPres && !c.own) { // your own president walks (visitLayer); a friend's stands here unless they're out walking
       const pr = el('div', { class: 'cv-pres-in', title: c.own ? 'Your president. Click to change the outfit.' : `President ${c.owner}` }, el('span', { class: 'who', text: c.own ? '🎩 You' : '🎩 ' + c.owner }), AeroPres.node(c.ownerPres, 2, 'wave'));
@@ -1008,17 +1092,31 @@ window.AeroCiv = function (A) {
       Object.assign(ground.style, { left: cx - R + 'px', top: top + 'px', width: R * 2 + 'px', height: R * 2 + 'px' });
       const lineAt = x => top + R - Math.sqrt(Math.max(0, R * R - (x - cx) ** 2));
       const k = Math.min(1, Hs / 700);
-      const nB = list.length, rows = nB * 84 > area * 1.5 ? 3 : 2, zoom = Math.max(.6, Math.min(1, area * .9 * rows / (nB * (rows === 3 ? 124 : 100))));
+      const nB = list.length, rows = nB * 84 > area * 1.5 ? 3 : 2; let zoom = Math.max(.6, Math.min(.88, area * .9 * rows / (nB * (rows === 3 ? 124 : 100))));
+      let push = 0, feet = [];
+      const place = () => {
       const half = Math.min(.12, 46 * zoom / area + .01); // keeps the first and last building fully on screen
+      const row1 = []; push = 0; // in a narrow window neighbours share columns: a lower building moves down until it clears the ones above
       placed.forEach(([node, f0, drop0], i) => {
         const bld = i < nB, f = bld && nB > 1 ? half + (1 - 2 * half) * (i / (nB - 1)) : f0, row = i % rows;
         const x = f * area, drop = bld ? 10 + row * 72 * Math.max(.75, zoom) : drop0 + (rows === 3 ? 70 : 30);
         if (bld) { node.style.setProperty('--z', zoom.toFixed(3)); node.style.zIndex = 2 + row; spots.blds[i].f = f; }
         node.style.left = x + 'px'; node.style.top = lineAt(x) + drop * k + 'px';
+        if (bld) row1.push({ i, node, x, y: lineAt(x) + drop * k, row, w: node.querySelector('.bub').getBoundingClientRect().width, h: node.offsetHeight });
       });
+      for (const b of row1.sort((a, b) => a.row - b.row)) {
+        const y0 = b.y;
+        for (const a of row1) if (a.row < b.row && Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1) b.y = Math.max(b.y, a.y + b.h - 2);
+        if (b.y > y0) { push = Math.max(push, b.y - y0); b.node.style.top = b.y + 'px'; }
+      }
+      feet = row1.sort((a, b) => a.i - b.i).map(b => ({ f: b.x / area, d: b.y - lineAt(b.x) + 13 }));
+      return Math.max(0, ...row1.map(b => b.y));
+      };
+      while (place() > Hs - 112 && zoom > .6) zoom *= .92; // the lowest row stays above the colony's name and the action bar
       sc.style.setProperty('--open', area + 'px'); // the raid pill and the action bar centre on the open part
       if (fx) fx(area, top, lineAt);
-      sc.geo = { area, top, lineAt, k, low: rows === 3 ? 50 : 20 }; // low: how much further down the open grass starts
+      sc.geo = { area, top, lineAt, k, low: (rows === 3 ? 50 : 20) + push / k };
+      folk.layout(feet, paths); // low: how much further down the open grass starts
       if (sc.onGeo) sc.onGeo();
     };
     requestAnimationFrame(sc.relayout); requestAnimationFrame(fitUnderBar);
@@ -1083,6 +1181,8 @@ window.AeroCiv = function (A) {
     addEventListener('keydown', onKey); addEventListener('keyup', onKey);
     // the walkable part: left of the colony panel when it's open
     const fMax = () => { const g = sc.geo, side = document.querySelector('.cv-colony .cv-side'); if (!g || !side || !side.offsetWidth) return .97; const x = side.getBoundingClientRect().left - sc.getBoundingClientRect().left - 40; return Math.max(.3, Math.min(.97, x / g.area)); };
+    // the sign under the walker must not cover the colony's name in the corner: stay above it there, easing off to the right of it
+    const aboveTitle = x => { const n = sc.querySelector('.title'); return n ? n.offsetTop - 30 + Math.max(0, x - n.offsetLeft - n.offsetWidth - 60) : 1e6; };
     let last = performance.now(), sentAt = 0, sent = '';
     const tell = (t, force) => { // share where we are: while moving a few times a second, when standing every 10 s
       const k = `${W.f.toFixed(3)}|${Math.round(W.d)}|${mode === 'wave' ? 1 : 0}`;
@@ -1120,15 +1220,16 @@ window.AeroCiv = function (A) {
             if (atPres) { say(`🤝 Hello, President ${c.owner}!`); waveUntil = t + 1800; greet(t); }
             else say(bldSign(b));
           } else if (!stop) lastStop = null;
-          const close = spots.cols.filter(s => Math.abs(s.f - W.f) * g.area < 60 && !s.waved);
+          const close = spots.cols.filter(s => Math.abs(s.f - W.f) * g.area < 60 && !s.waved && !s.busy);
           if (close.length) {
             waveUntil = t + 1400;
             for (const s of close) { s.waved = true; const hi = el('span', { class: 'cv-hi', text: '👋' }); s.n.appendChild(hi); setTimeout(() => { hi.remove(); s.waved = false; }, 4000); }
           }
         }
         const x = W.f * g.area;
-        walker.style.left = x + 'px'; walker.style.top = g.lineAt(x) + W.d * g.k + 'px'; walker.style.zIndex = 2 + Math.round(W.d / 30);
+        walker.style.left = x + 'px'; walker.style.top = Math.min(g.lineAt(x) + W.d * g.k, aboveTitle(x)) + 'px'; walker.style.zIndex = 2 + Math.round(W.d / 30);
         body.style.transform = dir < 0 ? 'scaleX(-1)' : '';
+        label.style.marginLeft = Math.max(0, label.offsetWidth / 2 + 4 - x) + 'px'; // the sign stays in the window
         tell(t);
       }
       requestAnimationFrame(step);
@@ -1740,15 +1841,15 @@ window.AeroCiv = function (A) {
     scroller.scrollLeft = sx; scroller.scrollTop = sy;
     if (techSel) {
       const t = ST.TECH[techSel], id = techSel, done = me.tech.includes(id), cost = ST.TIER_COST[t.t].cost, mins = ST.TIER_COST[t.t].mins;
-      const missing = t.req.filter(x => !me.tech.includes(x)), pair = (t.excludes || [])[0], shut = !done && pair && me.tech.includes(pair);
+      const missing = t.req.filter(x => !me.tech.includes(x)), pair = (t.excludes || [])[0], pairBusy = pair && me.research && me.research.id === pair, shut = !done && pair && (pairBusy || me.tech.includes(pair));
       root.appendChild(el('div', { class: 'win cv-card cv-tcard' },
         el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: t.name }), el('button', { class: 'xbtn', text: '✕', onclick: () => { techSel = null; drawResearch(); } })),
         el('div', { class: 'body' },
           el('div', { style: { fontSize: '40px', textAlign: 'center' }, text: t.icon }),
           el('div', { style: { textAlign: 'center', marginBottom: '8px' } }, el('span', { class: 'cv-badge', style: { background: '#7a5cf0' }, text: `${ST.BRANCHES[t.b].icon} ${ST.BRANCHES[t.b].name} · tier ${t.t}` })),
           el('p', { style: { fontSize: '13px', margin: '0 0 8px' }, text: t.desc }),
-          t.req.length ? el('div', { style: { fontSize: '12px', marginBottom: '6px' } }, 'Needs: ', t.req.map((x, i) => [i ? ', ' : '', el('b', { style: { color: me.tech.includes(x) ? '#2f7d14' : '#b3301a' }, text: (me.tech.includes(x) ? '✓ ' : '') + ST.TECH[x].name })])) : null,
-          pair && !done ? el('div', { class: 'cv-hint', text: shut ? `Closed: you chose ${ST.TECH[pair].name}.` : `One or the other: researching this closes ${ST.TECH[pair].name} for good.` }) : null,
+          t.req.length ? el('div', { style: { fontSize: '12px', marginBottom: '6px' } }, 'Needs: ', t.req.flatMap((x, i) => [i ? ', ' : '', el('b', { style: { color: me.tech.includes(x) ? '#2f7d14' : '#b3301a' }, text: (me.tech.includes(x) ? '✓ ' : '') + ST.TECH[x].name })])) : null,
+          pair && !done ? el('div', { class: 'cv-hint', text: pairBusy ? `Closed: your scientists are working on ${ST.TECH[pair].name}.` : shut ? `Closed: you chose ${ST.TECH[pair].name}.` : `One or the other: researching this closes ${ST.TECH[pair].name} for good.` }) : null,
           done ? el('div', { style: { color: '#2f7d14', fontWeight: 700 }, text: '✅ Researched' }) : shut ? null : [
             el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, 'Costs ', costEl(cost), ` · takes ${fmtDur(mins * 60000 / ST.CFG.speed)}`),
             el('button', { class: 'btn small green', disabled: !!missing.length || !!me.research || !canPay(cost), text: me.research ? 'Scientists busy' : missing.length ? '🔒 Locked' : '🔬 Research', onclick: async () => { const x = await api('civ.research', { tech: id }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } })])));
