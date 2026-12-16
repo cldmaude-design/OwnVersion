@@ -1,5 +1,7 @@
 // The ultralight update (ULTRALIGHT-UPDATE.md): raids, preparations, overflow, wilting, capstone pairs, industry, pet posting,
 // Bubble sinks, galaxy projects, old saves. Rules only: no server, throwaway data.
+// Runs at stage 7 (everything on), whatever CFG.lightStage says. The stages themselves: civ-stage-test.js.
+process.env.AEROCHAT_LIGHT_STAGE = '7';
 const path = require('path'), fs = require('fs');
 const DATA = path.join(__dirname, 'testdata-civlight');
 fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
@@ -21,7 +23,7 @@ const N = (t, d = {}) => civ.api('nova', 'Nova', { type: 'civ.' + t, ...d }), Q 
 const pn = W.players.nova, pp = W.players.pip, home = W.planets[pn.home];
 
 // ----- old save -----
-check('old save loads, gets its start mark', W.light && Math.abs(W.light.at - Date.now()) < 5000);
+check('old save loads, gets its start mark', W.light && [1, 2, 3, 4, 5, 6, 7].every(i => Math.abs(W.light.start[i] - Date.now()) < 5000));
 check('old save keeps colonies, tech, ships, resources', pn.colonies.length === saved.world.players.nova.colonies.length && pn.tech.length === saved.world.players.nova.tech.length && pn.ships.length === saved.world.players.nova.ships.length);
 check('old colonies pay no industry cost at first', civ._derive(home).hab.industry === 0);
 const ripe = home.colony.plots.find(p => p.crop && p.ready < Date.now());
@@ -96,6 +98,7 @@ for (const [fk, f] of Object.entries(F)) {
 }
 
 // ----- overflow -----
+for (const i in W.light.start) W.light.start[i] = Date.now() - 999 * H; // every stage has been live for weeks
 reset(home, [['dome', 5], ['solar', 5], ['mine', 5]], { pop: 30 }); pn.tech = []; pn.seen = Date.now();
 {
   const d = civ._derive(home), cap = d.caps.metal; home.colony.buf = { metal: cap }; pn.res.metal = 0; home.colony.t = Date.now() - H;
@@ -108,7 +111,6 @@ reset(home, [['dome', 5], ['solar', 5], ['mine', 5]], { pop: 30 }); pn.tech = []
 }
 
 // ----- crops -----
-W.light.at = Date.now() - 999 * H;
 const plot = (crop, ago) => [{ crop, planted: Date.now() - ago - H, ready: Date.now() - ago }];
 reset(home, [['dome', 1], ['farm', 2], ['solar', 2]], { plots: plot('corn', H) });
 const fresh = N('harvest', { planet: home.id, plot: 0 }).got.food;
@@ -169,7 +171,7 @@ check('last project: +1 colony for everyone, then no more pledges', N('state').m
 
 civ.flush(true);
 const back = JSON.parse(fs.readFileSync(path.join(DATA, 'world.json'), 'utf8'));
-check('everything survives a save', back.perks.colonies === 1 && back.light.at === W.light.at && !JSON.stringify(back).includes('null,null,null,null'));
+check('everything survives a save', back.perks.colonies === 1 && back.light.start[4] === W.light.start[4] && !JSON.stringify(back).includes('null,null,null,null'));
 fs.rmSync(DATA, { recursive: true, force: true });
 console.log(results.join('\n'));
 const bad = results.filter(x => x.startsWith('FAIL')).length;

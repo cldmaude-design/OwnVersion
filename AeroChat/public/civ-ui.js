@@ -1525,7 +1525,7 @@ window.AeroCiv = function (A) {
       grid.appendChild(cell);
     }
     prod.appendChild(grid);
-    if (keys.some(k => bufNow(k) >= d.caps[k] - .5)) prod.appendChild(el('div', { class: 'cv-warn', text: `📦 Storage is full. ${Math.round((LT().overflowKeep || 0) * 100)}% of the extra still reaches your stockpile (not rares), for ${LT().offlineHours} hours after you were last here. Collect, or build Resource Storage.` }));
+    if (keys.some(k => bufNow(k) >= d.caps[k] - .5)) prod.appendChild(el('div', { class: 'cv-warn', text: !lit(4) ? '📦 Storage is full, so some production is going to waste. Collect, or build Resource Storage.' : `📦 Storage is full. ${Math.round((LT().overflowKeep || 0) * 100)}% of the extra still reaches your stockpile (not rares), for ${LT().offlineHours} hours after you were last here. Collect, or build Resource Storage.` }));
     prod.appendChild(el('button', { class: 'btn green', text: '✨ Collect everything', onclick: async e => {
       const x = e.clientX, y = e.clientY;
       const r = await act('collect', {}, { sound: false });
@@ -1549,7 +1549,7 @@ window.AeroCiv = function (A) {
       return el('label', { style: { fontSize: '12px', display: 'flex', gap: '4px', alignItems: 'center' } }, label, el('select', { onchange: e => act(kind, { [kind]: e.target.value }) },
         el('option', { value: '', text: 'none' }), mineK.map(x => el('option', { value: x.split(':')[1], selected: cur === x.split(':')[1], text: `${ST.COSMETICS[x].icon} ${ST.COSMETICS[x].name}` }))));
     };
-    if (me.colonies.length > 1) cust.appendChild(el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, c.pet ? '🐾 Your pet lives here.' : el('button', { class: 'btn tiny', text: '🐾 Move your pet here', title: 'Your pet raises habitability and crops where it lives', onclick: () => act('petpost') })));
+    if (lit(6) && me.colonies.length > 1) cust.appendChild(el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, c.pet ? '🐾 Your pet lives here.' : el('button', { class: 'btn tiny', text: '🐾 Move your pet here', title: 'Your pet raises habitability and crops where it lives', onclick: () => act('petpost') })));
     const cosRow = el('div', { class: 'row', style: { marginTop: '8px', gap: '10px', flexWrap: 'wrap' } }, pickCos('flag', '🚩 Flag', c.flag), pickCos('hat', '🎩 Hats', c.hat),
       el('button', { class: 'btn tiny galaxy', text: '🛍️ More in the shop', onclick: () => openHub('shop') }));
     cust.append(th, cosRow, el('div', { style: { marginTop: '8px' } }, el('button', { class: 'btn tiny silver', text: '✎ Rename planet', onclick: async () => {
@@ -1662,7 +1662,7 @@ window.AeroCiv = function (A) {
         const wilted = isReady && p.wilt && now() > p.wilt;
         tile.classList.toggle('wilted', !!wilted); if (wilted) tile.classList.remove('ready');
         left.textContent = wilted ? `Wilted · ${Math.round(LT().wiltYield * 100)}% left` : !isReady ? fmtDur(p.ready - now()) : p.wilt ? `✨ ${fmtDur(p.wilt - now()).replace(/ \d+s$/, '')} fresh` : '✨ Ready!';
-        tile.title = isReady ? (wilted ? 'Still worth harvesting, but at its best it gives twice as much.' : 'Ripe and at its best.') : '';
+        if (lit(4)) tile.title = isReady ? (wilted ? 'Still worth harvesting, but at its best it gives twice as much.' : 'Ripe and at its best.') : '';
       };
       tile.onclick = async e => {
         if (p.ready > now()) return toast(`${cr.name} needs ${fmtDur(p.ready - now())} more.`);
@@ -1679,7 +1679,7 @@ window.AeroCiv = function (A) {
       const y = c.yields[k];
       body.appendChild(el('div', { class: 'cv-row', style: y.locked ? { opacity: .6 } : {} }, el('div', { class: 'ic', text: cr.icon }),
         el('div', { class: 'grow' }, el('b', { text: cr.name }), cr.likes.includes(c.planet.type) ? el('span', { style: { color: '#2f7d14', fontWeight: 700 }, text: ' · loves this planet!' }) : null,
-          el('div', { text: `⏱ ${fmtDur(y.ms)} · gives ${amtList(y.yield)} · fresh for ${cr.window}h` }),
+          el('div', { text: `⏱ ${fmtDur(y.ms)} · gives ${amtList(y.yield)}${cr.window ? ` · fresh for ${cr.window}h` : ''}` }),
           el('div', { style: { color: '#3d6584' }, text: y.locked ? '🔒 ' + y.locked : Object.keys(cr.seed).length ? 'Seeds: ' + amtList(cr.seed) : 'Free seeds' }))));
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Farm upgrades' }));
@@ -1817,7 +1817,7 @@ window.AeroCiv = function (A) {
     } else head.append(el('span', { class: 'ic', text: '🧑‍🔬' }), el('div', { class: 'grow', text: `Pick something to research. Science comes from Research Labs, Moonberries and exploring. You have 🧪 ${fmtN(me.res.science)}.` }));
     const COLW = 150, ROWH = 104, TOP = 46;
     const branches = Object.keys(ST.BRANCHES);
-    const W = branches.length * COLW, Ht = TOP + 6 * ROWH;
+    const W = branches.length * COLW, Ht = TOP + (lit(5) ? 6 : 5) * ROWH;
     const tree = el('div', { class: 'cv-tree', style: { width: W + 'px', height: Ht + 'px' } });
     const pos = id => { const t = ST.TECH[id]; return { x: branches.indexOf(t.b) * COLW + COLW / 2, y: TOP + (t.alt ? 5 : t.t - 1) * ROWH + 40 }; };
     const lines = sv('svg', { class: 'cv-lines', width: W, height: Ht });
@@ -1881,7 +1881,7 @@ window.AeroCiv = function (A) {
         const miss = Math.ceil(st.maxHp - s.hp);
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
         if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
-        if (miss > 0) { const bc = Math.max(1, Math.ceil(miss * LT().repairBubblesPerHp)); acts.append(el('button', { class: 'btn tiny', disabled: bubbles() < bc, title: 'Pay with Bubbles instead', text: `🔧 Repair · 🫧 ${bc}`, onclick: async () => setBubbles(await shipAct('shiprepair', { ship: s.id, pay: 'bubbles' })) })); }
+        if (lit(6) && miss > 0) { const bc = Math.max(1, Math.ceil(miss * LT().repairBubblesPerHp)); acts.append(el('button', { class: 'btn tiny', disabled: bubbles() < bc, title: 'Pay with Bubbles instead', text: `🔧 Repair · 🫧 ${bc}`, onclick: async () => setBubbles(await shipAct('shiprepair', { ship: s.id, pay: 'bubbles' })) })); }
         const others = myCols.filter(p => p.id !== s.at);
         if (others.length && s.hp > 0) acts.append(el('select', { onchange: e => { if (e.target.value) shipAct('send', { ship: s.id, mission: 'station', planet: e.target.value }); } }, el('option', { value: '', text: '⚓ Station at…' }), others.map(p => el('option', { value: p.id, text: `${p.name} (${fmtDur(travelMs(distP(mapPlanets.get(s.at), p), st.spd))})` }))));
         if (c.combat && s.hp > 0) acts.append(el('button', { class: 'btn tiny galaxy', text: '🛡️ Fly to any world', onclick: () => { toast('Click any discovered world on the Star Map, then 🛡️ Fly here.'); openMap(); } }));
@@ -1947,11 +1947,12 @@ window.AeroCiv = function (A) {
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `${winning ? 'You have the edge, but battles carry risk. Damaged ships can still be lost if the line breaks.' : (own ? 'They outgun you. If they break through they take supplies, kill colonists and wreck buildings' + (inv.wipeRisk ? ', and an undefended outpost can be wiped out' : '') + '. Build turrets, station fighting ships here, or call for help.' : 'This colony is outgunned. Send ships to hold the line.')}${inv.helpers.length ? ' Helping: ' + inv.helpers.join(', ') + '.' : ''}` }),
         f.counterHint ? el('div', { class: 'cv-hint', text: f.counterHint }) : null,
         inv.alert ? el('div', { class: 'cv-alertok', text: `✓ Garrison Alert: +${Math.round(LT().alert * 100)}% colony defense because you’re here` }) : null,
-        own && !onMap ? prepBox(inv) : null,
+        lit(2) && own && !onMap ? prepBox(inv) : null,
         onMap ? null : own ? el('button', { class: 'btn tiny galaxy', style: { marginTop: '4px' }, text: '🛸 Go to Hangar', onclick: openHangar })
           : el('button', { class: 'btn tiny green', style: { marginTop: '4px' }, text: '🛡️ Send help', onclick: () => openMap(inv.planet) })));
   }
   const LT = () => ST.CFG.light || {};
+  const lit = stage => (LT().stage || 0) >= stage; // is this stage of the ultralight update live? (CFG.lightStage in civ.js)
   const setBubbles = b => { if (b && typeof b.bubbles === 'number' && S.me.eco) S.me.eco.points = b.bubbles; };
   function prepBox(inv) { // one choice per raid, with its price spelled out
     const box = el('div', { class: 'cv-preps' });
@@ -1967,7 +1968,7 @@ window.AeroCiv = function (A) {
     const d = c.derived;
     const sec = el('div', { class: 'cv-sec' }, el('h4', { text: '🛡️ Defense' }));
     sec.append(el('div', { class: 'kv' },
-      el('b', { text: 'Colony' }), el('span', { text: d.def ? [['base', d.def.core], ['turrets', d.def.turret], ['shields', d.def.shield], ['research', d.def.tech]].filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} ${k}`).join(' + ') + ` = ${d.defense}` : String(d.defense) }),
+      el('b', { text: 'Colony' }), el('span', { text: !lit(3) ? `${d.defense} (turrets, shields and colonists)` : d.def ? [['base', d.def.core], ['turrets', d.def.turret], ['shields', d.def.shield], ['research', d.def.tech]].filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} ${k}`).join(' + ') + ` = ${d.defense}` : String(d.defense) }),
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
     if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
     if (c.own && me.protectedUntil > now()) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e6f6ff' }, text: `🛡️ New-arrival protection: no raids for ${fmtDur(me.protectedUntil - now())}. Use it to build defenses.` }));
@@ -1991,7 +1992,7 @@ window.AeroCiv = function (A) {
             rp.killed && !rp.wiped ? el('div', { text: `Colonists killed: ${rp.killed}` }) : null,
             rp.damaged && rp.damaged.length ? el('div', { text: 'Wrecked: ' + rp.damaged.map(d => `${d.icon} ${d.name} → ${d.level ? 'L' + d.level : 'destroyed'}`).join(', ') }) : null,
             rp.shipsLost && rp.shipsLost.length ? el('div', { text: 'Ships lost: ' + rp.shipsLost.map(x => `${x.name} (${x.owner})`).join(', ') }) : null,
-            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: 'You were away, so losses were halved and no buildings were hit.' }) : null,
+            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: lit(2) ? 'You were away, so losses were halved and no buildings were hit.' : 'You were away, so the damage was limited.' }) : null,
             rp.hint ? el('div', { style: { color: '#3d6584' }, text: 'Next time: ' + rp.hint }) : null),
         el('small', { text: new Date(rp.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })));
   }
@@ -2245,7 +2246,7 @@ window.AeroCiv = function (A) {
     return el('div', { style: { fontSize: '30px' }, text: c.icon });
   }
   function hubShop(body) {
-    body.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 8px' }, text: 'Spend Bubbles on looks for your colonies and ships. These never change how strong you are. Bubbles can also raise an Emergency Shield during a raid warning, repair ships in the Hangar, and go to the galaxy project on the Today tab. Get Bubbles from daily logins, chatting, raids and events.' }));
+    body.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 8px' }, text: 'Spend Bubbles on looks for your colonies and ships. These never change how strong you are' + (!lit(6) ? ': Bubbles can’t buy resources or power.' : `. Bubbles can also raise an Emergency Shield during a raid warning${lit(7) ? ', repair ships in the Hangar, and go to the galaxy project on the Today tab' : ' and repair ships in the Hangar'}.`) + ' Get Bubbles from daily logins, chatting, raids and events.' }));
     for (const [kind, title] of [['sky', '🎨 Colony skies'], ['paint', '🖌️ Ship paints'], ['hat', '🎩 Colonist hats'], ['flag', '🚩 Colony flags']]) {
       const grid = el('div', { class: 'cv-grid' });
       for (const [id, c] of Object.entries(COS()).filter(([, c]) => c.kind === kind)) {

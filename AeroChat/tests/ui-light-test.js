@@ -3,6 +3,7 @@
 // Run: desktop\node_modules\electron\dist\electron.exe tests\ui-light-test.js   Shots: li-*.png
 process.env.PORT = '8807';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
+process.env.AEROCHAT_LIGHT_STAGE = '7'; // everything on, whatever CFG.lightStage says. Stage 1 on screen: ui-stage-test.js
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
@@ -56,7 +57,7 @@ app.whenReady().then(async () => {
   civ.api('nova', 'Nova', { type: 'civ.found', ptype: 'lush', name: 'Bubbleton' });
   civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
   const W = civ._world(), pn = W.players.nova, pb = W.players.bolt, home = W.planets[pn.home], CFG = civ._cfg;
-  W.light.at = Date.now() - 900 * H; pn.protectedUntil = pb.protectedUntil = 0; W.nextEventAt = Date.now() + 99 * H;
+  for (const i in W.light.start) W.light.start[i] = Date.now() - 900 * H; pn.protectedUntil = pb.protectedUntil = 0; W.nextEventAt = Date.now() + 99 * H;
   const fill = p => { p.colony.buildings = ['dome', 'farm', 'mine', 'solar', 'storage', 'spaceport', 'oxygen', 'lab', 'turret', 'park'].map((kind, i) => ({ id: 'b' + (i + 1), kind, level: 3, done: null, started: Date.now(), dep: kind === 'mine' ? 0 : null })); p.colony.nextB = 50; p.colony.pop = 30; p.colony.t = Date.now(); };
   fill(home); fill(W.planets[pb.home]);
   Object.assign(pn.res, { metal: 5000, minerals: 5000, food: 5000, energy: 5000, science: 5000, crystal: 500, titanium: 500, quantum: 100, money: 500 });

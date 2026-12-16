@@ -33,7 +33,7 @@ ultralight ideas from the test build.
 | 10 Projects | Beacon Network, Deep-Space Relay, Orbital Ring | No per-stage art |
 
 All numbers are in `CFG` under "the ultralight update", with the value that switches a rule off.
-They ship in stages: see the roadmap below.
+They ship in stages: see the roadmap below. **The branch is set to stage 1**, so none of the ten is on yet.
 
 ### From the test build
 - Named colonists (hover). `citizensOf` and the name lists are copied **verbatim** from `aerochat-legacy`, so the same people
@@ -41,7 +41,8 @@ They ship in stages: see the roadmap below.
 - The free Sunny Day sky follows the clock (soft tint, clear at noon).
 
 ## Old saves
-`world.light.at` is set on first load. Crops already ripe and old colonies get their grace from then. Nothing else migrates.
+`world.light.start[stage]` is set the first time a stage runs. Crops already ripe (stage 4) and old colonies' industry cost (stage 5) get their grace from
+their own stage's start, and overflow only counts from there. Going back a stage forgets its clock. Nothing else migrates.
 `tests/fixtures/world-pre-light.js` is a world saved by the real `6dfbc0d` code, and the new test loads it.
 On `aerochat-legacy`, `civ-legacy-migrate-test` compares byte for byte with pre-legacy `civ.js`: it needs a new fixture after a merge.
 
@@ -70,22 +71,28 @@ Stage order is a proposal based on `GAMEPLAY-DEPTH-PLAN.md`.
 | 6 Bubbles and pet | Fixes 8 and 9 | Bubbles are being spent |
 | 7 Projects | Fix 10: galaxy projects | First project stage finished together |
 
-**Not built yet: the stage switch.** The branch has all ten rules on. Before stage 1 can go live it needs one number, `CFG.lightStage`, that turns the
-later rules off in `civ.js` **and** hides their buttons in `civ-ui.js`. Then each stage is a one-number change and an install. Watch out for:
-- `world.light.at` is the start of the grace for ripe crops (stage 4) and old colonies' industry cost (stage 5). With stages, each needs its own start time.
-- `civ-light-test` and `ui-light-test` should run at full stage, plus a check that stage 1 plays exactly like the live rules.
+### The stage switch (built 2026-12-16, third chat)
+`CFG.lightStage` in `civ.js`, now **1**. Going to the next stage = change that number, run the tests, install.
+- `civ.js`: `on(stage)` guards every rule, `since(stage)` is when it started. Old numbers that were replaced (raid timing, raid Bubbles) are in `CFG.before`.
+- The page gets its rule book from `staticView()`, which leaves out everything of a later stage (preparations, hints, pairs, texts). `civ-ui.js` asks `lit(stage)`.
+- A new rule needs an `on()` in `civ.js`, a `lit()` around its button, and a line in `RULES` in `tests/civ-stage-test.js`.
+- Two things belong to a later stage than their fix: the EMP Grid half of the Null Legion hint waits for stage 5, project pledges with Bubbles for stage 7.
+- Tests can run at another stage: `AEROCHAT_LIGHT_STAGE=7 node tests/run.js all` (PowerShell: `$env:AEROCHAT_LIGHT_STAGE=7`). Never set it on the live PC outside a test.
 
 ## To go live (nothing here is done; ask the owner first)
-1. Build and test the stage switch, set to stage 1.
+1. ~~Build and test the stage switch, set to stage 1.~~ Done.
 2. Merge the branch into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo this otherwise.
 3. `node tests/run.js all` on the PC.
 4. `civ.js` and `server.js` changed: follow "Going live" in `DEVELOPING.md` (back up `%APPDATA%\AeroChat`, rebuild, the owner quits from the tray).
 5. Later stages: raise the number, run the tests, install again.
 
-## State (2026-12-16, second chat)
-- **Done:** the old "Not done yet" list. `tests/ui-light-test.js` clicks every new control with a real mouse click (a covered button fails), and checks the sky,
-  classic look, visitor view and news TV for overlaps at 1280, 1600, 1024 and 900 wide. All 30 test files pass: 13 rules, 17 screen (chat included).
-- **Not done:** the stage switch; the tutorial doesn't mention the new mechanics.
+## State (2026-12-16, third chat)
+- **Done:** the stage switch, set to stage 1 and pushed. **Next: step 2 of "To go live"**, one step at a time, and only after the owner says yes.
+- `tests/civ-stage-test.js`: the old `civ.js` (`fixtures/civ-before-light.js`, `6dfbc0d`) and this one get the same world, clock, dice and 7,500 moves at stage 1; every
+  answer, save, news line and Bubble must match. Then each stage has its own rules on and the later ones off, and each grace starts with its own stage.
+- `tests/ui-stage-test.js`: opens every screen at stage 1 and fails on any control or word from a later stage. `civ-light-test` and `ui-light-test` always run at stage 7.
+- All 32 test files pass at stage 1 and at stage 7 (14 rules, 18 screen).
+- **Not done:** the tutorial doesn't mention the new mechanics (needed from stage 2 on).
 - In a Linux sandbox the tests need `C:/Users/Fekre/aero-chat` mapped to the checkout with a `node -r` hook on `Module._resolveFilename`, and Electron 45 under `xvfb-run` with `--no-sandbox` (`npm i electron@45`, then `node node_modules/electron/install.js`).
 
 **Not part of this build:** the glassing and the old galaxy after it. Those notes are for the test build: `OLD-GALAXY-HANDOFF.md`.

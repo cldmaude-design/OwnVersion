@@ -4,6 +4,7 @@
 //   node tests/run.js node       -> node tests only (fast, ~1 min)
 //   node tests/run.js ui         -> every Electron screen test
 //   node tests/run.js visit pres -> only tests whose name contains one of these words
+// AEROCHAT_LIGHT_STAGE=7 in front of it runs everything at that stage of the ultralight update instead of the one in civ.js.
 // Logs: tests/.runlogs/<name>.log (not committed).
 const { spawnSync } = require('child_process');
 const fs = require('fs'), path = require('path');
@@ -12,8 +13,8 @@ const ELECTRON = path.join(ROOT, 'desktop', 'node_modules', 'electron', 'dist', 
 const LOGS = path.join(__dirname, '.runlogs');
 fs.mkdirSync(LOGS, { recursive: true });
 
-const NODE = ['server-test', 'dm-test', 'admin-test', 'economy-test', 'civ-test', 'civ34-test', 'civ56-test', 'civ-money-test', 'civ-pres-test', 'civ-visit-test', 'civ-contract-test', 'civ-tour-test', 'civ-light-test'];
-const UI_CIV = ['ui-civ-test', 'ui-civtut-test', 'ui-civ34-test', 'ui-civ56-test', 'ui-pres-test', 'ui-hidepanel-test', 'ui-pixel5-test', 'ui-visit-test', 'ui-logi-test', 'ui-tour-test', 'ui-light-test'];
+const NODE = ['server-test', 'dm-test', 'admin-test', 'economy-test', 'civ-test', 'civ34-test', 'civ56-test', 'civ-money-test', 'civ-pres-test', 'civ-visit-test', 'civ-contract-test', 'civ-tour-test', 'civ-light-test', 'civ-stage-test'];
+const UI_CIV = ['ui-civ-test', 'ui-civtut-test', 'ui-civ34-test', 'ui-civ56-test', 'ui-pres-test', 'ui-hidepanel-test', 'ui-pixel5-test', 'ui-visit-test', 'ui-logi-test', 'ui-tour-test', 'ui-light-test', 'ui-stage-test'];
 const UI_OTHER = ['ui-chat-test', 'ui-dm-test', 'ui-pdf-test', 'ui-handmade-test', 'ui-pixel2-test', 'ui-pixel3-test'];
 
 const args = process.argv.slice(2);
