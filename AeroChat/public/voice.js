@@ -27,6 +27,10 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     html.px.hm .vc .btn.red { border-color: #6e1a0e !important; color: #fff !important; text-shadow: 1px 1px 0 #6e1a0e !important;
       background: linear-gradient(#ffc4b8 0 3px, #f58a74 3px 50%, #df5a40 50% 75%, #c4422a 75%) !important; }
     html.px.hm .vc .btn.red:hover { background: linear-gradient(#ffd6cc 0 3px, #f89c88 3px 50%, #e66c52 50% 75%, #cf5038 75%) !important; }
+    .vc .vc-dev { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 10px; font-size: 12px; }
+    .vc .vc-dev label { display: flex; align-items: center; gap: 6px; }
+    .vc .vc-dev label b { width: 18px; text-align: center; font-weight: 400; }
+    .vc .vc-dev select { flex: 1; min-width: 0; font-size: 12px; }
     .im-tools .fbtn.vc-call.live { background: #c8f7cf; border-radius: 3px; }
   `));
 
@@ -60,17 +64,23 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   // ---------- the call window ----------
   function drawWindow() {
     const c = call;
-    const { el: w } = makeWindow('voicecall', { title: `Call with ${c.name}`, width: 300, height: 176, x: innerWidth - 330, y: 70, onClose: () => { if (call === c && !c.ending) hangUp(); } });
+    const { el: w } = makeWindow('voicecall', { title: `Call with ${c.name}`, width: 320, height: 236, x: innerWidth - 330, y: 70, onClose: () => { if (call === c && !c.ending) hangUp(); } });
     w.classList.add('vc');
-    w.querySelectorAll('.vc-body, .vc-btns').forEach(n => n.remove());
+    w.querySelectorAll('.vc-body, .vc-btns, .vc-dev').forEach(n => n.remove());
     const p = S.online.get(c.peer);
     const state = el('span', { class: 'vc-state' });
     const bars = el('span', { class: 'vc-bars', title: 'Their voice' }, ...[0, 1, 2, 3, 4].map(() => el('i')));
     const ic = iconEl(p ? p.icon : S.iconCache[c.peer], c.name, 40); ic.classList.add('ico');
     const body = el('div', { class: 'vc-body' }, ic, el('div', { class: 'vc-who' }, el('span', { class: 'vc-name', text: c.name }), state), bars);
     const btns = el('div', { class: 'vc-btns' });
-    w.append(body, btns);
-    c.ui = { w, state, bars, btns };
+    const micSel = el('select', { title: 'Microphone', onchange: () => pickMic(micSel.value) });
+    const spkSel = el('select', { title: 'Speaker', onchange: () => pickSpeaker(spkSel.value) });
+    const dev = el('div', { class: 'vc-dev' },
+      el('label', {}, el('b', { text: '🎤' }), micSel),
+      el('label', {}, el('b', { text: '🔊' }), spkSel));
+    w.append(body, btns, dev);
+    c.ui = { w, state, bars, btns, micSel, spkSel };
+    fillDevices();
     drawState();
   }
   function drawState() {
@@ -90,9 +100,60 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
   }
 
   // ---------- microphone + connection ----------
-  async function getMic() {
+  // ---------- chosen devices (kept on this computer) ----------
+  const MIC_KEY = 'aeroMic', SPK_KEY = 'aeroSpeaker';
+  const saved = k => { try { return localStorage.getItem(k) || 'default'; } catch { return 'default'; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+  async function fillDevices() {
+    const c = call; if (!c || !c.ui || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    let list = [];
+    try { list = await navigator.mediaDevices.enumerateDevices(); } catch { return; }
+    if (call !== c) return;
+    const fill = (sel, kind, key, word) => {
+      const ds = list.filter(d => d.kind === kind);
+      const want = saved(key);
+      sel.innerHTML = '';
+      if (!ds.some(d => d.deviceId === 'default')) sel.appendChild(el('option', { value: 'default', text: 'Windows default' }));
+      ds.forEach((d, i) => sel.appendChild(el('option', { value: d.deviceId, text: d.deviceId === 'default' ? 'Windows default' + (d.label ? ' (' + d.label.replace(/^Default - /, '') + ')' : '') : d.label || `${word} ${i + 1}` })));
+      sel.value = [...sel.options].some(o => o.value === want) ? want : 'default';
+    };
+    fill(c.ui.micSel, 'audioinput', MIC_KEY, 'Microphone');
+    fill(c.ui.spkSel, 'audiooutput', SPK_KEY, 'Speaker');
+    if (typeof HTMLMediaElement.prototype.setSinkId !== 'function') c.ui.spkSel.disabled = true;
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => fillDevices());
+  async function pickMic(id) {
+    keep(MIC_KEY, id);
+    const c = call; if (!c || !c.mic) return; // not on a call yet: used when the call starts
+    const fresh = await getMic(id); if (!fresh) return;
+    if (call !== c) { fresh.getTracks().forEach(t => t.stop()); return; }
+    const track = fresh.getAudioTracks()[0];
+    track.enabled = !c.muted;
+    const sender = c.pc && c.pc.getSenders().find(x => x.track && x.track.kind === 'audio');
+    if (sender) await sender.replaceTrack(track).catch(() => toast('Couldn’t switch the microphone.', { err: true }));
+    c.mic.getTracks().forEach(t => t.stop());
+    c.mic = fresh;
+    toast('Microphone switched.');
+  }
+  async function pickSpeaker(id) {
+    keep(SPK_KEY, id);
+    const c = call; if (!c || !c.audio) return; // set when their voice arrives
+    await useSpeaker(c.audio, id);
+  }
+  async function useSpeaker(audio, id) {
+    if (typeof audio.setSinkId !== 'function') return;
+    try { await audio.setSinkId(id === 'default' ? '' : id); }
+    catch { toast('Couldn’t use that speaker, so the Windows default is playing.', { err: true, ms: 5000 }); }
+  }
+  async function getMic(id) {
+    const want = id || saved(MIC_KEY);
+    const base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     try {
-      return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      if (want !== 'default') {
+        try { return await navigator.mediaDevices.getUserMedia({ audio: { ...base, deviceId: { exact: want } }, video: false }); }
+        catch (e) { if (e && e.name === 'NotAllowedError') throw e; /* unplugged: fall back to the default */ }
+      }
+      return await navigator.mediaDevices.getUserMedia({ audio: base, video: false });
     } catch (e) {
       toast(e && e.name === 'NotAllowedError' ? 'AeroChat isn’t allowed to use your microphone. Check Windows Settings › Privacy › Microphone.' : 'No microphone was found.', { err: true, ms: 6000 });
       return null;
@@ -104,7 +165,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     c.mic.getTracks().forEach(t => pc.addTrack(t, c.mic));
     pc.onicecandidate = e => { if (e.candidate && call === c) step('ice', e.candidate.toJSON()); };
     pc.ontrack = e => {
-      if (!c.audio) { c.audio = new Audio(); c.audio.autoplay = true; }
+      if (!c.audio) { c.audio = new Audio(); c.audio.autoplay = true; useSpeaker(c.audio, saved(SPK_KEY)); }
       c.audio.srcObject = e.streams[0] || new MediaStream([e.track]);
       c.audio.play().catch(() => {});
       meter(e.streams[0] || new MediaStream([e.track]));
@@ -160,6 +221,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     if (call !== c) { if (mic) mic.getTracks().forEach(t => t.stop()); return; }
     if (!mic) return finish(null);
     c.mic = mic;
+    fillDevices(); // names show once the mic is allowed
     const r = await api('call', { to: name, kind: 'ring', id: c.id });
     if (call !== c) return;
     if (!r.ok) return finish(null);
@@ -174,6 +236,7 @@ window.AeroVoice = function AeroVoice({ api, el, S, toast, tone, makeWindow, ope
     if (call !== c) { if (mic) mic.getTracks().forEach(t => t.stop()); return; }
     if (!mic) { step('decline'); return finish('Missed call: no microphone'); }
     c.mic = mic;
+    fillDevices(); // names show once the mic is allowed
     makePeer();
     step('accept');
   }
