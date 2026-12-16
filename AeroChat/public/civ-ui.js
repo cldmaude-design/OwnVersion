@@ -1087,14 +1087,17 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584', marginTop: 0 }, text: `${d.slotsUsed} of ${d.slots} building spots used. Raise habitability for more spots. Your builders work on one thing at a time.` }));
     for (const b of c.buildings.filter(x => x.done)) {
       const def = ST.BUILD[b.kind], bar = el('i'), left = el('span');
+      const rushCost = () => Math.max(ST.CFG.rushMin || 5, Math.ceil(Math.max(0, b.done - now()) / 60000 * ST.CFG.speed * (ST.CFG.rushPerMin || 2)));
+      const rush = el('button', { class: 'btn tiny green', title: 'Pay Money to finish it right now', onclick: () => act('rush', { building: b.id }) });
       const upd = () => {
+        const rc = rushCost(); rush.textContent = `⏩ Finish now · 🪙 ${rc}`; rush.disabled = !canPay({ money: rc });
         const p = Math.min(1, (now() - b.started) / (b.done - b.started)); bar.style.width = p * 100 + '%';
         left.textContent = b.done > now() ? fmtDur(b.done - now()) + ' left' : 'finishing…';
         if (b.done <= now() - 3000 && !upd.asked) { upd.asked = true; openColony(c.planet.id); } // the server finishes it on read
       };
       body.appendChild(el('div', { class: 'cv-row hl', 'data-b': b.id }, el('div', { class: 'ic', text: '🏗️' }),
         el('div', { class: 'grow' }, el('b', { text: b.level ? `${def.name} → level ${b.level + 1}` : `Building ${def.name}` }), el('div', { class: 'cv-bar', style: { margin: '4px 0' } }, bar), left),
-        el('div', { class: 'acts' }, el('button', { class: 'btn tiny red', text: 'Cancel', title: 'Stop and get everything back', onclick: () => act('cancel', { building: b.id }) }))));
+        el('div', { class: 'acts' }, rush, el('button', { class: 'btn tiny red', text: 'Cancel', title: 'Stop and get everything back', onclick: () => act('cancel', { building: b.id }) }))));
       upd(); live.push(upd);
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '6px 0 4px' }, text: 'Your buildings' }));
@@ -1378,6 +1381,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         if (s.lvl < ST.CFG.maxLevel) { const cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
         const miss = Math.ceil(st.maxHp - s.hp);
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
+        if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
         const others = myCols.filter(p => p.id !== s.at);
         if (others.length && s.hp > 0) acts.append(el('select', { onchange: e => { if (e.target.value) shipAct('send', { ship: s.id, mission: 'station', planet: e.target.value }); } }, el('option', { value: '', text: '⚓ Station at…' }), others.map(p => el('option', { value: p.id, text: `${p.name} (${fmtDur(travelMs(distP(mapPlanets.get(s.at), p), st.spd))})` }))));
         if ((c.explore || c.colonize) && s.hp > 0) acts.append(el('button', { class: 'btn tiny galaxy', text: c.colonize ? '🏳️ Pick a planet' : '🔭 Pick a planet', onclick: () => { toast(c.colonize ? 'Click an explored, empty planet on the Star Map.' : 'Click a “?” planet on the Star Map.'); openMap(); } }));
@@ -1697,6 +1701,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     quantum: 'Very rare. Found by exploring, deep mining, raids and events. For top research.',
     alientech: 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.',
     science: 'Made by Research Labs and Moonberries, and found by exploring. Spent on Research.',
+    money: 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: those stay for chat, your pet and cosmetics.',
   };
   const NAV_TIP = {
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',

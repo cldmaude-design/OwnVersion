@@ -102,6 +102,7 @@ const IC = {
   check(cv) { sh(cv, P.green, m => m.rect(0, 0, 16, 16)); cv.line(3, 8, 6, 11, '#ffffff', 2); cv.line(6, 11, 12, 4, '#ffffff', 2); },
   repeat(cv) { for (let a = 0; a < 6.29; a += .05) { if (a > 5.4 && a < 5.9 || a > 2.25 && a < 2.75) continue; cv.set(8 + Math.cos(a) * 5.5, 8 + Math.sin(a) * 5.5, '#1b4f99'); cv.set(8 + Math.cos(a) * 4.5, 8 + Math.sin(a) * 4.5, '#5fb0f0'); } sh(cv, P.blue, m => { poly(m, [[11, 0], [15, 4], [10, 6]]); poly(m, [[5, 16], [1, 12], [6, 10]]); }); },
   greendot(cv) { sh(cv, P.green, m => m.disc(8, 8, 6.4)); cv.set(5, 5, '#ffffff'); cv.set(6, 4, '#ffffff'); },
+  coin(cv) { sh(cv, P.gold, m => m.disc(8, 8, 7)); ring(cv, 8, 8, 5, '#b07a10'); cv.rect(7, 5, 2, 6, '#8a5a06'); cv.rect(6, 6, 4, 1, '#8a5a06'); cv.rect(6, 9, 4, 1, '#8a5a06'); cv.set(4, 4, '#ffffff'); cv.set(5, 3, '#ffffff'); },
   anchor(cv) { ring(cv, 8, 3, 2, '#3f5470'); cv.rect(7, 5, 2, 10, '#3f5470'); cv.rect(4, 7, 8, 2, '#3f5470'); for (let a = .3; a < 2.85; a += .05) { cv.set(8 + Math.cos(a) * 6, 8 + Math.sin(a) * 6, '#3f5470'); cv.set(8 + Math.cos(a) * 5, 8 + Math.sin(a) * 5, '#93a5bd'); } cv.rect(1, 9, 2, 2, '#3f5470'); cv.rect(13, 9, 2, 2, '#3f5470'); },
 };
 
@@ -114,7 +115,7 @@ const ICON_MAP = {
   '🌍': 'globe', '💥': 'boom', '🧺': 'basket', '🌟': 'glowstar', '🏳': 'whiteflag', '🟢': 'greendot', '🚨': 'siren', '☠': 'skull', '🌌': 'galaxy',
   '🥇': 'medal', '💖': 'sparkheart', '🛸': 'ufo', '🤝': 'handshake', '🎁': 'gift', '🛍': 'bags', '📖': 'book', '🪐': 'planet', '🏡': 'homegarden',
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
-  '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play',
+  '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
 };
 IC.lock = cv => ICONS.lock(cv);
 

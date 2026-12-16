@@ -26,7 +26,7 @@ async function user(name) {
   await wait(250);
   return { s, events, api: (type, data = {}) => post('/api', { s, type, ...data }) };
 }
-const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 500, titanium: 500, quantum: 100, science: 5000 };
+const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 500, titanium: 500, quantum: 100, science: 5000, money: 5000 };
 
 (async () => {
   await chat.start({ dataDir: DATA, log: () => {} });

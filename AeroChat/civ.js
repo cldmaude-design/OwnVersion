@@ -10,7 +10,7 @@ const path = require('path');
 // ===================== tuning =====================
 const CFG = {
   speed: 1,                 // 2 = every timer runs twice as fast (handy for testing)
-  startRes: { food: 120, energy: 60, metal: 160, minerals: 110, crystal: 10 },
+  startRes: { food: 120, energy: 60, metal: 160, minerals: 110, crystal: 10, money: 100 },
   basePop: 4,               // the landing pod's room before any domes
   startPop: 4,
   popGrowthPerHour: 3,      // at habitability 50; scales with habitability
@@ -24,6 +24,12 @@ const CFG = {
   powerPerGenerator: 6,     // power per generator level
   energyPerGenerator: 10,   // Energy per hour per generator level
   demolishRefund: 0.25,
+  // money
+  taxPerColonist: 0.5,      // Money per colonist per hour (times the tier bonus)
+  marketPerLevel: 6,        // Trade Market Money per hour per level, +5% per colonist
+  rushPerMin: 2,            // Money to finish a construction right now, per minute left
+  rushMin: 5,               // the cheapest rush
+  repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
   tiers: [
     { min: 0, name: 'Rough', slots: 6, bonus: 0, emoji: '🌱' },
     { min: 40, name: 'Settled', slots: 9, bonus: 0.10, emoji: '🏘️' },
@@ -83,6 +89,7 @@ const RES = {
   quantum: { name: 'Quantum Fragments', icon: '✨', rare: true },
   alientech: { name: 'Alien Tech', icon: '👾', rare: true },
   science: { name: 'Science', icon: '🧪' },
+  money: { name: 'Money', icon: '🪙' },
 };
 const RES_KEYS = Object.keys(RES);
 
@@ -122,14 +129,15 @@ const BUILD = {
   mine: { name: 'Mining Facility', icon: '⛏️', cost: { metal: 50, energy: 20 }, mins: 3, power: 2, crew: 2, hab: { infra: 1 }, desc: 'Digs up a deposit over time. Higher levels reach rarer deposits.' },
   solar: { name: 'Energy Generator', icon: '🔆', cost: { metal: 40, minerals: 30 }, mins: 2, supply: 1, crew: 1, desc: 'Powers your buildings and makes Energy.' },
   storage: { name: 'Resource Storage', icon: '📦', cost: { metal: 80, minerals: 40 }, mins: 3, hab: { infra: 3 }, desc: 'Holds more between visits, so less goes to waste.' },
+  market: { name: 'Trade Market', icon: '🏪', cost: { metal: 90, minerals: 50, energy: 20 }, mins: 3, power: 1, crew: 2, money: 1, hab: { infra: 2 }, desc: 'Stalls and traders. Makes Money, more with a bigger population.' },
   spaceport: { name: 'Spaceport', icon: '🛰️', cost: { metal: 120, minerals: 80, energy: 40 }, mins: 4, power: 1, crew: 2, unique: true, hab: { tech: 2 }, desc: 'Builds and repairs ships. Each level adds 2 fleet slots and builds faster.' },
   oxygen: { name: 'Oxygen Garden', icon: '🫧', cost: { metal: 60, energy: 30 }, mins: 3, power: 1, crew: 1, hab: { env: 5 }, desc: 'Fresh air bubbles. Big boost to habitability.' },
   water: { name: 'Water Purifier', icon: '💧', cost: { metal: 50, minerals: 50 }, mins: 3, power: 1, crew: 1, hab: { env: 3, food: 2 }, desc: 'Clean water for people and plants.' },
   lab: { name: 'Research Lab', icon: '🧪', cost: { metal: 80, minerals: 40, energy: 40 }, mins: 4, power: 2, crew: 2, science: 10, hab: { tech: 4 }, tier: 1, desc: 'Makes Science for the research tree.' },
   turret: { name: 'Defense Turret', icon: '🎯', cost: { metal: 100, minerals: 60, energy: 30 }, mins: 4, power: 1, crew: 1, defense: 1, hab: { infra: 1 }, desc: 'Point-defence cannon. +15 colony defense per level. Raiders target colonies without them.' },
   park: { name: 'Recreation Park', icon: '🎡', cost: { food: 80, minerals: 60 }, mins: 4, crew: 1, hab: { infra: 4 }, tier: 1, desc: 'Keeps morale from cracking this far from home.' },
-  climate: { name: 'Climate Stabilizer', icon: '🌡️', cost: { metal: 120, energy: 60, crystal: 15 }, mins: 6, power: 2, crew: 1, hab: { env: 7 }, tier: 1, desc: 'Keeps the weather just right.' },
-  shield: { name: 'Environment Shield', icon: '🛡️', cost: { metal: 150, crystal: 20, titanium: 15 }, mins: 8, power: 3, crew: 1, guard: 1, hab: { env: 6, infra: 2 }, tier: 2, desc: 'A hardened dome over the whole colony. +20 colony defense per level.' },
+  climate: { name: 'Climate Stabilizer', icon: '🌡️', cost: { metal: 120, energy: 60, crystal: 15, money: 40 }, mins: 6, power: 2, crew: 1, hab: { env: 7 }, tier: 1, desc: 'Keeps the weather just right.' },
+  shield: { name: 'Environment Shield', icon: '🛡️', cost: { metal: 150, crystal: 20, titanium: 15, money: 80 }, mins: 8, power: 3, crew: 1, guard: 1, hab: { env: 6, infra: 2 }, tier: 2, desc: 'A hardened dome over the whole colony. +20 colony defense per level.' },
   flowers: { name: 'Flower Garden', icon: '🌷', cost: { food: 30, minerals: 10 }, mins: 1, decor: true, hab: { infra: 1 }, desc: 'Pretty flowers. Decoration.' },
   fountain: { name: 'Bubble Fountain', icon: '⛲', cost: { minerals: 60, energy: 10 }, mins: 2, decor: true, hab: { infra: 2 }, tier: 1, desc: 'Bubbles forever. Decoration.' },
   statue: { name: 'Pet Statue', icon: '🗿', cost: { minerals: 120, crystal: 10 }, mins: 3, decor: true, hab: { infra: 3 }, tier: 2, desc: 'A shiny statue of your pet. Decoration.' },
@@ -217,7 +225,7 @@ const TECH = {
 const SHIPS = {
   explorer: { name: 'Explorer', icon: '🔭', role: 'Discovers new planets.', atk: 2, def: 3, spd: 8, shd: 4, cargo: 20, cost: { metal: 80, energy: 40 }, mins: 4, explore: true },
   defender: { name: 'Defender', icon: '🛡️', role: 'Guards a colony from raiders. Send it to help friends too. Can be destroyed in battle.', atk: 8, def: 10, spd: 4, shd: 12, cargo: 0, cost: { metal: 140, minerals: 60, energy: 40 }, mins: 6, combat: true },
-  colony: { name: 'Colony Pod', icon: '🏳️', role: 'Founds a new colony on an explored planet. Used up when it lands.', atk: 0, def: 4, spd: 3, shd: 4, cargo: 0, cost: { food: 250, metal: 250, minerals: 100, energy: 120 }, mins: 15, tech: 'scanners', colonize: true },
+  colony: { name: 'Colony Pod', icon: '🏳️', role: 'Founds a new colony on an explored planet. Used up when it lands.', atk: 0, def: 4, spd: 3, shd: 4, cargo: 0, cost: { food: 250, metal: 250, minerals: 100, energy: 120, money: 60 }, mins: 15, tech: 'scanners', colonize: true },
   cargo: { name: 'Cargo Ship', icon: '📦', role: 'Docked at a colony, adds 250 storage there.', atk: 1, def: 5, spd: 5, shd: 6, cargo: 250, cost: { metal: 120, energy: 30 }, mins: 5, tech: 'engines' },
   miner: { name: 'Mining Vessel', icon: '⛏️', role: 'Docked at a colony, adds 25% mining there.', atk: 2, def: 6, spd: 4, shd: 8, cargo: 60, cost: { metal: 160, crystal: 10, energy: 60 }, mins: 8, tech: 'deflectors' },
   interceptor: { name: 'Interceptor', icon: '⚡', role: 'Raider hunter: 1.5× power in battles.', atk: 16, def: 6, spd: 9, shd: 10, cargo: 0, cost: { metal: 180, titanium: 10, energy: 80 }, mins: 10, tech: 'blasters', combat: true, alien: 1.5 },
@@ -228,7 +236,7 @@ const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd
 // ---------- aliens ----------
 const FACTIONS = {
   blob: { name: 'Gloom Swarm', icon: '🟢', desc: 'A ravenous bio-swarm. Strips food stores and anyone caught outside.', base: 25, likes: ['lush', 'ocean'], steals: ['food'], reward: { food: 150, science: 20 }, minDev: 0 },
-  gremlin: { name: 'Rust Reavers', icon: '👾', desc: 'Scavenger raiders who cut colonies apart for metal and power cells.', base: 35, likes: ['desert', 'volcanic'], steals: ['metal', 'energy'], reward: { metal: 150, energy: 80 }, minDev: 0 },
+  gremlin: { name: 'Rust Reavers', icon: '👾', desc: 'Scavenger raiders who cut colonies apart for metal and power cells.', base: 35, likes: ['desert', 'volcanic'], steals: ['metal', 'energy', 'money'], reward: { metal: 150, energy: 80 }, minDev: 0 },
   mushroom: { name: 'Blight Spores', icon: '🍄', desc: 'A fungal tide that rots crops and chokes habitats from the inside.', base: 45, likes: ['lush', 'mystery', 'ocean'], steals: ['food', 'minerals'], reward: { food: 120, minerals: 120, quantum: 2 }, minDev: 12 },
   crystal: { name: 'Shard Hive', icon: '💎', desc: 'Crystalline drones that shatter buildings to reach the gems inside.', base: 60, likes: ['crystal', 'frozen'], steals: ['crystal', 'minerals'], reward: { crystal: 30, minerals: 150 }, minDev: 18 },
   robot: { name: 'Null Legion', icon: '🤖', desc: 'An old machine army. Methodical, armoured, and it leaves nothing standing.', base: 85, likes: [], steals: ['metal', 'titanium', 'energy'], reward: { titanium: 25, alientech: 3, metal: 200 }, minDev: 28 },
@@ -352,6 +360,7 @@ function player(key, name) {
   p.tech = p.tech || []; p.research = p.research || null; p.ships = p.ships || []; p.yard = p.yard || null;
   p.nextShip = p.nextShip || 0; p.reports = p.reports || []; p.trophies = p.trophies || {};
   p.cosmetics = p.cosmetics || []; p.quests = p.quests || []; p.cheered = p.cheered || {}; p.daily = p.daily || null; p.tut = p.tut || []; st(p);
+  if (p.res.money == null) p.res.money = CFG.startRes.money;
   return p;
 }
 function logTo(key, icon, text, alert = false) {
@@ -386,6 +395,7 @@ const maxFarm = col => Math.max(0, ...col.buildings.filter(b => b.kind === 'farm
 const mineLevel = (res, m) => Math.max(1, MINE[res].level + (m.mineReq || 0));
 const buildMs = (kind, level, m = {}) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) / CFG.speed);
 const builders = m => CFG.builders + (m.builders || 0);
+const rushCost = (b, t = now()) => Math.max(CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * CFG.rushPerMin));
 // owner's ships sitting at this planet (not flying, not broken)
 function dockedAt(planet) {
   const p = planet.colony && world.players[planet.colony.owner];
@@ -434,7 +444,9 @@ function derive(planet) {
     }
     if (d.supply) rates.energy = (rates.energy || 0) + CFG.energyPerGenerator * L * T.energy * crewEff * bonus * (1 + (m.power || 0));
     if (d.science) rates.science = (rates.science || 0) + d.science * L * eff * T.science;
+    if (d.money) rates.money = (rates.money || 0) + CFG.marketPerLevel * L * eff * (1 + 0.05 * pop);
   }
+  if (pop > 0) rates.money = (rates.money || 0) + pop * CFG.taxPerColonist * bonus; // colonist taxes
   for (const k of Object.keys(rates)) rates[k] = round(rates[k], 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
@@ -595,6 +607,7 @@ function arrive(p, key, s, ms) {
     const m = mods(p), T = PTYPES[target.type];
     let loot = scaleAmt(T.loot, (0.7 + rand() * 0.6) * (1 + (m.exploreLoot || 0)));
     loot.science = (loot.science || 0) + Math.round(10 + rand() * 15);
+    loot.money = Math.round(15 * (1 + (m.exploreLoot || 0)));
     let rare = '';
     if (rand() < 0.15 + (m.exploreRare || 0)) { const r = rand() < 0.5 ? 'alientech' : 'quantum'; loot[r] = (loot[r] || 0) + 1 + Math.floor(rand() * 2); rare = ' A rare find!'; }
     if (target.explored) {
@@ -705,6 +718,7 @@ function resolveInvasion(inv) {
   if (won) {
     const scale = inv.strength / f.base;
     const loot = scaleAmt(f.reward, scale);
+    loot.money = Math.round(25 * scale);
     gain(owner.res, loot);
     st(owner).wins++;
     const bub = Math.min(40, 10 + Math.round(inv.strength / 5));
@@ -870,7 +884,7 @@ function bestTier(p) {
 function dayKey(t = now()) { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function dailyReward(streak) {
   const s = clamp(streak, 1, 7);
-  const r = { food: 80 + 20 * s, metal: 80 + 20 * s, energy: 50 + 10 * s, minerals: 50 + 10 * s, science: 10 * s };
+  const r = { food: 80 + 20 * s, metal: 80 + 20 * s, energy: 50 + 10 * s, minerals: 50 + 10 * s, science: 10 * s, money: 15 + 5 * s };
   if (s >= 4) r.crystal = 5 * (s - 3);
   if (streak % 7 === 0) r.quantum = 1;
   return r;
@@ -923,8 +937,8 @@ function finishEvent(success) {
       if (success) {
         st(p).events++;
         let loot, bub;
-        if (ev.kind === 'drive') { loot = { science: 40 + Math.round(c / 20), crystal: 10, quantum: 1 }; bub = 10 + Math.min(20, Math.round(c / 100)); }
-        else { loot = { metal: 150, crystal: 15, alientech: 1 + (c >= 100 ? 1 : 0) }; bub = 10 + Math.min(25, Math.round(c / 15)); }
+        if (ev.kind === 'drive') { loot = { science: 40 + Math.round(c / 20), crystal: 10, quantum: 1, money: 40 }; bub = 10 + Math.min(20, Math.round(c / 100)); }
+        else { loot = { metal: 150, crystal: 15, alientech: 1 + (c >= 100 ? 1 : 0), money: 60 }; bub = 10 + Math.min(25, Math.round(c / 15)); }
         gain(p.res, loot); award(k, bub);
         const cos = ev.kind === 'drive' ? 'flag:lantern' : 'hat:helmet';
         const newCos = !p.cosmetics.includes(cos);
@@ -1019,7 +1033,7 @@ function playerView(key) {
   };
 }
 const STATIC = {
-  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense },
+  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense },
   RES, PTYPES, MINE, RICH, BUILD, CROPS, FARM_UP, THEMES, BRANCHES, TIER_COST, TECH, SHIPS, PAINTS, FACTIONS,
   COSMETICS, EVENTS, EV_POINTS, TUTORIAL, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
 };
@@ -1148,6 +1162,17 @@ function api(key, name, body) {
       if (b.level === 0) col.buildings.splice(i, 1); else b.done = null;
       save();
       return ok(key, planet);
+    }
+    case 'rush': { // finish a construction now, for Money
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const b = planet.colony.buildings.find(x => x.id === body.building);
+      if (!b || !b.done) return err('Nothing is being built there.');
+      const cost = { money: rushCost(b) };
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      pay(me.res, cost);
+      finish(planet, b);
+      save();
+      return ok(key, planet, { cost });
     }
     case 'demolish': {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
@@ -1324,7 +1349,7 @@ function api(key, name, body) {
       if (ship.mission) return err('Wait until the ship is home.');
       const missing = Math.ceil(shipStats(ship, mods(me)).maxHp - ship.hp);
       if (missing <= 0) return err('It’s already in perfect shape.');
-      const cost = { metal: missing * CFG.repairCostPerHp };
+      const cost = body.pay === 'money' ? { money: Math.max(1, Math.ceil(missing * CFG.repairMoneyPerHp)) } : { metal: missing * CFG.repairCostPerHp };
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       ship.hp = shipStats(ship, mods(me)).maxHp;
