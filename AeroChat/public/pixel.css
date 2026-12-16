@@ -120,3 +120,33 @@ html.px .px-swatch { width: 40px; height: 40px; border: 2px solid #a9bdd6; backg
 html.px .px-swatch.on { border-color: #1f72b8; background-color: #c9ecff; }
 html.px .px-swatch.off { width: auto; padding: 0 8px; font-size: 12px; }
 html.px body.ph .ph-so .brand::before { background: url(/art/px-logo.png) center / 48px 48px no-repeat #e8f6ff !important; image-rendering: pixelated; border-radius: 0 !important; border: 2px solid #1d4f8f !important; box-shadow: 3px 3px 0 rgba(10, 40, 90, .3) !important; }
+
+/* ---------- pixel stage 2: avatars ---------- */
+html.px .bicon.pxav { background: #fff !important; border-radius: 0 !important; border: 2px solid #1d4f8f !important; box-shadow: 2px 2px 0 rgba(10, 40, 90, .3) !important; overflow: hidden; transform: none !important; }
+html.px .bicon.pxav::after { display: none; }
+html.px .bicon.pxav > img { width: 100%; height: 100%; display: block; image-rendering: pixelated; border-radius: 0 !important; object-fit: cover; }
+html.px .av-builder { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 2px solid #a8d8ff; padding: 8px; margin-bottom: 6px; }
+html.px .av-side { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+html.px .av-prev { width: 96px; height: 96px; image-rendering: pixelated; border: 2px solid #1d4f8f; box-shadow: 3px 3px 0 rgba(10, 40, 90, .3); }
+html.px .av-main { flex: 1; min-width: 0; }
+html.px .av-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 6px; }
+html.px .av-tab { font: 12px "Segoe UI", sans-serif; padding: 2px 8px; border: 1px solid #7fa6cc; background: #eef6fd; color: #1d3f66; }
+html.px .av-tab.on { background: #bfe4ff; border-color: #1d4f8f; font-weight: 600; }
+html.px .av-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+html.px .av-lbl { width: 72px; flex: none; font-size: 12px; color: #3d6584; padding-top: 4px; }
+html.px .av-opts, html.px .av-sw { display: flex; flex-wrap: wrap; gap: 3px; }
+html.px .av-opts button { width: 36px; height: 36px; padding: 0; border: 2px solid #c6d8ec; background: #fff; }
+html.px .av-opts button img { width: 32px; height: 32px; display: block; image-rendering: pixelated; }
+html.px .av-sw button { width: 20px; height: 20px; padding: 0; border: 2px solid #fff; outline: 1px solid #7fa6cc; }
+html.px .av-opts button.on, html.px .av-sw button.on { border-color: #1d4f8f; outline: 2px solid #ffcf3f; }
+
+/* ---------- pixel stage 2: stickers in chat + picker ---------- */
+.px-emo { width: 32px; height: 32px; vertical-align: middle; image-rendering: pixelated; margin: -6px 1px -4px; }
+.emoji-grid.pxgrid { grid-template-columns: repeat(7, 1fr); }
+.emoji-grid.pxgrid button { height: 40px; display: flex; align-items: center; justify-content: center; }
+.emoji-grid.pxgrid button img, .px-tabimg { image-rendering: pixelated; }
+.emoji-grid.pxgrid button img { width: 32px; height: 32px; }
+.px-tabimg { width: 16px; height: 16px; vertical-align: middle; }
+html.px .bicon.pxav.sm > img { image-rendering: auto; }
+html.px .fbtn.px-emobtn { font-size: 0 !important; }
+html.px .fbtn.px-emobtn img { width: 16px; height: 16px; image-rendering: pixelated; display: block; }

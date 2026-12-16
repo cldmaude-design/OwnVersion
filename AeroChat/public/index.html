@@ -453,6 +453,7 @@
 <link rel="stylesheet" href="/handmade.css">
 <script src="/handmade.js"></script>
 <link rel="stylesheet" href="/pixel.css">
+<script src="/avatar.js"></script>
 <script src="/pixel.js"></script>
 </head>
 <body>
@@ -750,7 +751,16 @@
   function richText(parent, text) {
     String(text).split(/(https?:\/\/[^\s<>"]+)/g).forEach((p, i) => {
       if (i % 2) parent.appendChild(el('a', { href: p, target: '_blank', rel: 'noopener noreferrer', text: p }));
-      else parent.appendChild(document.createTextNode(p.replace(SMILEY_RE, (m, pre, k) => pre + SMILEY_MAP[k])));
+      else {
+        const t = p.replace(SMILEY_RE, (m, pre, k) => pre + SMILEY_MAP[k]);
+        const PE = window.AeroPixel && AeroPixel.EMOJI;
+        if (!PE || t.indexOf(':') < 0) { parent.appendChild(document.createTextNode(t)); return; }
+        t.split(/:([a-z]{2,12}):/g).forEach((q, j) => {
+          if (j % 2 === 0) { if (q) parent.appendChild(document.createTextNode(q)); }
+          else if (PE.includes(q)) parent.appendChild(el('img', { class: 'px-emo', src: `/art/px-e-${q}.png`, alt: `:${q}:`, title: `:${q}:` }));
+          else parent.appendChild(document.createTextNode(`:${q}:`));
+        });
+      }
     });
   }
   function applyStyle(e, st) {
@@ -765,7 +775,14 @@
   }
   function iconEl(icon, name, size = 28) {
     const d = el('span', { class: 'bicon', style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * .62) + 'px' } });
-    if (icon && icon.type === 'image') {
+    if (window.AeroAvatar && (icon?.type === 'avatar' || (icon?.type !== 'image' && document.documentElement.classList.contains('px')))) {
+      // pixel stage 2: the saved pixel avatar, or one picked from the name until the person makes their own
+      // whole-pixel sizes only (32/64/96), so no pixel row gets dropped; tiny icons are smoothed instead
+      const snap = size < 26 ? size : size <= 44 ? 32 : size < 80 ? 64 : 96;
+      d.classList.add('pxav'); if (size < 26) d.classList.add('sm');
+      d.style.width = d.style.height = snap + 'px';
+      d.appendChild(el('img', { src: AeroAvatar.url(icon?.type === 'avatar' ? icon.a : AeroAvatar.fromName(name), snap / 32 >= 2 ? 3 : 1), alt: '' }));
+    } else if (icon && icon.type === 'image') {
       d.style.background = '#fff';
       d.appendChild(el('img', { src: `/icon/${encodeURIComponent(name)}?v=${icon.v || 0}`, alt: '' }));
     } else if (window.AeroScene) {
@@ -878,12 +895,16 @@
     const box = el('div', { class: 'emoji-pop' });
     const tabs = el('div', { class: 'emoji-tabs' });
     const grid = el('div', { class: 'emoji-grid' });
-    const cats = [...Object.keys(EMOJI), ':-)'];
+    const PE = window.AeroPixel && AeroPixel.EMOJI;
+    const cats = [...(PE ? ['px'] : []), ...Object.keys(EMOJI), ':-)'];
     function show(cat) {
       [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
       grid.innerHTML = '';
       grid.classList.toggle('classic', cat === ':-)');
-      if (cat === ':-)') {
+      grid.classList.toggle('pxgrid', cat === 'px');
+      if (cat === 'px') {
+        for (const k of PE) grid.appendChild(el('button', { title: `:${k}:`, 'aria-label': k, onclick: e => { insert(`:${k}: `); if (!e.shiftKey) closePop(); } }, el('img', { src: `/art/px-e-${k}.png`, alt: '' })));
+      } else if (cat === ':-)') {
         for (const [k, v] of SMILEYS.filter(([k], i, a) => a.findIndex(x => x[1] === SMILEY_MAP[k]) === i)) {
           grid.appendChild(el('button', { title: `Type ${k}`, onclick: e => { insert(k + ' '); if (!e.shiftKey) closePop(); } }, el('span', { text: v }), k));
         }
@@ -891,7 +912,9 @@
         for (const em of EMOJI[cat]) grid.appendChild(el('button', { text: em, onclick: e => { insert(em); if (!e.shiftKey) closePop(); } }));
       }
     }
-    for (const c of cats) tabs.appendChild(el('button', { text: c === ':-)' ? '😃' : c, title: c === ':-)' ? 'Classic smileys' : '', 'data-cat': c, onclick: () => show(c) }));
+    for (const c of cats) tabs.appendChild(c === 'px'
+      ? el('button', { title: 'Pixel stickers', 'data-cat': c, onclick: () => show(c) }, el('img', { src: '/art/px-e-dolphin.png', alt: 'Pixel', class: 'px-tabimg' }))
+      : el('button', { text: c === ':-)' ? '😃' : c, title: c === ':-)' ? 'Classic smileys' : '', 'data-cat': c, onclick: () => show(c) }));
     tabs.lastChild.style.fontSize = '12px';
     tabs.lastChild.textContent = ':-)';
     box.append(tabs, grid, el('div', { style: { fontSize: '11px', color: '#6b8aa3', marginTop: '4px' }, text: 'Shift-click to add several' }));
@@ -1755,12 +1778,16 @@
       const setIcon = async data => {
         const r = await api('icon', data);
         if (r.ok) { S.me.icon = r.body.icon; drawPreview(); drawMe(); }
+        return r.ok;
       };
+      const avBox = window.AeroAvatar && document.documentElement.classList.contains('px')
+        ? AeroAvatar.builder(S.me.icon.type === 'avatar' ? S.me.icon.a : AeroAvatar.fromName(S.me.name), a => setIcon({ avatar: a }).then(ok => { if (ok) toast('Avatar saved.'); return ok; }))
+        : null;
       for (const em of ICON_EMOJI) grid.appendChild(el('button', { text: em, class: S.me.icon.emoji === em ? 'on' : '', onclick: () => setIcon({ emoji: em, bg }) }));
       const bgs = el('div', { class: 'swatches', style: { marginBottom: '10px' } });
       for (const c of ICON_BGS) bgs.appendChild(el('div', { class: 'swatch' + (c === bg ? ' on' : ''), style: { background: c }, onclick: e => {
         bg = c; [...bgs.children].forEach(x => x.classList.toggle('on', x === e.target));
-        if (S.me.icon.type !== 'image') setIcon({ emoji: S.me.icon.emoji, bg });
+        if (S.me.icon.type === 'emoji') setIcon({ emoji: S.me.icon.emoji, bg });
       } }));
       const file = el('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
       file.onchange = () => {
@@ -1779,10 +1806,13 @@
       const prof = el('textarea', { rows: 6, maxlength: 2000, style: { width: '100%', resize: 'vertical' }, placeholder: 'Tell people about yourself: hobbies, favorite music, a quote you love…' });
       prof.value = S.me.profile || '';
       const saveProf = el('button', { class: 'btn small green', text: 'Save Profile', onclick: async () => { const r = await api('profile', { profile: prof.value }); if (r.ok) { S.me.profile = prof.value; toast('Profile saved.'); } } });
-      p.append(preview,
+      const upload = el('div', { class: 'row' }, el('button', { class: 'btn small silver', text: '🖼 Use my own picture…', onclick: () => file.click() }), file);
+      if (avBox) p.append(preview, el('h4', { text: 'Avatar' }), avBox, el('h4', { text: 'Or use your own picture' }), upload,
+        el('h4', { text: 'Profile' }), prof, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } }, saveProf));
+      else p.append(preview,
         el('h4', { text: 'Buddy icon' }), grid,
         el('div', { class: 'row' }, el('span', { style: { fontSize: '12px', color: '#3d6584' }, text: 'Background:' }), bgs),
-        el('div', { class: 'row' }, el('button', { class: 'btn small silver', text: '🖼 Use my own picture…', onclick: () => file.click() }), file),
+        upload,
         el('h4', { text: 'Profile' }), prof, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } }, saveProf));
     }
     // Away

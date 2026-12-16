@@ -23,6 +23,14 @@ const STATUSES = ['available', 'away', 'busy', 'invisible'];
 const NAME_RE = /^[A-Za-z][A-Za-z0-9 .\-_]{1,19}$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const IMAGE_RE = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+// pixel avatars (pixel stage 2): how many choices each part has; must match public/avatar.js PARTS
+const AVATAR_PARTS = { bg: 8, skin: 6, hair: 8, hairC: 10, eyes: 6, mouth: 6, top: 6, topC: 10, acc: 9, accC: 8 };
+function cleanAvatar(a) {
+  if (!a || typeof a !== 'object') return null;
+  const out = {};
+  for (const [k, n] of Object.entries(AVATAR_PARTS)) { const v = a[k]; if (!Number.isInteger(v) || v < 0 || v >= n) return null; out[k] = v; }
+  return out;
+}
 const STARTER_ICONS = ['😎', '🐱', '🐶', '🦊', '🐼', '🐸', '🐧', '🦄', '🌻', '🍀', '🌈', '⭐', '🎮', '🎧', '🚀', '🐢'];
 const STARTER_BGS = ['#5cc6f5', '#7ed957', '#f7a8d8', '#ffd36e', '#b9a6ff', '#7fe3d6'];
 
@@ -195,7 +203,9 @@ function warnLevel(acc) {
 }
 function iconDesc(acc) {
   const i = acc.icon || {};
-  return i.type === 'image' ? { type: 'image', v: i.v } : { type: 'emoji', emoji: i.emoji || '🙂', bg: i.bg || '#5cc6f5' };
+  if (i.type === 'image') return { type: 'image', v: i.v };
+  if (i.type === 'avatar') return { type: 'avatar', a: i.a, emoji: i.emoji || '🙂', bg: i.bg || '#5cc6f5' };
+  return { type: 'emoji', emoji: i.emoji || '🙂', bg: i.bg || '#5cc6f5' };
 }
 const blocks = (acc, otherLower) => Array.isArray(acc.settings?.blocked) && acc.settings.blocked.map(lower).includes(otherLower);
 
@@ -509,7 +519,12 @@ function api(req, res) {
         return ok();
       }
       case 'icon': {
-        if (body.image) {
+        if (body.avatar) {
+          const a = cleanAvatar(body.avatar);
+          if (!a) return fail(res, 400, 'That avatar has a part I don’t know.');
+          const old = acc.icon || {};
+          acc.icon = { type: 'avatar', a, emoji: old.emoji, bg: old.bg, v: old.v || 0 };
+        } else if (body.image) {
           if (!IMAGE_RE.test(body.image) || body.image.length > 60000) return fail(res, 400, 'That picture is too big. Try a smaller one.');
           acc.icon = { type: 'image', data: body.image, v: ((acc.icon && acc.icon.v) || 0) + 1 };
         } else {
@@ -696,7 +711,7 @@ function handler(req, res) {
     return fs.createReadStream(path.join(__dirname, 'public', 'civ-ui.js')).pipe(res);
   }
   // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8' };
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8' };
   // also img/aNN.jpg: the Stage 4 backdrop and planet photos
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname) || /^\/img\/(a[0-9]{1,3}|insta|wall-[a-z]{1,20})\.(jpg)$/.exec(url.pathname);
   if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {

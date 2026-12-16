@@ -68,6 +68,8 @@
       if (bar && !bar.querySelector('.px-ti')) { const i = document.createElement('img'); i.className = 'px-ti'; i.alt = ''; i.src = '/art/px-i-' + ic + '.png'; const g = bar.querySelector(':scope > .grow'); if (g) g.prepend(i); else bar.prepend(i); }
     }
     document.querySelectorAll('img.room-av').forEach(im => { const n = im.closest('li')?.querySelector('.nm')?.textContent || im.closest('li')?.textContent; const want = roomIcon((n || '').trim()); if (!im.src.endsWith(want)) im.src = want; });
+    // emoji buttons (room format bar, IM windows) show a pixel sticker instead of a Unicode smiley
+    document.querySelectorAll('.fbtn[title="Emoji"]:not(.px-emobtn)').forEach(btn => { btn.classList.add('px-emobtn'); btn.textContent = ''; const i = document.createElement('img'); i.alt = 'Emoji'; i.src = '/art/px-e-heart.png'; btn.appendChild(i); });
     cursorPicker();
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(pass); } };
@@ -80,5 +82,7 @@
     new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.AeroPixel = { applyCursor, roomIcon };
+  // pixel stickers, sent as :code: (drawn by tools/pixel-art.js -> /art/px-e-<code>.png)
+  const EMOJI = ['heart', 'star', 'sparkle', 'bubble', 'globe', 'drop', 'cloud', 'sun', 'moon', 'rainbow', 'daisy', 'butterfly', 'dolphin', 'goldfish', 'clownfish', 'jellyfish', 'slime', 'cd', 'phone', 'pc', 'gamepad', 'note', 'gem', 'cherry', 'kitty', 'swan', 'penguin'];
+  window.AeroPixel = { applyCursor, roomIcon, EMOJI };
 })();

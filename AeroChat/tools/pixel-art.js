@@ -322,4 +322,53 @@ function logo() {
 }
 
 function bubbleSprite() { for (const r of [5, 9]) { const cv = new C(2 * r + 3, 2 * r + 3); bubble(cv, r + 1, r + 1, r); cv.save('px-bubble-' + r); } }
-bubbleSprite(); wallpaper(); lagoon(); stripSky(); stripReef(); stripMeadow(); cursors(); icons(); frames(); logo();
+if (!process.argv.includes("--emoji")) { bubbleSprite(); wallpaper(); lagoon(); stripSky(); stripReef(); stripMeadow(); cursors(); icons(); frames(); logo(); }
+
+// ================= 8. pixel emoji set (pixel stage 2): 16x16 stickers, sent in chat as :code: =================
+// drawn on a 16x16 canvas, then a dark outline is added around whatever was drawn (so shapes stay chunky)
+function outline(cv, col) {
+  const pts = [];
+  for (let y = 0; y < cv.h; y++) for (let x = 0; x < cv.w; x++) if (!cv.alpha(x, y) && (cv.alpha(x - 1, y) > 128 || cv.alpha(x + 1, y) > 128 || cv.alpha(x, y - 1) > 128 || cv.alpha(x, y + 1) > 128)) pts.push([x, y]);
+  for (const [x, y] of pts) cv.set(x, y, col);
+}
+const NAVY = '#1b2f55';
+const EM = {
+  heart(cv) { cv.map(['..ppp...ppp', '.pwwpp.ppppp', 'pwwpppppppppp', 'pwppppppppppp', 'ppppppppppppp', 'ppppppppppppd', '.pppppppppppd', '..pppppppppd', '...pppppppd', '....ppppd', '.....ppd', '......p'], { p: '#ff8fbf', w: '#ffffff', d: '#e85d9a' }, 1, 2); outline(cv, '#9c2c63'); },
+  star(cv) { ICONS.star(cv); cv.set(6, 7, NAVY); cv.set(10, 7, NAVY); cv.set(7, 10, NAVY); cv.set(8, 10, NAVY); cv.set(9, 10, NAVY); },
+  sparkle(cv) { cv.map(['.......w', '......wyw', '......wyw', '.....wyyyw', 'wwwwwyyyyywwwww', '.wyyyyyyyyyyyw', '..wwwyyyyywww', '.....wyyyw', '......wyw', '......wyw', '.......w', '', '..w', '.wyw', '..w'], { w: '#fff6a8', y: '#ffcf3f' }, 0, 1); },
+  bubble(cv) { bubble(cv, 8, 8, 6.5); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 8, y - 8); if (d > 6 && d <= 7) cv.set(x, y, (x - 8) + (y - 8) > 0 ? '#5ad6e8' : '#9fe6f5'); else if (d <= 6 && cv.alpha(x, y) < 200) cv.set(x, y, bay(x, y) > .55 ? '#e6fbff' : '#c9f3ff'); } for (let a = 3.5; a < 4.6; a += .12) cv.set(8 + Math.cos(a) * 4.3, 8 + Math.sin(a) * 4.3, '#ffffff'); cv.set(11, 11, '#ffffff'); outline(cv, '#17708a'); },
+  globe(cv) { const m = new M(16, 16); m.disc(7.5, 8, 6.5); shade(cv, m, PAL.aqua); for (const [x, y, r] of [[5, 6, 2.3], [10, 10, 2.6], [10, 4, 1.2], [4, 11, 1.2]]) { const g = new M(16, 16); g.disc(x, y, r); for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) if (g.on(i, j) && m.on(i, j) && m.on(i - 1, j) && m.on(i + 1, j) && m.on(i, j - 1) && m.on(i, j + 1)) cv.set(i, j, bay(i, j) > .7 ? '#8fe36a' : '#4cbf3c'); } cv.set(4, 3, '#ffffff'); cv.set(3, 4, '#ffffff'); },
+  drop(cv) { const m = new M(16, 16); m.disc(8, 10, 4.6); for (let y = 1; y < 8; y++) m.rect(8 - Math.floor(y / 2), y, Math.floor(y / 2) * 2 + 1, 1); shade(cv, m, PAL.blue); cv.set(6, 8, '#ffffff'); cv.set(6, 9, '#ffffff'); cv.set(7, 7, '#ffffff'); },
+  cloud(cv) { cloud(cv, 8, 9, 3.6); outline(cv, '#5b8ec4'); },
+  sun(cv) { for (let a = 0; a < 6.28; a += .785) { cv.set(8 + Math.cos(a) * 6.6, 8 + Math.sin(a) * 6.6, '#ff9a3c'); cv.set(8 + Math.cos(a) * 7.4, 8 + Math.sin(a) * 7.4, '#ffcf3f'); } const m = new M(16, 16); m.disc(8, 8, 4.4); shade(cv, m, PAL.gold); cv.set(6, 8, NAVY); cv.set(10, 8, NAVY); cv.set(7, 10, '#c0552a'); cv.set(8, 10, '#c0552a'); cv.set(9, 10, '#c0552a'); cv.set(5, 9, '#ff8fbf'); cv.set(11, 9, '#ff8fbf'); },
+  moon(cv) { const m = new M(16, 16); m.disc(8, 8, 6.2); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 11, y - 5.5) < 5.2) m.put(x, y, 0); shade(cv, m, PAL.gold); cv.set(13, 11, '#fff6a8'); cv.set(14, 2, '#ffffff'); },
+  rainbow(cv) { const R = ['#f0604a', '#ff9a3c', '#ffcf3f', '#6fd24a', '#5fb0f0', '#9a7ef4']; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 12.5); if (y <= 12 && d >= 2 && d < 8) cv.set(x, y, R[Math.floor(8 - d)]); } outline(cv, NAVY); const c = new C(16, 16); cloud(c, 3, 12, 2); cloud(c, 12, 12, 2); for (let i = 0; i < 1024; i += 4) if (c.d[i + 3]) cv.d.set(c.d.subarray(i, i + 4), i); },
+  daisy(cv) { for (let a = 0; a < 6.28; a += .785) { const m = new M(16, 16); m.disc(8 + Math.cos(a) * 4, 7 + Math.sin(a) * 4, 2.1); shade(cv, m, PAL.white); } const c = new M(16, 16); c.disc(8, 7, 2.2); shade(cv, c, PAL.gold); cv.line(8, 12, 8, 15, '#2f8f2f'); cv.set(9, 14, '#55d07a'); cv.set(10, 13, '#55d07a'); },
+  butterfly(cv) { cv.map(['.oo.......oo', 'obbo.....obbo', 'obwbo.k.obwbo', 'obbbbokobbbbo', '.obbbbkbbbbo', '..obbbkbbbo', '..obbokobbo', '.oblbokoblbo', '.obbbo.obbbo', '..ooo...ooo'], { o: '#1458b8', b: '#5fb0f0', w: '#ffffff', l: '#bfe4ff', k: NAVY }, 2, 3); },
+  dolphin(cv) { cv.map(['.........bb', '........bbb', '.....bbbbbbbb', 'bb.bbbbbbbbwbb', '.bbbbbbbbbbkbbb', 'bbbhhhhhhhbbbbbb', 'b...hhhhhhhhh', '......bb'], { b: '#4a9cf5', h: '#cdeeff', w: '#ffffff', k: NAVY }, 0, 4); outline(cv, '#1458b8'); },
+  goldfish(cv) { cv.map(['.....ffff', '...ffffffff..t', '..ffwffffffftt', '.ffkffffffffttt', '.ffffffllfftt', '..ffffllffftt', '...ffffffff..t', '.....ff'], { f: '#ff8a2a', w: '#ffffff', k: NAVY, l: '#ffc996', t: '#ffb35a' }, 1, 4); outline(cv, '#8f3f0c'); },
+  clownfish(cv) { cv.map(['....oossoo', '..ooosssooo..t', '.oowoosssoootk', 'ookoooosssoootk', '.oooooosssoottk', '..ooosssooot.k', '....oossoo'], { o: '#ff8a2a', s: '#ffffff', w: '#ffffff', k: NAVY, t: '#ff8a2a' }, 0, 4); outline(cv, NAVY); },
+  jellyfish(cv) { const P = JELLY.violet, m = new M(16, 16); for (let j = 0; j < 8; j++) for (let i = 0; i < 16; i++) { const dx = (i - 7.5) / 6.5, dy = (j - 7) / 6.5; if (dx * dx + dy * dy <= 1) m.put(i, j + 1); } shade(cv, m, P); cv.set(5, 4, '#ffffff'); cv.set(5, 5, '#ffffff'); for (const [tx, len] of [[3, 6], [6, 7], [9, 7], [12, 6]]) for (let k = 0; k < len; k++) cv.set(tx + ((k >> 1) % 2), 9 + k, k % 3 === 2 ? P.t2 : P.t1); cv.set(6, 6, NAVY); cv.set(9, 6, NAVY); },
+  slime(cv) { const m = new M(16, 16); m.disc(8, 10, 6.2); m.rect(1, 11, 15, 4); m.disc(8, 4, 1.2); for (let x = 0; x < 16; x++) m.put(x, 15, 0); shade(cv, m, { o: '#16865a', b: '#8ff0c4', hi: '#effff8', sh: '#3fd194' }); cv.rect(5, 9, 1, 2, NAVY); cv.rect(10, 9, 1, 2, NAVY); cv.set(7, 12, NAVY); cv.set(8, 12, NAVY); cv.set(4, 11, '#ff9ac2'); cv.set(11, 11, '#ff9ac2'); cv.set(6, 6, '#ffffff'); },
+  cd(cv) { const R = ['#ff9ac2', '#ffd23a', '#8ff0c4', '#7fd6ff', '#c4b0ff']; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 7) cv.set(x, y, d < 1.6 ? null : d < 2.8 ? '#a9bdd6' : (Math.atan2(y - 7.5, x - 7.5) + 3.2 + d * .15) % 1.6 < .35 ? R[Math.floor(d) % 5] : bay(x, y) > .5 ? '#e4eef8' : '#cfdced'); } for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 7.5, y - 7.5) < 1.6) cv.clear(x, y); outline(cv, '#3f5470'); cv.set(4, 4, '#ffffff'); cv.set(5, 3, '#ffffff'); },
+  phone(cv) { cv.map(['......a', '......a', '..ppppppppp', '..pwwwwwwwp', '..pwsssssw p', '..pwsssssw', '..pwsssssw', '..pwwwwwwwp', '..ppppppppp', '..pkpkpkpp', '..ppppppppp', '..pkpkpkpp', '..ppppppppp', '...ppppppp'], { p: '#ff8fbf', w: '#ffe0ee', s: '#7fd6ff', k: '#ffffff', a: '#9c2c63' }, 1, 1); for (let y = 4; y < 7; y++) cv.set(10, y, '#ffe0ee'); cv.set(5, 5, '#ffffff'); outline(cv, '#9c2c63'); },
+  pc(cv) { cv.map(['ggggggggggggg', 'gsssssssssssg', 'gsbbwbbbbbbsg', 'gsbbbbbbcbbsg', 'gsbbbbbcccbsg', 'gsbbbbbbbbbsg', 'gsssssssssssg', 'ggggggggggggg', 'gggggggggglgg', '....ggggg', '..ggggggggg', '.kkkkkkkkkkk'], { g: '#e4eaf2', s: '#9fb2c8', b: '#5fb0f0', w: '#ffffff', c: '#ffffff', l: '#6fd24a', k: '#a9bdd6' }, 1, 2); outline(cv, '#3f5470'); },
+  gamepad(cv) { const m = new M(16, 16); m.rect(2, 5, 12, 6); m.disc(4, 10, 3); m.disc(11, 10, 3); shade(cv, m, PAL.aqua); cv.rect(3, 8, 3, 1, '#ffffff'); cv.rect(4, 7, 1, 3, '#ffffff'); cv.set(11, 7, '#ff5a7a'); cv.set(12, 8, '#ffd23a'); cv.set(10, 8, '#6fd24a'); cv.set(11, 9, '#5fb0f0'); },
+  note(cv) { ICONS.r_music(cv); },
+  gem(cv) { cv.map(['...hhhhhhhh', '..hwhhbhhhbh', '.hwhhbbbhhbbh', 'hhhhbbbbhbbbbh', '.bbbbbbbbbbbb', '..bbbbbbbbbs', '...bbbbbbbs', '....bbbbbs', '.....bbbs', '......bs'], { h: '#bff3ff', w: '#ffffff', b: '#5ad6e8', s: '#2aa8c4' }, 1, 3); outline(cv, '#17708a'); },
+  cherry(cv) { cv.line(9, 2, 5, 8, '#2f8f2f'); cv.line(9, 2, 11, 9, '#2f8f2f'); cv.rect(9, 1, 3, 2, '#55d07a'); for (const [x, y] of [[5, 10.5], [11, 11]]) { const m = new M(16, 16); m.disc(x, y, 3.2); shade(cv, m, PAL.red); cv.set(x - 1, y - 1.5, '#ffffff'); } },
+  kitty(cv) { const m = new M(16, 16); m.disc(8, 9, 6); for (let y = 0; y < 6; y++) { m.rect(2, 2 + y, 1 + Math.floor(y * .8), 1); m.rect(14 - Math.floor(y * .8), 2 + y, 1 + Math.floor(y * .8), 1); } m.rect(2, 3, 2, 5); m.rect(12, 3, 2, 5); shade(cv, m, PAL.white); cv.set(3, 4, '#ff9ac2'); cv.set(12, 4, '#ff9ac2'); cv.rect(5, 8, 1, 2, NAVY); cv.rect(10, 8, 1, 2, NAVY); cv.set(7, 10, '#ff8fbf'); cv.set(8, 10, '#ff8fbf'); cv.set(7, 11, NAVY); cv.set(8, 11, NAVY); cv.set(3, 11, '#ffc6d8'); cv.set(12, 11, '#ffc6d8'); cv.map(['rr.rr', 'rrkrr', 'r...r'], { r: '#f0604a', k: '#8a1c12' }, 10, 0); },
+  swan(cv) { cv.map(['.....oo', '....owwb', '....owk', '.....ww', '......w', '......w', '.....ww', '....ww..ww', '...wwwwwwwww', '.wwwlwwwwwwwww', 'wwwwlllwwwwwww', '.wwwwwlllwwww', '..wwwwwwwwww', '....ssssss'], { w: '#ffffff', o: '#ff9a3c', b: '#ff9a3c', k: NAVY, l: '#dbe8f6', s: '#7fd6ff' }, 1, 1); outline(cv, '#4a6a92'); },
+  penguin(cv) { const m = new M(16, 16); m.disc(8, 6, 4.6); m.disc(8, 10.5, 5.2); shade(cv, m, { o: '#13234a', b: '#2a4a8a', hi: '#5a7cc4', sh: '#1c3570' }); const b = new M(16, 16); b.disc(8, 11, 3.6); b.disc(8, 6.5, 2.8); shade(cv, b, PAL.white); cv.set(7, 5, NAVY); cv.set(10, 5, NAVY); cv.rect(8, 7, 2, 1, '#ff9a3c'); cv.rect(5, 15, 3, 1, '#ff9a3c'); cv.rect(9, 15, 3, 1, '#ff9a3c'); cv.set(6, 8, '#ff9ac2'); cv.set(11, 8, '#ff9ac2'); },
+};
+const EMOJI_CODES = Object.keys(EM);
+function emojis() {
+  for (const k of EMOJI_CODES) { const cv = new C(16, 16); EM[k](cv); cv.save('px-e-' + k); }
+  // contact sheet for checking (not served to anyone; tools/ output)
+  const S = 4, cols = 9, sh = new C(cols * 18 * S, Math.ceil(EMOJI_CODES.length / cols) * 18 * S);
+  sh.rect(0, 0, sh.w, sh.h, '#e8f4ff');
+  EMOJI_CODES.forEach((k, n) => { const cv = new C(16, 16); EM[k](cv); const ox = (n % cols) * 18 * S + S, oy = Math.floor(n / cols) * 18 * S + S;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4; if (cv.d[i + 3]) { const c = '#' + [0, 1, 2].map(q => cv.d[i + q].toString(16).padStart(2, '0')).join(''); sh.rect(ox + x * S, oy + y * S, S, S, c); } } });
+  fs.writeFileSync(path.join(__dirname, 'emoji-sheet.png'), png(sh));
+}
+emojis();
