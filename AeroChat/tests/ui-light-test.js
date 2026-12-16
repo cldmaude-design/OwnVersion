@@ -204,10 +204,10 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 12; i++) {
     const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
     if (!t) break;
-    steps.push(t); if (/Be there/.test(t)) await shot('13-tutorial');
+    steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial');
     await js(`document.querySelector('.cv-tut .next').click();`); await wait(800);
   }
-  check(steps.length === 5 && /^5\/5 Be there/.test(steps[4]) && !/MISSING/.test(steps.join()), 'the Survival tour explains raids' + ' ' + JSON.stringify(steps));
+  check(steps.length === 6 && /^5\/6 Be there/.test(steps[4]) && /^6\/6 Know your enemy/.test(steps[5]) && !/MISSING/.test(steps.join()), 'the Survival tour explains raids and raiders' + ' ' + JSON.stringify(steps));
   await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
 
   // ---------- classic look ----------

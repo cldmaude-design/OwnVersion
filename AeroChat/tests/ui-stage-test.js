@@ -121,7 +121,7 @@ app.whenReady().then(async () => {
     steps.push(t); if (/Be there/.test(t)) await shot('13-tutorial');
     await js(`document.querySelector('.cv-tut .next').click();`); await wait(800);
   }
-  check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
+  check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|Know your|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
   await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
 
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
