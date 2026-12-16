@@ -31,7 +31,7 @@ const CFG = {
   rushMin: 5,               // the cheapest rush
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
   // visits (stage C): walking your president around a friend's colony. Flavour + a tiny reward, never harms anyone.
-  visit: { aliens: 3, greetMoney: 4, shooMoney: 3, shooFood: 6, dailyCap: 36, hostMoney: 5 },
+  visit: { greetMoney: 6, dailyCap: 36, hostMoney: 5 }, // greet = shake hands with the owner's president, once per colony per day
   // president outfits (stage B): Money price of each style; 0 = free. Colours and hair are always free.
   presPrices: {
     suit: [0, 0, 40, 70, 150, 50, 100, 90],   // office suit, jumpsuit, tuxedo, space suit, royal robe, lab coat, admiral uniform, gala dress
@@ -1047,7 +1047,7 @@ function colonyView(planet, viewerKey) {
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? invasionView(inv) : null,
     trophies: (world.players[col.owner] || {}).trophies || {},
-    cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null, ownerPres: presOf(world.players[col.owner]),
+    cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null, ownerPres: presOf(world.players[col.owner]), walkers: walkersAt(planet.id, viewerKey),
     cheered: !!viewerKey && !!world.players[viewerKey] && (world.players[viewerKey].cheered || {})[planet.id] === dayKey(),
   };
   if (own) {
@@ -1057,9 +1057,24 @@ function colonyView(planet, viewerKey) {
   }
   return v;
 }
+// who is walking around which colony right now (memory only, not saved): planetId -> { key: { name, pres, f, d, t } }
+const walkers = {};
+const emoteAt = {}; // key -> last emote time (memory)
+const WALK_TTL = 30000; // a visitor who stops pinging for this long has left
+function walkersAt(pid, except) {
+  const m = walkers[pid]; if (!m) return [];
+  const t = now();
+  for (const [k, w] of Object.entries(m)) if (t - w.t > WALK_TTL) delete m[k];
+  if (!Object.keys(m).length) { delete walkers[pid]; return []; }
+  return Object.entries(m).filter(([k]) => k !== except).map(([k, w]) => ({ id: k, name: w.name, pres: w.pres, f: w.f, d: w.d, wave: w.wave || 0 }));
+}
+function pushWalkers(pid, skip) { // the owner and every visitor there sees everyone else
+  const pl = world.planets[pid], to = new Set([pl && pl.colony && pl.colony.owner, ...Object.keys(walkers[pid] || {})]);
+  for (const k of to) if (k && k !== skip) notify(k, 'civ', { kind: 'walkers', planet: pid, list: walkersAt(pid, k) });
+}
 function visitView(p, planetId) {
   const v = (p.visits || {})[planetId], pay = p.visitPay && p.visitPay.day === dayKey() ? p.visitPay.got : 0;
-  return { aliens: v ? v.aliens.map((f, i) => ({ i, f, done: v.done.includes(i) })) : [], paidToday: pay, cap: CFG.visit.dailyCap, greet: CFG.visit.greetMoney, shoo: CFG.visit.shooMoney, shooFood: CFG.visit.shooFood };
+  return { greeted: !!(v && v.greeted), paidToday: pay, cap: CFG.visit.dailyCap, greet: CFG.visit.greetMoney };
 }
 function planetView(p, viewerKey) {
   const known = p.explored || (p.colony && p.colony.owner === viewerKey);
@@ -1580,8 +1595,7 @@ function api(key, name, body) {
       for (const [k, v] of Object.entries(me.visits)) if (!v || v.day !== today) delete me.visits[k];
       let v = me.visits[planet.id];
       if (!v) {
-        const fk = Object.keys(FACTIONS);
-        v = me.visits[planet.id] = { day: today, aliens: Array.from({ length: CFG.visit.aliens }, () => fk[Math.floor(rand() * fk.length)]), done: [] };
+        v = me.visits[planet.id] = { day: today, greeted: false };
         settle(planet);
         const owner = world.players[col.owner], tip = { money: CFG.visit.hostMoney };
         if (owner) gain(owner.res, tip);
@@ -1591,21 +1605,47 @@ function api(key, name, body) {
       }
       return { me: playerView(key), visit: visitView(me, planet.id) };
     }
-    case 'encounter': { // greet or shoo one of the aliens wandering through a friend's colony
+    case 'walk': { // where your president is on a friend's colony, so the owner and other visitors see you walk
+      planet = get(world.planets, body.planet);
+      if (!planet || !planet.colony) return err('That colony doesn’t exist.', 404);
+      if (planet.colony.owner === key) return err('That’s your own colony.');
+      const pid = planet.id;
+      if (body.leave) { if (walkers[pid]) delete walkers[pid][key]; }
+      else {
+        const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+        for (const [id, m] of Object.entries(walkers)) if (id !== pid && m[key]) { delete m[key]; pushWalkers(id); } // you can only be in one place
+        (walkers[pid] = walkers[pid] || {})[key] = { name: me.name, pres: presOf(me), f: round(num(body.f, 0, 1), 4), d: Math.round(num(body.d, 0, 200)), wave: body.wave ? 1 : 0, t: now() };
+      }
+      pushWalkers(pid, key);
+      return { ok: true };
+    }
+    case 'emote': { // presidents on the same colony: say something, flirt, or a (harmless) slap. Shown live to everyone there.
+      planet = get(world.planets, body.planet);
+      if (!planet || !planet.colony) return err('That colony doesn’t exist.', 404);
+      const pid = planet.id, owner = planet.colony.owner, here = k => k === owner || !!walkersAt(pid).find(w => w.id === k);
+      if (!here(key)) return err('Walk around that colony first.');
+      const kind = ['say', 'flirt', 'slap'].includes(body.kind) ? body.kind : null;
+      if (!kind) return err('Say, flirt or slap?');
+      const to = body.to ? String(body.to) : null;
+      if (kind !== 'say' && (!to || to === key || !here(to))) return err('Walk up to another president first.');
+      const text = kind === 'say' ? clean(body.text, 60) : '';
+      if (kind === 'say' && !text) return err('Say something!');
+      const t = now();
+      if (t - (emoteAt[key] || 0) < 800) return err('Easy there, Mr. President.', 429);
+      emoteAt[key] = t;
+      const who = new Set([owner, ...walkersAt(pid).map(w => w.id)]);
+      for (const k of who) notify(k, 'civ', { kind: 'pact', planet: pid, act: kind, from: k === key ? 'me' : key, fromName: me.name, to: to && (k === to ? 'me' : to), text });
+      return { ok: true };
+    }
+    case 'greet': { // shake hands with a friend's president (walk up to them): a small Money tip, once per colony per day
       planet = get(world.planets, body.planet);
       const v = planet && (me.visits || {})[planet.id];
       if (!v || v.day !== dayKey()) return err('Start a visit first.');
-      const i = Number(body.alien), how = body.action === 'shoo' ? 'shoo' : body.action === 'greet' ? 'greet' : null;
-      if (!how) return err('Greet or shoo?');
-      if (!Number.isInteger(i) || i < 0 || i >= v.aliens.length) return err('That alien isn’t here.', 404);
-      if (v.done.includes(i)) return err('You already met that one.');
-      v.done.push(i);
+      if (v.greeted) return err('You already said hello here today.');
+      v.greeted = true;
       const today = dayKey();
       if (!me.visitPay || me.visitPay.day !== today) me.visitPay = { day: today, got: 0 };
-      const want = how === 'greet' ? CFG.visit.greetMoney : CFG.visit.shooMoney, money = Math.max(0, Math.min(want, CFG.visit.dailyCap - me.visitPay.got));
-      const got = {};
-      if (money) got.money = money;
-      if (how === 'shoo' && money) got.food = CFG.visit.shooFood;
+      const money = Math.max(0, Math.min(CFG.visit.greetMoney, CFG.visit.dailyCap - me.visitPay.got)), got = money ? { money } : {};
       me.visitPay.got += money;
       gain(me.res, got);
       save();

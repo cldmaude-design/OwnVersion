@@ -1,5 +1,5 @@
 // Visit a friend's colony (Star Colonies stage C): your president walks where you click and with the arrow keys, reads building signs,
-// colonists wave, the news TV talks, aliens can be greeted or shooed for a Money tip; your own colony has none of it.
+// colonists wave, walking up to the owner's president shakes hands (Money tip); talk / flirt / slap; the OWNER sees visitors live + the news TV.
 // Run: desktop\node_modules\electron\dist\electron.exe tests\ui-visit-test.js   Shots: vi-*.png
 process.env.PORT = '8794';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
@@ -51,8 +51,8 @@ app.whenReady().then(async () => {
   check(opened === 'ok', 'opened the friend colony ' + opened);
   check(await js(`return !!document.querySelector('.cv-scene .cv-walker .pres-spr');`), 'your president walks in');
   check(await js(`return !!document.querySelector('.cv-scene .cv-pres-in');`), 'the host president is still there');
-  check(await js(`return !!document.querySelector('.cv-tv') && /Nova/.test(document.querySelector('.cv-tv .txt').textContent);`), 'news TV announces the visit');
-  check(await js(`return document.querySelectorAll('.cv-wander').length;`) === 3, '3 aliens wander through');
+  check(await js(`return !document.querySelector('.cv-tv') && !document.querySelector('.cv-wander');`), 'visitor gets no news TV and no aliens');
+  check(await js(`return !!document.querySelector('.cv-pbar') && /Talk/.test(document.querySelector('.cv-pbar').textContent);`), 'talk / flirt / slap bar for the visitor');
   check(pb.res.money === bMoney0 + civ._cfg.visit.hostMoney, 'host got the tourist tip');
   await shot('1-arrive');
 
@@ -78,26 +78,29 @@ app.whenReady().then(async () => {
   check(p3.x < p2.x - 10, `left arrow walks left ${p2.x} -> ${p3.x}`);
   check(await js(`return document.querySelector('.cv-walker .body').style.transform.includes('-1');`), 'president faces left after walking left');
 
-  // greet an alien
-  check(await js(`const side = document.querySelector('.cv-side').getBoundingClientRect().left; await new Promise(r => setTimeout(r, 400)); return [...document.querySelectorAll('.cv-wander')].every(n => n.getBoundingClientRect().right < side);`), 'aliens stay left of the panel');
+  // talk: a bubble over your own president
+  await js(`const i = document.querySelector('.cv-psay'); i.value = 'Hello Boltburg!'; [...document.querySelectorAll('.cv-pbar button')].find(b => /Talk/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 700)); return true;`);
+  check(await js(`const b = document.querySelector('.cv-walker:not(.cv-guest) .cv-pbub'); return b && b.textContent;`) === 'Hello Boltburg!', 'talk shows a speech bubble');
+  // walk up to the owner's president: handshake + Money
   const nMoney0 = pn.res.money;
-  await js(`document.querySelector('.cv-wander').click(); await new Promise(r => setTimeout(r, 300)); return true;`);
-  check(await js(`return !!document.querySelector('.cv-encmenu') && /Greet/.test(document.querySelector('.cv-encmenu').textContent);`), 'clicking an alien offers greet / shoo');
-  await shot('3-alien');
-  await js(`[...document.querySelectorAll('.cv-encmenu button')].find(b => b.textContent.includes('Greet')).click(); await new Promise(r => setTimeout(r, 900)); return true;`);
-  check(pn.res.money === nMoney0 + civ._cfg.visit.greetMoney, `greet paid Money ${nMoney0} -> ${pn.res.money}`);
-  await wait(4600);
-  check(await js(`return /greets/.test(document.querySelector('.cv-tv .txt').textContent);`), 'news reacts to the greeting');
-  // shoo the next one
-  await js(`[...document.querySelectorAll('.cv-wander')].find(n => !n.className.includes('happy')).click(); await new Promise(r => setTimeout(r, 300)); [...document.querySelectorAll('.cv-encmenu button')].find(b => b.textContent.includes('Shoo')).click(); await new Promise(r => setTimeout(r, 1600)); return true;`);
-  check(pn.res.money === nMoney0 + civ._cfg.visit.greetMoney + civ._cfg.visit.shooMoney, 'shoo paid Money');
-  check(await js(`return document.querySelectorAll('.cv-wander').length;`) === 1, 'met aliens leave');
+  const pr = await js(`const r = document.querySelector('.cv-pres-in').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 4 };`);
+  w.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
+  w.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
+  await wait(4000);
+  check(pn.res.money === nMoney0 + civ._cfg.visit.greetMoney, `handshake paid Money ${nMoney0} -> ${pn.res.money}`);
+  check(await js(`return /Hello, President Bolt/.test(document.querySelector('.cv-walk-say').textContent);`), 'says hello to the owner');
+  check(await js(`return /Bolt/.test(document.querySelector('.cv-pbar .aim').textContent);`), 'buttons aim at the owner president');
+  await js(`[...document.querySelectorAll('.cv-pbar button')].find(b => /Slap/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 300)); return true;`);
+  check(await js(`return document.querySelector('.cv-pres-in').classList.contains('slapped') && /SLAP/.test(document.querySelector('.cv-pres-in').textContent);`), 'slap hits the owner president');
+  await shot('3-slap');
+  await wait(900);
+  await js(`[...document.querySelectorAll('.cv-pbar button')].find(b => /Flirt/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 500)); return true;`);
+  check(await js(`return /💗/.test(document.querySelector('.cv-pres-in').textContent);`), 'flirt sends hearts');
   // a redraw keeps the walker in place and does not ask for a new encounter
   const p4 = await pos();
   check(await js(visit) === 'ok', 'reopened via the map');
   const p5 = await pos();
   check(p5 && Math.abs(p5.x - p4.x) < 5, 'walker keeps its place on redraw');
-  check(await js(`return document.querySelectorAll('.cv-wander').length;`) === 1, 'met aliens stay gone after redraw');
   await shot('4-after');
 
   // typing in a text box does not move the president
@@ -108,6 +111,39 @@ app.whenReady().then(async () => {
   check(Math.abs(p7.x - p6.x) < 2, 'arrow keys in a text box are left alone');
   await js(`document.getElementById('tmpin').remove(); return true;`);
 
+  // the friend can see you: the server knows where your president is
+  let bv = civ.api('bolt', 'Bolt', { type: 'civ.colony', planet: friendHome });
+  const nw = (bv.colony.walkers || []).find(x => x.id === 'nova');
+  check(nw && Math.abs(nw.f - (await pos()).x / (await js(`return document.querySelector('.cv-scene').geo.area;`))) < .02, 'owner sees your president at your spot ' + JSON.stringify(nw));
+  // leaving the colony (back to your own) takes you off their colony
+  await js(`[...document.querySelectorAll('.cv-nav .btn')].find(x => /Colony/.test(x.textContent)).click(); await new Promise(r => setTimeout(r, 1200)); return true;`);
+  bv = civ.api('bolt', 'Bolt', { type: 'civ.colony', planet: friendHome });
+  check(!(bv.colony.walkers || []).some(x => x.id === 'nova'), 'leaving removes your president there');
+  // now Bolt visits Nova: Nova's own colony shows Bolt walking, live
+  civ.api('bolt', 'Bolt', { type: 'civ.walk', planet: pn.home, f: .2, d: 100 });
+  await wait(800);
+  const g1 = await js(`const n = document.querySelector('.cv-guest'); return n ? { x: parseFloat(n.style.left), who: n.textContent } : null;`);
+  check(g1 && /Bolt/.test(g1.who), 'a visitor appears on your colony live ' + JSON.stringify(g1));
+  civ.api('bolt', 'Bolt', { type: 'civ.walk', planet: pn.home, f: .5, d: 100 });
+  await wait(2500);
+  const g2 = await js(`const n = document.querySelector('.cv-guest'); return n ? parseFloat(n.style.left) : null;`);
+  check(g1 && g2 > g1.x + 50, `the visitor walks over ${g1 && g1.x} -> ${g2}`);
+  await shot('5-guest');
+  check(await js(`return !!document.querySelector('.cv-tv') && /BREAKING: President Bolt/.test(document.querySelector('.cv-tv').textContent);`), 'the OWNER gets the Breaking News TV');
+  civ.api('bolt', 'Bolt', { type: 'civ.emote', planet: pn.home, kind: 'slap', to: 'nova' });
+  await wait(300);
+  check(await js(`return document.querySelector('.cv-pres-in').classList.contains('slapped');`), 'owner sees the visitor slap their president');
+  await wait(5000);
+  check(await js(`return /Diplomatic incident/.test(document.querySelector('.cv-tv').textContent);`), 'news covers the slap');
+  check(await js(`return /Bolt/.test(document.querySelector('.cv-pbar .aim').textContent) && document.querySelector('.cv-pbar').style.display !== 'none';`), 'owner bar aims at the visitor');
+  const okBack = await js(`[...document.querySelectorAll('.cv-pbar button')].find(b => /Flirt/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 500)); return /💗/.test(document.querySelector('.cv-guest').textContent);`);
+  check(okBack, 'owner can flirt back at the visitor');
+  await shot('6-owner');
+  civ.api('bolt', 'Bolt', { type: 'civ.walk', planet: pn.home, leave: true });
+  await wait(800);
+  check(await js(`return !document.querySelector('.cv-guest');`), 'the visitor disappears when they leave');
+  check(await js(`return document.querySelector('.cv-pbar').style.display === 'none';`), 'owner bar hides when nobody visits');
+  check(civ.api('nova', 'Nova', { type: 'civ.walk', planet: pn.home, f: .5 }).code === 400, 'cannot walk your own colony as a visitor');
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   app.exit(fails ? 1 : 0);

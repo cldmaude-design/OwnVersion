@@ -207,15 +207,24 @@ window.AeroCiv = function (A) {
   .cv-walker { position: absolute; transform: translate(-50%, -100%); z-index: 4; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
   .cv-walker .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff7c2; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   .cv-walker .body { line-height: 0; }
+  .cv-guest .who { color: #fff; }
+  .cv-guest { pointer-events: auto; cursor: pointer; }
+  .cv-walker.aimed .who, .cv-pres-in.aimed .who { color: #ffd84a; }
+  .cv-walker.aimed .body, .cv-pres-in.aimed > :not(.who):not(.cv-pbub) { filter: drop-shadow(0 0 3px #ffd84a); }
+  .cv-pbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: flex; gap: 5px; align-items: center; padding: 5px 7px; background: rgba(255,255,255,.92); border: 2px solid #1b2033; box-shadow: 3px 3px 0 rgba(0,0,0,.25); }
+  .cv-pbar .aim { font: 700 11px sans-serif; color: #1b2033; white-space: nowrap; }
+  .cv-pbar .cv-psay { width: 150px; font-size: 12px; padding: 3px 5px; border: 1px solid #7a8aa8; }
+  .cv-pbub { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); background: #fff; border: 2px solid #1b2033; padding: 2px 6px; font: 700 11px sans-serif; color: #1b2033; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; box-shadow: 2px 2px 0 rgba(0,0,0,.25); animation: cvTvIn .25s ease-out; z-index: 7; }
+  .cv-pbub.heart { background: none; border: 0; box-shadow: none; font-size: 16px; animation: cvHeart 1.4s ease-out forwards; }
+  .cv-pbub.big { background: #ffe14a; color: #c0182a; font-size: 13px; }
+  @keyframes cvHeart { from { transform: translate(-50%, 10px); opacity: 1; } to { transform: translate(calc(-50% + 14px), -40px); opacity: 0; } }
+  .cv-walker.lunge .body, .cv-pres-in.lunge { animation: cvLunge .35s ease-out; }
+  @keyframes cvLunge { 40% { margin-left: 14px; } }
+  .cv-walker.slapped .body, .cv-pres-in.slapped { animation: cvSlapped .5s ease-out; }
+  @keyframes cvSlapped { 20% { rotate: -18deg; } 45% { rotate: 12deg; } 70% { rotate: -6deg; } }
   .cv-walk-say { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%) scale(.6); opacity: 0; transition: .2s; background: #fff; border: 2px solid #1b2033; padding: 3px 7px; font: 700 11px sans-serif; color: #1b2033; white-space: nowrap; box-shadow: 2px 2px 0 rgba(0,0,0,.25); }
   .cv-walk-say.on { opacity: 1; transform: translateX(-50%) scale(1); }
   .cv-scene.cv-visiting { cursor: pointer; }
-  .cv-wander { position: absolute; z-index: 3; cursor: pointer; transition: opacity 1s; filter: drop-shadow(0 3px 2px rgba(0,30,60,.3)); }
-  .cv-wander:hover { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 3px 2px rgba(0,30,60,.3)); }
-  .cv-wander.happy { animation: cvHop .4s ease-in-out 3; opacity: 0; transition-delay: .6s; }
-  .cv-wander.flee { opacity: 0; margin-left: 160px; transition: opacity 1s, margin-left 1s; }
-  .cv-encmenu { position: absolute; z-index: 6; transform: translate(-50%, 8px); display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: #fff; border: 2px solid #1b2033; box-shadow: 3px 3px 0 rgba(0,0,0,.25); font-size: 11px; min-width: 120px; }
-  .cv-encmenu .cap { color: #3d6584; font-size: 10px; max-width: 140px; }
   .cv-hi { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 14px; animation: cvHop .5s ease-in-out 3; }
   .cv-tv { position: absolute; left: 14px; top: 64px; z-index: 5; width: 230px; background: #2a2f45; border: 3px solid #1b2033; padding: 5px 5px 3px; box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
   .cv-tv .scr { position: relative; height: 70px; overflow: hidden; background: linear-gradient(#1d5fa8, #0b2f63); display: flex; align-items: flex-end; }
@@ -925,7 +934,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     if (c.ownerPres && window.AeroPres) {
       const pr = el('div', { class: 'cv-pres-in', title: c.own ? 'Your president. Click to change the outfit.' : `President ${c.owner}` }, el('span', { class: 'who', text: c.own ? '🎩 You' : '🎩 ' + c.owner }), AeroPres.node(c.ownerPres, 2, 'wave'));
       if (c.own) pr.onclick = () => openPres();
-      sc.appendChild(pr); placed.push([pr, .42, 128]);
+      sc.appendChild(pr); placed.push([pr, .42, 128]); spots.pres = { f: .42, n: pr };
     }
     if (c.flag && ST.COSMETICS['flag:' + c.flag]) { const fl = el('div', { class: 'cv-flag' }, el('div', { class: 'pole' }), (PX() ? el('div', { class: 'cloth pxcloth' }, pxImg('px-fl-' + c.flag, 32)) : el('div', { class: 'cloth', text: ST.COSMETICS['flag:' + c.flag].icon }))); sc.appendChild(fl); placed.push([fl, .36, 118]); }
     const tier = ST.CFG.tiers[d.tier];
@@ -945,20 +954,24 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     requestAnimationFrame(sc.relayout);
     sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`)));
     if (!c.own && me && me.pres && window.AeroPres) visitLayer(sc, c, spots);
+    if (window.AeroPres) guestLayer(sc, c, spots);
     return sc;
   }
 
   // ---------- Stage C: walk a friend's colony as your president ----------
-  // Click the ground (or use the arrow keys) to walk. Stop by a building to read its sign, walk up to colonists and they wave back.
-  // A news TV comments on the visit; aliens wander through: greet or shoo them for a small Money tip (server: civ.visit / civ.encounter).
+  // Click the ground (or use the arrow keys) to walk. Stop by a building to read its sign, walk up to colonists and they wave back,
+  // walk up to the owner's president to shake hands (a small Money tip once a day: civ.greet). The owner sees you live (civ.walk)
+  // and gets the Breaking News TV.
   let walkAt = null;   // { planet, f, d } so a redraw keeps the president where they were
-  let visitData = null; // { planet, day, v } the server's encounter for this colony today
+  let visitData = null; // { planet, day, v } the server's visit for this colony today
   const dayNow = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  const bldSign = b => `${b.def.icon} ${b.def.name}${b.b.level ? (b.def.decor ? '' : ' · level ' + b.b.level) : ' · being built'}`;
+  const nearBld = (spots, f) => { let best = null, bd = .045; for (const s of spots.blds) { const dd = Math.abs(s.f - f); if (dd < bd) { bd = dd; best = s; } } return best; };
   function visitLayer(sc, c, spots) {
     const P = c.planet, myName = (S.me && S.me.name) || 'You';
     if (!walkAt || walkAt.planet !== P.id) walkAt = { planet: P.id, f: .12, d: 110 };
     const W = walkAt;
-    let tf = W.f, td = W.d, dir = 1, mode = '', keys = {}, waveUntil = 0, lastStop = null;
+    let tf = W.f, td = W.d, dir = 1, mode = '', keys = {}, waveUntil = 0, lastStop = null, greeting = false;
     const body = el('div', { class: 'body' });
     const label = el('div', { class: 'cv-walk-say' });
     const walker = el('div', { class: 'cv-walker', title: 'Your president. Click the ground or use the arrow keys to walk.' }, el('span', { class: 'who', text: '🎩 ' + myName }), body, label);
@@ -966,65 +979,25 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     setMode('stand');
     sc.appendChild(walker);
     sc.classList.add('cv-visiting');
-    // the news TV
-    const anchor = { skin: P.id.length % 6, hair: 1, hairC: 0, suit: 0, suitC: 1, hat: 0, acc: 0 };
-    const tvText = el('div', { class: 'txt' });
-    const tv = el('div', { class: 'cv-tv', title: 'Galaxy News, live' }, el('div', { class: 'scr' }, el('div', { class: 'anc' }, AeroPres.node(anchor, 2, 'stand')), el('div', { class: 'live', text: '● LIVE' }), tvText), el('div', { class: 'cap', text: '📺 Galaxy News' }));
-    sc.appendChild(tv);
-    let tvQ = [], tvT = 0;
-    const news = (t, now_ = false) => { if (now_) { tvQ = []; tvT = 0; } tvQ.push(t); };
-    news(`BREAKING: President ${myName} lands on ${P.name}!`);
-    news(`${c.owner}’s colonists line up to wave.`);
-    // aliens wandering through
-    const aliens = [];
-    const FN = f => (ST.FACTIONS[f] || { name: 'alien' }).name;
-    function spawnAliens(v) {
-      for (const a of aliens) a.n.remove();
-      aliens.length = 0;
-      const left = v.aliens.filter(a => !a.done);
-      left.forEach((a, j) => {
-        const n = el('div', { class: 'cv-wander', title: `A wandering ${FN(a.f)}. Click to greet or shoo it.` }, alienSVG(a.f, 40));
-        const o = { a, n, f: .25 + .55 * Math.random(), d: 60 + Math.random() * 80, v: (Math.random() < .5 ? -1 : 1) * (.012 + Math.random() * .015), gone: false };
-        n.onclick = e => { e.stopPropagation(); alienMenu(o); };
-        sc.appendChild(n); aliens.push(o);
-      });
-      if (left.length) news(`Reports of ${left.length} wandering visitor${left.length === 1 ? '' : 's'} near the landing site…`);
-      else news(`All quiet on ${P.name}. Back to you in the studio.`);
-    }
-    let menu = null;
-    function alienMenu(o) {
-      if (menu) menu.remove();
-      const v = visitData.v, room = Math.max(0, v.cap - v.paidToday);
-      const tip = n => room ? ` +${Math.min(n, room)} 🪙` : '';
-      menu = el('div', { class: 'cv-encmenu' }, el('b', { text: FN(o.a.f) }),
-        el('button', { class: 'btn tiny green', text: '👋 Greet' + tip(v.greet), onclick: e => { e.stopPropagation(); meet(o, 'greet'); } }),
-        el('button', { class: 'btn tiny', text: '🧹 Shoo' + tip(v.shoo) + (room ? ` +${v.shooFood} ${R('food').icon}` : ''), onclick: e => { e.stopPropagation(); meet(o, 'shoo'); } }),
-        room ? null : el('div', { class: 'cap', text: 'No more tips today, but they still love a wave.' }));
-      menu.style.left = o.n.style.left; menu.style.top = o.n.style.top;
-      sc.appendChild(menu);
-    }
-    async function meet(o, how) {
-      if (menu) { menu.remove(); menu = null; }
-      if (o.gone) return;
-      const r = await api('civ.encounter', { planet: P.id, alien: o.a.i, action: how });
+    sc.mine = { n: walker, f: () => W.f };
+    const say = t => { label.textContent = t; label.classList.add('on'); };
+    // tell the server we're here (tips the owner once a day); cached per colony per day so redraws don't ask again
+    if (!(visitData && visitData.planet === P.id && visitData.day === dayNow()))
+      api('civ.visit', { planet: P.id }).then(r => { if (!r.ok) return; setMe(r.body.me); visitData = { planet: P.id, day: dayNow(), v: r.body.visit }; });
+    async function greet(t) {
+      if (greeting || !visitData || visitData.v.greeted) return;
+      greeting = true;
+      const r = await api('civ.greet', { planet: P.id }, { quiet: true });
+      greeting = false;
       if (!r.ok) return;
       setMe(r.body.me); visitData.v = r.body.visit;
-      o.gone = true; o.n.classList.add(how === 'greet' ? 'happy' : 'flee');
-      const got = r.body.got || {};
-      const gotTxt = Object.entries(got).map(([k, n]) => `+${n} ${R(k).icon}`).join(' ');
-      if (window.AeroScene) { const b = o.n.getBoundingClientRect(); AeroScene.float(how === 'greet' ? '👋 ' + (gotTxt || 'Hi!') : '💨 ' + (gotTxt || 'Shoo!'), { x: b.left + b.width / 2, y: b.top }, how === 'greet' ? '#1f8a3a' : '#0b6fae'); }
-      ding(how === 'greet' ? [660, 990] : [520, 390]);
-      news(how === 'greet' ? `President ${myName} greets a ${FN(o.a.f)}. A new friendship?` : `President ${myName} shoos a ${FN(o.a.f)} away. The crowd cheers!`, true);
-      if (!visitData.v.aliens.some(a => !a.done)) setTimeout(() => news(`That’s all the excitement on ${P.name} today. Back to you in the studio.`), 2500);
-      setTimeout(() => o.n.remove(), 1200);
+      const got = r.body.got || {}, txt = Object.entries(got).map(([k, n]) => `+${n} ${R(k).icon}`).join(' ');
+      if (window.AeroScene) { const b = walker.getBoundingClientRect(); AeroScene.float('🤝 ' + (txt || 'Nice to meet you!'), { x: b.left + b.width / 2, y: b.top }, '#1f8a3a'); }
+      ding([660, 990]);
     }
-    // ask the server for today's encounter (cached per colony per day, so redraws don't ask again)
-    if (visitData && visitData.planet === P.id && visitData.day === dayNow()) spawnAliens(visitData.v);
-    else api('civ.visit', { planet: P.id }).then(r => { if (!r.ok || !sc.isConnected) return; setMe(r.body.me); visitData = { planet: P.id, day: dayNow(), v: r.body.visit }; spawnAliens(visitData.v); });
     // walking
     sc.addEventListener('click', e => {
-      if (e.target.closest('.cv-tv, .cv-wander, .cv-encmenu, .title, button')) return;
-      if (menu) { menu.remove(); menu = null; }
+      if (e.target.closest('.title, button, .cv-pbar, .cv-guest')) return;
       const g = sc.geo; if (!g) return;
       const r = sc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       tf = Math.max(.03, Math.min(fMax(), x / g.area));
@@ -1039,10 +1012,16 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     addEventListener('keydown', onKey); addEventListener('keyup', onKey);
     // the walkable part: left of the colony panel when it's open
     const fMax = () => { const g = sc.geo, side = document.querySelector('.cv-colony .cv-side'); if (!g || !side || !side.offsetWidth) return .97; const x = side.getBoundingClientRect().left - sc.getBoundingClientRect().left - 40; return Math.max(.3, Math.min(.97, x / g.area)); };
-    const nearB = () => { let best = null, bd = .045; for (const s of spots.blds) { const dd = Math.abs(s.f - W.f); if (dd < bd) { bd = dd; best = s; } } return best; };
-    let last = performance.now();
+    let last = performance.now(), sentAt = 0, sent = '';
+    const tell = (t, force) => { // share where we are: while moving a few times a second, when standing every 10 s
+      const k = `${W.f.toFixed(3)}|${Math.round(W.d)}|${mode === 'wave' ? 1 : 0}`;
+      if (!force && (k === sent ? t - sentAt < 10000 : t - sentAt < 400)) return;
+      sent = k; sentAt = t;
+      api('civ.walk', { planet: P.id, f: W.f, d: W.d, wave: mode === 'wave' }, { quiet: true }).catch(() => {});
+    };
+    const leave = () => { removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); api('civ.walk', { planet: P.id, leave: true }, { quiet: true }).catch(() => {}); };
     const step = t => {
-      if (!sc.isConnected) return removeEventListener('keydown', onKey), removeEventListener('keyup', onKey);
+      if (!sc.isConnected) { if (!document.querySelector('.cv-scene .cv-walker')) leave(); else removeEventListener('keydown', onKey), removeEventListener('keyup', onKey); return; }
       const dt = Math.min(.05, (t - last) / 1000); last = t;
       const g = sc.geo;
       if (g) {
@@ -1059,32 +1038,148 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         } else if (t < waveUntil) setMode('wave');
         else {
           setMode('stand');
-          // arrived: read a building's sign, and wave at colonists close by
-          const b = nearB();
-          if (b && lastStop !== b) {
-            lastStop = b;
-            label.textContent = `${b.def.icon} ${b.def.name}${b.b.level ? (b.def.decor ? '' : ' · level ' + b.b.level) : ' · being built'}`;
-            label.classList.add('on');
-            news(b.b.level ? `President ${myName} inspects ${c.owner}’s ${b.def.name}.` : `President ${myName} checks on the ${b.def.name} building site.`);
-          } else if (!b) lastStop = null;
+          // arrived: shake hands with the owner's president, read a building's sign, wave at colonists close by
+          const atPres = spots.pres && Math.abs(spots.pres.f - W.f) * g.area < 50;
+          const b = atPres ? null : nearBld(spots, W.f);
+          const stop = atPres ? 'pres' : b;
+          if (stop && lastStop !== stop) {
+            lastStop = stop;
+            if (atPres) { say(`🤝 Hello, President ${c.owner}!`); waveUntil = t + 1800; greet(t); }
+            else say(bldSign(b));
+          } else if (!stop) lastStop = null;
           const close = spots.cols.filter(s => Math.abs(s.f - W.f) * g.area < 60 && !s.waved);
           if (close.length) {
             waveUntil = t + 1400;
             for (const s of close) { s.waved = true; const hi = el('span', { class: 'cv-hi', text: '👋' }); s.n.appendChild(hi); setTimeout(() => { hi.remove(); s.waved = false; }, 4000); }
-            if (Math.random() < .5) news(`${close.length === 1 ? 'A colonist waves' : close.length + ' colonists wave'} at President ${myName}!`);
           }
         }
         const x = W.f * g.area;
         walker.style.left = x + 'px'; walker.style.top = g.lineAt(x) + W.d * g.k + 'px'; walker.style.zIndex = 2 + Math.round(W.d / 30);
         body.style.transform = dir < 0 ? 'scaleX(-1)' : '';
-        for (const o of aliens) {
-          if (o.gone) continue;
-          if (o.f > fm) o.f = fm - .01; o.f += o.v * dt; if ((o.f < .08 && o.v < 0) || (o.f > fm - .03 && o.v > 0)) o.v = -o.v;
-          const ax = o.f * g.area; o.n.style.left = ax + 'px'; o.n.style.top = g.lineAt(ax) + o.d * g.k + 'px';
-          o.n.style.transform = `translate(-50%, -100%) scaleX(${o.v < 0 ? -1 : 1})`;
-        }
+        tell(t);
       }
-      if (t > tvT && tvQ.length) { tvText.textContent = tvQ.shift(); tvText.classList.remove('roll'); void tvText.offsetWidth; tvText.classList.add('roll'); tvT = t + 4500; }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // other players' presidents walking around this colony (the owner sees visitors; visitors see each other). Fed by civ 'walkers' events.
+  // The owner also gets the Breaking News TV, which follows what each visitor walks up to.
+  let guestFeed = null; // (planetId, list) -> updates the open scene
+  let pactFeed = null;  // (event) -> a president said / flirted / slapped
+  function guestLayer(sc, c, spots) {
+    const P = c.planet, guests = new Map(); // id -> { n, body, name, f, d, tf, td, mode, dir, seen, stop }
+    // the news TV (owner only), shown while someone is visiting
+    let tv = null, tvText = null, tvQ = [], tvT = 0, tvOff = 0;
+    const news = t => {
+      if (!c.own) return;
+      if (!tv) {
+        const anchor = { skin: P.id.length % 6, hair: 1, hairC: 0, suit: 0, suitC: 1, hat: 0, acc: 0 };
+        tvText = el('div', { class: 'txt' });
+        tv = el('div', { class: 'cv-tv', title: 'Galaxy News, live' }, el('div', { class: 'scr' }, el('div', { class: 'anc' }, AeroPres.node(anchor, 2, 'stand')), el('div', { class: 'live', text: '● LIVE' }), tvText), el('div', { class: 'cap', text: '📺 Galaxy News' }));
+        sc.appendChild(tv);
+      }
+      tvQ.push(t); tvOff = 0;
+    };
+    const upd = list => {
+      const t = performance.now(), ids = new Set();
+      for (const w of list) {
+        ids.add(w.id);
+        let g = guests.get(w.id);
+        if (!g) {
+          const body = el('div', { class: 'body' });
+          const n = el('div', { class: 'cv-walker cv-guest', title: `President ${w.name} is visiting` }, el('span', { class: 'who', text: '🎩 ' + w.name }), body);
+          n.dataset.id = w.id;
+          g = { n, body, name: w.name, f: w.f, d: w.d, mode: '', dir: 1, pres: w.pres, stop: null };
+          guests.set(w.id, g); sc.appendChild(n);
+          news(`BREAKING: President ${w.name} lands on ${P.name}!`);
+        }
+        Object.assign(g, { tf: w.f, td: w.d, wave: w.wave, seen: t, pres: w.pres });
+      }
+      for (const [id, g] of guests) if (!ids.has(id)) gone(id, g);
+    };
+    const gone = (id, g) => { g.n.remove(); guests.delete(id); news(`President ${g.name} has left ${P.name}. Back to you in the studio.`); };
+    upd(c.walkers || []);
+    guestFeed = (pid, list) => { if (pid === P.id && sc.isConnected) upd(list); };
+    // ----- talk, flirt, slap -----
+    // who is who: 'me' = my president here (walker if visiting, my standing president if it's my colony); owner key = standing president; others = guests
+    const nodeOf = id => id === 'me' ? (c.own ? spots.pres && spots.pres.n : sc.mine && sc.mine.n) : id === c.ownerKey ? spots.pres && spots.pres.n : (guests.get(id) || {}).n;
+    const fOf = id => id === 'me' ? (c.own ? .42 : sc.mine && sc.mine.f()) : id === c.ownerKey ? .42 : (guests.get(id) || {}).f;
+    const nameOf = id => id === c.ownerKey ? c.owner : (guests.get(id) || {}).name || 'someone';
+    let picked = null; // the president my buttons are aimed at
+    const target = () => {
+      const g0 = sc.geo, mf = fOf('me');
+      if (!g0 || mf == null) return null;
+      const cands = [...(c.own ? [] : [c.ownerKey]), ...guests.keys()];
+      if (picked && cands.includes(picked)) return picked;
+      let best = null, bd = c.own ? 9 : 90 / g0.area; // visitors must walk close; the owner (who can't walk) reaches anyone
+      for (const id of cands) { const f = fOf(id); if (f != null && Math.abs(f - mf) < bd) { bd = Math.abs(f - mf); best = id; } }
+      return best;
+    };
+    const bubble = (node, text, cls = '') => { if (!node) return; const b = el('div', { class: 'cv-pbub ' + cls, text }); node.appendChild(b); setTimeout(() => b.remove(), cls === 'big' ? 1600 : 4200); };
+    const emote = async (kind, text) => {
+      const to = target();
+      if (kind !== 'say' && !to) return toast(c.own ? 'Click a visiting president first.' : 'Walk up to a president first.', { ms: 2500 });
+      await api('civ.emote', { planet: P.id, kind, to, text }, { quiet: kind === 'say' ? false : true });
+    };
+    pactFeed = ev => {
+      if (ev.planet !== P.id || !sc.isConnected) return;
+      const from = nodeOf(ev.from), to = ev.to ? nodeOf(ev.to) : null, who = ev.from === 'me' ? 'You' : ev.fromName;
+      if (ev.act === 'say') bubble(from, ev.text);
+      else if (ev.act === 'flirt') {
+        bubble(from, ['😘', '😍 Hey there…', '💕 Nice hat.', '😉 Come here often?'][Math.floor(Math.random() * 4)]);
+        if (to) { for (let i = 0; i < 5; i++) setTimeout(() => bubble(to, '💗', 'heart'), i * 160); setTimeout(() => bubble(to, '☺️'), 900); }
+        ding([784, 988, 1175]);
+        if (ev.to === 'me') toast(`💕 ${who} is flirting with you!`, { ms: 3000 });
+      } else if (ev.act === 'slap') {
+        if (from) { from.classList.remove('lunge'); void from.offsetWidth; from.classList.add('lunge'); }
+        if (to) { to.classList.remove('slapped'); void to.offsetWidth; to.classList.add('slapped'); bubble(to, '💥 SLAP!', 'big'); setTimeout(() => bubble(to, 'Ouch!'), 700); }
+        ding([220, 160]);
+        if (ev.to === 'me') toast(`🖐 ${who} slapped you!`, { ms: 3000 });
+      }
+      if (c.own && ev.from !== 'me') news(ev.act === 'say' ? `President ${ev.fromName} says: “${ev.text}”` : ev.act === 'flirt' ? `Scandal! President ${ev.fromName} flirts with ${ev.to === 'me' ? 'President ' + c.owner : 'President ' + nameOf(ev.to)}!` : `Diplomatic incident! President ${ev.fromName} slaps ${ev.to === 'me' ? 'President ' + c.owner : 'President ' + nameOf(ev.to)}!`);
+    };
+    const sayIn = el('input', { class: 'cv-psay', maxlength: 60, placeholder: 'Say something…', onkeydown: e => { if (e.key === 'Enter' && sayIn.value.trim()) { emote('say', sayIn.value.trim()); sayIn.value = ''; } e.stopPropagation(); } });
+    const aim = el('span', { class: 'aim' });
+    const bar = el('div', { class: 'cv-pbar' }, aim, sayIn,
+      el('button', { class: 'btn tiny', title: 'Say it', text: '💬 Talk', onclick: () => { if (sayIn.value.trim()) { emote('say', sayIn.value.trim()); sayIn.value = ''; } else sayIn.focus(); } }),
+      el('button', { class: 'btn tiny', title: 'Flirt with the president next to you', text: '😘 Flirt', onclick: () => emote('flirt') }),
+      el('button', { class: 'btn tiny', title: 'Slap the president next to you (just for fun, nobody gets hurt)', text: '🖐 Slap', onclick: () => emote('slap') }));
+    sc.appendChild(bar);
+    sc.addEventListener('click', e => { const g = e.target.closest('.cv-guest'); if (g) picked = g.dataset.id || null; });
+    let last = performance.now();
+    const step = t => {
+      if (!sc.isConnected) return;
+      const dt = Math.min(.05, (t - last) / 1000); last = t;
+      const g0 = sc.geo;
+      if (g0) for (const [id, g] of guests) {
+        if (t - g.seen > 35000) { gone(id, g); continue; }
+        const sp = 260 / g0.area, df = g.tf - g.f, dd = g.td - g.d, moving = Math.abs(df) > .002 || Math.abs(dd) > 1;
+        if (moving) { g.f += Math.sign(df) * Math.min(Math.abs(df), sp * dt); g.d += Math.sign(dd) * Math.min(Math.abs(dd), 90 * dt); if (Math.abs(df) > .002) g.dir = df > 0 ? 1 : -1; }
+        else { // what did they walk up to? (for the news)
+          const atPres = spots.pres && Math.abs(spots.pres.f - g.f) * g0.area < 50, b = atPres ? null : nearBld(spots, g.f);
+          const cols = spots.cols.some(s => Math.abs(s.f - g.f) * g0.area < 60);
+          const stop = atPres ? 'pres' : b || (cols ? 'cols' : null);
+          if (stop && stop !== g.stop) news(atPres ? `President ${g.name} shakes hands with President ${c.owner}!` : b ? `President ${g.name} inspects ${c.owner}’s ${b.def.name}.` : `President ${g.name} greets ${c.owner}’s colonists.`);
+          g.stop = stop;
+        }
+        const m = moving ? 'walk' : g.wave ? 'wave' : 'stand';
+        if (m !== g.mode) { g.mode = m; g.body.replaceChildren(AeroPres.node(g.pres, 2, m)); }
+        const x = g.f * g0.area;
+        g.n.style.left = x + 'px'; g.n.style.top = g0.lineAt(x) + g.d * g0.k + 'px'; g.n.style.zIndex = 2 + Math.round(g.d / 30);
+        g.body.style.transform = g.dir < 0 ? 'scaleX(-1)' : '';
+      }
+      { // the action bar: visitors always have it; the owner only while someone is visiting
+        const show = !c.own || guests.size > 0, to = show ? target() : null;
+        bar.style.display = show ? '' : 'none';
+        aim.textContent = to ? `🎯 ${nameOf(to)}` : c.own ? '🎯 click a visitor' : '';
+        for (const [id, g] of guests) g.n.classList.toggle('aimed', id === to);
+        if (spots.pres) spots.pres.n.classList.toggle('aimed', !c.own && to === c.ownerKey);
+      }
+      if (tv) {
+        if (t > tvT && tvQ.length) { tvText.textContent = tvQ.shift(); tvText.classList.remove('roll'); void tvText.offsetWidth; tvText.classList.add('roll'); tvT = t + 4500; }
+        else if (t > tvT && !tvQ.length && !guests.size) { if (!tvOff) tvOff = t + 2000; else if (t > tvOff) { tv.remove(); tv = null; } }
+      }
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -2379,6 +2474,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       clearTimeout(onEvent.t);
       onEvent.t = setTimeout(() => { if (current === 'research') openResearch(); else if (current === 'hangar') openHangar(); else if (current === 'hub') openHub(); else if (current === 'map') openMap(mapSel); else if (current === 'colony' && colony) openColony(colony.planet.id); }, 400);
     }
+    if (dt.kind === 'walkers' && guestFeed) guestFeed(dt.planet, dt.list || []);
+    if (dt.kind === 'pact' && pactFeed) pactFeed(dt);
     const viewing = current === 'colony' && colony && colony.own && $('galaxy').classList.contains('civ');
     if (viewing && (dt.kind === 'colony' || dt.kind === 'crops') && dt.planet === colony.planet.id) openColony(colony.planet.id);
   }
