@@ -348,7 +348,19 @@ window.AeroCiv = function (A) {
   // backdrop photo for each Star Colonies screen
   const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false] };
 const framed = () => !!window.AeroScene && innerWidth > 860;
+  // pixel stage 3: pixel sprites from tools/pixel-civ.js when the pixel look is on (html.px)
+  const PX = () => document.documentElement.classList.contains('px');
+  const pxImg = (name, w, h, cls = '') => el('img', { class: 'px-spr ' + cls, src: '/art/' + name + '.png', alt: '', draggable: 'false', style: { width: w + 'px', height: (h || w) + 'px' } });
+  const PX_PLANETS = ['lush', 'ocean', 'crystal', 'desert', 'frozen', 'volcanic', 'mystery'];
   function planetArt(p, size = 40, { face = true } = {}) {
+    if (PX()) {
+      const d = el('div', { class: 'cvp pxp' + (p.explored === false ? ' unknown' : ''), style: { width: size + 'px', height: size + 'px', filter: p.hue && p.explored !== false ? `hue-rotate(${p.hue}deg)` : '' } });
+      d.appendChild(pxImg('px-pl-' + (p.explored === false ? 'unknown' : PX_PLANETS.includes(p.type) ? p.type : 'ocean'), size));
+      if (p.explored === false) { d.appendChild(el('div', { class: 'q', style: { fontSize: size * .45 + 'px' }, text: '?' })); return d; }
+      if (p.ring) d.appendChild(el('div', { class: 'pxring', style: { width: size * 1.7 + 'px', height: size * .48 + 'px', borderWidth: Math.max(2, Math.round(size / 14)) + 'px' } }));
+      if (p.moon) { const m = pxImg('px-moon', Math.round(size * .3)); Object.assign(m.style, { position: 'absolute', right: -size * .22 + 'px', top: -size * .12 + 'px' }); d.appendChild(m); }
+      return d;
+    }
     const d = el('div', { class: 'cvp' + (p.explored === false ? ' unknown' : ''), style: { width: size + 'px', height: size + 'px', background: PLANET_ART[p.type] || PLANET_ART.ocean, filter: p.hue && p.explored !== false ? `hue-rotate(${p.hue}deg)` : '' } });
     // Stage 4: a real photo wrapped round the sphere, with gloss and a rim (the gradient stays as a fallback)
     const ph = PLANET_PHOTO[p.explored === false ? 'unknown' : p.type] || PLANET_PHOTO.ocean;
@@ -367,7 +379,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     if (p.moon) d.appendChild(el('div', { style: { position: 'absolute', right: -size * .22 + 'px', top: -size * .12 + 'px', width: size * .26 + 'px', height: size * .26 + 'px', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff, #d4dbe6 60%, #9aa7b8)', boxShadow: '0 1px 3px rgba(0,0,0,.4)' } }));
     return d;
   }
-  const colonistSVG = (hue = 190) => sv('svg', { viewBox: '0 0 16 16', width: 22, height: 22 },
+  const colonistSVG = (hue = 190) => PX() ? pxImg('px-cn-' + (Math.floor(hue / 60) % 6), 18, 24, 'cv-cn') : sv('svg', { viewBox: '0 0 16 16', width: 22, height: 22 },
     sv('ellipse', { cx: 8, cy: 10, rx: 6, ry: 5.5, fill: `hsl(${hue} 80% 65%)`, stroke: '#fff', 'stroke-width': .8 }),
     sv('circle', { cx: 6, cy: 9.5, r: 1, fill: '#10304f' }), sv('circle', { cx: 10, cy: 9.5, r: 1, fill: '#10304f' }),
     sv('path', { d: 'M6.5 12 Q8 13 9.5 12', stroke: '#10304f', 'stroke-width': .7, fill: 'none' }),
@@ -382,7 +394,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     root.className = 'on civ';
     root.innerHTML = '';
     const bg = SCREEN_PHOTO[kind];
-    if (bg && window.AeroScene) { AeroScene.photo(root, bg[0], { abs: true, space: bg[1], bubbles: bg[1] ? 0 : 7 }); root.classList.add('ph'); root.appendChild(el('div', { class: 'ph-gwin' })); }
+    if (bg && PX()) root.classList.add('pxbg', bg[1] ? 'pxbg-space' : 'pxbg-wall');
+    else if (bg && window.AeroScene) { AeroScene.photo(root, bg[0], { abs: true, space: bg[1], bubbles: bg[1] ? 0 : 7 }); root.classList.add('ph'); root.appendChild(el('div', { class: 'ph-gwin' })); }
     else for (let i = 0; i < 70; i++) {
       const s = Math.random() < .85 ? 1.5 + Math.random() * 1.5 : 3 + Math.random() * 2;
       root.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: s + 'px', height: s + 'px', animationDuration: 2 + Math.random() * 4 + 's', animationDelay: -Math.random() * 5 + 's' } }));
@@ -638,6 +651,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   // ---------- Stage 4: star map life (visual only; positions and times come from the server) ----------
   function ufoArt(faction) {
     const box = el('div', { class: 'ph-ufo-art' });
+    if (PX()) { box.appendChild(pxImg('px-ms-' + (ST.FACTIONS && ST.FACTIONS[faction] ? faction : 'blob'), 120, 75)); return box; }
     box.innerHTML = '<svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true"><defs><linearGradient id="phMg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e8ff"/><stop offset=".48" stop-color="#a47cf6"/><stop offset=".52" stop-color="#7a4ae8"/><stop offset="1" stop-color="#b294ff"/></linearGradient></defs>'
       + '<ellipse class="beam" cx="60" cy="68" rx="26" ry="7" fill="#b8ffef" opacity=".55"/><ellipse cx="60" cy="44" rx="56" ry="15" fill="url(#phMg)" stroke="#4b23a0" stroke-width="1.5"/><ellipse cx="46" cy="38" rx="22" ry="4" fill="#fff" opacity=".7"/>'
       + '<circle class="lt" cx="22" cy="46" r="3.4" fill="#ffd84a"/><circle class="lt l2" cx="42" cy="51" r="3.4" fill="#7fe0ff"/><circle class="lt" cx="60" cy="53" r="3.4" fill="#ff8ad8"/><circle class="lt l2" cx="78" cy="51" r="3.4" fill="#7fe0ff"/><circle class="lt" cx="98" cy="46" r="3.4" fill="#ffd84a"/></svg>';
@@ -785,7 +799,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   function scene(c) {
     const d = c.derived, P = c.planet;
     const sc = el('div', { class: 'cv-scene ' + (c.theme || 'day') });
-    if (c.theme === 'starry' || c.theme === 'aurora') for (let i = 0; i < 40; i++) sc.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 50 + '%', width: '2px', height: '2px', animationDuration: 2 + Math.random() * 3 + 's' } }));
+    if (PX()) sc.classList.add('pxsc');
+    else if (c.theme === 'starry' || c.theme === 'aurora') for (let i = 0; i < 40; i++) sc.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 50 + '%', width: '2px', height: '2px', animationDuration: 2 + Math.random() * 3 + 's' } }));
     else [[10, 14, 160], [60, 8, 220], [35, 24, 120]].forEach(([x, y, w], i) => sc.appendChild(el('div', { class: 'cloud2', style: { top: y + '%', width: w + 'px', height: w / 3.5 + 'px', animationDuration: 70 + i * 25 + 's', animationDelay: -(x * 1.2) + 's' } })));
     const ground = el('div', { class: 'cv-ground', style: { background: GROUND[P.type] || GROUND.lush, filter: P.hue ? `hue-rotate(${P.hue}deg)` : '' } });
     const fx = window.AeroScene ? colonyFx(sc, ground, c) : null;
@@ -799,6 +814,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const size = def.decor ? 38 : 40 + Math.min(4, b.level) * 4;
       const bub = el('div', { class: 'bub', style: { width: size + 'px', height: size + 'px', fontSize: size * .55 + 'px' } });
       if (b.kind === 'statue' && b.level && c.own) { const pet = petSVG({ ...S.me.eco.pet, hat: '' }, size * .8); pet.style.filter = 'grayscale(1) brightness(1.25) contrast(.9)'; bub.appendChild(pet); }
+      else if (PX()) { const z = Math.round(size * 1.45); bub.classList.add('pxb'); Object.assign(bub.style, { width: z + 'px', height: z + 'px' }); bub.appendChild(pxImg('px-b-' + (b.level ? b.kind : 'build'), z)); }
       else bub.append(b.level ? def.icon : '🏗️');
       if (b.level && !def.decor) bub.appendChild(el('span', { class: 'lv', text: b.level }));
       if (b.done) {
@@ -816,7 +832,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     if (c.plots.length) {
       const crops = el('div', { class: 'cv-crops' });
       c.plots.slice(0, 10).forEach(p => {
-        const s = el('span', { style: { fontSize: '20px' }, text: p.crop ? ST.CROPS[p.crop].icon : '🟫' });
+        const s = PX() ? el('span', { class: 'pxcrop' }, pxImg('px-c-' + (p.crop || 'plot'), 24)) : el('span', { style: { fontSize: '20px' }, text: p.crop ? ST.CROPS[p.crop].icon : '🟫' });
         if (p.crop) { const upd = () => { const g = Math.min(1, (now() - p.planted) / (p.ready - p.planted)); s.style.transform = `scale(${.35 + .65 * g})`; }; upd(); live.push(upd); }
         else s.style.opacity = .5;
         crops.appendChild(s);
@@ -825,9 +841,9 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       placed.push([crops, .5, 150]);
     }
     const shown = Math.min(14, Math.floor(c.pop));
-    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon }) : null); sc.appendChild(n); placed.push([n, .1 + Math.random() * .8, 70 + Math.random() * 60]); }
+    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); placed.push([n, .1 + Math.random() * .8, 70 + Math.random() * 60]); }
     if (c.own && S.me.eco) { const pet = el('div', { class: 'cv-pet' }, petSVG(S.me.eco.pet, 54)); sc.appendChild(pet); placed.push([pet, .5, 135]); }
-    if (c.flag && ST.COSMETICS['flag:' + c.flag]) { const fl = el('div', { class: 'cv-flag' }, el('div', { class: 'pole' }), el('div', { class: 'cloth', text: ST.COSMETICS['flag:' + c.flag].icon })); sc.appendChild(fl); placed.push([fl, .36, 118]); }
+    if (c.flag && ST.COSMETICS['flag:' + c.flag]) { const fl = el('div', { class: 'cv-flag' }, el('div', { class: 'pole' }), (PX() ? el('div', { class: 'cloth pxcloth' }, pxImg('px-fl-' + c.flag, 32)) : el('div', { class: 'cloth', text: ST.COSMETICS['flag:' + c.flag].icon }))); sc.appendChild(fl); placed.push([fl, .36, 118]); }
     const tier = ST.CFG.tiers[d.tier];
     // the ground is a huge circle centred under the open part of the screen (left of the panel)
     sc.relayout = () => {
@@ -852,14 +868,21 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   const GROUND_PHOTO = { lush: ['a61', 'saturate(1.25)'], ocean: ['a58', 'saturate(1.2)'], desert: ['a61', 'sepia(.8) saturate(1.8) hue-rotate(-14deg)'] };
   function colonyFx(sc, ground, c) {
     const P = c.planet, th = THEME_PHOTO[c.theme || 'day'] || THEME_PHOTO.day, gp = GROUND_PHOTO[P.type] || PLANET_PHOTO[P.type] || PLANET_PHOTO.lush;
-    const IMG = AeroScene.IMG;
+    const IMG = AeroScene.IMG, px = PX();
+    if (px) {
+      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
+      ground.classList.add('pxg'); ground.style.background = `url(/art/px-gr-${PX_PLANETS.includes(P.type) ? P.type : 'lush'}.png) 0 0 / 192px 192px`;
+    }
     // photo sky behind everything, photo surface on the big round ground (it pans slowly: the planet turns)
-    sc.insertBefore(el('img', { class: 'ph-sky', src: IMG(th[0]), alt: '', style: { filter: th[1], objectPosition: th[2] } }), sc.firstChild);
-    ground.classList.add('ph');
-    const gimg = el('img', { class: 'cvg-ph', src: IMG(gp[0]), alt: '', style: { filter: gp[1] } });
-    ground.append(gimg, el('span', { class: 'cvg-gl' }));
+    let gimg = null;
+    if (!px) {
+      sc.insertBefore(el('img', { class: 'ph-sky', src: IMG(th[0]), alt: '', style: { filter: th[1], objectPosition: th[2] } }), sc.firstChild);
+      ground.classList.add('ph');
+      gimg = el('img', { class: 'cvg-ph', src: IMG(gp[0]), alt: '', style: { filter: gp[1] } });
+      ground.append(gimg, el('span', { class: 'cvg-gl' }));
+    }
     // a little moon on a tilted orbit, and a supply shuttle that keeps landing
-    const moon = el('div', { class: 'ph-moon' }, el('img', { src: IMG('a43'), alt: '' }));
+    const moon = el('div', { class: 'ph-moon' + (px ? ' pxmoon' : '') }, px ? pxImg('px-moon', 40) : el('img', { src: IMG('a43'), alt: '' }));
     const shuttle = el('div', { class: 'ph-shuttle' }, shipSVG('colony', 'aqua', 36));
     sc.append(moon, shuttle);
     // aliens on their way: the mothership grows in the sky as it gets closer
@@ -883,7 +906,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     }
     return (area, top, lineAt) => {
       const cx = area / 2;
-      gimg.style.height = Math.max(120, sc.clientHeight - top + 10) + 'px'; // only the strip you can see, so it shows the photo's ground
+      if (gimg) gimg.style.height = Math.max(120, sc.clientHeight - top + 10) + 'px'; // only the strip you can see, so it shows the photo's ground
       Object.assign(moon.style, { left: area * .78 + 'px', top: top * .32 + 'px' });
       for (const [k, v] of Object.entries({ '--sx': area * .08, '--sy': top * .12, '--ex': cx + 70, '--ey': lineAt(cx + 70) - 14 })) shuttle.style.setProperty(k, v + 'px');
       if (ufo) Object.assign(ufo.style, { left: area * .64 + 'px', top: top * .66 + 'px' });
@@ -1030,7 +1053,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         const yes = await A.ask({ title: 'Remove building', label: `Remove your ${def.name}? You get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost. Type YES to confirm.`, ok: 'Remove' });
         if (yes && /^yes$/i.test(yes.trim())) act('demolish', { building: b.id });
       } }));
-      yours.appendChild(el('div', { class: 'cv-row' + (window.AeroScene ? ' ph-bcard' : ''), 'data-b': b.id }, window.AeroScene ? el('img', { class: 'ph-bimg', src: AeroScene.IMG(BLD_PHOTO[b.kind] || 'a43'), alt: '' }) : null, el('div', { class: 'ic', text: def.icon }),
+      yours.appendChild(el('div', { class: 'cv-row' + (window.AeroScene ? ' ph-bcard' : ''), 'data-b': b.id }, window.AeroScene && !PX() ? el('img', { class: 'ph-bimg', src: AeroScene.IMG(BLD_PHOTO[b.kind] || 'a43'), alt: '' }) : null, PX() ? el('div', { class: 'ic' }, pxImg('px-b-' + b.kind, 40)) : el('div', { class: 'ic', text: def.icon }),
         el('div', { class: 'grow' }, el('b', { text: def.name + (def.decor ? '' : ` · Lv ${b.level}`) }), el('div', { text: effectText(b.kind, b.level, P) })), acts));
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Build something new' }));
@@ -1044,7 +1067,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       else if (d.slotsUsed >= d.slots) why = 'No spots left';
       else if (busy) why = 'Builders busy';
       grid.appendChild(el('div', { class: 'item' + (tierLock || (def.trophy && !(me.trophies || {})[def.trophy]) ? ' locked' : ''), title: def.desc },
-        el('div', { class: 'prev', text: def.icon }), el('div', { class: 'nm', text: def.name }),
+        PX() ? el('div', { class: 'prev' }, pxImg('px-b-' + k, 56)) : el('div', { class: 'prev', text: def.icon }), el('div', { class: 'nm', text: def.name }),
         el('div', { class: 'ds', text: def.desc }), costEl(def.cost),
         why ? el('div', { class: 'ds', style: { fontWeight: 700, minHeight: 0 }, text: why })
           : el('button', { class: 'btn tiny green', disabled: !canPay(def.cost), text: `Build · ${fmtDur(buildMs(k, 1))}`, onclick: () => act('build', { kind: k }) })));
@@ -1166,6 +1189,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
 
   let svgN = 0;
   function shipSVG(cls, paint = 'aqua', size = 56) {
+    if (PX()) return pxImg(`px-sh-${ST.SHIPS && ST.SHIPS[cls] ? cls : 'explorer'}-${(ST.PAINTS || {})[paint] ? paint : 'aqua'}`, size, Math.round(size * 22 / 32), 'cv-ship');
     const col = (ST.PAINTS || {})[paint] || '#4fc3f7', gid = 'sg' + (++svgN);
     const stops = paint === 'rainbow' ? [[0, '#ff6b6b'], [.25, '#ffd34d'], [.5, '#5fe0a8'], [.75, '#4fc3f7'], [1, '#b39bff']] : paint === 'galaxy' ? [[0, '#ff9ed2'], [.4, '#6a4cff'], [1, '#1d0f5a']] : paint === 'gold' ? [[0, '#fff6c8'], [.4, '#ffc83d'], [1, '#d18b00']] : [[0, '#fff', .9], [.45, col], [1, col]];
     const parts = [
@@ -1188,6 +1212,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     return sv('svg', { viewBox: '0 0 60 40', width: size, height: Math.round(size * 2 / 3), class: 'cv-ship' }, parts);
   }
   function alienSVG(f, size = 56) {
+    if (PX()) return pxImg('px-al-' + (ST.FACTIONS && ST.FACTIONS[f] ? f : 'blob'), size, size, 'cv-alien');
     const face = (y = 21, c = '#10304f') => [sv('circle', { cx: 15, cy: y, r: 2.2, fill: c }), sv('circle', { cx: 25, cy: y, r: 2.2, fill: c }), sv('circle', { cx: 15.7, cy: y - .8, r: .7, fill: '#fff' }), sv('circle', { cx: 25.7, cy: y - .8, r: .7, fill: '#fff' }), sv('path', { d: `M16.5 ${y + 4} Q20 ${y + 7} 23.5 ${y + 4}`, stroke: c, 'stroke-width': 1.4, fill: 'none', 'stroke-linecap': 'round' })];
     let body;
     if (f === 'blob') body = [sv('path', { d: 'M6 32 Q4 14 20 9 Q36 14 34 32 Q30 36 26 33 Q22 37 18 33 Q13 37 6 32 Z', fill: '#7fe36b', stroke: '#fff', 'stroke-width': 1.2 }), sv('ellipse', { cx: 14, cy: 15, rx: 3.5, ry: 2, fill: '#fff', opacity: .7 }), ...face()];
@@ -1559,6 +1584,9 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
   // ---------- shop ----------
   function cosPreview(id, c) {
     const k = id.split(':')[1];
+    if (c.kind === 'sky' && PX()) return el('div', { class: 'cv-sw pxsw', style: { width: '64px', height: '40px', backgroundImage: `url(/art/px-sky-${k}.png)` } });
+    if (c.kind === 'hat' && PX()) return el('div', { class: 'cv-hatprev' }, pxImg('px-hat-' + k, 26, 16, 'hat pxhat'), colonistSVG(200));
+    if (c.kind === 'flag' && PX()) return pxImg('px-fl-' + k, 40);
     if (c.kind === 'sky') return el('div', { class: `cv-sw cv-scene ${k}`, style: { width: '64px', height: '40px' } });
     if (c.kind === 'paint') return shipSVG('defender', k, 64);
     if (c.kind === 'hat') return el('div', { class: 'cv-hatprev' }, el('span', { class: 'hat', text: c.icon }), colonistSVG(200));

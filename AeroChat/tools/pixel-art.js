@@ -322,7 +322,7 @@ function logo() {
 }
 
 function bubbleSprite() { for (const r of [5, 9]) { const cv = new C(2 * r + 3, 2 * r + 3); bubble(cv, r + 1, r + 1, r); cv.save('px-bubble-' + r); } }
-if (!process.argv.includes("--emoji")) { bubbleSprite(); wallpaper(); lagoon(); stripSky(); stripReef(); stripMeadow(); cursors(); icons(); frames(); logo(); }
+if (require.main === module && !process.argv.includes("--emoji")) { bubbleSprite(); wallpaper(); lagoon(); stripSky(); stripReef(); stripMeadow(); cursors(); icons(); frames(); logo(); }
 
 // ================= 8. pixel emoji set (pixel stage 2): 16x16 stickers, sent in chat as :code: =================
 // drawn on a 16x16 canvas, then a dark outline is added around whatever was drawn (so shapes stay chunky)
@@ -371,4 +371,5 @@ function emojis() {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4; if (cv.d[i + 3]) { const c = '#' + [0, 1, 2].map(q => cv.d[i + q].toString(16).padStart(2, '0')).join(''); sh.rect(ox + x * S, oy + y * S, S, S, c); } } });
   fs.writeFileSync(path.join(__dirname, 'emoji-sheet.png'), png(sh));
 }
-emojis();
+if (require.main === module) emojis();
+module.exports = { C, M, shade, png, hex, bay, gradient, cloud, bubble, outline, PAL, NAVY, rnd: () => rnd(), setSeed: v => { seed = v; }, OUT };

@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
 
   // pet homes: give Marina Bubbles through the server's test hook if there is one, else use what she has
   const sess = `JSON.parse(localStorage.aeroSession || 'null') || (window.__S && __S.session)`;
-  const pet = await js(a, `const hab = document.getElementById('habitat'); return { bg: hab.querySelectorAll('.hab-bg svg').length, home: hab.className };`);
+  const pet = await js(a, `const hab = document.getElementById('habitat'); return { bg: hab.querySelectorAll('.hab-bg svg, .hab-bg.pxhab').length, home: hab.className };`);
   check(pet.bg === 1, 'pet home has an art backdrop ' + JSON.stringify(pet));
 
   // shop: open, check tabs and the boutique sign, buy the cheapest pet item we can afford

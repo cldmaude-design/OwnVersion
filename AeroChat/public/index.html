@@ -455,6 +455,7 @@
 <link rel="stylesheet" href="/pixel.css">
 <script src="/avatar.js"></script>
 <script src="/pixel.js"></script>
+<script src="/pxpet.js"></script>
 </head>
 <body>
 
@@ -1946,7 +1947,9 @@
     return s;
   }
 
+  const PXON = () => document.documentElement.classList.contains('px') && !!window.AeroPxPet;
   function petSVG(pet, size = 76) {
+    if (PXON()) return AeroPxPet.draw(pet, size, PET_COLORS[pet.color] || PET_COLORS.aqua);
     if (pet.mood === 'egg') return eggSVG(pet, size);
     const sp = HEAD_TOP[pet.species] !== undefined ? pet.species : 'bubblet';
     const pal = PET_COLORS[pet.color] || PET_COLORS.aqua;
@@ -2037,19 +2040,20 @@
   function habitatInto(box, pet, petSize = 72, decor = true) {
     box.className = (box.classList.contains('habitat') ? 'habitat ' : '') + 'home-' + (pet.home || 'sky');
     box.innerHTML = '';
-    const bg = HOME_BG[pet.home || 'sky'];
+    const bg = PXON() ? null : HOME_BG[pet.home || 'sky'];
+    if (PXON()) box.appendChild(el('div', { class: 'hab-bg pxhab', style: { backgroundImage: `url(/art/px-hab-${HOME_BG[pet.home] ? pet.home : 'sky'}.png)` } }));
     if (bg && window.AeroArt) box.appendChild(el('div', { class: 'hab-bg' }, AeroArt.backdrop(bg[0], bg[1], { width: '100%', height: '100%' })));
     if (bg && window.AeroArt && pet.home === 'meadow') box.append(el('div', { class: 'hab-hill' }), el('div', { class: 'hab-hill b' }));
     if (decor && pet.home === 'aquarium') for (let i = 0; i < 6; i++) { const s = 4 + Math.random() * 7; box.appendChild(el('span', { class: 'mini-bubble', style: { left: Math.random() * 95 + '%', width: s + 'px', height: s + 'px', animationDuration: 5 + Math.random() * 6 + 's', animationDelay: -Math.random() * 8 + 's' } })); }
     if (decor && pet.home === 'starry') for (let i = 0; i < 14; i++) box.appendChild(el('span', { class: 'mini-star', style: { left: Math.random() * 100 + '%', top: Math.random() * 60 + '%', animationDelay: -Math.random() * 3 + 's' } }));
-    if (pet.home === 'sky') box.appendChild(el('span', { style: { position: 'absolute', left: '62%', top: '14%', width: '46px', height: '14px', borderRadius: '50%', background: 'rgba(255,255,255,.85)', filter: 'blur(2px)' } }));
+    if (pet.home === 'sky' && !PXON()) box.appendChild(el('span', { style: { position: 'absolute', left: '62%', top: '14%', width: '46px', height: '14px', borderRadius: '50%', background: 'rgba(255,255,255,.85)', filter: 'blur(2px)' } }));
     const care = pet.care;
     const look = care ? { ...pet, mood: care.stage === 'egg' ? 'egg' : care.mood } : pet;
     const anim = el('div', { class: 'pet-anim' + (care ? ' ' + (care.stage === 'egg' ? 'egg' : care.mood) : '') }, petSVG(look, petSize));
     box.append(el('div', { class: 'pet-stage' }, anim), el('div', { class: 'gloss' }));
     if (care) {
       if (care.asleep && !care.lights) box.appendChild(el('div', { class: 'hab-dark' }));
-      for (let i = 0; i < (care.poops || 0); i++) box.appendChild(el('span', { class: 'hab-poop', text: '💩', style: { left: (8 + i * 18) + 'px' } }));
+      for (let i = 0; i < (care.poops || 0); i++) box.appendChild(PXON() ? el('span', { class: 'hab-poop', style: { left: (8 + i * 18) + 'px' } }, AeroPxPet.poop(18)) : el('span', { class: 'hab-poop', text: '💩', style: { left: (8 + i * 18) + 'px' } }));
       if (care.asleep) ['z', 'Z', 'z'].forEach((z, i) => box.appendChild(el('span', { class: 'hab-zzz', text: z, style: { left: '58%', top: (22 - i * 6) + '%', fontSize: (10 + i * 3) + 'px', animationDelay: i * .7 + 's' } })));
       if (care.sick && !care.dead) box.appendChild(el('span', { class: 'hab-icon', text: '🤒', style: { left: '30%', top: '12%' } }));
       if (care.mood === 'naughty') box.appendChild(el('span', { class: 'hab-icon', text: '💢', style: { left: '62%', top: '10%' } }));
@@ -2229,7 +2233,14 @@
     ice: 'radial-gradient(circle at 66% 62%, rgba(255,255,255,.9) 0 6%, transparent 7%), radial-gradient(circle at 35% 30%, #ffffff, #c9f1ff 55%, #74c2ec)',
     ringed: 'radial-gradient(circle at 35% 30%, #f2e8ff, #b897ff 60%, #6d48d6)',
   };
+  const PX_GPL = { meadow: 'lush', ocean: 'ocean', candy: 'candy', ice: 'ice', ringed: 'ringed' };
   function planetEl(key, size = 44) {
+    if (PXON()) {
+      const p = el('div', { class: 'gplanet bicon pxgp', style: { width: size + 'px', height: size + 'px', overflow: 'visible' } });
+      p.appendChild(el('img', { class: 'px-spr', alt: '', src: key === 'bubble' ? '/art/px-bubble-9.png' : `/art/px-pl-${PX_GPL[key] || 'ocean'}.png`, style: { width: size + 'px', height: size + 'px', display: 'block' } }));
+      if (key === 'ringed') p.appendChild(el('div', { class: 'pxring', style: { width: size * 1.75 + 'px', height: size * .5 + 'px', borderWidth: Math.max(2, Math.round(size / 14)) + 'px' } }));
+      return p;
+    }
     const p = el('div', { class: 'gplanet bicon', style: { width: size + 'px', height: size + 'px', borderRadius: '50%', background: PLANET_BG[key] || PLANET_BG.ocean, boxShadow: '0 4px 14px rgba(0,0,0,.35), inset -4px -6px 10px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.5)', overflow: 'visible' } });
     const face = sv('svg', { viewBox: '0 0 40 40', width: size, height: size, style: 'position:absolute;inset:0;overflow:visible' },
       sv('circle', { cx: 15, cy: 20, r: 1.9, fill: '#10304f' }), sv('circle', { cx: 25, cy: 20, r: 1.9, fill: '#10304f' }),
@@ -2240,6 +2251,7 @@
     return p;
   }
   function sunBody(size, open) {
+    if (PXON()) return el('img', { class: 'bicon sunb px-spr', alt: '', src: open ? '/art/px-sun-open.png' : '/art/px-sun.png', style: { width: size * 1.4 + 'px', height: size * 1.4 + 'px', margin: -size * .2 + 'px', display: 'block' } });
     const b = el('div', { class: 'bicon sunb', style: { width: size + 'px', height: size + 'px', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fffbe0 0 12%, #ffe07a 40%, #ffab2e 80%, #f08a00)', boxShadow: '0 0 30px rgba(255,210,100,.8), inset -5px -7px 12px rgba(200,90,0,.3)' } });
     b.appendChild(sv('svg', { viewBox: '0 0 40 40', width: size, height: size, style: 'position:absolute;inset:0' },
       open ? [sv('circle', { cx: 15, cy: 19, r: 2, fill: '#7a3b00' }), sv('circle', { cx: 25, cy: 19, r: 2, fill: '#7a3b00' })]
@@ -2274,7 +2286,8 @@
     root.className = 'on gx-' + (GX_NEBULA[g.theme] ? g.theme : 'aqua');
     root.innerHTML = '';
     const neb = GX_NEBULA[g.theme] || GX_NEBULA.aqua;
-    [[18, 30, 420], [78, 62, 480], [52, 18, 340]].forEach(([x, y, s], i) => root.appendChild(el('div', { class: 'nebula', style: { left: `calc(${x}% - ${s / 2}px)`, top: `calc(${y}% - ${s / 2}px)`, width: s + 'px', height: s + 'px', background: neb[i] } })));
+    if (PXON()) root.classList.add('pxbg', 'pxbg-space');
+    else [[18, 30, 420], [78, 62, 480], [52, 18, 340]].forEach(([x, y, s], i) => root.appendChild(el('div', { class: 'nebula', style: { left: `calc(${x}% - ${s / 2}px)`, top: `calc(${y}% - ${s / 2}px)`, width: s + 'px', height: s + 'px', background: neb[i] } })));
     const nStars = 80 + (g.decos.includes('stardust') ? 120 : 0);
     for (let i = 0; i < nStars; i++) {
       const s = Math.random() < .85 ? 1.5 + Math.random() * 1.5 : 3 + Math.random() * 2;
@@ -2303,14 +2316,16 @@
       const holder = el('div', { class: 'holder', style: { left: r + 'px', animationDuration: dur + 's', animationDelay: delay + 's' } }, el('div', { class: 'up', style: { fontSize: size + 'px' } }, emoji));
       plane.appendChild(el('div', { class: 'orbit', style: { animationDuration: dur + 's', animationDelay: delay + 's' } }, holder));
     };
-    if (g.decos.includes('rocket')) addOrbiter('🚀', rMax + 46, 16, 26, -4);
-    if (g.decos.includes('satellite')) addOrbiter('🛰️', rMax + 24, 36, 22, -20);
+    const gxImg = (k, w) => el('img', { class: 'px-spr', alt: '', src: `/art/px-gx-${k}.png`, style: { width: w + 'px', display: 'block' } });
+    if (g.decos.includes('rocket')) addOrbiter(PXON() ? gxImg('rocket', 22) : '🚀', rMax + 46, 16, 26, -4);
+    if (g.decos.includes('satellite')) addOrbiter(PXON() ? gxImg('satellite', 36) : '🛰️', rMax + 24, 36, 22, -20);
     center.append(plane, sunEl(g.sun));
     if (!g.planets.length) center.appendChild(el('div', { class: 'empty-note', style: { top: '92px' }, text: own ? 'Your galaxy is waiting for planets! Open the Galaxy Shop ✨' : 'No planets yet.' }));
     root.appendChild(center);
-    if (g.decos.includes('ufo')) root.appendChild(el('div', { class: 'gx-deco float-y', text: '🛸', style: { right: '9%', top: '20%', fontSize: '40px' } }));
-    if (g.decos.includes('whale')) root.appendChild(el('div', { class: 'gx-deco whale', style: { left: '0', top: '16%' } }, el('div', { class: 'float-y', text: '🐋', style: { fontSize: '56px' } })));
-    if (g.decos.includes('comet')) root.appendChild(el('div', { class: 'gx-deco comet', text: '☄️', style: { left: '0', top: '0', fontSize: '34px' } }));
+    const PXG = PXON();
+    if (g.decos.includes('ufo')) root.appendChild(PXG ? el('div', { class: 'gx-deco float-y', style: { right: '9%', top: '20%' } }, el('img', { class: 'px-spr', alt: '', src: '/art/px-ms-blob.png', style: { width: '96px' } })) : el('div', { class: 'gx-deco float-y', text: '🛸', style: { right: '9%', top: '20%', fontSize: '40px' } }));
+    if (g.decos.includes('whale')) root.appendChild(el('div', { class: 'gx-deco whale', style: { left: '0', top: '16%' } }, PXG ? el('div', { class: 'float-y' }, gxImg('whale', 120)) : el('div', { class: 'float-y', text: '🐋', style: { fontSize: '56px' } })));
+    if (g.decos.includes('comet')) root.appendChild(PXG ? el('div', { class: 'gx-deco comet', style: { left: '0', top: '0' } }, gxImg('comet', 80)) : el('div', { class: 'gx-deco comet', text: '☄️', style: { left: '0', top: '0', fontSize: '34px' } }));
 
     // bar + hint
     const bar = el('div', { class: 'gx-bar' }, el('span', { class: 'title', text: own ? '🪐 My Little Galaxy' : `🪐 ${owner}’s Galaxy` }));

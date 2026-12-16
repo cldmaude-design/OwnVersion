@@ -150,3 +150,40 @@ html.px .av-opts button.on, html.px .av-sw button.on { border-color: #1d4f8f; ou
 html.px .bicon.pxav.sm > img { image-rendering: auto; }
 html.px .fbtn.px-emobtn { font-size: 0 !important; }
 html.px .fbtn.px-emobtn img { width: 16px; height: 16px; image-rendering: pixelated; display: block; }
+
+/* ---------- pixel stage 3: Star Colonies, pet, pet galaxy (sprites from tools/pixel-civ.js + public/pxpet.js) ---------- */
+html.px .px-spr, html.px .pxpet { image-rendering: pixelated; image-rendering: crisp-edges; }
+html.px .px-spr { display: inline-block; vertical-align: middle; -webkit-user-drag: none; }
+html.px #galaxy.pxbg { background: #0a1438 url(/art/px-space.png) center / cover no-repeat; image-rendering: pixelated; }
+html.px #galaxy.pxbg-wall { background: #3a92ee url(/art/px-wall.png) center bottom / cover no-repeat; }
+/* planets */
+html.px .cvp.pxp { background: none !important; box-shadow: none; }
+html.px .cvp.pxp > img { position: absolute; inset: 0; }
+html.px .cvp.pxp.unknown { opacity: .8; }
+html.px .pxring { position: absolute; left: 50%; top: 50%; border-radius: 50%; border-style: solid; border-color: #ffe6a0; transform: translate(-50%, -50%) rotate(-16deg); pointer-events: none; box-shadow: 0 0 0 1px #8a5a10; }
+html.px .gplanet.pxgp { background: none !important; box-shadow: none !important; position: relative; }
+html.px .gplanet.pxgp .pxring { position: absolute; }
+/* colony scene */
+html.px .cv-scene.pxsc { background: #57aaf5; }
+html.px .cv-scene .px-sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; pointer-events: none; }
+html.px .cv-ground.pxg { image-rendering: pixelated; box-shadow: 0 -4px 0 rgba(255,255,255,.55), 0 -8px 0 rgba(255,255,255,.18), inset 0 10px 0 rgba(255,255,255,.18) !important; }
+html.px .cv-bld .bub.pxb { background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0; overflow: visible; }
+html.px .cv-bld .bub.pxb > img { filter: drop-shadow(0 2px 0 rgba(10,40,70,.25)); }
+html.px .cv-crops .pxcrop { filter: none; }
+html.px .cv-crops .pxcrop img { display: block; }
+html.px .cv-colonist { width: 18px; height: 24px; }
+html.px .cv-colonist .pxhat, html.px .cv-hatprev .pxhat { position: absolute; left: 50%; transform: translateX(-50%); top: -7px; }
+html.px .cv-hatprev .pxhat { top: 0; }
+html.px .cv-hatprev > img.cv-cn { position: absolute; bottom: 0; left: 7px; }
+html.px .cv-flag .cloth.pxcloth { background: none; box-shadow: none; padding: 0; left: -1px; top: -4px; }
+html.px .ph-moon.pxmoon img { border-radius: 0; object-fit: contain; width: 40px; height: 40px; margin: -20px 0 0 -20px; box-shadow: none; filter: none; }
+html.px .ph-ufo-art > img { position: absolute; left: 0; top: 4px; filter: drop-shadow(0 0 8px rgba(160,110,255,.6)); }
+html.px .cv-swatch, html.px .cv-sw.pxsw { background-size: cover; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 2px #1d4f8f; }
+/* build tab: pixel building instead of the photo + emoji */
+html.px .cv-row .ic > img.px-spr, html.px .cv-grid .prev > img.px-spr { display: block; margin: 0 auto; }
+/* pet + habitats */
+html.px .habitat .hab-bg.pxhab { display: block !important; position: absolute; inset: 0; background-size: cover; background-position: center bottom; image-rendering: pixelated; pointer-events: none; }
+html.px body.ph .habitat { background: #57aaf5 !important; }
+html.px .habitat .hab-poop { line-height: 0; }
+html.px .sun-wrap img.sunb { position: absolute; }
+html.px img.sunb { box-shadow: none !important; border: 0 !important; background: none !important; border-radius: 0 !important; filter: drop-shadow(0 0 18px rgba(255,210,100,.7)); }
