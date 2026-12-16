@@ -33,7 +33,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "AeroChat",
-      "artifactName": "AeroChat-Setup.exe"
+      "artifactName": "AeroChat-Setup.exe",
+      "include": "build/installer.nsh"
     },
     "extraResources": [
       {
