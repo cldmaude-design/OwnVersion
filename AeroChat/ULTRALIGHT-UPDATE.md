@@ -36,6 +36,10 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 
 **If something goes wrong once live:** lower `CFG.lightStage` in `civ.js`, `node tests/run.js all`, install. Later stages switch off again.
 
+## After stage 7
+Hybrid ends at stage 7. Stages 8 to 10 are the **next build**, after 1 to 7 are on Live: stage 8 is **on hold** until the owner's express permission, 9 and 10 are still to be announced by the owner.
+Don't start any of them. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
+
 ## The stage switch
 - `civ.js`: `on(stage)` guards every rule, `since(stage)` is when it started. Replaced numbers (raid timing, raid Bubbles) are in `CFG.before`.
 - The page gets its rule book from `staticView()`, which leaves out whatever belongs to a later stage. `civ-ui.js` asks `lit(stage)`.
