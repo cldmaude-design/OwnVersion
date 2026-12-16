@@ -7,5 +7,6 @@ history.json
 world.json
 uidata*/
 *.png
+!public/art/*.png
 tests/testdata*/
 tests/*.pw

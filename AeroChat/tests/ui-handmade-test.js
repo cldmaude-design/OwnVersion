@@ -81,7 +81,7 @@ function rules(name, a) {
   check(a.webisms.length === 0, `${name}: no web-page giveaways ${JSON.stringify(a.webisms.slice(0, 5))}`);
   check(a.silly.length === 0, `${name}: no candy-store names ${JSON.stringify(a.silly)}`);
   check(a.collage === 0, `${name}: one plain wallpaper, no photo-collage bubbles or sparkles (${a.collage} visible)`);
-  check(a.wall.every(w => /wall-/.test(w) && /none/.test(w)), `${name}: wallpaper is the single sharp photo, not drifting ${JSON.stringify(a.wall.slice(0, 2))}`);
+  check(a.wall.every(w => /wall-|px-wall/.test(w) && /none/.test(w)), `${name}: wallpaper is the single sharp photo, not drifting ${JSON.stringify(a.wall.slice(0, 2))}`);
 }
 
 app.whenReady().then(async () => {
