@@ -1,13 +1,18 @@
-// One command for the test suite. Runs each test on its own (they use fixed ports and throwaway data), with a time limit,
-// and prints one line per test plus a summary. Exit code 1 if anything failed.
+// One command for the test suite. Every test has throwaway data and a time limit. Tests run side by side, except two that use the same port.
+// Prints one line per test plus a summary. Exit code 1 if anything failed.
 //   node tests/run.js            -> node tests + the Star Colonies screen tests (the usual check after a change)
-//   node tests/run.js node       -> node tests only (fast, ~1 min)
+//   node tests/run.js quick      -> the rules that matter most for Star Colonies, under half a minute (while building)
+//   node tests/run.js node       -> node tests only
 //   node tests/run.js ui         -> every Electron screen test
+//   node tests/run.js all        -> everything (once, before a push)
 //   node tests/run.js visit pres -> only tests whose name contains one of these words
-// AEROCHAT_LIGHT_STAGE=7 in front of it runs everything at that stage of the ultralight update instead of the one in civ.js.
+// -j1 runs them one at a time (-j4: four at once). A test that fails in company runs once more on its own; a pass then says "2nd try":
+// fine once, but a test that keeps doing it needs fixing.
+// AEROCHAT_LIGHT_STAGE=7 in front of it runs at that stage of the ultralight update instead of the one in civ.js. Tests that a stage can't
+// change (chat, and the ones that set their own stage) are then left out, unless you name them.
 // Logs: tests/.runlogs/<name>.log (not committed).
-const { spawnSync } = require('child_process');
-const fs = require('fs'), path = require('path');
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 const ELECTRON = path.join(ROOT, 'desktop', 'node_modules', 'electron', 'dist', 'electron.exe');
 const LOGS = path.join(__dirname, '.runlogs');
@@ -16,35 +21,68 @@ fs.mkdirSync(LOGS, { recursive: true });
 const NODE = ['server-test', 'dm-test', 'admin-test', 'economy-test', 'civ-test', 'civ34-test', 'civ56-test', 'civ-money-test', 'civ-pres-test', 'civ-visit-test', 'civ-contract-test', 'civ-tour-test', 'civ-light-test', 'civ-stage-test'];
 const UI_CIV = ['ui-civ-test', 'ui-civtut-test', 'ui-civ34-test', 'ui-civ56-test', 'ui-pres-test', 'ui-hidepanel-test', 'ui-pixel5-test', 'ui-visit-test', 'ui-logi-test', 'ui-tour-test', 'ui-light-test', 'ui-stage-test'];
 const UI_OTHER = ['ui-chat-test', 'ui-dm-test', 'ui-pdf-test', 'ui-handmade-test', 'ui-pixel2-test', 'ui-pixel3-test'];
+const QUICK = ['civ-stage-test', 'civ-light-test', 'civ-test', 'civ34-test', 'civ56-test', 'civ-money-test', 'civ-contract-test'];
+const ANY_STAGE = ['server-test', 'dm-test', 'admin-test', 'civ-light-test', 'civ-stage-test', 'ui-light-test', 'ui-stage-test', 'ui-chat-test', 'ui-dm-test', 'ui-pdf-test']; // same result at every stage
+const SLOW = ['ui-light-test', 'ui-civtut-test', 'ui-stage-test', 'ui-visit-test']; // started first, so nothing long is left at the end
 
-const args = process.argv.slice(2);
-let list;
-if (!args.length) list = [...NODE, ...UI_CIV];
-else if (args[0] === 'node') list = NODE;
-else if (args[0] === 'ui') list = [...UI_CIV, ...UI_OTHER];
-else if (args[0] === 'all') list = [...NODE, ...UI_CIV, ...UI_OTHER];
-else list = [...NODE, ...UI_CIV, ...UI_OTHER].filter(n => args.some(a => n.includes(a)));
+const args = process.argv.slice(2).filter(a => !/^-j\d+$/.test(a));
+const j = process.argv.map(a => /^-j(\d+)$/.exec(a)).find(Boolean);
+const JOBS = j ? Math.max(1, +j[1]) : Math.max(2, Math.min(4, os.cpus().length - 1));
+const GROUPS = { quick: QUICK, node: NODE, ui: [...UI_CIV, ...UI_OTHER], all: [...NODE, ...UI_CIV, ...UI_OTHER] };
+let list = !args.length ? [...NODE, ...UI_CIV] : GROUPS[args[0]] || GROUPS.all.filter(n => args.some(a => n.includes(a)));
+if (process.env.AEROCHAT_LIGHT_STAGE && (!args.length || GROUPS[args[0]])) list = list.filter(n => !ANY_STAGE.includes(n));
+if (!list.length) { console.log('No test matches: ' + args.join(' ')); process.exit(1); }
 
-let bad = 0;
-const t0 = Date.now();
-for (const name of list) {
-  const file = path.join(__dirname, name + '.js');
-  if (!fs.existsSync(file)) { console.log(`SKIP ${name} (missing)`); continue; }
-  const ui = name.startsWith('ui-');
-  const t = Date.now();
-  const r = spawnSync(ui ? ELECTRON : process.execPath, [file], {
-    cwd: ROOT, encoding: 'utf8', timeout: ui ? 180000 : 120000,
-    env: { ...process.env, AEROCHAT_TEST_SIGNUP: '1', ELECTRON_ENABLE_LOGGING: '' },
+const fileOf = name => path.join(__dirname, name + '.js');
+const portOf = name => (/PORT\s*=\s*'(\d+)'/.exec(fs.readFileSync(fileOf(name), 'utf8')) || [])[1];
+const stop = p => { // the whole family: Electron starts helpers of its own
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F']);
+  else { try { process.kill(-p.pid, 'SIGKILL'); } catch {} }
+};
+function run(name) {
+  return new Promise(done => {
+    const ui = name.startsWith('ui-'), t = Date.now(); let out = '', timedOut = false;
+    const p = spawn(ui ? ELECTRON : process.execPath, [fileOf(name)], { cwd: ROOT, detached: process.platform !== 'win32', windowsHide: true, env: { ...process.env, AEROCHAT_TEST_SIGNUP: '1', ELECTRON_ENABLE_LOGGING: '' } });
+    const timer = setTimeout(() => { timedOut = true; stop(p); }, ui ? 240000 : 120000);
+    p.stdout.setEncoding('utf8').on('data', d => { out += d; }); p.stderr.setEncoding('utf8').on('data', d => { out += d; });
+    let over = false;
+    const end = code => {
+      if (over) return; over = true; clearTimeout(timer);
+      fs.writeFileSync(path.join(LOGS, name + '.log'), out);
+      const fails = out.split('\n').filter(l => /^FAIL|STEPERR|CRASH/.test(l));
+      const last = out.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('[')).pop() || '';
+      done({ name, ok: code === 0 && !fails.length && !timedOut, fails, last: timedOut ? 'TIMED OUT' : last.slice(0, 70), secs: (Date.now() - t) / 1000 });
+    };
+    p.on('error', e => { out += 'CRASH ' + e.message; end(1); });
+    p.on('close', end);
   });
-  const out = (r.stdout || '') + (r.stderr || '');
-  fs.writeFileSync(path.join(LOGS, name + '.log'), out);
-  const fails = out.split('\n').filter(l => /^FAIL|STEPERR|CRASH/.test(l));
-  const timedOut = r.error && r.error.code === 'ETIMEDOUT';
-  const ok = r.status === 0 && !fails.length && !timedOut;
-  if (!ok) bad++;
-  const last = out.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('[')).pop() || '';
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(20)} ${((Date.now() - t) / 1000).toFixed(0).padStart(3)}s  ${timedOut ? 'TIMED OUT' : last.slice(0, 70)}`);
-  for (const f of fails.slice(0, 5)) console.log('       ' + f.slice(0, 160));
 }
-console.log(`\n${list.length - bad}/${list.length} test files passed in ${((Date.now() - t0) / 1000).toFixed(0)}s${bad ? ' (logs in tests/.runlogs)' : ''}`);
-process.exit(bad ? 1 : 0);
+const show = (r, note = '') => {
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name.padEnd(20)} ${r.secs.toFixed(0).padStart(3)}s  ${r.last}${note}`);
+  if (!r.ok) for (const f of r.fails.slice(0, 5)) console.log('       ' + f.slice(0, 160));
+};
+
+(async () => {
+  const t0 = Date.now(), again = [], busy = new Set(); let bad = 0;
+  const todo = list.filter(n => fs.existsSync(fileOf(n)) || console.log(`SKIP ${n} (missing)`)).map(name => ({ name, port: portOf(name) }));
+  const total = todo.length;
+  todo.sort((a, b) => SLOW.includes(b.name) - SLOW.includes(a.name));
+  await Promise.all(Array.from({ length: JOBS }, async () => {
+    while (todo.length) {
+      const i = todo.findIndex(x => !x.port || !busy.has(x.port));
+      if (i < 0) { await new Promise(r => setTimeout(r, 100)); continue; }
+      const [x] = todo.splice(i, 1);
+      if (x.port) busy.add(x.port);
+      const r = await run(x.name);
+      if (x.port) busy.delete(x.port);
+      if (r.ok || JOBS === 1) { show(r); if (!r.ok) bad++; } else again.push(r);
+    }
+  }));
+  for (const first of again) {
+    const r = await run(first.name);
+    show(r, r.ok ? `  (2nd try; first: ${(first.fails[0] || first.last).slice(0, 90)})` : '');
+    if (!r.ok) bad++;
+  }
+  console.log(`\n${total - bad}/${total} test files passed in ${((Date.now() - t0) / 1000).toFixed(0)}s${bad ? ' (logs in tests/.runlogs)' : ''}`);
+  process.exit(bad ? 1 : 0);
+})();

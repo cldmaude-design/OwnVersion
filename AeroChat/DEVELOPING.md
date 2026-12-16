@@ -32,9 +32,10 @@ Read this before changing anything. It is the process that has worked, plus the 
 1. Edit in `C:\Users\Fekre\aero-chat` (the working copy is the source of truth).
 2. Syntax check right away (catches most breakage for free):
    `node -e "new Function(require('fs').readFileSync('public/civ-ui.js','utf8'))"` and `node -e "require('./civ.js')"`
-3. Run only the new tests: `node tests/run.js visit` (any word in the test name).
+3. `node tests/run.js quick` (rules, ~10 s) and the new tests: `node tests/run.js visit` (any word in the test name).
 4. Look at one or two screenshots (`vi-*.png` etc.) for layout problems: overlaps with the nav bar or the side panel are the usual ones.
-5. Full suite once at the end: `node tests/run.js` (~6-8 min). `node tests/run.js node` is ~1 min.
+5. Full suite once at the end: `node tests/run.js all` (tests run side by side: ~5 min on 2 cores, less on the PC). "2nd try" on a line = it only passed on its own; fix it if it keeps happening.
+   A new screen test needs a port no other test uses, or it has to wait for its neighbour.
 6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
 7. Going live:
    - **Page-only change** (public/*): `node tools/sync.js hot` -> live, no restart (Joey dislikes the left/entered spam).
@@ -60,4 +61,8 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
 - grep for the exact function first (`grep -n "function name" file`), read only that range.
 - One full-suite run per change set, not after every small fix.
+- One job per chat. Start from the notes' code map instead of reading the whole diff.
+- Look at one or two screenshots of what changed, not all of them.
+- Cloud session: `node tools/cloud-setup.js` sets up the tests in one go.
+- In a test, wait for the thing to appear (loop with a limit) instead of a fixed pause.
 - PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.

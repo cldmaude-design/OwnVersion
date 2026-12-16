@@ -140,8 +140,7 @@ app.whenReady().then(async () => {
   civ.api('bolt', 'Bolt', { type: 'civ.emote', planet: pn.home, kind: 'slap', to: 'nova' });
   await wait(300);
   check(await js(`return document.querySelector('.cv-scene .cv-walker:not(.cv-guest)').classList.contains('slapped');`), 'owner sees the visitor slap their president');
-  await wait(5000);
-  check(await js(`return /Diplomatic incident/.test(document.querySelector('.cv-tv').textContent);`), 'news covers the slap');
+  check(await js(`for (let i = 0; i < 100; i++) { if (/Diplomatic incident/.test(document.querySelector('.cv-tv').textContent)) return true; await new Promise(r => setTimeout(r, 100)); } return false;`), 'news covers the slap'); // headlines take turns, 4.5 s each
   check(await js(`return /Bolt/.test(document.querySelector('.cv-pbar .aim').textContent) && document.querySelector('.cv-pbar').style.display !== 'none';`), 'owner bar aims at the visitor');
   const okBack = await js(`[...document.querySelectorAll('.cv-pbar button')].find(b => /Flirt/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 500)); return /💗/.test(document.querySelector('.cv-guest').textContent);`);
   check(okBack, 'owner can flirt back at the visitor');

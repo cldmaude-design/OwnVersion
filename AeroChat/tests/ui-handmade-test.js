@@ -1,9 +1,9 @@
-// Hand-made Aero check (AERO_TOOLKIT/START_HERE.md §3). Drives the real app on 8799 with throwaway data,
+// Hand-made Aero check (AERO_TOOLKIT/START_HERE.md §3). Drives the real app on 8813 with throwaway data,
 // measures the "AI tells" from computed styles, and screenshots each screen.
 //   MODE=handmade (default): the hand-made layer is on and every rule must pass. Shots: hm-*.png
 //   MODE=classic: the layer is off (?classic) — the "before" shots, rules are reported but not enforced. Shots: hmb-*.png
 // Run: desktop\node_modules\electron\dist\electron.exe tests\ui-handmade-test.js
-process.env.PORT = '8799';
+process.env.PORT = '8813';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
@@ -97,11 +97,11 @@ app.whenReady().then(async () => {
   const click = (w, t) => js(w, `const b = [...document.querySelectorAll('button, .tab')].find(x => x.textContent.includes(${JSON.stringify(t)}) && !x.disabled); if (!b) return 'STEPERR: no button ' + ${JSON.stringify(t)}; b.click(); await new Promise(r => setTimeout(r, 400));`);
 
   // 1. Enter gate (the only screen without ?quiet)
-  await a.loadURL('http://127.0.0.1:8799/' + (CLASSIC ? '?classic' : ''));
+  await a.loadURL('http://127.0.0.1:8813/' + (CLASSIC ? '?classic' : ''));
   await wait(1800);
   await shot(a, '1-gate'); await audit(a, 'gate');
   // 2. sign-on
-  await a.loadURL('http://127.0.0.1:8799/' + Q); await b.loadURL('http://127.0.0.1:8799/' + Q);
+  await a.loadURL('http://127.0.0.1:8813/' + Q); await b.loadURL('http://127.0.0.1:8813/' + Q);
   await wait(900);
   await shot(a, '2-signon'); await audit(a, 'sign-on');
   const ab = await js(a, `document.querySelector('.hm-about')?.click(); await new Promise(r => setTimeout(r, 300)); const d = document.querySelector('.hm-dlg'); const t = d ? d.textContent : ''; document.querySelector('.hm-dlg .hm-ok')?.click(); return { credit: /Basile Morin/.test(t) && /CC BY-SA 4\.0/.test(t), closed: !document.querySelector('.hm-dlg-back') };`);

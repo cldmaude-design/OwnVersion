@@ -1,5 +1,5 @@
-// UI test: a brand-new player opens the 📖 Tutorial and plays through every chapter. Port 8799, throwaway data.
-process.env.PORT = '8799';
+// UI test: a brand-new player opens the 📖 Tutorial and plays through every chapter. Port 8812, throwaway data.
+process.env.PORT = '8812';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
@@ -18,9 +18,9 @@ app.whenReady().then(async () => {
   const js = code => w.webContents.executeJavaScript(`(async () => { try { ${code} } catch (e) { return 'STEPERR: ' + e.message; } })()`).then(r => { if (typeof r === 'string' && r.startsWith('STEPERR')) { console.log(r, '<<', code.trim().slice(0, 90)); errors.push(r); } return r; });
   const shot = async n => { await wait(500); fs.writeFileSync(path.join(OUT, `${PRE}-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
   // a second player so the map and trade screens have someone in them
-  await fetch('http://127.0.0.1:8799/login', { method: 'POST', body: JSON.stringify({ name: 'Pip', password: 'pw1234', create: true }) });
+  await fetch('http://127.0.0.1:8812/login', { method: 'POST', body: JSON.stringify({ name: 'Pip', password: 'pw1234', create: true }) });
   civ.api('pip', 'Pip', { type: 'civ.found', ptype: 'desert', name: 'Dunetown' });
-  await w.loadURL('http://127.0.0.1:8799/?quiet');
+  await w.loadURL('http://127.0.0.1:8812/?quiet');
   await wait(400);
   await js(`document.getElementById('modeBtn').click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
   await wait(1500);
