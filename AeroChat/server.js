@@ -109,6 +109,16 @@ const rooms = new Map();    // room name -> { name, topic, private, messages }
 const sessions = new Map(); // token -> session
 const loginFails = new Map();
 const invites = new Map();  // code -> { by, made }
+// Friends + persistent DMs (separate from IMs, which stay live-only)
+const dms = new Map();      // 'a|b' (lower names, sorted) -> [{ id, from, text, style, ts, file? }]
+const dmFiles = new Map();  // file id -> { from, to, name, size, ts } (lower names); bytes in <data>/dmfiles/<id>
+const DM_KEEP = 2000;                       // messages kept per pair of friends
+const DM_FILE_MAX = 500 * 1024 * 1024;      // one file
+const DM_FILE_QUOTA = 5 * 1024 * 1024 * 1024; // per sender; their oldest files go first
+const FRIEND_MAX = 200;
+// Admin: only this screen name (the host's). AEROCHAT_ADMIN overrides it for tests.
+const ADMIN = (process.env.AEROCHAT_ADMIN || 'auroa').toLowerCase();
+let removedRooms = []; // default rooms the admin deleted (so they don't come back on restart)
 
 // ---------- invite codes ----------
 const INVITE_DAYS = 7;
@@ -157,13 +167,16 @@ function load() {
   try { for (const a of JSON.parse(fs.readFileSync(file('accounts.json'), 'utf8'))) accounts.set(a.name.toLowerCase(), a); } catch { /* first run */ }
   try {
     for (const r of JSON.parse(fs.readFileSync(file('rooms.json'), 'utf8'))) {
-      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, messages: (r.messages || []).slice(-MAX_HISTORY) });
+      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-MAX_HISTORY) });
     }
   } catch { /* first run */ }
-  for (const n of DEFAULT_ROOMS) if (!rooms.has(n)) rooms.set(n, { name: n, topic: '', private: false, messages: [] });
+  try { removedRooms = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')).removedRooms || []; } catch { /* first run */ }
+  for (const n of DEFAULT_ROOMS) if (!rooms.has(n) && !removedRooms.includes(n)) rooms.set(n, { name: n, topic: '', private: false, messages: [] });
   try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
+  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dms.json'), 'utf8')))) dms.set(k, v); } catch { /* first run */ }
+  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dmfiles.json'), 'utf8')))) dmFiles.set(k, v); } catch { /* first run */ }
 }
-const dirty = { accounts: false, rooms: false, invites: false };
+const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, admin: false };
 let saveTimer = null;
 function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
 function flush(sync) {
@@ -171,7 +184,10 @@ function flush(sync) {
   if (dirty.accounts) jobs.push(['accounts.json', [...accounts.values()]]);
   if (dirty.rooms) jobs.push(['rooms.json', [...rooms.values()]]);
   if (dirty.invites) jobs.push(['invites.json', Object.fromEntries(invites)]);
-  dirty.accounts = dirty.rooms = dirty.invites = false;
+  if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
+  if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
+  if (dirty.admin) jobs.push(['admin.json', { removedRooms }]);
+  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = false;
   for (const [name, data] of jobs) {
     const f = file(name), json = JSON.stringify(data);
     if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
@@ -210,6 +226,103 @@ function iconDesc(acc) {
 }
 const blocks = (acc, otherLower) => Array.isArray(acc.settings?.blocked) && acc.settings.blocked.map(lower).includes(otherLower);
 
+// ---------- friends + DMs ----------
+const pairKey = (a, b) => [a, b].sort().join('|');
+const isFriend = (acc, k) => (acc.friends || []).includes(k);
+const nameOf = k => (accounts.get(k) || {}).name || k;
+function friendsView(acc) {
+  const live = k => accounts.has(k);
+  return {
+    friends: (acc.friends || []).filter(live).map(nameOf),
+    incoming: (acc.freqIn || []).filter(live).map(nameOf),
+    outgoing: (acc.freqOut || []).filter(live).map(nameOf),
+    unread: Object.fromEntries(Object.entries(acc.dmUnread || {}).filter(([k, n]) => n > 0 && live(k)).map(([k, n]) => [nameOf(k), n])),
+  };
+}
+function pushFriends(key, note) {
+  const s = sessionOf(key), a = accounts.get(key);
+  if (s && a) send(s, 'friends', { ...friendsView(a), note: note || null });
+}
+function dmPush(fromAcc, toKey, m) {
+  const fk = lower(fromAcc.name), tacc = accounts.get(toKey), pk = pairKey(fk, toKey);
+  const arr = dms.get(pk) || [];
+  arr.push(m);
+  if (arr.length > DM_KEEP) arr.splice(0, arr.length - DM_KEEP);
+  dms.set(pk, arr);
+  save('dms');
+  tacc.dmUnread = tacc.dmUnread || {};
+  tacc.dmUnread[fk] = (tacc.dmUnread[fk] || 0) + 1;
+  save('accounts');
+  const me = sessionOf(fk), them = sessionOf(toKey);
+  if (me) send(me, 'dm', { with: tacc.name, ...m });
+  if (them) send(them, 'dm', { with: fromAcc.name, ...m });
+}
+const dmFileDir = () => path.join(DATA_DIR, 'dmfiles');
+function dropDmFile(id) {
+  dmFiles.delete(id);
+  save('dmfiles');
+  fs.unlink(path.join(dmFileDir(), id), () => {});
+}
+const safeFileName = n => clean(n, 120).replace(/[\\/:*?"<>|]/g, '_') || 'file';
+
+// POST /dmfile?s=<session>&to=<friend>&name=<file name>, body = the raw file
+function dmUpload(req, res, url) {
+  const s = sessions.get(url.searchParams.get('s') || '');
+  if (!s || !s.res) return fail(res, 401, 'You are signed off.');
+  const tk = lower(url.searchParams.get('to')), tacc = accounts.get(tk);
+  if (!tacc || !isFriend(s.acc, tk)) return fail(res, 403, 'You can only send files to friends.');
+  if (blocks(tacc, s.key)) return fail(res, 404, `${tacc.name} is not available right now.`);
+  const size = Number(req.headers['content-length']);
+  if (!Number.isInteger(size) || size <= 0) return fail(res, 411, 'Empty file.');
+  if (size > DM_FILE_MAX) return fail(res, 413, 'Files can be up to 500 MB.');
+  if ((s.uploads || 0) >= 3) return fail(res, 429, 'Wait for your other files to finish sending.');
+  s.uploads = (s.uploads || 0) + 1;
+  fs.mkdirSync(dmFileDir(), { recursive: true });
+  const id = rand(12), part = path.join(dmFileDir(), id + '.part');
+  const out = fs.createWriteStream(part);
+  let got = 0, done = false;
+  const finish = err => {
+    if (done) return; done = true;
+    s.uploads--;
+    if (err) { out.destroy(); fs.unlink(part, () => {}); if (!res.headersSent) fail(res, 400, err); return; }
+    fs.rename(part, path.join(dmFileDir(), id), e => {
+      if (e) return fail(res, 500, 'Could not save the file.');
+      const meta = { from: s.key, to: tk, name: safeFileName(url.searchParams.get('name')), size: got, ts: now() };
+      dmFiles.set(id, meta);
+      // keep each sender under the quota: their oldest files are removed first
+      const mine = [...dmFiles.entries()].filter(([, f]) => f.from === s.key).sort((a, b) => a[1].ts - b[1].ts);
+      let total = mine.reduce((n, [, f]) => n + f.size, 0);
+      for (const [fid, f] of mine) { if (total <= DM_FILE_QUOTA || fid === id) break; total -= f.size; dropDmFile(fid); }
+      save('dmfiles');
+      dmPush(s.acc, tk, { id: rand(8), from: s.acc.name, text: '', ts: now(), file: { id, name: meta.name, size: got } });
+      json(res, 200, { id });
+    });
+  };
+  req.on('data', d => { got += d.length; if (got > size || got > DM_FILE_MAX) { finish('The file was bigger than it said.'); req.destroy(); } });
+  req.on('aborted', () => finish('The upload was cancelled.'));
+  req.on('error', () => finish('The upload failed.'));
+  out.on('error', () => finish('Could not save the file.'));
+  req.pipe(out);
+  out.on('finish', () => { if (got === size) finish(); else finish('The upload stopped early.'); });
+}
+// GET /dmfile/<id>?s=<session>[&check=1]: only the sender and receiver can download
+function dmDownload(req, res, url, id) {
+  const s = sessions.get(url.searchParams.get('s') || '');
+  const f = /^[0-9a-f]{24}$/.test(id) && dmFiles.get(id);
+  const allowed = s && f && (f.from === s.key || f.to === s.key);
+  const fp = allowed && path.join(dmFileDir(), id);
+  fs.stat(fp || '', (err, st) => {
+    const there = allowed && !err && st.isFile();
+    if (url.searchParams.get('check')) return json(res, there ? 200 : 404, there ? { ok: true } : { error: 'That file is no longer on the server.' });
+    if (!there) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That file is no longer on the server.'); }
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store',
+    });
+    fs.createReadStream(fp).pipe(res);
+  });
+}
+
 const online = () => [...sessions.values()].filter(s => s.res);
 const sessionOf = key => online().find(s => s.key === key);
 const visible = s => s.status !== 'invisible';
@@ -243,6 +356,7 @@ function refresh() {
 function pushMsg(roomName, msg) {
   const r = rooms.get(roomName);
   if (!r) return;
+  if (!msg.id) msg.id = rand(6);
   r.messages.push(msg);
   if (r.messages.length > MAX_HISTORY) r.messages.splice(0, r.messages.length - MAX_HISTORY);
   save('rooms');
@@ -253,7 +367,8 @@ function leaveRoom(s) {
   if (!old) return;
   s.room = null;
   if (visible(s)) pushMsg(old, { sys: 'leave', from: s.acc.name, ts: now() });
-  if (!DEFAULT_ROOMS.includes(old) && countIn(old) === 0) { rooms.delete(old); save('rooms'); } // empty member rooms vanish
+  const or = rooms.get(old);
+  if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0) { rooms.delete(old); save('rooms'); } // empty member rooms vanish
 }
 function enterRoom(s, name) {
   if (s.room === name) return;
@@ -331,6 +446,7 @@ function login(req, res) {
         return fail(res, 401, body.rememberToken ? 'Your saved sign-on expired. Please type your password.' : 'Incorrect password.');
       }
       loginFails.delete(key);
+      if (acc.banned) return fail(res, 403, `This screen name is banned${acc.banned.reason ? ': ' + acc.banned.reason : '.'}`);
     }
 
     const token = rand();
@@ -370,9 +486,10 @@ function events(req, res, url) {
   const acc = s.acc;
   send(s, 'hello', {
     now: now(),
-    me: { name: acc.name, created: acc.created, profile: acc.profile, icon: iconDesc(acc), settings: acc.settings || {}, warn: warnLevel(acc), eco: ecoView(acc) },
+    me: { name: acc.name, admin: s.key === ADMIN, created: acc.created, profile: acc.profile, icon: iconDesc(acc), settings: acc.settings || {}, warn: warnLevel(acc), eco: ecoView(acc) },
     shop: SHOP,
     offline: acc.offline || [],
+    friends: friendsView(acc),
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP ? s.room : pickLobby();
@@ -692,6 +809,131 @@ function api(req, res) {
         save('accounts');
         return json(res, 200, { eco: ecoView(acc) });
       }
+      case 'friend': { // request, accept, decline, cancel, remove
+        const action = String(body.action || '');
+        const tk = lower(clean(body.name, 20)), tacc = accounts.get(tk);
+        if (!tacc || tk === s.key) return fail(res, 404, `There's no member named ${clean(body.name, 20)}.`);
+        const add = (a, f, k) => { a[f] = a[f] || []; if (!a[f].includes(k)) a[f].push(k); };
+        const del = (a, f, k) => { a[f] = (a[f] || []).filter(x => x !== k); };
+        let noteThem = null;
+        if (action === 'request' && (acc.freqIn || []).includes(tk)) body.action = 'accept'; // they already asked you
+        switch (body.action) {
+          case 'request':
+            if (isFriend(acc, tk)) return fail(res, 409, `${tacc.name} is already your friend.`);
+            if ((acc.freqOut || []).includes(tk)) return fail(res, 409, `You already asked ${tacc.name}.`);
+            if (blocks(tacc, s.key)) return fail(res, 404, `${tacc.name} is not available right now.`);
+            if ((acc.freqOut || []).length >= 50 || (acc.friends || []).length >= FRIEND_MAX) return fail(res, 429, 'You have too many friends or open requests.');
+            add(acc, 'freqOut', tk); add(tacc, 'freqIn', s.key);
+            noteThem = { kind: 'request', name: acc.name };
+            break;
+          case 'accept':
+            if (!(acc.freqIn || []).includes(tk)) return fail(res, 404, `${tacc.name} hasn't asked to be your friend.`);
+            del(acc, 'freqIn', tk); del(acc, 'freqOut', tk); del(tacc, 'freqIn', s.key); del(tacc, 'freqOut', s.key);
+            add(acc, 'friends', tk); add(tacc, 'friends', s.key);
+            noteThem = { kind: 'accepted', name: acc.name };
+            break;
+          case 'decline': del(acc, 'freqIn', tk); del(tacc, 'freqOut', s.key); break;
+          case 'cancel': del(acc, 'freqOut', tk); del(tacc, 'freqIn', s.key); break;
+          case 'remove': del(acc, 'friends', tk); del(tacc, 'friends', s.key); break;
+          default: return fail(res, 400, 'Unknown friend action.');
+        }
+        save('accounts');
+        pushFriends(tk, noteThem);
+        return json(res, 200, friendsView(acc));
+      }
+      case 'dm': {
+        const tk = lower(clean(body.to, 20)), tacc = accounts.get(tk);
+        if (!tacc || !isFriend(acc, tk)) return fail(res, 403, 'You can only DM friends.');
+        if (blocks(tacc, s.key)) return fail(res, 404, `${tacc.name} is not available right now.`);
+        const text = cleanML(body.text, 2000).trim();
+        if (!text) return ok();
+        const err = rateOk(); if (err) return fail(res, 429, err);
+        const m = { id: rand(8), from: acc.name, text, style: cleanStyle(body.style), ts: now() };
+        dmPush(acc, tk, m);
+        return json(res, 200, { id: m.id });
+      }
+      case 'dmhist': { // newest 100 (or 100 before an id); reading the newest marks them read
+        const tk = lower(clean(body.with, 20));
+        const arr = dms.get(pairKey(s.key, tk)) || [];
+        if (!isFriend(acc, tk) && !arr.length) return fail(res, 403, 'You can only DM friends.');
+        let end = arr.length;
+        if (body.before) { const i = arr.findIndex(m => m.id === body.before); if (i >= 0) end = i; }
+        const start = Math.max(0, end - 100);
+        if (!body.before && acc.dmUnread && acc.dmUnread[tk]) { delete acc.dmUnread[tk]; save('accounts'); }
+        return json(res, 200, { list: arr.slice(start, end), more: start > 0, friend: isFriend(acc, tk) });
+      }
+      case 'dmread': {
+        const tk = lower(clean(body.with, 20));
+        if (acc.dmUnread && acc.dmUnread[tk]) { delete acc.dmUnread[tk]; save('accounts'); }
+        return ok();
+      }
+      case 'admin': { // host-only moderation
+        if (s.key !== ADMIN) return fail(res, 403, 'Only the admin can do that.');
+        const act = String(body.action || '');
+        const boot = (k, reason) => {
+          for (const x of [...sessions.values()]) {
+            if (x.key !== k) continue;
+            if (x.res) { send(x, 'kicked', { reason }); const r0 = x.res; x.kicked = true; x.res = null; r0.end(); }
+            leaveRoom(x);
+            sessions.delete(x.token);
+          }
+          refresh();
+        };
+        if (act === 'kick' || act === 'ban' || act === 'unban') {
+          const tk = lower(clean(body.name, 20)), tacc = accounts.get(tk);
+          if (!tacc) return fail(res, 404, `There's no member named ${clean(body.name, 20)}.`);
+          if (tk === ADMIN) return fail(res, 400, 'You can’t do that to yourself.');
+          if (act === 'kick') { boot(tk, 'You were kicked by the admin. You can sign on again.'); return json(res, 200, { done: `${tacc.name} was kicked.` }); }
+          if (act === 'unban') { delete tacc.banned; save('accounts'); return json(res, 200, { done: `${tacc.name} is unbanned.` }); }
+          const reason = clean(body.reason, 120);
+          tacc.banned = { ts: now(), reason };
+          tacc.remember = [];
+          save('accounts');
+          boot(tk, `You were banned by the admin${reason ? ': ' + reason : '.'}`);
+          return json(res, 200, { done: `${tacc.name} is banned.` });
+        }
+        if (act === 'list') {
+          return json(res, 200, {
+            banned: [...accounts.values()].filter(a => a.banned).map(a => ({ name: a.name, reason: a.banned.reason || '', ts: a.banned.ts })),
+            members: [...accounts.values()].map(a => a.name).sort((x, y) => x.localeCompare(y)),
+            rooms: [...rooms.values()].map(r => ({ name: r.name, perm: !!r.perm || DEFAULT_ROOMS.includes(r.name), count: countIn(r.name) })),
+          });
+        }
+        if (act === 'addroom') {
+          const name = clean(body.room, 24).replace(/[^\w .\-'!?&#]/g, '').trim();
+          if (!name) return fail(res, 400, 'Pick a room name.');
+          if ([...rooms.keys()].some(n => lower(n) === lower(name))) {
+            const r = [...rooms.values()].find(x => lower(x.name) === lower(name)); r.perm = true; r.private = false;
+          } else rooms.set(name, { name, topic: clean(body.topic, 80), private: false, perm: true, messages: [] });
+          removedRooms = removedRooms.filter(n => lower(n) !== lower(name)); save('admin');
+          save('rooms'); refresh();
+          return json(res, 200, { done: `"${name}" is now a permanent room.` });
+        }
+        const r = rooms.get(String(body.room || ''));
+        if (!r) return fail(res, 404, 'No such room.');
+        if (act === 'delroom') {
+          if (r.name === 'Lobby' || r.name === GALAXY_ROOM) return fail(res, 400, `${r.name} can’t be deleted.`);
+          rooms.delete(r.name);
+          if (DEFAULT_ROOMS.includes(r.name)) { removedRooms.push(r.name); save('admin'); }
+          save('rooms');
+          for (const x of online()) if (x.room === r.name) { x.room = null; send(x, 'toast', { text: `The admin closed "${r.name}".` }); enterRoom(x, pickLobby()); }
+          refresh();
+          return json(res, 200, { done: `"${r.name}" was deleted.` });
+        }
+        if (act === 'delmsg') {
+          const i = r.messages.findIndex(m => m.id && m.id === String(body.id || ''));
+          if (i < 0) return fail(res, 404, 'That message is already gone.');
+          r.messages.splice(i, 1); save('rooms');
+          for (const x of online()) if (x.room === r.name) send(x, 'delmsg', { room: r.name, id: body.id });
+          return json(res, 200, { done: 'Message deleted.' });
+        }
+        if (act === 'clearroom') {
+          r.messages = []; save('rooms');
+          for (const x of online()) if (x.room === r.name) send(x, 'clearroom', { room: r.name });
+          return json(res, 200, { done: `Cleared the chat in "${r.name}".` });
+        }
+        return fail(res, 400, 'Unknown admin action.');
+      }
       case 'signoff': {
         if (body.forget && body.rememberToken) {
           acc.remember = (acc.remember || []).filter(h => h !== sha(body.rememberToken));
@@ -750,6 +992,8 @@ function handler(req, res) {
   if (req.method === 'GET' && url.pathname.startsWith('/icon/')) return icon(req, res, url.pathname.slice(6));
   if (req.method === 'POST' && url.pathname === '/login') return login(req, res);
   if (req.method === 'POST' && url.pathname === '/api') return api(req, res);
+  if (req.method === 'POST' && url.pathname === '/dmfile') return dmUpload(req, res, url);
+  if (req.method === 'GET' && url.pathname.startsWith('/dmfile/')) return dmDownload(req, res, url, url.pathname.slice(8));
   res.writeHead(404); res.end('not found');
 }
 
@@ -823,7 +1067,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {

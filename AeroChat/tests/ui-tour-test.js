@@ -1,6 +1,6 @@
 // Tourist ships (Star Colonies stage D): build list, liner card, Send tourists on a friend planet, tourists shown in the friend colony.
 // Run: desktop\node_modules\electron\dist\electron.exe tests\ui-tour-test.js   Shots: to-*.png
-process.env.PORT = '8791';
+process.env.PORT = '8805';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
@@ -13,7 +13,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++; };
-const BASE = 'http://127.0.0.1:8791';
+const BASE = 'http://127.0.0.1:8805';
 
 process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); });
 app.whenReady().then(async () => {

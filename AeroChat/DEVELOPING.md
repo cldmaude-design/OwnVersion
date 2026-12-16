@@ -52,6 +52,8 @@ Read this before changing anything. It is the process that has worked, plus the 
 - When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
 - Ask before installing (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
 - Going live without babysitting: start a background node watcher that waits until AeroChat.exe is gone (Joey quits from the tray), backs up %APPDATA%\AeroChat (json + Local Storage), runs AeroChat-Setup.exe /S, then starts the app. To change the live world by hand (raid, event), edit world.json in that same closed window: the running server keeps the world in memory and overwrites the file.
+- Test ports: 8791 is the Legacy test copy's port, so never use it in tests (ui-tour-test clashed with it). Friends/DMs: dm-test, ui-dm-test (port 8801-8802); admin: admin-test (8803). The admin is AEROCHAT_ADMIN (default 'auroa').
+- DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each, 5 GB per sender: oldest go first); DM text in dms.json; removed default rooms in admin.json.
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
 ## Cost habits
