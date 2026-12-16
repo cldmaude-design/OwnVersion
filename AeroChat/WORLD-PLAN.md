@@ -607,11 +607,7 @@ the question that decides what actually gets made first.
 
 ## 12. Open — the owner decides, nobody else
 
-1. **The landfall dead-end is still open and now blocks more than it did.** The crate (60 Food,
-   40 Metal, 20 Minerals, 0 Energy) cannot reach a dome, and the standing recommendation — a
-   partial "Strip hull plating" for 40 Metal that leaves the hulk standing and spends the full
-   120-Metal teardown — is still **not approved**. Under this plan the opening is a scripted two
-   hours, so it must be answered first.
+1. ~~**The landfall dead-end.**~~ **Resolved (owner, 2026-12-16 13:40).** Maude 2026-12-16 13:40 — stage 1 as built already fixed it: the crate is 60 Food / 140 Metal / 50 Minerals (`civ.js` CFG.legacy.startRes) and a Habitat Dome costs 40 Food / 60 Metal, so the first dome is affordable at landfall. The hull-plating idea is not needed.
 2. ~~**Are you and your friend on the same world?**~~ **Answered 2026-12-16 13:01:** separate
    planets, same system, assignment random 1–5 (§2.7). Each player has their own twelve tribes;
    you find each other by survey around day 5–6 and talk by probe. *Still open underneath it:*
@@ -619,8 +615,7 @@ the question that decides what actually gets made first.
    private, so it is not obvious what "winning against the other player" would even mean, or
    whether it should be possible at all.
 3. **Is the galaxy the week-2 payoff, or is it cut?** §8.3 assumes it survives as the escape.
-4. **Grace period:** can tribes attack you before Age 2, or are you beneath their notice until
-   you claim a second district? (Recommendation on record, not approved: beneath notice.)
+4. ~~**Grace period.**~~ **Decided (owner, 2026-12-16 13:40): beneath notice.** Tribes cannot attack you before Age 2 or until you claim a second district.
 5. **What gets built first?** Recommendation on record, not approved: districts + reach + one
    tribe with full behaviour, playable end to end on the existing test copy, before any of the
    other eleven exist. One tribe done properly proves the whole design; twelve half-tribes prove

@@ -240,6 +240,8 @@ ever accepts the offer. Write that test first.
   - Tests: 23/23 files pass (`node tests/run.js`), including all three legacy test files.
   - **Next:** Joey plays the test copy on 8791 (`set PORT=8791`, `set AEROCHAT_HARROW_AT=+5m`, `node server.js`) and says yes before stage 2 (the cinematic) starts.
 
+- Maude 2026-12-16 13:40 — **stage 1 verified by Maude** (owner asked me to check it instead of playing it): `node tests/run.js legacy` 3/3 files pass (migrate 9/9, legacy 44/44, ui all), screenshots lg-1..6 look right. Small things seen: star-system labels on the new galaxy map are too small to read at Fit zoom; the Harrow offer box sits over a chat line at the bottom left. Forced-vs-optional Harrow question skipped by the owner (stays forced as built). Next per WORLD-PLAN §11: the world layer, not the cinematic. Owner decisions: WORLD-PLAN §12 items 1 (resolved) and 4 (beneath notice).
+
 ## 9. Open questions for Joey
 
 1. Can several players travel together, or does each leave alone? (Travelling as a group is a much
