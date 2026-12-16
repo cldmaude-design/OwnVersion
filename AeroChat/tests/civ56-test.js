@@ -30,7 +30,7 @@ async function user(name) {
 (async () => {
   await chat.start({ dataDir: DATA, log: () => {} });
   const W = civ._world();
-  const A = await user('Astra'), B = await user('Bolt'), C = await user('Cleo');
+  const A = await user('Astra'), B = await user('Bolt'), C = await user('Cleo'); await B.api('room', { room: 'Galaxy News' }); // galaxy news lives in its own room
   let r = await A.api('civ.daily');
   check('daily crate needs a colony', r.status === 400);
   r = await A.api('civ.found', { ptype: 'lush', name: 'Astraville' }); const home = r.body.colony.planet.id;

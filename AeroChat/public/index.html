@@ -198,6 +198,8 @@
   .line.action { font-style: italic; }
   .line.roll { color: #6a1b9a; }
   .line.galaxy { color: #5b3fc4; font-style: normal; font-weight: 600; }
+  #log .line.galaxy .gx-who { display: inline-block; min-width: 70px; margin-right: 8px; padding: 0 7px; border-radius: 3px; background: #e7f2fb; border: 1px solid #9cc3e0; color: #0b4f7d !important; font-weight: 700; font-style: normal; text-align: center; }
+  #log .line.galaxy .gx-who.all { background: #f1ecff; border-color: #b9a8f0; color: #4a30c0 !important; }
   .line a { color: var(--aqua-deep); }
   .line .bg { padding: 0 4px; border-radius: 4px; }
   #typing { height: 18px; padding: 0 14px; font-size: 12px; color: var(--ink-soft); font-style: italic; background: rgba(255,255,255,.62); flex: none; }
@@ -1023,7 +1025,7 @@
       $('roomTopic').textContent = d.topic ? '— ' + d.topic : '';
       $('log').innerHTML = '';
       // old enter/leave notices are clutter (restarts pile them up): history shows only real messages; live ones still appear
-      d.history.forEach(m => { if (m.sys === 'join' || m.sys === 'leave') return; if (m.sys || !blocked(m.from)) addLine(m, true); });
+      d.history.forEach(m => { if (m.sys === 'join' || m.sys === 'leave' || (m.sys === 'galaxy' && !m.who)) return; // old galaxy news (pre Galaxy News room) stays hidden if (m.sys || !blocked(m.from)) addLine(m, true); });
       $('typing').textContent = '';
       document.querySelectorAll('#rooms li').forEach(li => li.classList.toggle('on', li.dataset.room === S.room));
     });
@@ -1127,7 +1129,8 @@
       div.classList.add('sys');
       if (m.sys === 'roll') div.classList.add('roll');
       if (m.sys === 'galaxy') div.classList.add('galaxy');
-      div.appendChild(el('span', { class: 'host', text: 'AeroHost: ' }));
+      if (m.sys === 'galaxy' && m.who) div.appendChild(el('span', { class: 'gx-who' + (m.who === 'Galaxy' ? ' all' : ''), text: m.who }));
+      else div.appendChild(el('span', { class: 'host', text: 'AeroHost: ' }));
       const text = m.sys === 'join' ? `${m.from} has entered the room.`
         : m.sys === 'leave' ? `${m.from} has left the room.`
         : m.sys === 'topic' ? (m.text ? `${m.from} set the topic to "${m.text}".` : `${m.from} cleared the topic.`)

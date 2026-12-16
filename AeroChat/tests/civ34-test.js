@@ -31,7 +31,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
 (async () => {
   await chat.start({ dataDir: DATA, log: () => {} });
   const W = civ._world();
-  const A = await user('Astra'), B = await user('Bolt');
+  const A = await user('Astra'), B = await user('Bolt'); await B.api('room', { room: 'Galaxy News' }); // galaxy news lives in its own room
   let r = await A.api('civ.found', { ptype: 'lush', name: 'Astraville' });
   const home = r.body.colony.planet.id, HP = W.planets[home];
   r = await B.api('civ.found', { ptype: 'desert', name: 'Boltburg' });

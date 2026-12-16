@@ -22,7 +22,8 @@ window.AeroCiv = function (A) {
   #galaxy.civ .gx-bar { width: max-content; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); }
   .cv-nav { display: flex; gap: 4px; }
   .cv-nav .btn.on { box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255,255,255,.8); }
-  .cv-res { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); }
+  .cv-res { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); pointer-events: none; }
+  .cv-res > * { pointer-events: auto; } /* the bar's empty box must not swallow clicks on the tabs under it */
   .cv-chip { background: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.95); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; color: var(--aqua-deep); box-shadow: 0 2px 8px rgba(0,30,80,.25); white-space: nowrap; }
   .cv-chip.dim { opacity: .55; }
   .cv-cost { display: inline-flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
@@ -446,9 +447,20 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       bar.appendChild(el('span', { class: 'cv-chip' + (v ? '' : ' dim'), title: `${ST.RES[k].icon} ${ST.RES[k].name}: ${RES_TIP[k] || ''}`, text: `${ST.RES[k].icon} ${fmtN(v)}` }));
     }
     root.appendChild(bar);
+    requestAnimationFrame(fitUnderBar); setTimeout(fitUnderBar, 250); // again once the skins have restyled the chips
+  }
+  // When the resource bar wraps to more rows (narrow window), push the colony panel / reopen box down so the bar never covers the tabs.
+  function fitUnderBar() {
+    const bar = document.querySelector('#galaxy.civ .cv-res'); if (!bar) return;
+    const bottom = bar.getBoundingClientRect().bottom + 6;
+    for (const e of document.querySelectorAll('#galaxy.civ .cv-side, #galaxy.civ .cv-reopen')) {
+      const cs = getComputedStyle(e); if (cs.position !== 'absolute') continue;
+      e.style.top = ''; const r = e.getBoundingClientRect();
+      if (r.top < bottom) e.style.top = (parseFloat(getComputedStyle(e).top) + bottom - r.top) + 'px';
+    }
   }
   function stopLive() { live = []; }
-  addEventListener('resize', () => { const sc = document.querySelector('#galaxy.civ .cv-scene'); if (sc && sc.relayout) sc.relayout(); });
+  addEventListener('resize', () => { const sc = document.querySelector('#galaxy.civ .cv-scene'); if (sc && sc.relayout) sc.relayout(); fitUnderBar(); });
   setInterval(() => {
     if (!live.length) return;
     if (!$('galaxy').classList.contains('civ')) { live = []; return; }
@@ -1090,7 +1102,9 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const rushCost = () => Math.max(ST.CFG.rushMin || 5, Math.ceil(Math.max(0, b.done - now()) / 60000 * ST.CFG.speed * (ST.CFG.rushPerMin || 2)));
       const rush = el('button', { class: 'btn tiny green', title: 'Pay Money to finish it right now', onclick: () => act('rush', { building: b.id }) });
       const upd = () => {
-        const rc = rushCost(); rush.textContent = `⏩ Finish now · 🪙 ${rc}`; rush.disabled = !canPay({ money: rc });
+        const rc = rushCost(), can = canPay({ money: rc });
+        if (rush._rc !== rc) { rush._rc = rc; rush.textContent = `⏩ Finish now · 🪙 ${rc}`; } // only touch the DOM when the cost changes
+        if (rush.disabled === can) rush.disabled = !can;
         const p = Math.min(1, (now() - b.started) / (b.done - b.started)); bar.style.width = p * 100 + '%';
         left.textContent = b.done > now() ? fmtDur(b.done - now()) + ' left' : 'finishing…';
         if (b.done <= now() - 3000 && !upd.asked) { upd.asked = true; openColony(c.planet.id); } // the server finishes it on read

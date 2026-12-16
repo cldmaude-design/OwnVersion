@@ -16,7 +16,8 @@ let DATA_DIR = __dirname;
 const MAX_HISTORY = 150;
 const ROOM_CAP = 23; // classic member-room limit
 const MAX_ROOMS = 40;
-const DEFAULT_ROOMS = ['Lobby', 'Sky Lounge', 'Gaming', 'Music'];
+const GALAXY_ROOM = 'Galaxy News'; // Star Colonies news lives here, not in the chat rooms
+const DEFAULT_ROOMS = ['Lobby', 'Sky Lounge', 'Gaming', 'Music', GALAXY_ROOM];
 const FONTS = ['Segoe UI', 'Comic Sans MS', 'Georgia', 'Courier New', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Impact'];
 const SIZES = ['s', 'm', 'l', 'xl'];
 const STATUSES = ['available', 'away', 'busy', 'invisible'];
@@ -774,11 +775,8 @@ function start({ dataDir, log = console.log } = {}) {
   civ.init({
     dataDir: DATA_DIR,
     notify: (key, event, data) => { const s = sessionOf(key); if (s) send(s, event, data); },
-    // game news goes to every public room with someone in it (or the Lobby)
-    broadcast: text => {
-      const busy = [...rooms.values()].filter(r => !r.private && countIn(r.name) > 0).map(r => r.name);
-      for (const name of busy.length ? busy : ['Lobby']) pushMsg(name, { sys: 'galaxy', text, ts: now() });
-    },
+    // game news goes only to its own room (Joey: it was spam in the normal rooms), tagged with the player it's about
+    broadcast: (text, who) => pushMsg(GALAXY_ROOM, { sys: 'galaxy', who: who || 'Galaxy', text, ts: now() }),
     award: (key, n) => {
       const acc = accounts.get(key);
       if (!acc) return;

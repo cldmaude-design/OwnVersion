@@ -246,7 +246,7 @@ const FACTIONS = {
 let DATA_DIR = __dirname;
 let world = null;           // { v, seed, systems, planets: {id: planet}, players: {key: player}, invasions: [], nextId }
 let notify = () => {};      // (key, event, data) -> sends to that player if online
-let broadcast = text => addNews(text); // (text) -> a note in the chat rooms (and the Hub's news)
+let broadcast = (text, who) => addNews(who ? `${who}: ${text}` : text); // (text, who) -> a line in the Galaxy News room (and the Hub's news); who = the player it's about, or none for galaxy-wide news
 let award = () => {};       // (key, bubbles) -> adds Bubbles to that member
 let spend = () => false;    // (key, bubbles) -> takes Bubbles; returns what's left, or false if they don't have enough
 let saveTimer = null;
@@ -617,7 +617,7 @@ function arrive(p, key, s, ms) {
       target.explored = true; target.discoveredBy = p.name; target.discoveredAt = now();
       st(p).discoveries++;
       logTo(key, '🔭', `${s.name} discovered ${target.name}, a ${T.name} planet! Found ${amtText(loot)}.${rare}`);
-      broadcast(`🔭 ${p.name} discovered ${target.name}, a ${T.name} planet! Take a look on the Star Map.`);
+      broadcast(`🔭 discovered ${target.name}, a ${T.name} planet.`, p.name);
     }
     gain(p.res, loot);
     ms.loot = loot;
@@ -629,7 +629,7 @@ function arrive(p, key, s, ms) {
       p.colonies.push(target.id);
       p.ships.splice(p.ships.indexOf(s), 1);
       logTo(key, '🏳️', `Your Colony Pod landed! ${target.name} is now your colony.`);
-      broadcast(`🏳️ ${p.name} founded a new colony on ${target.name}!`);
+      broadcast(`🏳️ founded a new colony on ${target.name}.`, p.name);
     } else {
       logTo(key, '🏳️', `${s.name} couldn’t land on ${target.name} (${target.colony ? 'someone lives there now' : 'you have too many colonies'}). It’s flying home.`);
     }
@@ -656,7 +656,7 @@ function spawnInvasion(planet, factionKey) {
   const mins = Math.round((inv.hitAt - t) / 60000);
   logTo(col.owner, f.icon, `${f.name} inbound to ${planet.name}! Contact in ${mins} minutes. Strength about ${inv.strength}; your defense is ${defensePower(inv).total}. If they break through they will take supplies, kill colonists and wreck buildings. Station ships or call for help.`, true);
   notify(col.owner, 'civ', { kind: 'invasion', inv: invasionView(inv) });
-  broadcast(`🚨 ${f.icon} ${f.name} inbound to ${col.ownerName}’s colony ${planet.name}! Contact in ${mins} minutes. Send ships from the Star Map to hold the line.`);
+  broadcast(`🚨 ${f.icon} ${f.name} inbound to ${planet.name}. Contact in ${mins} min; send ships from the Star Map to help.`, col.ownerName);
   save();
   return inv;
 }
@@ -737,7 +737,7 @@ function resolveInvasion(inv) {
     }
     addReport(inv.owner, report);
     logTo(inv.owner, '🛡️', `${planet.name} held against the ${f.name}. (${defRoll} vs ${alienRoll}) Salvage: ${amtText(loot)} and 🫧 ${bub} Bubbles${trophy ? ', plus a trophy' : ''}. Repair your ships before the next wave.`, true);
-    broadcast(`🛡️ ${planet.name} held against the ${f.name}.${helpers.length ? ` ${helpers.map(k => world.players[k].name).join(', ')} fought alongside.` : ''}`);
+    broadcast(`🛡️ ${planet.name} held against the ${f.name}.${helpers.length ? ` ${helpers.map(k => world.players[k].name).join(', ')} fought alongside.` : ''}`, planet.colony.ownerName);
   } else {
     const col = planet.colony, lost = {}, isHome = owner.home === planet.id;
     const soft = (m.fortify ? 0.5 : 1) * (away ? 0.5 : 1), sev = severity * (away ? 0.5 : 1);
@@ -805,10 +805,10 @@ function resolveInvasion(inv) {
     if (ownLost.length) parts.push(`destroyed ${ownLost.length} ship${ownLost.length === 1 ? '' : 's'}`);
     if (wipe) {
       logTo(inv.owner, '☠️', `${planet.name} has fallen. The ${f.name} overran the undefended colony (${defRoll} vs ${alienRoll}). Nothing is left but the planet; you can settle it again with a Colony Pod.`, true);
-      broadcast(`☠️ ${col.ownerName}’s colony ${planet.name} was wiped out by the ${f.name}.`);
+      broadcast(`☠️ ${planet.name} was wiped out by the ${f.name}.`, col.ownerName);
     } else {
       logTo(inv.owner, f.icon, `The ${f.name} broke through at ${planet.name} (${defRoll} vs ${alienRoll}) and ${parts.join(', ') || 'found little to take'}.${away ? ' You were away, so the damage was limited.' : ''} Rebuild and harden your defenses: turrets, shields, Defenders.`, true);
-      broadcast(`${f.icon} The ${f.name} raided ${planet.name}. They will be back.`);
+      broadcast(`${f.icon} The ${f.name} raided ${planet.name}. They will be back.`, col.ownerName);
     }
   }
   notify(inv.owner, 'civ', { kind: 'battle', report });
@@ -1684,7 +1684,7 @@ let tickTimer = null;
 function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp } = {}) {
   if (dataDir) DATA_DIR = dataDir;
   if (n) notify = n;
-  if (b) broadcast = text => { addNews(text); b(text); };
+  if (b) broadcast = (text, who) => { addNews(who ? `${who}: ${text}` : text); b(text, who); };
   if (a) award = a;
   if (sp) spend = sp;
   load();
