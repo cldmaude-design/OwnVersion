@@ -29,12 +29,26 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 ## Going live (once, when stage 7 is finished; ask the owner before each step)
 1. Copy the branch's changes into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo them otherwise.
    Check first that the working copy has nothing newer than `aerochat`.
+   **Switch on Galaxy 2.0** in the copy that goes live: `galaxy2: true` in `CFG` (`civ.js`). It is off everywhere else. See below.
 2. `node tests/run.js all` on the PC.
 3. Back up `%APPDATA%\AeroChat`, rebuild the installer, the owner quits from the tray, install, start. Exact commands: "Going live" in `DEVELOPING.md`.
    (`civ.js` and `server.js` changed, so `sync.js hot` is not enough.)
 4. Check the page locally and on the Funnel URL, then watch for a few days.
 
 **If something goes wrong once live:** lower `CFG.lightStage` in `civ.js`, `node tests/run.js all`, install. Later stages switch off again.
+
+## Galaxy 2.0: the restart at go-live (owner's decision, 2026-12-16)
+When Hybrid goes live, the live world starts over **once**:
+- All buildings and all research go, running ones too. A quarter of their cost comes back (`CFG.galaxy2Refund`), for every level and every research.
+- Planets without a colony are undiscovered again.
+- Each player gets a one-time **🌌 Migrate** button in the top bar. Its window explains the restart and pays the refund (`civ.migrate`), then the button is gone.
+- **Kept:** colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests. Uncollected goods and ripe crops go to the stockpile first; growing crops are lost.
+- **Details chosen while building:** a coming raid is called off. Ships near a world that disappears from the map wait at home. Nobody restarts with less than a new player has.
+  Running contracts keep running, so a seller makes little for the buyer until they rebuild (48 h at most).
+
+How it runs: `galaxy2()` in `civ.js`, from `load()`, only with `galaxy2: true` **and** stage 7, and never twice on one world (`world.galaxy2`).
+It saves `world-before-galaxy2.json` next to `world.json` first, and does nothing if that fails. **Lowering `CFG.lightStage` does not bring the old world back:**
+to undo it, quit the app and put that file back as `world.json`, with `galaxy2: false`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`.
 
 ## After stage 7
 Hybrid ends at stage 7. Stages 8 to 10 are the **next build**, after 1 to 7 are on Live: stage 8 is **on hold** until the owner's express permission, 9 and 10 are still to be announced by the owner.

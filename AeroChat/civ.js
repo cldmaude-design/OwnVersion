@@ -103,6 +103,10 @@ const CFG = {
   pet: { baby: { hab: 2 }, child: { hab: 2, crop: 0.05 }, teen: { hab: 3, crop: 0.1 }, scruffy: { hab: 3, crop: 0.1 }, cheery: { hab: 4, crop: 0.15, warnMin: 10 }, radiant: { hab: 5, crop: 0.2, warnMin: 20 } },
   petMoveHours: 3,          // how often the pet can change colony
   bubblePoints: 10,         // galaxy project points per Bubble
+  // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
+  // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
+  galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
+  galaxy2Refund: 0.25,      // of what every building level and every research cost
   // social
   giftsPerDay: 5,
   maxTrades: 5,             // open offers per player
@@ -411,6 +415,51 @@ function load() {
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
   for (let i = 1; i <= 7; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
+}
+// ---------- Galaxy 2.0 ----------
+// All buildings and all research go, planets without a colony are undiscovered again, and a quarter of the cost waits behind each player's
+// Migrate button (civ.migrate). Kept: colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests.
+function galaxy2() {
+  const file = path.join(DATA_DIR, 'world-before-galaxy2.json');
+  try { if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(world)); } // the first copy is the real one: never write over it
+  catch (e) { console.error('Galaxy 2.0 did not run, because the backup could not be saved: ' + e.message); return; }
+  const t = now(), part = CFG.galaxy2Refund;
+  settleAll(t); for (const key of Object.keys(world.players)) settlePlayer(key, t);
+  for (const inv of world.invasions) if (inv.status === 'coming') { inv.status = 'done'; inv.cancelled = true; inv.hitAt = t; standDown(inv, t); } // nobody can defend an empty colony
+  const add = (o, cost) => { for (const [k, v] of Object.entries(cost)) o[k] = (o[k] || 0) + v * part; };
+  for (const [key, p] of Object.entries(world.players)) {
+    const back = {}, n = { buildings: 0, tech: p.tech.length + (p.research ? 1 : 0) };
+    for (const id of p.colonies) {
+      const pl = world.planets[id], col = pl && pl.colony; if (!col) continue;
+      const got = {}; // what was made and what is ripe still belongs to the owner
+      for (const [k, v] of Object.entries(col.buf)) got[k] = (got[k] || 0) + Math.floor(v);
+      for (const x of col.plots) if (x.crop && x.ready <= t) for (const [k, v] of Object.entries(cropYield(pl, x.crop))) got[k] = (got[k] || 0) + Math.round(v * (t > wiltAt(pl, x) ? CFG.wiltYield : 1));
+      gain(p.res, got);
+      for (const b of col.buildings) { n.buildings++; for (let L = 1; L <= b.level + (b.done ? 1 : 0); L++) add(back, scaleCost(BUILD[b.kind].cost, L)); }
+      Object.assign(col, { buildings: [], plots: [], buf: {}, notifiedReady: 0, wiltWarned: 0, t });
+    }
+    for (const id of p.tech) if (TECH[id]) add(back, techCost(id));
+    if (p.research) add(back, techCost(p.research.id));
+    p.tech = []; p.research = null;
+    for (const k of Object.keys(back)) back[k] = Math.floor(back[k]);
+    const extra = {}; // nobody restarts with less than a brand-new player
+    for (const [k, v] of Object.entries(CFG.startRes)) { const short = Math.ceil(v - (p.res[k] || 0) - (back[k] || 0)); if (short > 0) extra[k] = short; }
+    if (p.home) p.g2 = { refund: back, extra, ...n };
+    // ships near a world that is about to disappear from the map wait at home
+    for (const s of p.ships) {
+      const ms = s.mission, away = id => !(world.planets[id] && world.planets[id].colony);
+      if (ms && ['explore', 'colonize', 'station'].includes(ms.type) && !ms.arrived && away(ms.to)) { s.mission = null; s.hpT = t; }
+      if (away(s.at) && p.home) { s.at = p.home; if (s.mission && s.mission.from !== p.home && away(s.mission.from)) s.mission.from = p.home; }
+    }
+  }
+  for (const pl of Object.values(world.planets)) {
+    if (pl.colony) pl.colony.pop = Math.min(pl.colony.pop, derive(pl).housing);
+    else if (pl.explored) { pl.explored = false; pl.discoveredBy = null; delete pl.discoveredAt; }
+  }
+  world.galaxy2 = t;
+  addNews('🌌 Galaxy 2.0 has begun! Every colony starts over, and the empty worlds are waiting to be discovered again.');
+  flush(true);
 }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
@@ -1356,7 +1405,7 @@ function playerView(key) {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
     ships: p.ships.map(s => shipView(s, m)), reports: p.reports, trophies: p.trophies, mods: m,
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
-    cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
+    g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(invasionView),
   };
@@ -1844,6 +1893,16 @@ function api(key, name, body) {
       logTo(key, pr.icon, `${planet.name}: ${pr.name}. ${pr.desc}`);
       save();
       return ok(key, planet);
+    }
+    case 'migrate': { // Galaxy 2.0: the one-time button. Hands over the refund, then it is gone
+      if (!me.g2) return err('You already moved to Galaxy 2.0.');
+      const got = {};
+      for (const o of [me.g2.refund, me.g2.extra]) for (const [k, v] of Object.entries(o)) if (v > 0) got[k] = (got[k] || 0) + v;
+      gain(me.res, got);
+      delete me.g2;
+      logTo(key, '🌌', `Welcome to Galaxy 2.0! You got ${amtText(got) || 'nothing back'}. Time to build.`);
+      flush(true);
+      return ok(key, null, { got });
     }
     case 'bubbleshield': { // Emergency Shield: the raid turns back
       if (!on(6)) return err('Unknown request.');

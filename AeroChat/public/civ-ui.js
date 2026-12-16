@@ -179,6 +179,8 @@ window.AeroCiv = function (A) {
   .cv-tut[data-arrow="left"]::after { display: block; left: -8px; top: calc(var(--ay) - 7px); box-shadow: -1px 1px 0 1px #7fd0f5; }
   .cv-tut[data-arrow="right"]::after { display: block; right: -8px; top: calc(var(--ay) - 7px); box-shadow: 1px -1px 0 1px #7fd0f5; }
   .cv-tutmenu { position: fixed; z-index: 9990; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 20px)); max-height: calc(100vh - 40px); }
+  .cv-g2 p { margin: 0 0 10px; } .cv-g2 ul { margin: 4px 0 10px; padding-left: 20px; } .cv-g2back { margin: 4px 0 12px; padding: 8px 10px; background: #eaffdf; border: 2px solid #3c8f10; color: #10304f; } .cv-g2back small { display: block; margin-top: 4px; }
+  #galaxy.civ .gx-bar:has(.cv-migrate) .title { display: none; }
   .cv-tutmenu .body { overflow-y: auto; padding: 10px 12px; background: rgba(255,255,255,.95); min-height: 0; }
   .cv-tutbtn { background: linear-gradient(#fff6c8, #ffd34d) !important; color: #6b4a00 !important; }
   /* phase 5-6 */
@@ -519,8 +521,30 @@ window.AeroCiv = function (A) {
       const s = Math.random() < .85 ? 1.5 + Math.random() * 1.5 : 3 + Math.random() * 2;
       root.appendChild(el('div', { class: 'gstar', style: { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: s + 'px', height: s + 'px', animationDuration: 2 + Math.random() * 4 + 's', animationDelay: -Math.random() * 5 + 's' } }));
     }
-    root.appendChild(el('div', { class: 'gx-bar' }, el('span', { class: 'title', text: title }), nav(kind), el('button', { class: 'btn small cv-tutbtn', title: 'A guided tour of Star Colonies, with tips that point at the real buttons.', onclick: () => openTutMenu() }, '📖', el('span', { class: 'lbl', text: ' Tutorial' })), el('button', { class: 'btn small silver cv-back', title: 'Back to Chat', onclick: () => { current = null; closeGalaxy(); } }, '✕', el('span', { class: 'lbl', text: ' Back to Chat' }))));
+    root.appendChild(el('div', { class: 'gx-bar' }, el('span', { class: 'title', text: title }), nav(kind), me && me.g2 ? el('button', { class: 'btn small green cv-migrate', title: 'Galaxy 2.0 is here. See what changed and collect your refund.', onclick: openMigrate }, '🌌 Migrate') : null, el('button', { class: 'btn small cv-tutbtn', title: 'A guided tour of Star Colonies, with tips that point at the real buttons.', onclick: () => openTutMenu() }, '📖', el('span', { class: 'lbl', text: ' Tutorial' })), el('button', { class: 'btn small silver cv-back', title: 'Back to Chat', onclick: () => { current = null; closeGalaxy(); } }, '✕', el('span', { class: 'lbl', text: ' Back to Chat' }))));
     return root;
+  }
+  // Galaxy 2.0: one button, once per player. It explains the restart and hands over the refund (civ.migrate).
+  function openMigrate() {
+    closeTutMenu();
+    const g = me.g2, li = t => el('li', { text: t }), many = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+    const all = Object.fromEntries(Object.keys(ST.RES).map(k => [k, (g.refund[k] || 0) + (g.extra[k] || 0)]).filter(([, v]) => v));
+    const win = el('div', { class: 'win cv-tutmenu cv-g2' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: '🌌 Welcome to Galaxy 2.0' }), el('button', { class: 'xbtn', text: '✕', onclick: closeTutMenu })),
+      el('div', { class: 'body' },
+        el('p', { text: 'Star Colonies got a big update, with smarter raids, fresh crops and research choices. To keep it fair, everyone starts building again together.' }),
+        el('b', { text: 'What changed for you' }),
+        el('ul', {}, li(`Your ${many(g.buildings, 'building is', 'buildings are')} gone, and your ${many(g.tech, 'research is', 'researches are')} reset.`), li('Worlds without a colony are undiscovered again. Anyone can find them first.')),
+        el('b', { text: 'What you keep' }),
+        el('ul', {}, li('Your colonies, resources, ships, Bubbles, trophies and looks.')),
+        el('div', { class: 'cv-g2back' }, el('b', { text: 'Your refund: a quarter of what it all cost' }), el('div', { text: amtList(all) || 'Nothing to pay back.' }),
+          Object.keys(g.extra).length ? el('small', { text: 'Topped up, so you have at least what a new player starts with.' }) : null),
+        el('button', { class: 'btn green', text: '🌌 Migrate and collect', onclick: async e => {
+          e.target.disabled = true;
+          const r = await api('civ.migrate'); if (!r.ok) { e.target.disabled = false; return; }
+          setMe(r.body.me); closeTutMenu(); ding([523, 659, 784, 1047]);
+          if (me.home) openColony();
+        } })));
+    document.body.appendChild(win);
   }
   function nav(active) {
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };

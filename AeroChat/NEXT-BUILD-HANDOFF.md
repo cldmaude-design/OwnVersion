@@ -31,4 +31,4 @@
 
 ## For stages 1 to 7, before going live
 - Live (`aerochat`) got a contracts fix at `9245e5a`, after Hybrid split off. Copying Hybrid's `civ.js` over Live's would undo it: merge them. A trial merge had no conflicts.
-- Stage 5: a player who already finished an old tier-5 upgrade on Live can't take its new partner. Ask the owner if that's wanted.
+- The live world restarts once as **Galaxy 2.0**, with a one-time Migrate button: see `ULTRALIGHT-UPDATE.md`. It resets all research, so nobody is locked out of the new tier-5 partners.
