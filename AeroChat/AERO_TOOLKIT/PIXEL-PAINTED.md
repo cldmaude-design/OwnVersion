@@ -126,6 +126,40 @@ pops on.
 Asset cost stays low because only the backdrop bands plus one global light pass vary. The 166 sprites in
 `tools/pixel-civ.js` are not redrawn per time of day.
 
+## 5d. Joey 2026-12-16 11:13 — the planet gets bigger, and gets biomes
+
+**The chosen reference** for the landfall/colony panel is the green valley picture (overlapping hills
+receding into haze, a winding dirt path, a wildflower meadow in front). Style only, never its pixels.
+What to take from it: every hill lit along its sun-facing slope and dark at its base, layers that
+**overlap** rather than sitting side by side, and a path that leads the eye from front to back. The
+current panel's three bands barely overlap, which is why it reads flatter than the reference.
+
+**Agreed direction, not yet built:**
+
+1. **Flat ground, everything else backdrop.** The colony scene's curved `lineAt(x)` is why the planet
+   reads tiny — you see a whole small globe. A flat ground band with a hazy horizon reads as a world too
+   big to see the end of. Same pixels, opposite sense of scale. It also fixes the clipping bug for free
+   (`drop = 0` + a foundation strip; no steep edge curve burying buildings unevenly).
+2. **One playable plane, four or five scenery layers.** Buildings, citizens and roads live on the flat
+   band and nothing else does. Far ridges / mid hills / near treeline / foreground fringe sit behind and
+   in front, each scrolling slower than the one before it when the colony pans sideways. Backdrop is
+   never clickable, so it can be as busy as the reference.
+3. **Biomes are regions, not planets.** A planet becomes 3–6 sites, each with its own backdrop stack and
+   ground ramp: temperate valley, highland, coast, ash flats, ice, jungle, and glass for Harrow-touched
+   worlds. A colony sits in one region. Catalog entries, not code, per the Level 2 headroom rule. This
+   also gives "bigger planet" a mechanical meaning: somewhere to expand across, not one lot grid.
+4. **Cost control.** Each backdrop layer is drawn once per region per time-of-day into an offscreen
+   canvas and then translated, never redrawn per frame. The 166 sprites in `tools/pixel-civ.js` do not
+   change; only the backdrop bands and the ground ramp vary, by biome exactly as they already vary by
+   hour.
+5. **Consequence to accept:** with flat ground you never see curvature up close, so the globe lives only
+   on the star map and the planet card. Zoomed out it is a world; zoomed in you are standing on it.
+
+**Next task, agreed and not started:** draw ONE region in the valley style — flat build strip with
+buildings actually sitting on it, overlapping backdrop layers behind — to check the scale reads before
+any of this becomes a spec. Start from `legacy-daycycle.html`: keep its renderer and its clock, replace
+the three terrain bands with the layered-overlap approach.
+
 ## 6. The renderer (set A, as written)
 
 ```html
