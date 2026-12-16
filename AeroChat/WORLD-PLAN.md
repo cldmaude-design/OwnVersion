@@ -620,5 +620,6 @@ the question that decides what actually gets made first.
    tribe with full behaviour, playable end to end on the existing test copy, before any of the
    other eleven exist. One tribe done properly proves the whole design; twelve half-tribes prove
    nothing.
+   **Decided (owner, 2026-12-16 13:50):** build the small version first, as a limited demo: the world map, your claim growing from the dot, and ONE tribe with full behaviour, playable end to end on the test copy. **Settlement ladder (owner, full scope): Bare Bones → Small Town → Small City → Large City → Super Metropolis.** This replaces Camp → Town → City → Nation → Empire for settlements in §2.4. The demo only goes Bare Bones → Small Town.
 6. Still open from before, unchanged: the three §9 questions in LEGACY-PLAN, and the Bubbles
    refund for the three skies.
