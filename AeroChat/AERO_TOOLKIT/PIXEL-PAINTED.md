@@ -76,6 +76,26 @@ Known rough edges in the code below, worth fixing before showing it:
 - The Glass Reach beads need their labels; labels belong in the HTML chrome, not drawn as pixels.
 - The hulk reads as a ship but its silhouette is generic; it needs one memorable shape.
 
+## 5b. Done 2026-12-16 10:50 — all four sets built
+
+`AERO_TOOLKIT/legacy-panels.html` in this folder is the finished page: all four sets, both panels,
+eight canvases, drawn on load. Open it in a browser. The `SETS` object at the top holds every palette
+and the light direction, so a fifth set is one more entry there and nothing else.
+
+Fixed against the draft in §6, which is kept below only as the record:
+- Grass and tree lines are clumped (quantised fbm) with a dark outline under each clump, per rule 3.
+- The hulk is a blunt cryo-ark: nose dug into a soil mound, dorsal fin, three lit cryo blisters, tail
+  mast and a ramp. It has a silhouette now.
+- Labels live in the HTML chrome, not drawn in pixels.
+- Three bugs found by looking at it rather than reading it: the mid hills shaded to near-black downward
+  and left a flat dark mass; set D's hill ramp was too dark to read; and a strip between the far ridge
+  and the mid hills was never painted at all, so it rendered pure black wherever the crest dipped low.
+  All three are fixed. Lesson worth keeping: in this renderer every band must overdraw the one behind
+  it, because an unpainted pixel is black, not sky.
+
+Still open: Joey picks a set. Then the chosen palette goes into `tools/pixel-*.js` and the panels become
+real screens for stage 2 (the cinematic) and stage 3 (the galaxy map).
+
 ## 6. The renderer (set A, as written)
 
 ```html
