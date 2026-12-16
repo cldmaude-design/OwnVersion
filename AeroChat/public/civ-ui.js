@@ -285,6 +285,24 @@ window.AeroCiv = function (A) {
   .cv-wside .wcard { border: 2px solid #1b2033; padding: 8px; margin-top: 6px; background: #f7fafc; }
   .cv-wside .muted { color: #5d7183; }
   .cv-wside .row { display: flex; justify-content: space-between; padding: 1px 0; }
+  .cv-wside .stand { position: relative; height: 8px; background: linear-gradient(90deg, #b8463a, #e9e2cf 50%, #3f8f5f); border: 2px solid #1b2033; margin: 6px 0 2px; }
+  .cv-wside .stand i { position: absolute; top: -5px; width: 4px; height: 14px; background: #1b2033; margin-left: -2px; }
+  .cv-wside .why { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0 1px 8px; color: #3d5a73; }
+  .cv-wside .why b.up { color: #2f7a3a; }
+  .cv-wside .why b.down { color: #a33a2e; }
+  .cv-wside .wcard.warn { border-color: #a33a2e; background: #fff1ee; }
+  .cv-wside .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .cv-wside .trade { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid #eef2f5; }
+  .cv-wcontact { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(540px, 92%); background: #fff; border: 2px solid #1b2033; box-shadow: 3px 3px 0 rgba(27,32,51,.45); padding: 12px 14px; box-sizing: border-box; font: 12px 'Segoe UI', sans-serif; color: #1b2033; cursor: default; }
+  .cv-wcontact h3 { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+  .cv-wcontact .step { color: #5d7183; }
+  .cv-wcontact .who { display: flex; gap: 12px; align-items: flex-end; margin: 8px 0; }
+  .cv-wcontact .who canvas { width: 36px; height: 48px; image-rendering: pixelated; opacity: .55; }
+  .cv-wcontact .who canvas.on { opacity: 1; }
+  .cv-wcontact p { margin: 0; line-height: 1.45; }
+  .cv-wcontact .picks { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+  .cv-wcontact .picks button { display: flex; width: 100%; justify-content: space-between; gap: 10px; text-align: left; }
+  .cv-wcontact .picks button .cost { color: #3d5a73; font-weight: 400; }
   .cv-logi table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; }
   .cv-logi th, .cv-logi td { padding: 4px 8px; border-bottom: 1px solid #dbe9f5; text-align: right; white-space: nowrap; }
   .cv-logi th:first-child, .cv-logi td:first-child { text-align: left; }
@@ -2284,6 +2302,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     drawWorld(r.body.world);
   }
   function drawWorld(w) {
+    const drawnAt = now();
     const root = frame('world', '🌍 ' + w.name);
     resBar(root);
     const keepView = wView && wView.seed === w.seed;
@@ -2352,6 +2371,14 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         sv('mask', { id: 'wfog' }, sv('rect', { x: -WMW, y: -WMH, width: WMW * 3, height: WMH * 3, fill: '#fff' }),
           sv('g', { filter: 'url(#wsoft)' }, w.see.map(c => sv('circle', { cx: X(c.u), cy: Y(c.v), r: c.r * WMW, fill: '#000' })))));
       svg.appendChild(defs);
+      const TB = w.tribe;
+      if (TB) {
+        const spots = [[X(TB.cap.u), Y(TB.cap.v), TB.capR * WMW, 11], ...TB.towns.map(t => [X(t.u), Y(t.v), TB.r * WMW, t.i])];
+        svg.appendChild(sv('g', { class: 'wtribe', opacity: 0.5 },
+          spots.map(([x, y, r, k]) => sv('path', { d: blob(x, y, r, k), fill: 'none', stroke: '#1b2033', 'stroke-width': px(3) })),
+          spots.map(([x, y, r, k]) => sv('path', { d: blob(x, y, r, k), fill: TB.col }))));
+        spots.forEach(([x, y], i) => { const z2 = px(i ? 4 : 6); svg.appendChild(sv('rect', { class: i ? 'wtown' : 'wtcap', x: x - z2, y: y - z2, width: z2 * 2, height: z2 * 2, fill: i ? '#d6ead9' : TB.col, stroke: '#1b2033', 'stroke-width': px(2) })); });
+      }
       svg.appendChild(sv('rect', { x: -WMW, y: -WMH, width: WMW * 3, height: WMH * 3, fill: '#0b1620', opacity: 0.66, mask: 'url(#wfog)' }));
       // claim: outlines first, then the fills over them, all in one see-through group, so the shapes read as one
       const shapes = [[X(w.landing.u), Y(w.landing.v), Math.max(w.reach * WMW, px(5)), w.seed % 7], ...w.claims.map((c, i) => [X(c.u), Y(c.v), Math.max(c.r * WMW, px(4)), i + 2])];
@@ -2367,6 +2394,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       }
       // sites
       for (const s of w.sites) {
+        if (s.tribe) continue;
         const fill = s.held ? '#ffd79a' : s.explored ? '#b9a98a' : s.out ? '#ffe066' : '#f4f1e8';
         const g = sv('g', { class: 'site' },
           wSel === s.i ? sv('circle', { cx: X(s.u), cy: Y(s.v), r: px(9), fill: 'none', stroke: '#fff', 'stroke-width': px(2) }) : null,
@@ -2381,6 +2409,14 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       svg.appendChild(sv('rect', { x: hx - hs, y: hy - hs, width: hs * 2, height: hs * 2, fill: '#fffaf0', stroke: '#1b2033', 'stroke-width': px(2.5) }));
       if (w.tier) svg.appendChild(sv('rect', { x: hx - hs / 2, y: hy - hs / 2, width: hs, height: hs, fill: '#c79a3c' }));
       svg.appendChild(sv('text', { x: hx, y: hy - hs - px(5), 'text-anchor': 'middle', 'font-size': px(12), 'font-family': 'Segoe UI, sans-serif', 'font-weight': 600, fill: '#fff', stroke: '#1b2033', 'stroke-width': px(3), 'paint-order': 'stroke' }, `${w.name} · ${w.tierName}`));
+      if (TB && TB.met) svg.appendChild(sv('text', { class: 'wtname', x: X(TB.cap.u), y: Y(TB.cap.v) - px(14), 'text-anchor': 'middle', 'font-size': px(12), 'font-family': 'Segoe UI, sans-serif', 'font-weight': 600, fill: '#e8f6ec', stroke: '#1b2033', 'stroke-width': px(3), 'paint-order': 'stroke' }, `${TB.name} · ${TB.tier}`));
+      if (TB && TB.scout && TB.scout.until > now()) { // the scout on the ridge: a small dark figure, looking at you
+        const sx = X(TB.scout.u), sy = Y(TB.scout.v);
+        svg.appendChild(sv('g', { class: 'wscout' },
+          sv('path', { d: `M${sx} ${sy - px(9)}L${sx + px(5)} ${sy + px(4)}L${sx - px(5)} ${sy + px(4)}Z`, fill: '#3a2a1f', stroke: '#1b2033', 'stroke-width': px(1.5) }),
+          sv('rect', { x: sx - px(2.5), y: sy - px(3), width: px(2), height: px(2), fill: '#ffcf6a' }),
+          sv('text', { x: sx, y: sy + px(14), 'text-anchor': 'middle', 'font-size': px(10), 'font-family': 'Segoe UI, sans-serif', fill: '#fff', stroke: '#1b2033', 'stroke-width': px(3), 'paint-order': 'stroke' }, 'watching')));
+      }
     }
     function sideKids() {
       const out = [el('h3', { text: w.name }), el('span', { class: 'tier', text: w.tierName })];
@@ -2389,6 +2425,8 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         out.push(el('h4', { text: 'To become a ' + w.nextTier }));
         for (const c of w.checks) out.push(el('div', { class: 'chk' + (c.ok ? ' ok' : '') }, el('span', { text: (c.ok ? '✓ ' : '○ ') + c.text }), el('b', { text: `${Math.min(c.have, c.need)} / ${c.need}` })));
       } else out.push(el('p', { class: 'muted', text: `${w.name} became a Small Town. Small City comes in a later build.` }));
+      const TU = w.tribe && (w.tribe.raid || w.tribe.tribute || w.tribe.state === 'contact' || w.tribe.state === 'coming');
+      if (TU) out.push(...tribeKids(w.tribe));
       out.push(el('h4', { text: 'Your claim' }),
         el('div', { class: 'row' }, el('span', { text: 'Sites held' }), el('b', { text: String(w.claims.length) })),
         el('div', { class: 'row' }, el('span', { text: 'Power' }), el('b', { text: w.power.toFixed(2) })),
@@ -2412,7 +2450,77 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
           el('p', { class: 'muted', text: s.held ? 'Yours. It widens your claim.' : s.explored ? 'Explored. Too far from home to hold yet.' : s.out ? 'An explorer is on the way.' : s.holdable ? 'Close enough to hold once explored.' : 'Too far to hold. Exploring it shows you the land around it.' }),
           s.explored || s.out ? null : btn));
       } else out.push(el('p', { class: 'muted', text: 'Click a site on the map to send an explorer. Explorers find supplies and let you see further.' }));
+      if (w.tribe && !TU) out.push(...tribeKids(w.tribe));
       return out;
+    }
+    const tribeDo = async (btn, data) => {
+      if (btn) btn.disabled = true;
+      const r = await api('civ.tribe', data);
+      if (!r.ok) { if (btn) btn.disabled = false; return; }
+      setMe(r.body.me); drawWorld(r.body.world);
+    };
+    const eta = at => { const t = el('b', { text: fmtDur(at - now()) }); t.dataset.eta = at; return t; };
+    function tribeKids(T) {
+      const out = [el('h4', { text: 'Neighbours' })];
+      if (T.state === 'unknown') out.push(el('p', { class: 'muted', text: 'You have not met anyone yet. There is smoke on the horizon that is not yours.' }));
+      else if (T.state === 'scouted') out.push(el('p', { class: 'muted', text: 'Someone watched your landing from the ridge, then left. Their land is the green to the ' + (T.cap.v > w.landing.v ? 'south' : 'north') + '. They are not interested in a camp this small: grow into a Small Town, or hold a site, and they will come to you.' }));
+      else if (T.state === 'coming') out.push(el('p', { class: 'muted', text: 'A delegation of three is on the ridge path.' }), el('div', { class: 'row' }, el('span', { text: 'Arrives in' }), eta(T.contactAt)));
+      else if (T.state === 'contact') out.push(el('p', { text: 'A delegation from the ' + T.name + ' is at your gate. Answer them on the map.' }));
+      if (!T.met) return out;
+      const ws = T.reasons.map(r => el('div', { class: 'why' }, el('span', { text: r.text }), el('b', { class: r.val > 0 ? 'up' : 'down', text: (r.val > 0 ? '+' : '') + r.val })));
+      const mood = T.standing >= 30 ? 'friendly' : T.standing >= 10 ? 'warm' : T.standing > -15 ? 'wary' : T.standing > -40 ? 'cold' : 'hostile';
+      out.push(el('div', { class: 'row' }, el('b', { text: T.name }), el('span', { text: T.tier + ' · ' + T.ageName + ' age' })),
+        el('div', { class: 'row' }, el('span', { text: 'Their power / yours' }), el('span', { text: T.power.toFixed(1) + ' / ' + T.yourPower.toFixed(2) })),
+        el('div', { class: 'row' }, el('span', { text: 'Standing' }), el('b', { class: 'wstanding', text: (T.standing > 0 ? '+' : '') + T.standing + ' · ' + mood })),
+        el('div', { class: 'stand' }, el('i', { style: { left: (T.standing + 100) / 2 + '%' } })), ...ws);
+      out.push(el('p', { class: 'muted', text: T.border ? `Your land touches theirs: +${T.borderFood} Food an hour from delta trade, −${Math.round(T.borderTax * 100)}% of your tax goes to the commune.` : 'Your land does not touch theirs yet. When it does, delta trade brings Food, and some of your colonists pay the commune instead of you.' }));
+      if (T.raid) {
+        const pb = el('button', { class: 'btn small', text: 'Pay them off', disabled: !canPay(T.payoff) });
+        pb.onclick = () => tribeDo(pb, { act: 'payoff' });
+        out.push(el('div', { class: 'wcard warn wraid' }, el('b', { text: 'A raiding party is coming' }),
+          el('div', { class: 'row' }, el('span', { text: 'Arrives in' }), eta(T.raid.at)),
+          el('div', { class: 'row' }, el('span', { text: 'Their strength / your defense' }), el('b', { text: T.raid.str + ' / ' + T.raid.defense })),
+          el('p', { class: 'muted', text: T.raid.defense >= T.raid.str ? 'Your defense should hold.' : 'Your defense will not hold. Build turrets, or pay them to turn back.' }),
+          el('div', { class: 'row' }, el('span', { text: 'Pay off' }), costEl(T.payoff)), pb));
+      }
+      if (T.tribute) {
+        const yes = el('button', { class: 'btn small', text: 'Pay', disabled: !canPay(T.tribute.amt) }), no = el('button', { class: 'btn small silver', text: 'Refuse' });
+        yes.onclick = () => tribeDo(yes, { act: 'tribute', pay: true }); no.onclick = () => tribeDo(no, { act: 'tribute', pay: false });
+        out.push(el('div', { class: 'wcard warn wtribute' }, el('b', { text: 'They ask for tribute' }),
+          el('div', { class: 'row' }, el('span', { text: 'Amount' }), costEl(T.tribute.amt)),
+          el('div', { class: 'row' }, el('span', { text: 'Answer within' }), eta(T.tribute.due)),
+          el('p', { class: 'muted', text: 'Refusing, or saying nothing, costs standing. Low standing brings raids.' }), el('div', { class: 'btns' }, yes, no)));
+      }
+      out.push(el('h4', { text: 'Trade' }), el('p', { class: 'muted', text: `They want Metal and Energy, and sell Food cheaply. Better standing, better rates. ${T.tradesLeft} trade${T.tradesLeft === 1 ? '' : 's'} left this hour.` }));
+      for (const o of T.offers) {
+        const b = el('button', { class: 'btn tiny', text: 'Trade', disabled: !T.tradesLeft || !canPay(o.give) });
+        b.onclick = () => tribeDo(b, { act: 'trade', offer: o.id });
+        out.push(el('div', { class: 'trade', 'data-offer': o.id }, costEl(o.give), el('span', { text: 'for' }), costEl(o.get, null), b));
+      }
+      out.push(el('h4', { text: 'Send a gift' }));
+      const gb = el('div', { class: 'btns' });
+      for (const g of T.gifts) {
+        const k = Object.keys(g)[0], b = el('button', { class: 'btn tiny silver', text: 'Give ' + g[k] + ' ' + R(k).name, disabled: !canPay(g) });
+        b.onclick = () => tribeDo(b, { act: 'gift', res: k });
+        gb.appendChild(b);
+      }
+      out.push(gb);
+      return out;
+    }
+    if (w.tribe && w.tribe.contact) { // the delegation of three: gift, demand, threat
+      const T = w.tribe, c = T.contact;
+      const box = el('div', { class: 'cv-wcontact' }, el('h3', { text: 'A delegation from the ' + T.name }), el('div', { class: 'step', text: `${['The gift', 'The demand', 'The threat'][c.step] || ''} · ${c.step + 1} of ${c.steps}` }),
+        el('div', { class: 'who' }, [0, 1, 2].map(i => { const cv = heshFigure(i); if (i === c.step) cv.classList.add('on'); return cv; })),
+        el('p', { text: c.text }),
+        el('div', { class: 'picks' }, c.picks.map((p, i) => {
+          const b = el('button', { class: 'btn small' + (i ? ' silver' : ''), disabled: !!p.pay && !canPay(p.pay) }, el('span', { text: p.text }),
+            el('span', { class: 'cost', text: [p.pay ? Object.entries(p.pay).map(([k, v]) => '−' + v + ' ' + R(k).name).join(', ') : '', p.get ? Object.entries(p.get).map(([k, v]) => '+' + v + ' ' + R(k).name).join(', ') : ''].filter(Boolean).join('  ') }));
+          b.onclick = () => tribeDo(b, { act: 'contact', pick: i });
+          return b;
+        })));
+      box.addEventListener('pointerdown', e => e.stopPropagation());
+      box.addEventListener('wheel', e => e.stopPropagation());
+      port.appendChild(box);
     }
     side.replaceChildren(...sideKids());
     apply();
@@ -2427,8 +2535,30 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
         d.setAttribute('cx', X(w.landing.u) + (X(e.u) - X(w.landing.u)) * f); d.setAttribute('cy', Y(w.landing.v) + (Y(e.v) - Y(w.landing.v)) * f);
       }
       for (const t of side.querySelectorAll('[data-eta]')) t.textContent = fmtDur(Number(t.dataset.eta) - now());
+      const TB = w.tribe;
+      if (TB && ((TB.contactAt && TB.contactAt <= now()) || (TB.raid && TB.raid.at <= now()) || (TB.tribute && TB.tribute.due <= now()) || (TB.scout && TB.scout.until <= now()))) due = true;
+      if (now() - drawnAt > 30000 && !(TB && TB.contact)) due = true; // they grow, scout and ask on their own: look again now and then
       if (due && !wPending) { wPending = true; api('civ.world', {}, { quiet: true }).then(r => { wPending = false; if (r.ok && current === 'world') { setMe(r.body.me); drawWorld(r.body.world); } }); }
     });
+  }
+
+  function heshFigure(k) {
+    const cv = document.createElement('canvas'); cv.width = 12; cv.height = 16;
+    const g = cv.getContext('2d'), P = (c, x, y, w2 = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w2, h); };
+    const mantle = ['#8d3a1c', '#a8582a', '#6f4a2a'][k % 3], shell = ['#c98a3e', '#b9773a', '#d39b52'][k % 3], ink = '#1b2033', eye = '#ffcf6a';
+    // mantle: a hood that sweeps back past the shoulders
+    for (let y = 1; y < 7; y++) P(mantle, 5 - Math.min(y, 4) + (k === 1 ? 1 : 0), y, 2 + Math.min(y, 4) * 2 - (k === 1 ? 1 : 0), 1);
+    P(ink, 5, 0, 2, 1);
+    P(eye, 3, 4); P(eye, 8, 4); if (k === 2) P(eye, 6, 2);
+    // carapace body
+    P(shell, 3, 7, 6, 4); P(ink, 3, 11, 6, 1); P('#7a4a22', 4, 8, 1, 2); P('#7a4a22', 7, 8, 1, 2);
+    // legs: the knee bends backwards
+    P(ink, 3, 12, 1, 2); P(ink, 2, 14, 1, 1); P(ink, 3, 15, 2, 1);
+    P(ink, 8, 12, 1, 2); P(ink, 9, 14, 1, 1); P(ink, 7, 15, 2, 1);
+    // a reed staff for the speaker of the gift, a basket of fish for the first
+    if (k === 0) { P('#e7c27a', 1, 8, 2, 2); P('#6fae8e', 1, 8, 1, 1); }
+    if (k === 1) P('#9b8a5a', 10, 3, 1, 12);
+    return cv;
   }
 
   // ---------- president (stage B): dress-up screen ----------

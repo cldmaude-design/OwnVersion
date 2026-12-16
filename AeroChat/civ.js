@@ -122,6 +122,27 @@ const CFG = {
     explorers: [1, 2],        // explorers out at once, by settlement tier
     finds: [8, 24],           // a few supplies found at each explored site
     town: { pop: 10, buildings: 5, needs: ['dome', 'farm', 'solar'], claims: 1 }, // Bare Bones -> Small Town
+    // demo part B: one tribe with full behaviour (WORLD-PLAN §6, §7, §10). Minutes are game minutes (divided by speed).
+    tribe: {
+      name: 'Hesh Collective', col: '#6fae8e',
+      power0: 3.6, growPerHour: 0.04, powerMax: 40,   // starts at Age 2 (Forge), brisk
+      scoutMin: 6, scoutStayMin: 5,                   // a scout watches from the ridge this long after you land
+      contactMin: 3, contactHours: 48,                // the delegation comes this long after they notice you; first answers fade over 2 days
+      alien: -20, alienHours: 12,                     // "you are alien": a flat -20 that fades as they get used to you
+      townMin: 12, maxTowns: 7, hop: 0.07, townGap: 0.02, pull: 0.6, gapHome: 0.035, gapSite: 0.025, townR: 0.018, capR: 0.03,
+      borderHome: 0.06, borderSite: 0.045, borderFood: 5, borderTax: 0.3, // bordering them: +5 Food an hour, -30% of your tax
+      trades: [ // they crave Metal and Energy, and sell Food cheaply; amounts move with standing (+-50% at +-100)
+        { id: 'metal', give: { metal: 20 }, get: { food: 40 } },
+        { id: 'energy', give: { energy: 20 }, get: { food: 30 } },
+        { id: 'minerals', give: { food: 40 }, get: { minerals: 15 } },
+      ],
+      tradesPerHour: 4, tradeBelow: -40, tradeStanding: 3,
+      gifts: [{ food: 20 }, { metal: 15 }], giftStanding: 6,
+      tributeFirstMin: 15, tributeEveryMin: 30, tributeDueMin: 10, tributeRatio: 1.3, tributeBelow: 40,
+      tributeBase: 15, tributeStep: 5, tributeMax: 60, tributePaid: 6, tributeRefused: 15,
+      raidBelow: -25, grudgeMin: 60, raidWarnMin: 8, raidCooldownMin: 40, raidBase: 6, raidPerPower: 4, raidShare: 0.2, raidCap: 80,
+      payoff: { food: 30, metal: 20 },
+    },
   },
 };
 
@@ -520,6 +541,11 @@ function derive(planet) {
     if (d.money) rates.money = (rates.money || 0) + CFG.marketPerLevel * L * eff * (1 + 0.05 * pop);
   }
   if (pop > 0) rates.money = (rates.money || 0) + pop * CFG.taxPerColonist * bonus; // colonist taxes
+  const own = col.legacy && world.players[col.owner], trb = own && own.world && own.world.tribe;
+  if (trb && trb.border && own.home === planet.id) { // the Inherited World: next to the tribe's land
+    rates.food = (rates.food || 0) + CFG.world.tribe.borderFood;
+    if (rates.money) rates.money *= 1 - CFG.world.tribe.borderTax;
+  }
   for (const k of Object.keys(rates)) rates[k] = round(rates[k], 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
@@ -1422,7 +1448,9 @@ function makeWorld(p) {
   const sites = g.sites.map(s => ({ u: round(s.u, 4), v: round(s.v, 4), q: s.q, b: s.biome }));
   const home = sites[best];
   sites.splice(best, 1);
-  return { seed, landing: { u: home.u, v: home.v, b: home.b }, sites, explored: [], claimed: [], explorers: [], tier: 0, townAt: null, nextE: 0 };
+  let tcap = caps[0], td = 9;
+  for (const c of caps) { const d = wdist(c, home); if (d < td) { td = d; tcap = c; } }
+  return { seed, landing: { u: home.u, v: home.v, b: home.b }, sites, explored: [], claimed: [], explorers: [], tier: 0, townAt: null, nextE: 0, tcap: tcap ? { u: round(tcap.u, 4), v: round(tcap.v, 4) } : null };
 }
 const isLanded = p => legOf(p).stage === 'landed' && p.home && world.planets[p.home] && world.planets[p.home].colony;
 function worldOf(p) {
@@ -1480,6 +1508,7 @@ function worldSettle(key, p, t = now()) {
     broadcast(`🏘️ ${nm} grew from bare bones into a ${CFG.world.tiers[1]}.`, p.name);
     changed = true;
   }
+  if (tribeSettle(key, p, t)) changed = true;
   return changed;
 }
 const BIOME_NAME = { strand: 'shoreline', salt: 'salt flat', bone: 'bone desert', scrub: 'scrubland', steppe: 'steppe', rust: 'rust forest', deepw: 'deepwood', taiga: 'dark forest', tundra: 'tundra', rock: 'highland', glass: 'glassland', shoal: 'lakeside' };
@@ -1490,7 +1519,7 @@ function worldView(key, p) {
   w.sites.forEach((s, i) => {
     if (!seen(p, s)) return;
     const d = wdist(s, w.landing);
-    sites.push({ i, u: s.u, v: s.v, q: s.q, b: s.b, name: BIOME_NAME[s.b] || s.b, explored: w.explored.includes(i), held: w.claimed.includes(i), out: w.explorers.some(e => e.site === i), dist: round(d, 4), mins: Math.round(explorerMs(d) / 60000 * 10) / 10, holdable: d <= C.claimReach * reach });
+    sites.push({ i, u: s.u, v: s.v, q: s.q, b: s.b, name: BIOME_NAME[s.b] || s.b, explored: w.explored.includes(i), held: w.claimed.includes(i), out: w.explorers.some(e => e.site === i), tribe: !!(w.tribe && w.tribe.towns.includes(i)), dist: round(d, 4), mins: Math.round(explorerMs(d) / 60000 * 10) / 10, holdable: d <= C.claimReach * reach });
   });
   return {
     seed: w.seed, landing: w.landing, name: world.planets[p.home].name, tier: w.tier, tierName: C.tiers[w.tier], nextTier: C.tiers[w.tier + 1] || null, tiers: C.tiers,
@@ -1498,7 +1527,7 @@ function worldView(key, p) {
     claims: w.claimed.map(i => ({ u: w.sites[i].u, v: w.sites[i].v, r: round(reach * 0.55, 4) })),
     sites, explorers: w.explorers.map(e => ({ id: e.id, site: e.site, sent: e.sent, at: e.at, u: w.sites[e.site].u, v: w.sites[e.site].v })),
     slots: C.explorers[Math.min(w.tier, C.explorers.length - 1)], cost: C.explorerCost,
-    checks: w.tier === 0 ? townChecks(p) : null, now: t,
+    checks: w.tier === 0 ? townChecks(p) : null, now: t, tribe: tribeView(key, p),
   };
 }
 function worldExplore(key, p, body) {
@@ -1507,6 +1536,7 @@ function worldExplore(key, p, body) {
   const i = Number(body.site);
   if (!Number.isInteger(i) || i < 0 || i >= w.sites.length) return err('Pick a site on the map.');
   const s = w.sites[i];
+  if (w.tribe && w.tribe.towns.includes(i)) return err(`The ${CFG.world.tribe.name} live there.`);
   if (!seen(p, s)) return err('You can’t see that far yet. Explore closer sites first.');
   if (w.explored.includes(i)) return err('Your people have already been there.');
   if (w.explorers.some(e => e.site === i)) return err('An explorer is already on the way there.');
@@ -1517,6 +1547,264 @@ function worldExplore(key, p, body) {
   w.explorers.push({ id: 'e' + (++w.nextE), site: i, sent: t, at: t + explorerMs(wdist(s, w.landing)) });
   save();
   return { me: playerView(key), world: worldView(key, p) };
+}
+
+// ===================== the Inherited World, demo part B: one tribe =====================
+// The Hesh Collective (WORLD-PLAN §6): a river-delta republic, reed and silt, no chiefs; starts at Age 2 and climbs briskly.
+// Saved in p.world.tribe. They live at the nearest capital on the planet and grow on their own (power compounds, and they found
+// towns at the scored sites, spreading toward the best land near you). A scout watches early; otherwise they ignore you until
+// you are a Small Town or hold a site (§12.4). Then a delegation comes: a gift, a demand and a threat, and your answers set the
+// opening standing (§10). After that: trade, gifts, tribute demands, and border raids when standing is low.
+// Bordering them (§6): +Food from the delta, and some of your colonists pay their dues to the commune instead of your tax.
+const TRIBE_CONTACT = [
+  { kind: 'gift', text: 'Three of them come down the ridge path. There is no chief among them, they say: the commune speaks through three mouths. The first sets down reed baskets of smoked delta fish.',
+    picks: [
+      { text: 'Accept with thanks', get: { food: 30 }, mod: ['c-gift', 'Accepted their gift', 8] },
+      { text: 'Accept, and give Metal back', pay: { metal: 20 }, get: { food: 30 }, mod: ['c-gift', 'Exchanged gifts at first meeting', 14] },
+      { text: 'Refuse it', mod: ['c-gift', 'Refused their gift', -6] },
+    ] },
+  { kind: 'demand', text: 'The second speaks for the reed beds west of your landing, which feed the commune. They ask you to leave them uncut, and for 25 Metal as a sign that you mean it.',
+    picks: [
+      { text: 'Give the Metal and promise', pay: { metal: 25 }, mod: ['c-demand', 'Met their first demand', 10] },
+      { text: 'Promise, but keep the Metal', mod: ['c-demand', 'Promised, paid nothing', 2] },
+      { text: 'Refuse', mod: ['c-demand', 'Refused their first demand', -12] },
+    ] },
+  { kind: 'threat', text: 'The third says it plainly: if your machines foul the river, the Collective will come and take them apart.',
+    picks: [
+      { text: 'We will respect the river', mod: ['c-threat', 'Promised to respect the river', 5] },
+      { text: 'Say nothing', mod: null },
+      { text: 'Answer with a threat of your own', mod: ['c-threat', 'Threatened them back', -15] },
+    ] },
+];
+const TRIBE_TIERS = [1.2, 4, 14, 48]; // power -> the owner's settlement ladder (same cut points as the concept map)
+const TRIBE_AGES = ['Stone', 'Settlement', 'Forge', 'Engine', 'Grid', 'Atomic', 'Orbital'];
+const tribeAge = pw => clamp(Math.round(Math.log(Math.max(pw, 0.08)) / Math.log(1.9)), 0, 6);
+const tribeTier = pw => TRIBE_TIERS.filter(x => pw >= x).length;
+const wMs = min => Math.round(min * 60000 / CFG.speed);
+function tribeOf(p, t = now()) {
+  const w = p.world;
+  if (!w) return null;
+  if (w.tribe) return w.tribe;
+  const T = CFG.world.tribe;
+  let cap = w.tcap, best = 9;
+  if (!cap) { // worlds saved before part B: find the nearest capital once
+    const g = AeroWorld.generate(w.seed, CFG.world.genWidth);
+    for (const c of g.caps) { const d = wdist(c, w.landing); if (d < best) { best = d; cap = c; } }
+  }
+  w.tribe = {
+    cap: { u: round(cap.u, 4), v: round(cap.v, 4) }, born: t, towns: [], nextTown: t + wMs(T.townMin),
+    scoutAt: t + wMs(T.scoutMin), scouted: false, noticedAt: null, contact: null, mods: [],
+    border: false, bordered: false, tribute: null, nTribute: 0, nextTribute: null, grudgeAt: null, raid: null, nextRaid: 0, trades: [],
+  };
+  return w.tribe;
+}
+function tribePower(tr, t = now()) {
+  const T = CFG.world.tribe;
+  return round(Math.min(T.powerMax, T.power0 * Math.exp(T.growPerHour * Math.max(0, t - tr.born) / H * CFG.speed)), 3);
+}
+const modVal = (m, t) => m.h ? m.val * Math.max(0, 1 - (t - m.at) / (m.h * H / CFG.speed)) : m.val;
+function tribeReasons(tr, t = now()) {
+  const T = CFG.world.tribe, out = [];
+  const alien = T.alien * Math.max(0, 1 - (t - tr.born) / (T.alienHours * H / CFG.speed));
+  if (Math.round(alien)) out.push({ id: 'alien', text: 'You are alien to them', val: Math.round(alien) });
+  for (const m of tr.mods) { const v = Math.round(modVal(m, t)); if (v) out.push({ id: m.id, text: m.text, val: v }); }
+  return out;
+}
+const tribeStanding = (tr, t = now()) => clamp(tribeReasons(tr, t).reduce((a, r) => a + r.val, 0), -100, 100);
+function tribeMod(tr, id, text, val, h = 24, cap = 40) { // one line per reason: a repeat adds to it (up to the cap) and restarts its fade
+  const t = now(), m = tr.mods.find(x => x.id === id);
+  if (m) { m.val = clamp(Math.round(modVal(m, t)) + val, -cap, cap); m.text = text; m.at = t; m.h = h; }
+  else tr.mods.push({ id, text, val, at: t, h });
+  tr.mods = tr.mods.filter(x => !x.h || modVal(x, t) !== 0);
+}
+const tribeSpots = (w, tr) => [{ ...tr.cap, cap: true }, ...tr.towns.map(i => ({ u: w.sites[i].u, v: w.sites[i].v }))];
+function tribeBorder(p) {
+  const T = CFG.world.tribe, w = p.world, tr = w.tribe;
+  return tribeSpots(w, tr).some(s => wdist(s, w.landing) <= T.borderHome || w.claimed.some(i => wdist(s, w.sites[i]) <= T.borderSite));
+}
+function tribeExpand(p, tr, t) { // found one town at the best free site within a hop of their land, leaning toward good land near you
+  const T = CFG.world.tribe, w = p.world, spots = tribeSpots(w, tr), D = wdist(tr.cap, w.landing) || 0.1;
+  let best = -1, bs = -9;
+  w.sites.forEach((s, i) => {
+    if (tr.towns.includes(i) || w.claimed.includes(i) || w.explorers.some(e => e.site === i)) return;
+    if (wdist(s, w.landing) < T.gapHome || w.claimed.some(j => wdist(s, w.sites[j]) < T.gapSite)) return;
+    if (!spots.some(x => wdist(s, x) <= T.hop) || spots.some(x => wdist(s, x) < T.townGap)) return;
+    const sc = s.q + T.pull * (1 - wdist(s, w.landing) / D);
+    if (sc > bs) { bs = sc; best = i; }
+  });
+  if (best < 0) return false;
+  tr.towns.push(best);
+  return true;
+}
+function tribeSettle(key, p, t = now()) {
+  const T = CFG.world.tribe, w = p.world, tr = tribeOf(p, t), N = T.name;
+  let changed = false;
+  if (!tr.scouted && t >= tr.scoutAt) {
+    tr.scouted = true; changed = true;
+    logTo(key, '👁️', 'Someone watched your landing from the ridge for a while, then left. You are not alone on this world.', true);
+  }
+  for (let g = 0; g < 12 && tr.towns.length < T.maxTowns && t >= tr.nextTown; g++) {
+    const pw = tribePower(tr, tr.nextTown), grew = tribeExpand(p, tr, tr.nextTown);
+    tr.nextTown += wMs(T.townMin * T.power0 / pw);
+    if (grew) { changed = true; if (tr.contact && tr.contact.stage === 'done') logTo(key, '🏘️', `The ${N} founded a new town. Their land keeps growing.`); }
+  }
+  if (tr.towns.length >= T.maxTowns || tr.nextTown < t) tr.nextTown = Math.max(tr.nextTown, t + 1);
+  const border = tribeBorder(p);
+  if (border !== tr.border) {
+    tr.border = border; changed = true;
+    if (border && !tr.bordered) { tr.bordered = true; tribeMod(tr, 'border', 'Your borders touched', -5, 12); }
+    logTo(key, '🌾', border ? `Your claim now touches ${N} land. Delta trade brings you ${T.borderFood} Food an hour, but some of your colonists pay their dues to the commune instead of your tax (−${Math.round(T.borderTax * 100)}%).`
+      : `Your claim no longer touches ${N} land.`, border);
+  }
+  if (!tr.noticedAt && (w.tier >= 1 || w.claimed.length)) {
+    tr.noticedAt = t; tr.contact = { stage: 'due', at: t + wMs(T.contactMin), step: 0, picks: [] }; changed = true;
+    logTo(key, '🌾', `You are big enough to notice now. Riders have been seen on the ridge path: the ${N} are coming to see who you are.`, true);
+  }
+  const C = tr.contact;
+  if (C && C.stage === 'due' && t >= C.at) { C.stage = 'open'; changed = true; logTo(key, '🌾', `A delegation of three from the ${N} is at your gate. Open the World map to meet them.`, true); }
+  if (!C || C.stage !== 'done') return changed;
+  // tribute: they ask when they are stronger than you and not yet friends
+  if (tr.tribute && t >= tr.tribute.due) {
+    tr.tribute = null; tr.grudgeAt = t; changed = true;
+    tribeMod(tr, 'tribute', 'Ignored a tribute demand', -T.tributeRefused, 24, 60);
+    logTo(key, '🌾', `You let the ${N}’s tribute demand run out. They will remember it.`, true);
+  }
+  if (!tr.tribute && t >= (tr.nextTribute || 0)) {
+    tr.nextTribute = t + wMs(T.tributeEveryMin);
+    if (tribePower(tr, t) > worldPower(p) * T.tributeRatio && tribeStanding(tr, t) < T.tributeBelow) {
+      const n = tr.nTribute++, res = n % 2 ? 'food' : 'metal';
+      tr.tribute = { amt: { [res]: Math.min(T.tributeMax, T.tributeBase + T.tributeStep * n) }, due: t + wMs(T.tributeDueMin) };
+      changed = true;
+      logTo(key, '🌾', `The ${N} ask for tribute: ${amtText(tr.tribute.amt)}, within ${Math.round(T.tributeDueMin / CFG.speed)} minutes.`, true);
+    }
+  }
+  // border raids: only when standing is low and there is a reason (shared border, or a fresh grudge)
+  if (tr.raid && t >= tr.raid.at) { tribeRaid(key, p, tr, t); changed = true; }
+  if (!tr.raid && t >= tr.nextRaid) {
+    tr.nextRaid = t + wMs(5);
+    const grudge = tr.grudgeAt && t - tr.grudgeAt < wMs(T.grudgeMin);
+    if (tribeStanding(tr, t) <= T.raidBelow && (tr.border || grudge)) {
+      tr.raid = { at: t + wMs(T.raidWarnMin), str: Math.round(T.raidBase + T.raidPerPower * tribePower(tr, t)) };
+      changed = true;
+      logTo(key, '⚠️', `A ${N} raiding party is gathering at the border. It will reach ${world.planets[p.home].name} in ${Math.round(T.raidWarnMin / CFG.speed)} minutes. Pay them off, or make sure your defense holds.`, true);
+    }
+  }
+  return changed;
+}
+function tribeRaid(key, p, tr, t) {
+  const T = CFG.world.tribe, pl = world.planets[p.home], N = T.name;
+  settle(pl, t);
+  const def = derive(pl).defense, str = tr.raid.str;
+  tr.raid = null; tr.nextRaid = t + wMs(T.raidCooldownMin);
+  if (def >= str) {
+    tribeMod(tr, 'raid', 'Their raid broke on your defenses', 4, 12);
+    logTo(key, '🛡️', `The ${N} raid reached ${pl.name} and turned back: your defense (${def}) held against ${str}.`, true);
+    return;
+  }
+  const took = {};
+  for (const k of ['food', 'metal', 'minerals']) { const n = Math.min(T.raidCap, Math.floor((p.res[k] || 0) * T.raidShare)); if (n > 0) took[k] = n; }
+  pay(p.res, took);
+  tr.grudgeAt = null;
+  tribeMod(tr, 'raid', 'Took what they felt they were owed', 10, 12);
+  logTo(key, '🔥', `The ${N} raided ${pl.name}. Your defense (${def}) could not hold against ${str}. They took ${amtText(took) || 'nothing worth carrying'}.`, true);
+}
+function tribeOffers(tr, t) {
+  const s = tribeStanding(tr, t), f = 1 + s / 200;
+  return CFG.world.tribe.trades.map(o => ({ id: o.id, give: o.give, get: Object.fromEntries(Object.entries(o.get).map(([k, v]) => [k, Math.max(1, Math.round(v * f))])) }));
+}
+function tribeView(key, p) {
+  const T = CFG.world.tribe, w = p.world, tr = tribeOf(p), t = now(), pw = tribePower(tr, t);
+  const C = tr.contact, met = !!(C && C.stage === 'done');
+  const state = met ? 'met' : C && C.stage === 'open' ? 'contact' : tr.noticedAt ? 'coming' : tr.scouted ? 'scouted' : 'unknown';
+  const v = {
+    name: T.name, col: T.col, state, met, cap: tr.cap, towns: tr.towns.map(i => ({ i, u: w.sites[i].u, v: w.sites[i].v })),
+    r: T.townR, capR: T.capR, power: pw, yourPower: worldPower(p), tier: CFG.world.tiers[tribeTier(pw)], age: tribeAge(pw), ageName: TRIBE_AGES[tribeAge(pw)],
+    border: tr.border, borderFood: T.borderFood, borderTax: T.borderTax,
+  };
+  if (tr.scouted && t < tr.scoutAt + wMs(T.scoutStayMin)) { // the scout on the ridge: a little way from home, toward their land
+    const du = ((tr.cap.u - w.landing.u + 1.5) % 1) - 0.5, dv = tr.cap.v - w.landing.v, d = Math.hypot(du, dv) || 1;
+    v.scout = { u: (w.landing.u + du / d * 0.045 + 1) % 1, v: w.landing.v + dv / d * 0.045, until: tr.scoutAt + wMs(T.scoutStayMin) };
+  }
+  if (C && C.stage === 'due') v.contactAt = C.at;
+  if (state === 'contact') { const s = TRIBE_CONTACT[C.step]; v.contact = { step: C.step, steps: TRIBE_CONTACT.length, kind: s.kind, text: s.text, picks: s.picks.map(x => ({ text: x.text, pay: x.pay || null, get: x.get || null })) }; }
+  if (met) {
+    v.standing = tribeStanding(tr, t); v.reasons = tribeReasons(tr, t);
+    v.offers = tribeOffers(tr, t); v.tradesLeft = Math.max(0, T.tradesPerHour - tr.trades.filter(x => t - x < wMs(60)).length);
+    v.gifts = T.gifts; v.tribute = tr.tribute; v.payoff = T.payoff;
+    if (tr.raid) v.raid = { at: tr.raid.at, str: tr.raid.str, defense: derive(world.planets[p.home]).defense };
+  }
+  return v;
+}
+function tribeAct(key, p, body) {
+  const T = CFG.world.tribe, w = worldOf(p);
+  if (!w) return err('Your people have not landed on a world yet.');
+  worldSettle(key, p);
+  const tr = tribeOf(p), C = tr.contact, t = now(), N = T.name;
+  const done = () => { save(); return { me: playerView(key), world: worldView(key, p) }; };
+  if (body.act === 'contact') {
+    if (!C || C.stage !== 'open') return err('There is no delegation at your gate.');
+    const s = TRIBE_CONTACT[C.step], pick = s.picks[Number(body.pick)];
+    if (!pick) return err('Choose an answer.');
+    if (pick.pay && !canPay(p.res, pick.pay)) return err(`You don’t have ${amtText(pick.pay)} to give.`);
+    if (pick.pay) pay(p.res, pick.pay);
+    if (pick.get) gain(p.res, pick.get);
+    if (pick.mod) tribeMod(tr, pick.mod[0], pick.mod[1], pick.mod[2], T.contactHours, 40);
+    C.picks.push(Number(body.pick)); C.step++;
+    if (C.step >= TRIBE_CONTACT.length) {
+      C.stage = 'done'; C.doneAt = t; tr.nextTribute = t + wMs(T.tributeFirstMin);
+      const st = tribeStanding(tr, t);
+      logTo(key, '🌾', `The ${N} delegation left. Their opening standing with you: ${st > 0 ? '+' : ''}${st} (${st >= 10 ? 'warm' : st > -15 ? 'wary' : 'cold'}).`, true);
+      broadcast(`🌾 ${world.planets[p.home].name} met the ${N}.`, p.name);
+    }
+    return done();
+  }
+  if (!C || C.stage !== 'done') return err(`You have not met the ${N} yet.`);
+  if (body.act === 'trade') {
+    const o = tribeOffers(tr, t).find(x => x.id === body.offer);
+    if (!o) return err('Pick a trade.');
+    if (tribeStanding(tr, t) < T.tradeBelow) return err(`The ${N} won’t trade with you right now.`);
+    tr.trades = tr.trades.filter(x => t - x < wMs(60));
+    if (tr.trades.length >= T.tradesPerHour) return err('Their traders have gone home for now. Try again within the hour.');
+    if (!canPay(p.res, o.give)) return err(`You need ${amtText(o.give)}.`);
+    pay(p.res, o.give); gain(p.res, o.get); tr.trades.push(t);
+    tribeMod(tr, 'trade', 'Trades fairly with them', T.tradeStanding, 24, 15);
+    logTo(key, '🌾', `Traded ${amtText(o.give)} to the ${N} for ${amtText(o.get)}.`);
+    return done();
+  }
+  if (body.act === 'gift') {
+    const g = T.gifts.find(x => Object.keys(x)[0] === body.res);
+    if (!g) return err('Pick a gift.');
+    if (!canPay(p.res, g)) return err(`You need ${amtText(g)}.`);
+    pay(p.res, g);
+    tribeMod(tr, 'gift', 'Sent them gifts', T.giftStanding, 24, 30);
+    logTo(key, '🌾', `Sent the ${N} a gift of ${amtText(g)}.`);
+    return done();
+  }
+  if (body.act === 'tribute') {
+    if (!tr.tribute) return err('They are not asking for anything right now.');
+    if (body.pay) {
+      if (!canPay(p.res, tr.tribute.amt)) return err(`You need ${amtText(tr.tribute.amt)}.`);
+      pay(p.res, tr.tribute.amt);
+      tribeMod(tr, 'tribute', 'Paid tribute', T.tributePaid, 24, 30);
+      logTo(key, '🌾', `Paid the ${N} their tribute: ${amtText(tr.tribute.amt)}.`);
+    } else {
+      tribeMod(tr, 'tribute', 'Refused a tribute demand', -T.tributeRefused, 24, 60);
+      tr.grudgeAt = t;
+      logTo(key, '🌾', `Refused the ${N}’s tribute demand.`);
+    }
+    tr.tribute = null;
+    return done();
+  }
+  if (body.act === 'payoff') {
+    if (!tr.raid) return err('Nobody is coming.');
+    if (!canPay(p.res, T.payoff)) return err(`Paying them off takes ${amtText(T.payoff)}.`);
+    pay(p.res, T.payoff);
+    tr.raid = null; tr.nextRaid = t + wMs(T.raidCooldownMin); tr.grudgeAt = null;
+    tribeMod(tr, 'payoff', 'Paid them to turn a raid back', 6, 12);
+    logTo(key, '🌾', `Paid the ${N} raiders ${amtText(T.payoff)} to turn back.`);
+    return done();
+  }
+  return err('Unknown action.');
 }
 
 // ---------- the API ----------
@@ -2330,6 +2618,7 @@ function api(key, name, body) {
       return { me: playerView(key), world: worldView(key, me) };
     }
     case 'worldexplore': return worldExplore(key, me, body);
+    case 'tribe': return tribeAct(key, me, body); // demo part B: answer the delegation, trade, gift, tribute, pay off a raid
     case 'legacystrip': { // strip the Landing Hulk for Metal, once a real dome stands
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       const col = planet.colony, i = col.buildings.findIndex(b => b.kind === 'hulk');

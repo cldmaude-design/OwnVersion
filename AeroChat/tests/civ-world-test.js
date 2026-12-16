@@ -32,7 +32,7 @@ const api = (k, type, data = {}) => civ.api(k, k[0].toUpperCase() + k.slice(1), 
   check('starts as Bare Bones, nothing explored or held', w.tier === 0 && w.tierName === 'Bare Bones' && w.sites.every(s => !s.explored && !s.held) && !w.claims.length);
   check('the claim is a dot: reach under 1% of the planet', w.reach > 0 && w.reach < 0.01, String(w.reach));
   check('the same world every time', JSON.stringify(api('ann', 'world').world.sites) === JSON.stringify(w.sites) && pa.world.seed === w.seed);
-  check('you can see a few sites near home, not the planet', w.sites.length >= 2 && w.sites.length < 40, String(w.sites.length));
+  check('you can see a few sites near home, not the planet', w.sites.length >= 2 && w.sites.length < 60, String(w.sites.length));
   check('the page can rebuild the map: seed + landing + saved sites', w.seed > 0 && w.landing.u >= 0 && w.landing.u < 1 && pa.world.sites.length > 200);
   const AeroWorld = require(path.join(__dirname, '..', 'public', 'worldgen.js'));
   const g = AeroWorld.generate(w.seed, 768);
