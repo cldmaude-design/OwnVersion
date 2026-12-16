@@ -2004,7 +2004,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const stat = el('small');
       const upd = () => {
         const t = now();
-        stat.textContent = c.status === 'open' ? `· ${fmtDur(c.expires - t)} to sign`
+        stat.textContent = c.cancelled ? '· cancelled' : c.status === 'open' ? `· ${fmtDur(c.expires - t)} to sign`
           : c.status === 'active' ? (t < c.taxFrom ? `· grace: share starts in ${fmtDur(c.taxFrom - t)}` : `· running, ${fmtDur(c.end - t)} left · ${c.mine ? 'you got' : 'paid'} ${fmtN(c.got)} ${R(c.res).icon}`)
           : `· ended · ${c.mine ? 'you got' : 'paid'} ${fmtN(c.got)} ${R(c.res).icon}`;
       }; upd(); live.push(upd);
@@ -2012,7 +2012,13 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       list.appendChild(el('div', { class: 'cv-trade' + (c.forMe ? ' forme' : c.mine ? ' mine' : '') },
         el('div', { class: 'grow' }, el('div', {}, el('b', { text: who }), ' ', stat),
           el('div', { class: 'swap' }, el('span', { class: 'g', text: amtList(c.pay) }), ' ⇄ ', el('span', { class: 'w', text: what }))),
-        el('div', { class: 'acts' }, c.status !== 'open' ? null : c.mine ? el('button', { class: 'btn tiny red', text: 'Cancel', onclick: () => hubAct('contractcancel', { contract: c.id }, () => toast('Contract cancelled. Your payment came back.')) })
+        el('div', { class: 'acts' }, c.status === 'active' ? (
+            c.selling ? (c.cancelReq ? el('small', { text: '⏳ Cancel asked' }) : el('button', { class: 'btn tiny', text: '🙏 Ask to cancel', title: `Ask ${c.buyerName} to end it early. If they agree, the share stops; nothing is paid back.`, onclick: () => hubAct('contractcancelask', { contract: c.id }, () => toast(`Asked ${c.buyerName} to cancel.`)) }))
+            : c.mine && c.cancelReq ? el('span', {}, el('small', { text: `${c.sellerName} asks to cancel ` }),
+                el('button', { class: 'btn tiny green', text: '✅ Agree', title: 'End it now: their share stops. What you paid is not refunded.', onclick: () => hubAct('contractcancelanswer', { contract: c.id, agree: true }, () => toast('Contract cancelled.')) }),
+                el('button', { class: 'btn tiny red', text: '❌ Refuse', onclick: () => hubAct('contractcancelanswer', { contract: c.id, agree: false }, () => toast('Refused. The contract keeps running.')) }))
+            : null)
+          : c.status !== 'open' ? null : c.mine ? el('button', { class: 'btn tiny red', text: 'Cancel', onclick: () => hubAct('contractcancel', { contract: c.id }, () => toast('Contract cancelled. Your payment came back.')) })
           : el('button', { class: 'btn tiny green', disabled: !can, text: '✍️ Sign', title: `You get the payment now. After ${K.graceMin} minutes, ${c.share}% of your ${R(c.res).name} production goes to ${c.buyerName} for ${c.hours}h.`, onclick: () => hubAct('contractaccept', { contract: c.id }, () => { ding([660, 880, 1100]); toast(`📜 Signed! ${K.graceMin} minutes until the share starts.`); }) }))));
     }
     body.appendChild(list);

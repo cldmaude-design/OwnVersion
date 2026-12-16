@@ -59,6 +59,21 @@ const H = 3600000;
   check('logistics lists colonies with rates', L.colonies.length === 1 && L.colonies[0].rates.metal > 0 && L.colonies[0].caps.metal > 0);
   check('logistics shows outgoing contract', L.flows.some(f => f.out && f.res === 'metal' && f.perHour > 0));
   check('buyer logistics shows incoming', A('logistics').logistics.flows.some(f => !f.out && f.other === 'Bolt'));
+  // ask to cancel: only the signer asks, only the creator answers
+  const o2 = A('contractoffer', { pay: { metal: 40 }, res: 'energy', share: 10, hours: 2 }); B('contractaccept', { contract: o2.contract.id });
+  const c2 = W.contracts.find(x => x.id === o2.contract.id);
+  check('creator cannot ask to cancel', civ.api('astra', 'Astra', { type: 'civ.contractcancelask', contract: c2.id }).code === 403);
+  check('answer without a request refused', civ.api('astra', 'Astra', { type: 'civ.contractcancelanswer', contract: c2.id, agree: true }).code === 400);
+  B('contractcancelask', { contract: c2.id });
+  check('signer asks: creator sees the request', c2.cancelReq && A('hub').hub.contracts.find(x => x.id === c2.id).cancelReq === true);
+  check('signer cannot answer their own request', civ.api('bolt', 'Bolt', { type: 'civ.contractcancelanswer', contract: c2.id, agree: true }).code === 403);
+  A('contractcancelanswer', { contract: c2.id, agree: false });
+  check('refused: keeps running, request cleared', c2.status === 'active' && !c2.cancelReq);
+  B('contractcancelask', { contract: c2.id });
+  const am2 = W.players.astra.res.metal, bm2 = W.players.bolt.res.metal;
+  const ans = A('contractcancelanswer', { contract: c2.id, agree: true });
+  check('agreed: contract ends now, marked cancelled', c2.status === 'done' && c2.cancelled && c2.end <= Date.now());
+  check('agreed: no refund, signer keeps the payment', !ans.refund && W.players.bolt.res.metal >= bm2, JSON.stringify(ans));
   // ending
   c.end = Date.now() - 1;
   civ.tick();

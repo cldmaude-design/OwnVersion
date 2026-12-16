@@ -1065,7 +1065,7 @@ function eventView(key) {
   return { id: ev.id, kind: ev.kind, name: E.name, icon: E.icon, desc: E.desc, coop: !!E.coop, start: ev.start, end: ev.end, goal: ev.goal, progress: Math.floor(ev.progress), mine: Math.floor(ev.contrib[key] || 0), helpers: Object.keys(ev.contrib).length, attacked: ev.attacked };
 }
 function tradeView(tr, key) { return { id: tr.id, fromName: tr.fromName, toName: tr.toName || null, give: tr.give, want: tr.want, note: tr.note, made: tr.made, expires: tr.expires, mine: tr.from === key, forMe: tr.to === key }; }
-function contractView(c, key) { return { id: c.id, buyerName: c.buyerName, sellerName: c.sellerName || null, toName: c.toName || null, pay: c.pay, res: c.res, share: c.share, hours: c.hours, status: c.status, made: c.made, expires: c.expires, start: c.start || null, taxFrom: c.taxFrom || null, end: c.end || null, got: Math.floor(c.got || 0), mine: c.buyer === key, selling: c.seller === key, forMe: c.status === 'open' && c.to === key }; }
+function contractView(c, key) { return { id: c.id, buyerName: c.buyerName, sellerName: c.sellerName || null, toName: c.toName || null, pay: c.pay, res: c.res, share: c.share, hours: c.hours, status: c.status, made: c.made, expires: c.expires, start: c.start || null, taxFrom: c.taxFrom || null, end: c.end || null, got: Math.floor(c.got || 0), cancelReq: !!c.cancelReq, cancelled: !!c.cancelled, mine: c.buyer === key, selling: c.seller === key, forMe: c.status === 'open' && c.to === key }; }
 function contractsFor(key) { return world.contracts.filter(c => c.buyer === key || c.seller === key || (c.status === 'open' && (!c.to || c.to === key))).map(c => contractView(c, key)); }
 const soldShare = (key, res) => world.contracts.filter(c => c.status === 'active' && c.seller === key && c.res === res).reduce((a, c) => a + c.share, 0);
 function tradesFor(key) { return world.trades.filter(tr => !tr.to || tr.to === key || tr.from === key).map(tr => tradeView(tr, key)); }
@@ -1856,6 +1856,35 @@ function api(key, name, body) {
       logTo(key, '📜', `Contract signed with ${c.buyerName}: you got ${amtText(c.pay)}. In ${CFG.contractGraceMin} minutes ${c.share}% of your ${RES[c.res].name} goes to them for ${c.hours}h.`);
       save();
       return ok(key, null, { got: c.pay });
+    }
+    case 'contractcancelask': { // the signer asks the contract's creator to end it early
+      const c = world.contracts.find(x => x.id === String(body.contract || '') && x.status === 'active');
+      if (!c) return err('That contract isn’t running.', 404);
+      if (c.seller !== key) return err('Only the player who signed it can ask to cancel.', 403);
+      if (c.cancelReq) return err('You already asked. Waiting for ' + c.buyerName + '.');
+      c.cancelReq = { at: now() };
+      logTo(c.buyer, '📜', `${me.name} asks to cancel your contract (${c.share}% of their ${RES[c.res].name}). Agree or refuse in 🌟 Hub > Trade.`, true);
+      save();
+      return ok(key, null);
+    }
+    case 'contractcancelanswer': { // the creator agrees (contract ends now: no more payments, nothing refunded) or refuses
+      const c = world.contracts.find(x => x.id === String(body.contract || '') && x.status === 'active');
+      if (!c) return err('That contract isn’t running.', 404);
+      if (c.buyer !== key) return err('Only the player who made the contract can answer.', 403);
+      if (!c.cancelReq) return err('Nobody asked to cancel it.');
+      c.cancelReq = null;
+      if (!body.agree) {
+        logTo(c.seller, '📜', `${me.name} refused to cancel the contract. It keeps running.`, true);
+        save();
+        return ok(key, null, { agreed: false });
+      }
+      const t = now(), sp = world.players[c.seller];
+      if (sp && c.taxFrom <= t) for (const id of sp.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id], Math.min(t, c.end)); // share owed up to now
+      c.end = t; c.status = 'done'; c.cancelled = true;
+      logTo(c.seller, '📜', `${me.name} agreed: the contract is cancelled. No more ${RES[c.res].name} goes to them; what was already paid stays paid.`, true);
+      logTo(key, '📜', `Contract with ${c.sellerName} cancelled. You got ${Math.floor(c.got || 0)} ${RES[c.res].name} in total; no refunds.`);
+      save();
+      return ok(key, null, { agreed: true });
     }
     case 'contractcancel': {
       const c = world.contracts.find(x => x.id === String(body.contract || '') && x.status === 'open');
