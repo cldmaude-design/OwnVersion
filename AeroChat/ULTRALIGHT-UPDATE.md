@@ -117,8 +117,12 @@ When the test build goes live and the Harrow glasses the Frutiger Aero worlds, *
 - Raids, projects and events must keep running in both galaxies, or be switched off in one on purpose.
 - The starter crate must cover a generator and a farm or mine, so the old galaxy can't deadlock (the landfall bug, again).
 
-## Questions for the owner
-1. LEGACY-PLAN says the president boards the Legacy Ship and lives. If the president dies in the glassing, who lands in the new galaxy: a new president, or the same one, with only the old galaxy's office left empty?
-2. Who leads the old galaxy afterwards? A survivor from the bunker could take over.
-3. How many survivors per colony: a fixed few, or more with a bigger colony?
-4. Do old technology and ships survive for the old galaxy, or is it starter resources only?
+## The owner's answers (2026-12-16, second chat)
+1. **Who lands in the new galaxy?** The old president's **heir**: the old president dies, and a new one keeps the old one's name or look.
+   LEGACY-PLAN's "the president boards the Legacy Ship and lives" no longer holds.
+2. **Who leads the old galaxy?** **A bunker survivor**: one of the named colonists (`citizensOf`) takes over. So each galaxy has its own president.
+3. **How many survive?** **A fixed few**, the same number in every colony. Five was the example given; put it in `CFG`.
+4. **Technology and ships?** **Starter resources only.** Research and fleet both start over in the old galaxy.
+
+Follow-ups for the builder: research being gone means the starter crate and the rebuild costs must work with an empty tech tree, and rebuilding
+may not need a building's old research. Still open: whether the heir keeps the name, the look or both.
