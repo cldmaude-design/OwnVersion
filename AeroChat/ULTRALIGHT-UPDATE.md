@@ -1,16 +1,16 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 5. Not merged, not installed, not live.**
+Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 6. Not merged, not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
-## Where we are (2026-12-16, fifth chat)
+## Where we are (2026-12-16, sixth chat)
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
-- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 5 finished. Tutorial steps: 2, 3 and 5 (industry) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs).
-  All 32 test files pass at stage 5. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
-- **Next:** stage 6 (Bubbles and pet: Emergency Shield, ship repair, doubled raid Bubbles, the pet's colony), after the owner says yes. To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
-- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. Stages 6 and 7 have none yet. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
+- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 6 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair).
+  All 32 test files pass at stage 6. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
+- **Next:** stage 7 (Projects: galaxy projects, pledging Bubbles), after the owner says yes. To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
+- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. Stage 7 has none yet. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
   update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps.
 - **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
 - **Still owed before going live:** a full run at stage 7 (cut off twice). The last stage's own run covers it.
@@ -22,8 +22,8 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 | 2 Raids (done) | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
 | 3 Factions (done) | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
 | 4 Farming (done) | Fixes 5 and 6: overflow, crop freshness | Collecting still feels worth it |
-| **5 Choices (done, now)** | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
-| 6 Bubbles and pet | Fixes 8 and 9 | Bubbles are being spent |
+| 5 Choices (done) | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
+| **6 Bubbles and pet (done, now)** | Fixes 8 and 9 | Bubbles are being spent |
 | 7 Projects | Fix 10: galaxy projects | First project stage finished together |
 
 ## Going live (once, when stage 7 is finished; ask the owner before each step)
@@ -76,7 +76,7 @@ Numbers are in `CFG` under "the ultralight update".
 | Look | `citizensOf` (names) | `townsfolk` (footpaths), `daylight` (sky), `relayout` (buildings), `fitUnderBar`, `boxed` |
 
 ## Look: things to know before changing it
-- `fitUnderBar()` stacks nav bar, resource bar, raid pill, panels and TV. A new panel must be added to `UNDER_BAR`.
+- `fitUnderBar()` stacks nav bar, resource bar, raid pill, panels and TV. A new panel must be added to `UNDER_BAR`. `barWatch` runs it again when the resource bar changes size (the skins restyle it late; that was the 6 px overlap in the Hangar).
 - `boxed()` is true only in the classic look. Buildings use 2 or 3 rows; `place()` in `relayout()` moves a lower one down until it clears those above.
 - `townsfolk()` is drawing only: up to 14 colonists, jobs by `crew` x level, sheltering in a raid, mostly in at night. Reduced motion: they stand still.
 - `citizensOf` and the name lists are copied **verbatim** from `aerochat-legacy`, so the same people can board there. Keep one copy if the branches merge.

@@ -165,8 +165,8 @@ app.whenReady().then(async () => {
   await shot('13-paths');
   await colonyTab(); const f2 = await folk();
   check(f2.filter((p, i) => Math.hypot(p.x - f1[i].x, p.y - f1[i].y) < 140).length >= f2.length - 1, 'a redraw leaves people where they were');
-  civ._spawn(home.id, 'blob'); await colonyTab(); await wait(16000); const f3 = await folk();
-  check(f3.every(p => p.doing === 'shelter' ? p.inside : p.doing === 'work'), 'a raid sends everyone but the gunners home ' + JSON.stringify(f3.map(p => p.doing + (p.inside ? '+in' : '')))); await shot('14-shelter');
+  civ._spawn(home.id, 'blob'); await colonyTab(); const home3 = f => f.every(p => p.doing === 'shelter' ? p.inside : p.doing === 'work'); let f3 = await folk(); for (let i = 0; i < 40 && !home3(f3); i++) { await wait(1000); f3 = await folk(); } // they walk slower when the PC is busy
+  check(f3.length > 5 && home3(f3), 'a raid sends everyone but the gunners home ' + JSON.stringify(f3.map(p => p.doing + (p.inside ? '+in' : '')))); await shot('14-shelter');
   W.invasions = []; home.colony.buildings[7].done = null;
 
   // ---------- the sky through the day ----------
@@ -207,19 +207,21 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 12; i++) {
       const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
       if (!t) break;
-      steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial'); if (/Fresh is/.test(t)) await shot('14-tutorial-crops'); if (/When storage/.test(t)) await shot('15-tutorial-storage'); if (/Industry has/.test(t)) await shot('16-tutorial-industry'); if (/One or the/.test(t)) await shot('17-tutorial-pairs');
+      steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial'); if (/Fresh is/.test(t)) await shot('14-tutorial-crops'); if (/When storage/.test(t)) await shot('15-tutorial-storage'); if (/Industry has/.test(t)) await shot('16-tutorial-industry'); if (/One or the/.test(t)) await shot('17-tutorial-pairs'); if (/Your pet helps/.test(t)) await shot('18-tutorial-pet'); if (/Emergency Shield/.test(t)) await shot('19-tutorial-shield'); if (/Repair with/.test(t)) await shot('20-tutorial-repair');
       await js(`const n = document.querySelector('.cv-tut .next'); if (n) n.click();`); await wait(800);
     }
     await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
     return steps;
   };
   const steps = await tour('Survival');
-  check(steps.length === 7 && /^3\/7 Industry has a price/.test(steps[2]) && /^6\/7 Be there/.test(steps[5]) && /^7\/7 Know your enemy/.test(steps[6]) && !/MISSING/.test(steps.join()), 'the Survival tour explains industry, raids and raiders' + ' ' + JSON.stringify(steps));
+  check(steps.length === 9 && /^3\/9 Industry has a price/.test(steps[2]) && /^4\/9 Your pet helps/.test(steps[3]) && /^7\/9 Be there/.test(steps[6]) && /^8\/9 Know your enemy/.test(steps[7]) && /^9\/9 Emergency Shield/.test(steps[8]) && !/MISSING/.test(steps.join()), 'the Survival tour explains industry, the pet, raids, raiders and the shield' + ' ' + JSON.stringify(steps));
   await colonyTab('Farm'); const farm = await tour('Farming'); await colonyTab('Overview'); const coll = await tour('Mining & collecting');
   check(/^5\/5 Fresh is best/.test(farm[farm.length - 1]) && !/MISSING/.test(farm.join()), 'the Farming tour explains wilting ' + JSON.stringify(farm));
   check(coll.some(t => /^3\/5 When storage is full/.test(t)) && !/MISSING/.test(coll.join()), 'the collecting tour explains overflow ' + JSON.stringify(coll));
   await click('.cv-nav .btn', 'Research', 1300); const res = await tour('tech tree');
   check(res.some(t => /^3\/5 One or the other 🔀$/.test(t)), 'the Research tour explains the pairs ' + JSON.stringify(res));
+  pn.ships = [ship('s1')]; await click('.cv-nav .btn', 'Hangar', 1200); const ships = await tour('Ships & exploring');
+  check(ships.some(t => /^4\/7 Repair with Bubbles 🔧$/.test(t)), 'the ships tour explains repairs with Bubbles ' + JSON.stringify(ships)); pn.ships = [];
 
   // ---------- classic look ----------
   await w.loadURL(`${BASE}/?quiet&classic`); await wait(1800);

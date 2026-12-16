@@ -546,6 +546,7 @@ window.AeroCiv = function (A) {
       });
     });
   }
+  const barWatch = new ResizeObserver(() => fitUnderBar());
   function resBar(root) {
     const bar = el('div', { class: 'cv-res' });
     for (const k of Object.keys(ST.RES)) {
@@ -554,7 +555,8 @@ window.AeroCiv = function (A) {
       bar.appendChild(el('span', { class: 'cv-chip' + (v ? '' : ' dim'), title: `${ST.RES[k].icon} ${ST.RES[k].name}: ${RES_TIP[k] || ''}`, text: `${ST.RES[k].icon} ${fmtN(v)}` }));
     }
     root.appendChild(bar);
-    requestAnimationFrame(fitUnderBar); setTimeout(fitUnderBar, 250); // again once the skins have restyled the chips
+    requestAnimationFrame(fitUnderBar);
+    barWatch.disconnect(); barWatch.observe(bar); // and again whenever it changes size: the skins restyle the chips later, which can add a row
   }
   // The top of every screen is a stack: nav bar, resource bar, (raid pill), then panels. Any of them can wrap to more rows in a
   // narrow window, so each one is placed under the real bottom edge of the one above instead of at a fixed height.
@@ -2401,7 +2403,7 @@ window.AeroCiv = function (A) {
     quantum: 'Very rare. Found by exploring, deep mining, raids and events. For top research.',
     alientech: 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.',
     science: 'Made by Research Labs and Moonberries, and found by exploring. Spent on Research.',
-    money: 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: those stay for chat, your pet and cosmetics.',
+    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: ' + (lit(6) ? 'those are for chat, your pet, cosmetics, the Emergency Shield and ship repairs.' : 'those stay for chat, your pet and cosmetics.'); },
   };
   const NAV_TIP = {
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
@@ -2511,10 +2513,12 @@ window.AeroCiv = function (A) {
       { go: () => toColony('overview'), el: () => q('.cv-hab'), t: 'Habitability', text: 'This shows how nice your colony is to live in. At Settled (40), Thriving (65) and Paradise (85) you get more building spots, more production, new buildings and new skies.' },
       { el: () => q('.cv-fac'), t: 'What makes it nicer', text: 'These add up to your habitability. Hover each one to see how to raise it.' },
       { stage: 5, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Industry') || q('.cv-fac'), t: 'Industry has a price ⛏️', text: 'Mines and the Spaceport lower habitability by 1 point per level. Colonies from before this rule have 3 days before it starts. Domes, farms and gardens make up for it, and the Clean Extraction research removes it.' },
+      { stage: 6, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Your pet') || q('.cv-scene .cv-pet') || q('.cv-fac'), t: 'Your pet helps out 🐾', text: 'Your pet lives in one colony and makes it nicer. As it grows up, crops there give more too, and a happy grown-up pet spots raiders earlier. A sick pet can’t help. Got a second colony? Press “Move your pet here” on its Overview tab.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided. You get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
       { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', text: 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what. Away for 12 hours or more? Then losses are halved and no buildings are hit.' },
       { stage: 3, el: () => q('.cv-inv .cv-hint') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your enemy 👾', text: 'Every kind of raider has its own strengths and weak spots, so one kind of defense won’t stop them all. When a raid is coming, its card has a tip about that kind. For example, shields work best against the Gloom Swarm, and turrets against the Shard Hive.' },
+      { stage: 6, el: () => q('.cv-preps .btn', 'Emergency Shield') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Emergency Shield 🫧', text: 'Not ready for a raid? While raiders are on their way, 120 Bubbles turns them all back. Each colony can do this once a day. But winning a raid earns you 20 to 80 Bubbles, so fight when you can!' },
     ] },
     { id: 'research', icon: '🧪', name: 'Research', desc: 'Unlock upgrades on the tech tree.', steps: [
       { go: toCiv, el: () => navBtn('Research'), t: 'Research', text: 'Click Research.', wait: () => current === 'research' },
@@ -2527,6 +2531,7 @@ window.AeroCiv = function (A) {
       { go: toCiv, el: () => navBtn('Hangar'), t: 'The Hangar', text: 'Click Hangar.', wait: () => current === 'hangar' },
       { el: () => q('.cv-hangar > .win:last-child'), t: 'Shipyard', text: 'Build ships here once your colony has a Spaceport. Explorers find new planets, Defenders fight aliens, and Colony Pods settle new worlds.' },
       { el: () => q('.cv-hangar > .win'), t: 'Your fleet', text: 'Each ship shows its health, stats and what it’s doing. You can upgrade, repair, repaint and rename ships here. Ships at zero health after a lost battle are destroyed, so repair them between fights.' },
+      { stage: 6, el: () => q('.cv-hangar .btn', 'Repair · 🫧') || q('.cv-hangar > .win'), t: 'Repair with Bubbles 🔧', text: 'Damaged ships have repair buttons for Metal, Money or Bubbles. It costs 1 Bubble for every 2 health, and the ship is as good as new right away.' },
       { el: () => navBtn('Star Map'), t: 'The Star Map', text: 'Now open the Star Map.', wait: () => current === 'map' },
       { el: () => [...document.querySelectorAll('.cv-pl')].find(x => vis(x) && /^Unexplored/.test(x.dataset.tip || x.title || '')), t: 'Unexplored planets ❓', text: 'Click a “?” planet, then send an Explorer to discover it. Everyone sees who found it first!' },
       { el: () => q('.cv-pl.mine'), t: 'Your colony on the map', text: 'When raiders are inbound, a planet glows red and friends can send ships to help. A Colony Pod lets you settle an explored, empty planet.' },
