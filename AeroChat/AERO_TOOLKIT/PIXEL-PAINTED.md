@@ -96,6 +96,36 @@ Fixed against the draft in §6, which is kept below only as the record:
 Still open: Joey picks a set. Then the chosen palette goes into `tools/pixel-*.js` and the panels become
 real screens for stage 2 (the cinematic) and stage 3 (the galaxy map).
 
+## 5c. Joey 2026-12-16 11:06 — the sets become a day cycle, not a choice
+
+Joey's call: the four sets are four times of day, so the scene follows the real clock instead of being
+picked once. `AERO_TOOLKIT/legacy-daycycle.html` is the demo — one scene, a slider over 24 hours, Play
+to run it.
+
+It costs almost nothing because every set already uses the same ramp structure (same number of stops,
+same role per stop), so a time of day is a lerp between two keyframes, not separate art. Keyframes:
+night holds to 04:15, dawn 06:30, noon 13:00, golden hour 18:30, night 21:30, with a smoothstep between.
+`night` is a 0–1 value, not a flag: the cryo ports, the crate lamp and the moons all ride it, so nothing
+pops on.
+
+**Decided:**
+- **Noon is more vibrant** than set C was — deeper blue zenith, grass greens instead of olive, brighter
+  water. The new ramps are the 13:00 keyframe in the demo.
+- **Skies are no longer sold.** Joey 11:06. The sky belongs to the clock, so selling one makes no sense.
+  Open question for whoever builds it: the live build sells three skies for Bubbles and gives the rest
+  as habitability-tier rewards, so anyone who already bought one needs their Bubbles back when this
+  lands. Nothing has been changed in the live build or in `aerochat`.
+- **Server clock, not browser clock**, so two players in the same colony see the same sky. The game's
+  day already runs on the host clock (`settle()`, raids, the pet's 21:00–08:00 sleep).
+- **Time of day drives light only, never production.** Solar output dimming at night would change every
+  balance number and would quietly punish whoever's play hours fall in the dark. Expansion 2 material,
+  with the biomass clock.
+- **Landfall does not cycle.** The first arrival is a story beat: script it at dawn, then hand over to
+  the live clock once the player takes their first action. The glassing cinematic stays fixed-time.
+
+Asset cost stays low because only the backdrop bands plus one global light pass vary. The 166 sprites in
+`tools/pixel-civ.js` are not redrawn per time of day.
+
 ## 6. The renderer (set A, as written)
 
 ```html
