@@ -1066,7 +1066,11 @@ function eventView(key) {
 }
 function tradeView(tr, key) { return { id: tr.id, fromName: tr.fromName, toName: tr.toName || null, give: tr.give, want: tr.want, note: tr.note, made: tr.made, expires: tr.expires, mine: tr.from === key, forMe: tr.to === key }; }
 function contractView(c, key) { return { id: c.id, buyerName: c.buyerName, sellerName: c.sellerName || null, toName: c.toName || null, pay: c.pay, res: c.res, share: c.share, hours: c.hours, status: c.status, made: c.made, expires: c.expires, start: c.start || null, taxFrom: c.taxFrom || null, end: c.end || null, got: Math.floor(c.got || 0), cancelReq: !!c.cancelReq, cancelled: !!c.cancelled, mine: c.buyer === key, selling: c.seller === key, forMe: c.status === 'open' && c.to === key }; }
-function contractsFor(key) { return world.contracts.filter(c => c.buyer === key || c.seller === key || (c.status === 'open' && (!c.to || c.to === key))).map(c => contractView(c, key)); }
+function contractsFor(key) { // an ended contract shows once to each side ("ended · you got N"), then it is gone for them
+  const out = world.contracts.filter(c => (c.buyer === key || c.seller === key || (c.status === 'open' && (!c.to || c.to === key))) && !(c.status === 'done' && (c.seen || {})[key]));
+  for (const c of out) if (c.status === 'done') (c.seen = c.seen || {})[key] = 1;
+  return out.map(c => contractView(c, key));
+}
 const soldShare = (key, res) => world.contracts.filter(c => c.status === 'active' && c.seller === key && c.res === res).reduce((a, c) => a + c.share, 0);
 function tradesFor(key) { return world.trades.filter(tr => !tr.to || tr.to === key || tr.from === key).map(tr => tradeView(tr, key)); }
 function leaders() {
@@ -1881,6 +1885,7 @@ function api(key, name, body) {
       const t = now(), sp = world.players[c.seller];
       if (sp && c.taxFrom <= t) for (const id of sp.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id], Math.min(t, c.end)); // share owed up to now
       c.end = t; c.status = 'done'; c.cancelled = true;
+      world.contracts.splice(world.contracts.indexOf(c), 1); // cancelled: gone from the list at once (both sides get a log line)
       logTo(c.seller, '📜', `${me.name} agreed: the contract is cancelled. No more ${RES[c.res].name} goes to them; what was already paid stays paid.`, true);
       logTo(key, '📜', `Contract with ${c.sellerName} cancelled. You got ${Math.floor(c.got || 0)} ${RES[c.res].name} in total; no refunds.`);
       save();
@@ -2039,7 +2044,7 @@ function tick() {
       changed = true;
     }
   }
-  world.contracts = world.contracts.filter(c => c.status !== 'done' || t - c.end < 24 * H); // finished ones show for a day
+  world.contracts = world.contracts.filter(c => c.status !== 'done' || (!c.cancelled && !(c.seen && c.seen[c.buyer] && c.seen[c.seller]) && t - c.end < 24 * H)); // ended: kept until both sides saw it (a day at most); cancelled: gone
   // galaxy events
   if (world.event && world.event.status === 'on' && world.event.end <= t) { finishEvent(world.event.progress >= world.event.goal && EVENTS[world.event.kind].coop); changed = true; }
   if (!world.nextEventAt) { world.nextEventAt = t + Math.round(CFG.eventFirstMin * 60000 / CFG.speed); changed = true; }
