@@ -80,6 +80,11 @@ const CFG = {
   giftsPerDay: 5,
   maxTrades: 5,             // open offers per player
   tradeHours: 48,           // offers expire (and are refunded) after this long
+  // output contracts: pay upfront, get a share of another player's production of one resource for a while
+  contractGraceMin: 10,     // after accepting, the seller has this long before the share starts
+  contractMinShare: 5, contractMaxShare: 50,   // % per contract
+  contractMaxTotal: 50,     // % of one resource a player can have sold at once
+  contractMinHours: 1, contractMaxHours: 48,
   eventGapHours: [3, 8],    // quiet time between galaxy events
   eventFirstMin: 20,        // the first event after a restart starts this soon
   eventAwayMin: 20,         // ships that strike the mothership are away this long
@@ -344,6 +349,7 @@ function load() {
   if (!world || !world.planets) { generateWorld(); save(); }
   if (!world.invasions) world.invasions = [];
   if (!world.trades) world.trades = [];
+  if (!world.contracts) world.contracts = [];
   if (!world.news) world.news = [];
   if (world.event && world.event.status === 'on' && !EVENTS[world.event.kind]) world.event = null;
   world.v = 2;
@@ -501,7 +507,20 @@ function advance(planet, ms) {
   if (ms <= 0) return;
   const col = planet.colony, hrs = ms / H * CFG.speed;
   const d = derive(planet);
-  for (const [k, v] of Object.entries(d.rates)) col.buf[k] = round(Math.min(d.caps[k], (col.buf[k] || 0) + v * hrs), 3);
+  const t0 = col.t, t1 = col.t + ms;
+  const cons = (world.contracts || []).filter(c => c.status === 'active' && c.seller === col.owner && c.taxFrom < t1 && c.end > t0);
+  for (const [k, v] of Object.entries(d.rates)) {
+    let made = v * hrs;
+    for (const c of cons) if (c.res === k && made > 0) { // the buyer's share of what was made inside the contract's paying window
+      const frac = (Math.min(t1, c.end) - Math.max(t0, c.taxFrom)) / ms;
+      const take = v * hrs * frac * c.share / 100;
+      if (take <= 0) continue;
+      made -= take; c.got = round((c.got || 0) + take, 3);
+      const buyer = world.players[c.buyer];
+      if (buyer) buyer.res[k] = round((buyer.res[k] || 0) + take, 3);
+    }
+    col.buf[k] = round(Math.min(d.caps[k], (col.buf[k] || 0) + made), 3);
+  }
   const grow = CFG.popGrowthPerHour * Math.max(0.2, d.habTotal / 50) * hrs;
   col.pop = round(Math.min(d.housing, col.pop + grow), 3);
 }
@@ -990,6 +1009,9 @@ function eventView(key) {
   return { id: ev.id, kind: ev.kind, name: E.name, icon: E.icon, desc: E.desc, coop: !!E.coop, start: ev.start, end: ev.end, goal: ev.goal, progress: Math.floor(ev.progress), mine: Math.floor(ev.contrib[key] || 0), helpers: Object.keys(ev.contrib).length, attacked: ev.attacked };
 }
 function tradeView(tr, key) { return { id: tr.id, fromName: tr.fromName, toName: tr.toName || null, give: tr.give, want: tr.want, note: tr.note, made: tr.made, expires: tr.expires, mine: tr.from === key, forMe: tr.to === key }; }
+function contractView(c, key) { return { id: c.id, buyerName: c.buyerName, sellerName: c.sellerName || null, toName: c.toName || null, pay: c.pay, res: c.res, share: c.share, hours: c.hours, status: c.status, made: c.made, expires: c.expires, start: c.start || null, taxFrom: c.taxFrom || null, end: c.end || null, got: Math.floor(c.got || 0), mine: c.buyer === key, selling: c.seller === key, forMe: c.status === 'open' && c.to === key }; }
+function contractsFor(key) { return world.contracts.filter(c => c.buyer === key || c.seller === key || (c.status === 'open' && (!c.to || c.to === key))).map(c => contractView(c, key)); }
+const soldShare = (key, res) => world.contracts.filter(c => c.status === 'active' && c.seller === key && c.res === res).reduce((a, c) => a + c.share, 0);
 function tradesFor(key) { return world.trades.filter(tr => !tr.to || tr.to === key || tr.from === key).map(tr => tradeView(tr, key)); }
 function leaders() {
   return Object.values(world.players).filter(p => p.home).map(p => {
@@ -1004,7 +1026,7 @@ function hubView(key) {
   return {
     daily: { opened, streak: opened ? p.daily.streak : nextStreak(p), reward: dailyReward(opened ? p.daily.streak + 1 : nextStreak(p)) },
     quests: QUESTS.map(q => ({ id: q.id, icon: q.icon, name: q.name, reward: q.reward, bubbles: q.bubbles || 0, done: !!q.test(p), claimed: p.quests.includes(q.id) })),
-    trades: tradesFor(key), event: eventView(key), lastEvent: world.lastEvent || null, nextEventAt: world.nextEventAt || null,
+    trades: tradesFor(key), contracts: contractsFor(key), event: eventView(key), lastEvent: world.lastEvent || null, nextEventAt: world.nextEventAt || null,
     leaders: leaders(), news: world.news || [], cosmetics: p.cosmetics,
     players: Object.entries(world.players).filter(([k, x]) => k !== key && x.home).map(([, x]) => x.name).sort(),
   };
@@ -1062,6 +1084,7 @@ const STATIC = {
   CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense },
   RES, PTYPES, MINE, RICH, BUILD, CROPS, FARM_UP, THEMES, BRANCHES, TIER_COST, TECH, SHIPS, PAINTS, FACTIONS,
   COSMETICS, EVENTS, EV_POINTS, TUTORIAL, PRES: { parts: PRES_PARTS, prices: CFG.presPrices }, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
+  contract: { graceMin: CFG.contractGraceMin, minShare: CFG.contractMinShare, maxShare: CFG.contractMaxShare, maxTotal: CFG.contractMaxTotal, minHours: CFG.contractMinHours, maxHours: CFG.contractMaxHours },
 };
 
 // ---------- the API ----------
@@ -1595,6 +1618,72 @@ function api(key, name, body) {
       save();
       return ok(key, null, { got: tr.give });
     }
+    case 'logistics': { // every colony's output per hour, storage, and contract flows
+      const rateOf = k2 => { const out = {}; for (const id of (world.players[k2] || {}).colonies || []) { const pl = world.planets[id]; if (pl && pl.colony) for (const [r, v] of Object.entries(derive(pl).rates)) out[r] = (out[r] || 0) + v; } return out; };
+      const cols = me.colonies.map(id => world.planets[id]).filter(pl => pl && pl.colony).map(pl => {
+        settle(pl); const d = derive(pl);
+        return { id: pl.id, name: pl.name, type: pl.type, pop: Math.floor(pl.colony.pop), rates: d.rates, buf: pl.colony.buf, caps: d.caps };
+      });
+      const t = now(), run = c => c.status === 'active' && c.end > t;
+      const flows = world.contracts.filter(c => run(c) && (c.buyer === key || c.seller === key)).map(c => {
+        const theirs = rateOf(c.seller)[c.res] || 0;
+        return { id: c.id, res: c.res, share: c.share, out: c.seller === key, other: c.seller === key ? c.buyerName : c.sellerName, perHour: round(theirs * c.share / 100, 2), started: t >= c.taxFrom, taxFrom: c.taxFrom, end: c.end };
+      });
+      return { me: playerView(key), logistics: { colonies: cols, flows } };
+    }
+    case 'contractoffer': { // "I pay this now for share% of your <res> production for N hours"
+      if (!me.home) return err('Found your colony first.');
+      const payAmt = cleanAmt(body.pay);
+      if (!payAmt || !Object.keys(payAmt).length) return err('Pick what you pay upfront.');
+      const res = String(body.res || ''), share = Math.floor(Number(body.share)), hours = Math.floor(Number(body.hours));
+      if (!has(RES, res)) return err('Pick a resource.');
+      if (!(share >= CFG.contractMinShare && share <= CFG.contractMaxShare)) return err(`The share must be ${CFG.contractMinShare}–${CFG.contractMaxShare}%.`);
+      if (!(hours >= CFG.contractMinHours && hours <= CFG.contractMaxHours)) return err(`The contract must last ${CFG.contractMinHours}–${CFG.contractMaxHours} hours.`);
+      const toKey = clean(body.to, 24).toLowerCase();
+      let to = null;
+      if (toKey) {
+        to = get(world.players, toKey);
+        if (!to || !to.home) return err('That player doesn’t have a colony yet.');
+        if (toKey === key) return err('You can’t make a contract with yourself.');
+      }
+      if (world.contracts.filter(c => c.status === 'open' && c.buyer === key).length >= CFG.maxTrades) return err(`You can have ${CFG.maxTrades} open contract offers at a time.`);
+      if (!canPay(me.res, payAmt)) return err(`You need ${shortBy(me.res, payAmt)} more.`);
+      pay(me.res, payAmt); // held until accepted or cancelled
+      const t0 = now();
+      world.nextTrade = (world.nextTrade || 0) + 1;
+      const c = { id: 'k' + world.nextTrade, buyer: key, buyerName: me.name, to: toKey || null, toName: to ? to.name : null, pay: payAmt, res, share, hours, status: 'open', made: t0, expires: t0 + CFG.tradeHours * H, got: 0 };
+      world.contracts.push(c);
+      if (to) logTo(toKey, '📜', `${me.name} offers ${amtText(payAmt)} now for ${share}% of your ${RES[res].name} for ${hours}h. Open the 🌟 Hub > Trade to answer.`, true);
+      else for (const k of activePlayers()) if (k !== key) notify(k, 'civ', { kind: 'trades' });
+      save();
+      return ok(key, null, { contract: contractView(c, key) });
+    }
+    case 'contractaccept': {
+      const c = world.contracts.find(x => x.id === String(body.contract || '') && x.status === 'open');
+      if (!c) return err('That contract is gone. Someone may have taken it already.', 404);
+      if (c.buyer === key) return err('That’s your own contract.');
+      if (c.to && c.to !== key) return err('That contract is for someone else.', 403);
+      if (!me.home) return err('Found your colony first.');
+      if (soldShare(key, c.res) + c.share > CFG.contractMaxTotal) return err(`You can sell at most ${CFG.contractMaxTotal}% of your ${RES[c.res].name} at once (${soldShare(key, c.res)}% sold now).`);
+      settlePlayer(key); // production before now stays all yours
+      const t0 = now();
+      Object.assign(c, { status: 'active', seller: key, sellerName: me.name, start: t0, taxFrom: t0 + Math.round(CFG.contractGraceMin * 60000 / CFG.speed), end: t0 + Math.round(CFG.contractGraceMin * 60000 / CFG.speed) + Math.round(c.hours * H / CFG.speed) });
+      gain(me.res, c.pay);
+      st(me).trades++; if (world.players[c.buyer]) st(world.players[c.buyer]).trades++;
+      logTo(c.buyer, '📜', `${me.name} signed your contract: you get ${c.share}% of their ${RES[c.res].name} for ${c.hours}h, starting in ${CFG.contractGraceMin} minutes.`, true);
+      logTo(key, '📜', `Contract signed with ${c.buyerName}: you got ${amtText(c.pay)}. In ${CFG.contractGraceMin} minutes ${c.share}% of your ${RES[c.res].name} goes to them for ${c.hours}h.`);
+      save();
+      return ok(key, null, { got: c.pay });
+    }
+    case 'contractcancel': {
+      const c = world.contracts.find(x => x.id === String(body.contract || '') && x.status === 'open');
+      if (!c) return err('That contract offer is gone.', 404);
+      if (c.buyer !== key) return err('That isn’t your contract.', 403);
+      world.contracts.splice(world.contracts.indexOf(c), 1);
+      gain(me.res, c.pay);
+      save();
+      return ok(key, null, { refunded: c.pay });
+    }
     case 'tradecancel': {
       const i = world.trades.findIndex(x => x.id === String(body.trade || ''));
       if (i < 0) return err('That offer is gone.', 404);
@@ -1721,6 +1810,25 @@ function tick() {
     if (p) { gain(p.res, tr.give); logTo(tr.from, '🤝', `Nobody took your trade offer, so ${amtText(tr.give)} came back to you.`); }
     changed = true;
   }
+  // contracts: unsigned offers go back; running ones pay out as the seller's colonies settle, and end on time
+  for (const c of [...world.contracts]) {
+    if (c.status === 'open' && c.expires <= t) {
+      world.contracts.splice(world.contracts.indexOf(c), 1);
+      const p = world.players[c.buyer];
+      if (p) { gain(p.res, c.pay); logTo(c.buyer, '📜', `Nobody signed your contract, so ${amtText(c.pay)} came back to you.`); }
+      changed = true;
+    } else if (c.status === 'active' && c.taxFrom <= t) {
+      const sp = world.players[c.seller];
+      if (sp) for (const id of sp.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id], Math.min(t, c.end));
+      if (c.end <= t) {
+        c.status = 'done';
+        logTo(c.buyer, '📜', `Your contract with ${c.sellerName} ended. You got ${Math.floor(c.got)} ${RES[c.res].name} in total.`);
+        logTo(c.seller, '📜', `Your contract with ${c.buyerName} ended. Your ${RES[c.res].name} is all yours again.`);
+      }
+      changed = true;
+    }
+  }
+  world.contracts = world.contracts.filter(c => c.status !== 'done' || t - c.end < 24 * H); // finished ones show for a day
   // galaxy events
   if (world.event && world.event.status === 'on' && world.event.end <= t) { finishEvent(world.event.progress >= world.event.goal && EVENTS[world.event.kind].coop); changed = true; }
   if (!world.nextEventAt) { world.nextEventAt = t + Math.round(CFG.eventFirstMin * 60000 / CFG.speed); changed = true; }

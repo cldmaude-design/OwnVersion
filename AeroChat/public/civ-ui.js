@@ -205,6 +205,14 @@ window.AeroCiv = function (A) {
   .cv-pres .pr-note { font-size: 11px; text-align: center; color: #17406e; }
   .cv-pres-in { position: absolute; transform: translate(-50%, -100%); z-index: 3; cursor: pointer; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
   .cv-pres-in .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  .cv-logi table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; }
+  .cv-logi th, .cv-logi td { padding: 4px 8px; border-bottom: 1px solid #dbe9f5; text-align: right; white-space: nowrap; }
+  .cv-logi th:first-child, .cv-logi td:first-child { text-align: left; }
+  .cv-logi thead th { background: linear-gradient(#eaf6ff, #cfe7fa); color: #17406e; position: sticky; top: 0; }
+  .cv-logi td.tot { font-weight: 700; background: #f3f9ff; }
+  .cv-logi td.net { font-weight: 700; }
+  .cv-logi .pos { color: #2c8a1e; } .cv-logi .neg { color: #c0303a; } .cv-logi .full { color: #c07a00; font-weight: 700; }
+  .cv-logi .dim { color: #9ab; }
   .cv-hub .body { flex: 1; overflow-y: auto; padding: 10px 14px; background: rgba(255,255,255,.75); min-height: 0; }
   .cv-bub { font-size: 12px; font-weight: 700; background: rgba(255,255,255,.85); color: #4b2f9e; padding: 2px 10px; border-radius: 999px; }
   .cv-crate { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.85); border: 1px solid rgba(160,200,230,.7); }
@@ -380,7 +388,7 @@ window.AeroCiv = function (A) {
     volcanic: ['a79', 'hue-rotate(175deg) saturate(1.9)'], mystery: ['a28', 'saturate(1.3)', '60% 50%'], unknown: ['a43', 'grayscale(.85) blur(2px) brightness(.7)'],
   };
   // backdrop photo for each Star Colonies screen
-  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false], pres: ['a84', false] };
+  const SCREEN_PHOTO = { map: ['a28', true], found: ['a84', false], colony: ['a53', false], research: ['a28', true], hangar: ['a28', true], hub: ['a84', false], pres: ['a84', false], logi: ['a84', false] };
 const framed = () => !!window.AeroScene && innerWidth > 860;
   // pixel stage 3: pixel sprites from tools/pixel-civ.js when the pixel look is on (html.px)
   const PX = () => document.documentElement.classList.contains('px');
@@ -445,6 +453,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       b('colony', '🏡 Colony', () => openColony()),
       b('research', '🧪 Research', () => openResearch()),
       b('hangar', '🛸 Hangar', () => openHangar()),
+      b('logi', '📦 Logistics', () => openLogistics()),
       b('hub', '🌟 Hub', () => openHub()),
       b('pres', '🎩 President', () => openPres()));
     // a little siren when one of your colonies is under threat
@@ -1687,6 +1696,47 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
           : el('button', { class: 'btn tiny green', disabled: !can, title: can ? '' : 'You don’t have enough', text: '✅ Accept', onclick: () => hubAct('tradeaccept', { trade: t.id }, () => ding([660, 880, 1100])) }))));
     }
     body.appendChild(open);
+    hubContracts(body, resKeys, rows);
+  }
+  // output contracts: pay now, get a share of someone's production of one resource for a while
+  function hubContracts(body, resKeys, rows) {
+    const K = ST.contract, cs = hub.contracts || [];
+    const payRows = rows('I pay now');
+    const res = el('select', {}, resKeys.map(k => el('option', { value: k, text: `${R(k).icon} ${R(k).name}` }))); res.value = 'metal';
+    const share = el('input', { type: 'number', min: K.minShare, max: K.maxShare, value: 20, style: { width: '60px' } });
+    const hours = el('input', { type: 'number', min: K.minHours, max: K.maxHours, value: 4, style: { width: '60px' } });
+    const to = el('select', {}, el('option', { value: '', text: '🌍 Everyone' }), hub.players.map(n => el('option', { value: n, text: `👤 ${n}` })));
+    body.appendChild(el('div', { class: 'cv-sec cv-contract' }, el('h4', { text: '📜 Output contracts' }),
+      el('div', { style: { fontSize: '11px', color: '#3d6584', margin: '0 0 6px' }, text: `Pay upfront, and get a share of the other player's production of one resource for a while. They get ${K.graceMin} minutes to use your payment before the share starts. A player can sell at most ${K.maxTotal}% of one resource at once. Unsigned offers come back after ${ST.tradeHours} hours.` }),
+      payRows.wrap,
+      el('div', { class: 'row' }, 'For ', share, '% of their ', res, ' for ', hours, ' hours'),
+      el('div', { class: 'row' }, 'Offer to: ', to),
+      el('button', { class: 'btn small green', text: '📜 Post contract', onclick: () => {
+        const g = payRows.read();
+        if (!Object.keys(g).length) return toast('Add what you pay upfront.');
+        hubAct('contractoffer', { pay: g, res: res.value, share: Number(share.value), hours: Number(hours.value), to: to.value }, () => { ding([660, 880]); toast('📜 Contract posted!'); });
+      } })));
+    const list = el('div', { class: 'cv-sec' }, el('h4', { text: `📋 Contracts (${cs.length})` }));
+    if (!cs.length) list.appendChild(el('p', { style: { fontSize: '12px' }, text: 'No contracts right now.' }));
+    const rank = c => (c.forMe ? 0 : c.status === 'active' ? 1 : c.status === 'open' ? 2 : 3);
+    for (const c of [...cs].sort((a, b) => rank(a) - rank(b) || b.made - a.made)) {
+      const what = `${c.share}% of ${R(c.res).icon} ${R(c.res).name} for ${c.hours}h`;
+      const who = c.mine ? (c.sellerName ? `You ⇄ ${c.sellerName}` : `Your offer → ${c.toName || 'everyone'}`) : c.selling ? `${c.buyerName} ⇄ you` : `${c.buyerName} → ${c.toName ? 'you' : 'everyone'}`;
+      const stat = el('small');
+      const upd = () => {
+        const t = now();
+        stat.textContent = c.status === 'open' ? `· ${fmtDur(c.expires - t)} to sign`
+          : c.status === 'active' ? (t < c.taxFrom ? `· grace: share starts in ${fmtDur(c.taxFrom - t)}` : `· running, ${fmtDur(c.end - t)} left · ${c.mine ? 'you got' : 'paid'} ${fmtN(c.got)} ${R(c.res).icon}`)
+          : `· ended · ${c.mine ? 'you got' : 'paid'} ${fmtN(c.got)} ${R(c.res).icon}`;
+      }; upd(); live.push(upd);
+      const can = c.status === 'open' && !c.mine;
+      list.appendChild(el('div', { class: 'cv-trade' + (c.forMe ? ' forme' : c.mine ? ' mine' : '') },
+        el('div', { class: 'grow' }, el('div', {}, el('b', { text: who }), ' ', stat),
+          el('div', { class: 'swap' }, el('span', { class: 'g', text: amtList(c.pay) }), ' ⇄ ', el('span', { class: 'w', text: what }))),
+        el('div', { class: 'acts' }, c.status !== 'open' ? null : c.mine ? el('button', { class: 'btn tiny red', text: 'Cancel', onclick: () => hubAct('contractcancel', { contract: c.id }, () => toast('Contract cancelled. Your payment came back.')) })
+          : el('button', { class: 'btn tiny green', disabled: !can, text: '✍️ Sign', title: `You get the payment now. After ${K.graceMin} minutes, ${c.share}% of your ${R(c.res).name} production goes to ${c.buyerName} for ${c.hours}h.`, onclick: () => hubAct('contractaccept', { contract: c.id }, () => { ding([660, 880, 1100]); toast(`📜 Signed! ${K.graceMin} minutes until the share starts.`); }) }))));
+    }
+    body.appendChild(list);
   }
 
   // ---------- shop ----------
@@ -1715,6 +1765,46 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       }
       body.append(el('div', { class: 'pane-title', style: { padding: '6px 0 4px' }, text: title }), grid);
     }
+  }
+
+  // ---------- logistics: total output across colonies ----------
+  async function openLogistics() {
+    if (!(await ensure())) return;
+    const r = await api('civ.logistics', {}, { quiet: true });
+    if (!r.ok) return;
+    setMe(r.body.me);
+    const L = r.body.logistics, cols = L.colonies;
+    const root = frame('logi', '📦 Logistics');
+    resBar(root);
+    const n1 = v => (Math.abs(v) < 0.05 ? '–' : (v > 0 ? '+' : '') + (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10));
+    const keys = Object.keys(ST.RES).filter(k => cols.some(c => c.rates[k] || (c.buf[k] || 0) >= 1) || L.flows.some(f => f.res === k));
+    const body = el('div', { class: 'body' });
+    if (!cols.length) body.appendChild(el('p', { text: 'Found a colony first.' }));
+    else {
+      const head = el('tr', {}, el('th', { text: 'Per hour' }), cols.map(c => el('th', { title: `${c.name} · ${c.pop} colonists`, text: c.name })), el('th', { text: 'Total' }), el('th', { text: 'Contracts', title: 'Running contracts: + what you get from others, − what goes to buyers (after the grace time)' }), el('th', { text: 'Net' }), el('th', { text: 'Stored / room', title: 'Waiting in your colonies to be collected' }));
+      const tb = el('tbody');
+      for (const k of keys) {
+        const tot = cols.reduce((a, c) => a + (c.rates[k] || 0), 0);
+        const flow = L.flows.filter(f => f.res === k && f.started).reduce((a, f) => a + (f.out ? -f.perHour : f.perHour), 0);
+        const buf = cols.reduce((a, c) => a + (c.buf[k] || 0), 0), cap = cols.reduce((a, c) => a + (c.caps[k] || 0), 0);
+        const full = cols.some(c => c.caps[k] && (c.buf[k] || 0) >= c.caps[k] - 0.5);
+        tb.appendChild(el('tr', {}, el('td', { text: `${R(k).icon} ${R(k).name}` }),
+          cols.map(c => el('td', { class: c.rates[k] ? '' : 'dim', text: n1(c.rates[k] || 0) })),
+          el('td', { class: 'tot', text: n1(tot) }),
+          el('td', { class: flow > 0 ? 'pos' : flow < 0 ? 'neg' : 'dim', text: n1(flow) }),
+          el('td', { class: 'net ' + (tot + flow > 0 ? 'pos' : tot + flow < 0 ? 'neg' : 'dim'), text: n1(tot + flow) }),
+          el('td', { class: full ? 'full' : '', title: full ? 'A colony is full: collect it or production is wasted' : '', text: `${fmtN(Math.floor(buf))} / ${fmtN(Math.round(cap))}${full ? ' ⚠' : ''}` })));
+      }
+      body.appendChild(el('table', {}, el('thead', {}, head), tb));
+      body.appendChild(el('p', { style: { fontSize: '11px', color: '#3d6584' }, text: 'Production per hour from buildings and mines (crops come at harvest). Stored = waiting in your colonies to be collected; ⚠ = a colony is full.' }));
+      if (L.flows.length) {
+        const fl = el('div', { class: 'cv-sec' }, el('h4', { text: '📜 Running contracts' }));
+        for (const f of L.flows) fl.appendChild(el('div', { style: { fontSize: '12px', margin: '2px 0' } }, `${f.out ? '➖ To' : '➕ From'} ${f.other}: ${f.share}% of ${R(f.res).icon} ${R(f.res).name} ≈ ${n1(f.out ? -f.perHour : f.perHour)}/h · ${f.started ? `ends in ${fmtDur(f.end - now())}` : `starts in ${fmtDur(f.taxFrom - now())} (grace)`}`));
+        body.appendChild(fl);
+      }
+    }
+    const win = el('div', { class: 'win cv-hub cv-logi' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: 'Logistics: all colonies' }), el('button', { class: 'btn tiny silver', text: '↻ Refresh', onclick: () => openLogistics() })), body);
+    root.insertBefore(win, root.querySelector('.gx-bar'));
   }
 
   // ---------- president (stage B): dress-up screen ----------
@@ -1821,6 +1911,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
     colony: 'Your colony: build, farm, mine and collect.', research: 'The technology tree: permanent upgrades for everything you do.',
     hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, trading, the shop, events and the leaderboard.',
+    logi: 'Total output of every colony per hour, what is stored, and what contracts send or bring in.',
     pres: 'Dress up your president: the little leader who stands in your colony. Fancy outfits cost Money.',
   };
   const FACT_TIP = {
