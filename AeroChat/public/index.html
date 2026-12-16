@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://www.youtube.com https://s.ytimg.com; worker-src blob:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>AeroChat</title>
 <style>
   :root {
@@ -249,6 +249,11 @@
   .dm .dm-day { text-align: center; font-size: 11px; color: var(--ink-soft); margin: 8px 0 4px; border-bottom: 1px solid rgba(0,60,110,.12); line-height: 0.1em; }
   .dm .dm-day span { background: #f4fbff; padding: 0 8px; }
   .dm .dm-more { display: block; margin: 2px auto 6px; }
+  .pdfv { flex: 1; overflow: auto; background: #5d6470; padding: 10px; text-align: center; }
+  .pdfv canvas { display: block; margin: 0 auto 10px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .pdfbar { display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: rgba(255,255,255,.92); border-bottom: 1px solid rgba(0,60,110,.2); }
+  .pdfbar .grow { flex: 1; font-size: 12px; }
+  .win.pdf { display: flex; flex-direction: column; }
   .dm .dm-file { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.9); border: 1px solid rgba(0,60,110,.2); border-radius: 6px; padding: 3px 6px; }
   .dm .sz { font-size: 11px; color: var(--ink-soft); }
   .dm .dm-ups { flex: none; background: rgba(255,255,255,.72); }
@@ -1745,6 +1750,65 @@
     const a = el('a', { href: url, download: f.name });
     document.body.appendChild(a); a.click(); a.remove();
   }
+  // PDF viewer (pdf.js 4.10.38). The library files sit in public/art as .png only because that route
+  // serves new files without a server restart; they are fetched as text and loaded from blob URLs.
+  let pdfLib = null;
+  async function loadPdfLib() {
+    if (pdfLib) return pdfLib;
+    const blobUrl = async name => {
+      const r = await fetch('/art/' + name + '.png');
+      if (!r.ok) throw new Error('pdf viewer files missing');
+      return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'text/javascript' }));
+    };
+    const [lib, worker] = await Promise.all([blobUrl('pdfjs-lib'), blobUrl('pdfjs-worker')]);
+    const m = await import(lib);
+    m.GlobalWorkerOptions.workerPort = new Worker(worker, { type: 'module' });
+    pdfLib = m;
+    return m;
+  }
+  async function viewPdf(f) {
+    const { el: w, existed } = makeWindow('pdf:' + f.id, { title: f.name, width: Math.min(760, innerWidth - 40), height: Math.min(860, innerHeight - 40) });
+    if (existed) return;
+    w.classList.add('pdf');
+    let scale = 1.2, doc = null;
+    const info = el('span', { class: 'grow', text: 'Loading…' });
+    const pages = el('div', { class: 'pdfv' });
+    const zoom = d => { scale = Math.max(0.5, Math.min(3, scale + d)); draw(); };
+    w.appendChild(el('div', { class: 'pdfbar' }, info,
+      el('button', { class: 'btn tiny silver', text: '−', title: 'Zoom out', onclick: () => zoom(-0.2) }),
+      el('button', { class: 'btn tiny silver', text: '+', title: 'Zoom in', onclick: () => zoom(0.2) }),
+      el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file', onclick: () => saveDmFile(f) })));
+    w.appendChild(pages);
+    let gen = 0;
+    async function draw() {
+      if (!doc) return;
+      const my = ++gen;
+      pages.textContent = '';
+      for (let i = 1; i <= doc.numPages; i++) {
+        if (my !== gen || !w.isConnected) return;
+        const page = await doc.getPage(i);
+        const vp = page.getViewport({ scale });
+        const c = el('canvas');
+        const r = devicePixelRatio || 1;
+        c.width = Math.floor(vp.width * r); c.height = Math.floor(vp.height * r);
+        c.style.width = Math.floor(vp.width) + 'px'; c.style.height = Math.floor(vp.height) + 'px';
+        pages.appendChild(c);
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp, transform: r !== 1 ? [r, 0, 0, r, 0, 0] : null }).promise;
+      }
+    }
+    try {
+      const r = await fetch(`/dmfile/${f.id}?s=${encodeURIComponent(S.session)}`);
+      if (!r.ok) throw new Error('That file is no longer on the server.');
+      const lib = await loadPdfLib();
+      doc = await lib.getDocument({ data: new Uint8Array(await r.arrayBuffer()), isEvalSupported: false }).promise;
+      info.textContent = `${doc.numPages} page${doc.numPages === 1 ? '' : 's'}`;
+      await draw();
+    } catch (e) {
+      info.textContent = 'Could not open this PDF.';
+      pages.textContent = '';
+      pages.appendChild(el('div', { style: { color: '#fff', padding: '20px' }, text: e.message || 'It may be damaged. Try Save instead.' }));
+    }
+  }
   function dmLine(m) {
     const mine = S.me && lower(m.from) === lower(S.me.name);
     const div = el('div', { class: 'line', 'data-id': m.id }, el('span', { class: 'ts', text: fmtTime(m.ts) }));
@@ -1752,6 +1816,7 @@
     who.style.color = (m.style && m.style.color) || (mine ? '#1565c0' : '#c2185b');
     div.appendChild(who);
     if (m.file) div.appendChild(el('span', { class: 'dm-file' }, '📎', el('b', { text: m.file.name }), el('span', { class: 'sz', text: fmtSize(m.file.size) }),
+      /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
       el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file', onclick: () => saveDmFile(m.file) })));
     else { const body = el('span'); applyStyle(body, m.style); richText(body, m.text); div.appendChild(body); }
     return div;

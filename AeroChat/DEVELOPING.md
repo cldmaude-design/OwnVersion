@@ -60,3 +60,4 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
 - grep for the exact function first (`grep -n "function name" file`), read only that range.
 - One full-suite run per change set, not after every small fix.
+- PDF viewer (DM "View" button): pdf.js 4.10.38 lives in `public/art/pdfjs-lib.png` + `pdfjs-worker.png` (really .mjs files; the /art route serves new files without a restart). The page fetches them and imports from blob URLs, so the CSP has `blob:` in script-src + `worker-src blob:`. Test: ui-pdf-test (port 8806). If server.js is ever changed anyway, a proper /pdfjs/ route would be cleaner.
