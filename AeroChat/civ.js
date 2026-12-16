@@ -81,7 +81,7 @@ const CFG = {
   raidStealCap: [100, 4],   // stolen per resource: up to a + b × strength
   raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
-  // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
+  // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
   lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 5,
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -103,6 +103,19 @@ const CFG = {
   pet: { baby: { hab: 2 }, child: { hab: 2, crop: 0.05 }, teen: { hab: 3, crop: 0.1 }, scruffy: { hab: 3, crop: 0.1 }, cheery: { hab: 4, crop: 0.15, warnMin: 10 }, radiant: { hab: 5, crop: 0.2, warnMin: 20 } },
   petMoveHours: 3,          // how often the pet can change colony
   bubblePoints: 10,         // galaxy project points per Bubble
+  ammoDefenseBonus: 0.2,    // raid supplies: Turret ammo, added to the other colony defense bonuses
+  platingPower: 0.15,       // Hull plating: ships here fight this much better…
+  platingDamage: 0.5,       // …and take this share of the damage
+  partialLoss: 0.5,         // a raid in waves where at least one wave was held: losses are cut to this share
+  mealPerColonist: 0.3,     // [0] Food per colonist per hour
+  mealReserve: 50,          // colonists never eat the last of it, so there is always some for seeds
+  mealBonus: 0.05,          // production of a well fed colony
+  mealGrowth: 0.25,         // and how much faster colonists move in. Running out only ends the bonus
+  nestHours: 6,             // [0] how long a raider nest stays in the open after a raid
+  nestHealth: 1.5,          // × the strength of the raid that gave it away
+  nestLoot: 1.5,            // × the reward of a won raid, shared by damage
+  wreckHours: 3,            // how long the wreck of a nest can be salvaged
+  wreckMetal: 4, wreckTitanium: 0.1, // per point of nest health
   // social
   giftsPerDay: 5,
   maxTrades: 5,             // open offers per player
@@ -299,6 +312,11 @@ const PREPS = {
   divert: { name: 'Divert power', icon: '⚡', desc: '+50% colony defense.', cost: 'Mines and labs stop until the raid is over.' },
   shelter: { name: 'Shelter colonists', icon: '🏠', desc: 'Nobody dies if they break through.', cost: 'Nobody tends the fields: growing crops fall 30 minutes behind.' },
 };
+// paid boosts for one raid, on top of the preparation. cost = per point of the raid's strength
+const SUPPLIES = {
+  ammo: { name: 'Turret ammo', icon: '🎯', desc: '+20% colony defense for this raid.', cost: { metal: 2, energy: 1 } },
+  plating: { name: 'Hull plating', icon: '🔩', desc: 'Ships here fight 15% better and take half the damage.', cost: { metal: 1.5, minerals: 1 } },
+};
 // the whole galaxy builds these together, in order. perks use the same keys as research (see mods()).
 const PROJECTS = [
   { id: 'beacons', name: 'Galactic Beacon Network', icon: '📡', stages: 3, goal: 3000, perks: { warnMin: 15 }, desc: 'Raid warnings come 15 minutes sooner for everyone.' },
@@ -410,7 +428,7 @@ function load() {
   if (world.event && world.event.status === 'on' && !EVENTS[world.event.kind]) world.event = null;
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
-  for (let i = 1; i <= 7; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 8; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
 }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
@@ -502,7 +520,9 @@ function petBonus(key, planetId) {
   return (c.v && !c.v.sick && CFG.pet[c.v.form || c.v.stage]) || {};
 }
 const prepOn = planet => { const inv = activeInvasion(planet.id); return inv && inv.prep; };
-function derive(planet) {
+// Colonists eat from the owner's stockpile while the owner is around; a well fed colony makes more and grows faster.
+const fedNow = col => { const o = world.players[col.owner]; return !!(on(8) && CFG.mealPerColonist && o && (o.res.food || 0) > CFG.mealReserve && now() < (o.seen || 0) + CFG.offlineHours * H); };
+function derive(planet, fed = fedNow(planet.colony)) {
   const col = planet.colony, T = PTYPES[planet.type], m = modsOf(col.owner);
   const docked = dockedAt(planet);
   const cargoN = Math.min(3, docked.filter(s => s.cls === 'cargo').length), minerN = Math.min(2, docked.filter(s => s.cls === 'miner').length);
@@ -550,7 +570,7 @@ function derive(planet) {
   if (pop > 0) rates.money = (rates.money || 0) + pop * CFG.taxPerColonist * bonus; // colonist taxes
   if (prep === 'divert') for (const r of [...planet.deposits.map(x => x.res), 'science']) delete rates[r];
   if (prep === 'evacuate') for (const k of Object.keys(rates)) delete rates[k];
-  for (const k of Object.keys(rates)) rates[k] = round(rates[k], 2);
+  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (fed ? 1 + CFG.mealBonus : 1), 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
   const cd = 1 + (m.colonyDef || 0);
@@ -558,7 +578,7 @@ function derive(planet) {
   const defense = Math.round(def.core + def.turret + def.shield + def.tech);
   return {
     supply: round(supply, 1), demand, powerEff: round(powerEff, 3), crew, crewEff: round(crewEff, 3), housing, plots, hab, habTotal, tier, rates, caps,
-    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, builders: builders(m), cargoN, minerN,
+    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * CFG.mealPerColonist, 1) } : {}), builders: builders(m), cargoN, minerN,
   };
 }
 
@@ -580,12 +600,20 @@ function settle(planet, t = now()) {
 function advance(planet, ms) {
   if (ms <= 0) return;
   const col = planet.colony, hrs = ms / H * CFG.speed;
-  const d = derive(planet);
+  const meals = on(8) && CFG.mealPerColonist > 0, d = derive(planet, meals);
   const t0 = col.t, t1 = col.t + ms;
   const cons = (world.contracts || []).filter(c => c.status === 'active' && c.seller === col.owner && c.taxFrom < t1 && c.end > t0);
   const owner = world.players[col.owner], from = on(4) ? Math.max(t0, since(4)) : t1; // overflow: from the start of its stage until the owner has been gone for a day
   const hereFor = owner ? clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - from) / ms, 0, 1) : 0; // the share of this stretch that it counts for
-  for (const [k, v] of Object.entries(d.rates)) {
+  let fedFor = 0; // the share of this stretch that they had a meal
+  if (meals && owner) {
+    const here = clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - Math.max(t0, since(8))) / ms, 0, 1), need = col.pop * CFG.mealPerColonist * hrs * here;
+    const eaten = Math.min(need, Math.max(0, (owner.res.food || 0) - CFG.mealReserve));
+    if (eaten > 0) { owner.res.food = round(owner.res.food - eaten, 3); fedFor = here * eaten / need; }
+  }
+  const mealK = meals ? (1 + CFG.mealBonus * fedFor) / (1 + CFG.mealBonus) : 1;
+  for (const [k, rate] of Object.entries(d.rates)) {
+    const v = rate * mealK;
     let made = v * hrs;
     for (const c of cons) if (c.res === k && made > 0) { // the buyer's share of what was made inside the contract's paying window
       const frac = (Math.min(t1, c.end) - Math.max(t0, c.taxFrom)) / ms;
@@ -599,7 +627,7 @@ function advance(planet, ms) {
     col.buf[k] = round(Math.min(d.caps[k], total), 3);
     if (over > 0 && hereFor > 0 && !RES[k].rare && CFG.overflowKeep) owner.res[k] = round((owner.res[k] || 0) + over * hereFor * CFG.overflowKeep, 3);
   }
-  const grow = CFG.popGrowthPerHour * Math.max(0.2, d.habTotal / 50) * hrs;
+  const grow = CFG.popGrowthPerHour * Math.max(0.2, d.habTotal / 50) * hrs * (1 + CFG.mealGrowth * fedFor);
   col.pop = round(Math.min(d.housing, col.pop + grow), 3);
 }
 function finish(planet, b) {
@@ -792,6 +820,8 @@ function arrive(p, key, s, ms) {
     return;
   }
   if (ms.type === 'tour') { tourArrive(p, key, s, ms, target); return; }
+  if (ms.type === 'nest') { nestArrive(p, key, s, ms); return; }
+  if (ms.type === 'salvage') { salvageArrive(p, key, s, ms); return; }
   // defend: nothing happens until the battle
 }
 // ---------- tourism (stage D) ----------
@@ -891,7 +921,7 @@ function attackPower(inv) {
   if (pr.scaleHab) k += pr.scaleHab * derive(pl).habTotal;
   return Math.round(inv.strength * k);
 }
-function defensePower(inv) {
+function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and sup can be given to ask 'what if'
   const planet = world.planets[inv.planet], f = FACTIONS[inv.faction], pr = on(3) && f.profile || {}, ct = on(3) && f.counters || {};
   let base = 0, parts = {};
   if (planet && planet.colony) {
@@ -900,11 +930,13 @@ function defensePower(inv) {
     for (const b of planet.colony.buildings) parts.special += (on(3) && (f.buildDef || {})[b.kind] || 0) * levelOf(b);
     const raw = D.core + D.turret + D.shield + D.tech;
     base = (on(3) ? Math.max(raw * CFG.defenseFloor, Object.values(parts).reduce((a, b) => a + b, 0)) : dv.defense) * (1 + (m['vs_' + inv.faction] || 0));
-    if (on(2) && inv.alert) base *= 1 + CFG.alertDefenseBonus;
-    if (on(2) && inv.prep === 'divert') base *= 1 + CFG.prepDivertBonus;
+    const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, v = on(2) && prep === 'divert' ? CFG.prepDivertBonus : 0;
+    if (on(8)) base *= 1 + a + v + (sup.ammo ? CFG.ammoDefenseBonus : 0); // from stage 8 the bonuses add up instead of multiplying
+    else { base *= 1 + a; base *= 1 + v; }
   }
   let ships = 0;
   for (const { p, s } of defenders(inv)) { const st = shipStats(s, mods(p)); ships += st.power * (ct[s.cls] || 1) * (0.5 + 0.5 * s.hp / st.maxHp); }
+  if (on(8) && sup.plating) ships *= 1 + CFG.platingPower;
   return { base: Math.round(base), ships: Math.round(ships), total: Math.round(base + ships), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])) };
 }
 // ships on their way to (or waiting at) a raid that isn't happening any more fly home
@@ -916,9 +948,34 @@ function standDown(inv, t = now()) {
     ms.arrived = true; ms.arrive = Math.min(ms.arrive, t); ms.leave = t; ms.back = t + out;
   }
 }
+// the chance to hold, from the same rolls as resolveInvasion(): both sides ±15%, once per wave. part = some waves held, not all
+function raidOdds(total, strength, waves) {
+  const n = 60, k = total / Math.max(1, strength);
+  let w = 0;
+  for (let i = 0; i < n; i++) w += clamp((k * (0.85 + 0.3 * (i + 0.5) / n) - 0.85) / 0.3, 0, 1) / n;
+  const win = w ** waves, pct = x => Math.round(x * 100);
+  return { win: pct(win), part: waves > 1 ? pct(1 - win - (1 - w) ** waves) : 0 };
+}
+const wavesOf = inv => on(3) && (FACTIONS[inv.faction].profile || {}).split || 1;
+const oddsOf = (inv, prep = inv.prep, sup = inv.sup || {}) => raidOdds(defensePower(inv, prep, sup).total, attackPower(inv), wavesOf(inv));
+const supplyCost = (inv, id) => scaleAmt(SUPPLIES[id].cost, attackPower(inv));
+// for the owner's raid card: what each choice does to the odds, and the most that a lost raid can cost right now
+function raidPlan(inv) {
+  const pl = world.planets[inv.planet], col = pl.colony, o = world.players[inv.owner], soft = mods(o).fortify ? 0.5 : 1, sup = inv.sup || {}, take = {};
+  if (inv.prep !== 'evacuate') for (const r of FACTIONS[inv.faction].steals) {
+    const n = Math.floor(Math.min(CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1], (col.buf[r] || 0) + (o.res[r] || 0) * CFG.raidWalletShare) * soft);
+    if (n > 0) take[r] = n;
+  }
+  return {
+    preps: Object.fromEntries(Object.keys(PREPS).map(k => [k, oddsOf(inv, k).win])),
+    sup: Object.fromEntries(Object.keys(SUPPLIES).map(k => [k, { has: !!sup[k], cost: supplyCost(inv, k), win: oddsOf(inv, inv.prep, { ...sup, [k]: 1 }).win }])),
+    ships: defenders(inv).length,
+    risk: { take, pop: inv.prep === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && !defenders(inv).length },
+  };
+}
 function invasionView(inv) {
   const pl = world.planets[inv.planet], f = FACTIONS[inv.faction];
-  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
+  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), ...(on(8) ? { odds: oddsOf(inv), waves: wavesOf(inv) } : {}), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
 }
 function resolveInvasion(inv) {
   const planet = world.planets[inv.planet];
@@ -927,13 +984,14 @@ function resolveInvasion(inv) {
   const f = FACTIONS[inv.faction], owner = world.players[inv.owner], m = mods(owner);
   const ds = defenders(inv), dp = defensePower(inv);
   // one roll each, or one per wave: every wave has to be held
-  const waves = on(3) && (f.profile || {}).split || 1, strength = attackPower(inv);
-  let defRoll = 0, alienRoll = 0, lostSev = 0, won = true;
+  const waves = wavesOf(inv), strength = attackPower(inv);
+  let defRoll = 0, alienRoll = 0, lostSev = 0, won = true, held = 0;
   for (let i = 0; i < waves; i++) {
     const dr = Math.round(dp.total / waves * (0.85 + rand() * 0.3)), ar = Math.round(strength / waves * (0.85 + rand() * 0.3));
     defRoll += dr; alienRoll += ar;
-    if (ar > dr) { won = false; lostSev += (ar - dr) / Math.max(1, ar) / waves; }
+    if (ar > dr) { won = false; lostSev += (ar - dr) / Math.max(1, ar) / waves; } else held++;
   }
+  const part = on(8) && !won && held > 0, plated = on(8) && !!(inv.sup || {}).plating; // part: some waves got through, not all
   inv.status = 'done';
   inv.won = won;
   // Survival rules: ships take real damage and a ship at 0 health after a lost battle is destroyed.
@@ -943,9 +1001,9 @@ function resolveInvasion(inv) {
   const shipsOut = [], destroyed = [];
   for (const { key, p, s } of ds) {
     const sst = shipStats(s, mods(p));
-    const dmg = Math.round(sst.maxHp * clamp(strength / Math.max(1, dp.total), 0.15, 1.6) * (won ? 0.3 : 0.7) * (0.6 + rand() * 0.6));
+    const dmg = Math.round(sst.maxHp * clamp(strength / Math.max(1, dp.total), 0.15, 1.6) * (won ? 0.3 : part ? 0.5 : 0.7) * (0.6 + rand() * 0.6) * (plated ? CFG.platingDamage : 1));
     s.hp = Math.max(0, s.hp - dmg);
-    if (won && s.hp < 1) s.hp = 1; // a won battle never costs a ship
+    if ((won || part) && s.hp < 1) s.hp = 1; // a won battle never costs a ship, and neither does a half won one
     const lostShip = !won && s.hp <= 0;
     shipsOut.push({ owner: p.name, name: s.name, cls: s.cls, dmg, hp: Math.floor(s.hp), maxHp: sst.maxHp, destroyed: lostShip });
     if (lostShip) { p.ships.splice(p.ships.indexOf(s), 1); destroyed.push({ key, s }); continue; }
@@ -956,7 +1014,7 @@ function resolveInvasion(inv) {
     }
   }
   const helpers = [...new Set(ds.filter(d => d.key !== inv.owner).map(d => d.key))];
-  const report = { id: inv.id, ts: inv.hitAt, planet: planet.name, planetId: planet.id, owner: planet.colony.ownerName, faction: inv.faction, strength, parts: dp.parts, alert: !!inv.alert, prep: inv.prep || null, waves, hint: hintOf(f), base: dp.base, shipPower: dp.ships, defRoll, alienRoll, won, ships: shipsOut, helpers: helpers.map(k => world.players[k].name) };
+  const report = { id: inv.id, ts: inv.hitAt, planet: planet.name, planetId: planet.id, owner: planet.colony.ownerName, faction: inv.faction, strength, parts: dp.parts, alert: !!inv.alert, prep: inv.prep || null, ...(on(8) ? { sup: Object.keys(inv.sup || {}), partial: part, held } : {}), waves, hint: hintOf(f), base: dp.base, shipPower: dp.ships, defRoll, alienRoll, won, ships: shipsOut, helpers: helpers.map(k => world.players[k].name) };
   if (won) {
     const scale = inv.strength / f.base;
     const loot = scaleAmt(f.reward, scale);
@@ -982,7 +1040,7 @@ function resolveInvasion(inv) {
     broadcast(`🛡️ ${planet.name} held against the ${f.name}.${helpers.length ? ` ${helpers.map(k => world.players[k].name).join(', ')} fought alongside.` : ''}`, planet.colony.ownerName);
   } else {
     const col = planet.colony, lost = {}, isHome = owner.home === planet.id;
-    const soft = (m.fortify ? 0.5 : 1) * (away ? 0.5 : 1), sev = severity * (away ? 0.5 : 1);
+    const soft = (m.fortify ? 0.5 : 1) * (away ? 0.5 : 1) * (part ? CFG.partialLoss : 1), sev = severity * (away ? 0.5 : 1) * (part ? CFG.partialLoss : 1);
     report.severity = Math.round(severity * 100); report.mercy = away;
     // 1) supplies stolen
     const capAmt = CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1];
@@ -994,7 +1052,7 @@ function resolveInvasion(inv) {
     }
     report.lost = lost;
     // 2) would they wipe the colony out? only undefended, one-sided raids on an outpost whose owner was around recently
-    const wipe = !isHome && !ds.length && !away && severity >= CFG.wipeSeverity;
+    const wipe = !part && !isHome && !ds.length && !away && severity >= CFG.wipeSeverity;
     if (wipe) {
       report.wiped = true; report.killed = Math.round(col.pop);
       for (const s of [...owner.ships]) {
@@ -1011,7 +1069,7 @@ function resolveInvasion(inv) {
       col.pop = round(col.pop - killed, 3);
       report.killed = killed;
       // 4) buildings knocked down a level (outposts can lose them entirely; the home always keeps level 1)
-      const hits = on(2) && away ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
+      const hits = (on(2) && away) || part ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
       const damaged = [];
       for (let i = 0; i < hits; i++) {
         const pool = col.buildings.filter(b => !b.done && b.level >= (isHome ? 2 : 1));
@@ -1049,12 +1107,70 @@ function resolveInvasion(inv) {
       logTo(inv.owner, '☠️', `${planet.name} has fallen. The ${f.name} overran the undefended colony (${defRoll} vs ${alienRoll}). Nothing is left but the planet; you can settle it again with a Colony Pod.`, true);
       broadcast(`☠️ ${planet.name} was wiped out by the ${f.name}.`, col.ownerName);
     } else {
-      logTo(inv.owner, f.icon, `The ${f.name} broke through at ${planet.name} (${defRoll} vs ${alienRoll}) and ${parts.join(', ') || 'found little to take'}.${away ? ' You were away, so the damage was limited.' : ''} Rebuild and harden your defenses: turrets, shields, Defenders.`, true);
+      logTo(inv.owner, f.icon, `${part ? `You held ${held} of ${waves} waves. The rest of the ${f.name} got through at` : `The ${f.name} broke through at`} ${planet.name} (${defRoll} vs ${alienRoll}) and ${parts.join(', ') || 'found little to take'}.${away ? ' You were away, so the damage was limited.' : ''} Rebuild and harden your defenses: turrets, shields, Defenders.`, true);
       broadcast(`${f.icon} The ${f.name} raided ${planet.name}. They will be back.`, col.ownerName);
     }
   }
   notify(inv.owner, 'civ', { kind: 'battle', report });
   for (const k of helpers) notify(k, 'civ', { kind: 'battle', report });
+  if (on(8)) openNest(inv, planet);
+}
+
+// ---------- raider nests (stage 8) ----------
+// A raid gives away where it came from. For a few hours everybody can send fighting ships there. They really fly, so they can't guard a colony
+// meanwhile. One nest at a time in the whole galaxy: world.nest = { id, faction, planet, hp, dmg, by: { key: damage }, end, dead, wreck }.
+const liveNest = (t = now()) => (on(8) && world.nest && world.nest.end > t ? world.nest : null);
+function openNest(inv, from) {
+  const t = now();
+  if (!CFG.nestHours || liveNest(t)) return;
+  const free = Object.values(world.planets).filter(p => !p.colony && !p.home && p.id !== from.id).sort((a, b) => (b.explored ? 1 : 0) - (a.explored ? 1 : 0) || dist(a, from) - dist(b, from))[0];
+  if (!free) return;
+  const f = FACTIONS[inv.faction];
+  world.nextNest = (world.nextNest || 0) + 1;
+  world.nest = { id: 'n' + world.nextNest, faction: inv.faction, planet: free.id, hp: Math.max(20, Math.round(inv.strength * CFG.nestHealth)), dmg: 0, by: {}, end: t + CFG.nestHours * H / CFG.speed, dead: false, wreck: null };
+  broadcast(`${f.icon} The trail of the ${f.name} leads to their nest. Strike it together from the 🌟 Hub in the next ${CFG.nestHours} hours.`);
+  for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest' });
+}
+function nestArrive(p, key, s, ms) { // one strike per flight
+  const n = world.nest;
+  if (!on(8) || !n || n.id !== ms.nest || n.dead || ms.arrive > n.end) { logTo(key, '🪹', `${s.name} found the nest empty and is flying home.`); return; }
+  const f = FACTIONS[n.faction], sst = shipStats(s, mods(p));
+  const hit = Math.max(1, Math.round(sst.power * ((f.counters || {})[s.cls] || 1) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
+  s.hp = Math.max(1, Math.round(s.hp - sst.maxHp * (0.15 + rand() * 0.15))); s.hpT = ms.arrive; // it comes home hurt, never destroyed
+  const did = Math.min(hit, n.hp - n.dmg);
+  n.dmg += did; n.by[key] = (n.by[key] || 0) + did;
+  logTo(key, '💥', `${s.name} hit the nest of the ${f.name} for ${hit} damage.`);
+  if (n.dmg >= n.hp) clearNest(n, ms.arrive);
+  for (const k of activePlayers()) notify(k, 'civ', { kind: 'nest' });
+}
+function clearNest(n, t) {
+  const f = FACTIONS[n.faction], pool = scaleAmt(f.reward, n.hp / CFG.nestHealth / f.base * CFG.nestLoot), names = [];
+  n.dead = true; n.end = Math.max(now(), t) + CFG.wreckHours * H / CFG.speed;
+  n.wreck = { metal: Math.round(n.hp * CFG.wreckMetal), titanium: Math.max(1, Math.round(n.hp * CFG.wreckTitanium)) };
+  for (const [k, d] of Object.entries(n.by)) {
+    const p = world.players[k]; if (!p) continue;
+    const loot = scaleAmt(pool, d / n.hp), bub = (on(6) ? CFG : CFG.before).helperBubbles;
+    gain(p.res, loot); award(k, bub); names.push(p.name);
+    for (const id of p.colonies) if (world.planets[id] && world.planets[id].colony) world.planets[id].colony.lastInv = Math.max(world.planets[id].colony.lastInv || 0, t); // peace starts over
+    logTo(k, '🏴', `The nest of the ${f.name} is gone! Your share: ${amtText(loot)} and 🫧 ${bub} Bubbles. Your colonies get ${CFG.invasionCooldownHours} hours of peace. Send a Cargo Ship for the wreck.`, true);
+  }
+  broadcast(`🏴 The nest of the ${f.name} was destroyed by ${names.join(', ')}.`);
+}
+function salvageArrive(p, key, s, ms) {
+  const n = world.nest, room = shipStats(s, mods(p)).cargo, got = {};
+  if (on(8) && n && n.id === ms.nest && n.wreck && ms.arrive <= n.end) {
+    let left = room;
+    for (const r of ['titanium', 'metal']) { const x = Math.min(left, n.wreck[r] || 0); if (x > 0) { got[r] = x; n.wreck[r] -= x; left -= x; } }
+  }
+  if (!Object.keys(got).length) { logTo(key, '📦', `${s.name} found nothing left at the wreck.`); return; }
+  gain(p.res, got); ms.loot = got;
+  logTo(key, '📦', `${s.name} salvaged ${amtText(got)} from the wreck.`);
+  for (const k of activePlayers()) notify(k, 'civ', { kind: 'nest' });
+}
+function nestView(key) {
+  const n = liveNest(); if (!n) return null;
+  const f = FACTIONS[n.faction], pl = world.planets[n.planet];
+  return { id: n.id, faction: n.faction, name: f.name, planet: n.planet, where: pl.explored ? pl.name : 'an unexplored planet', x: pl.x, y: pl.y, hp: n.hp, dmg: n.dmg, mine: n.by[key] || 0, helpers: Object.keys(n.by).length, end: n.end, dead: n.dead, wreck: n.wreck, best: Object.keys(f.counters || {}).filter(k => SHIPS[k]) };
 }
 function addReport(key, r) {
   const p = world.players[key];
@@ -1283,7 +1399,7 @@ function colonyView(planet, viewerKey) {
     pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null })),
     plots: col.plots.map(p => { const w = wiltAt(planet, p); return { crop: p.crop, planted: p.planted, ready: p.ready, wilt: w === Infinity ? null : w }; }), farmUp: col.farmUp, derived: d, t: col.t,
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
-    invasion: inv ? invasionView(inv) : null,
+    invasion: inv ? { ...invasionView(inv), ...(own && on(8) ? { plan: raidPlan(inv) } : {}) } : null,
     trophies: (world.players[col.owner] || {}).trophies || {},
     cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null, ownerPres: presLoc(col.owner) === planet.id && !(walkers[planet.id] || {})[col.owner] ? presOf(world.players[col.owner]) : null, ownerHere: presLoc(col.owner) === planet.id, walkers: walkersAt(planet.id, viewerKey), tourists: toursAt(planet.id),
     cheered: !!viewerKey && !!world.players[viewerKey] && (world.players[viewerKey].cheered || {})[planet.id] === dayKey(),
@@ -1358,11 +1474,11 @@ function playerView(key) {
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
     cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
-    invasions: world.invasions.filter(i => i.status === 'coming').map(invasionView),
+    invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined,
   };
 }
 const STATIC = {
-  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, tour: CFG.tour, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense, light: { alert: CFG.alertDefenseBonus, overflowKeep: CFG.overflowKeep, offlineHours: CFG.offlineHours, wiltYield: CFG.wiltYield, shieldBubbles: CFG.shieldBubbles, repairBubblesPerHp: CFG.repairBubblesPerHp, bubblePoints: CFG.bubblePoints } },
+  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, tour: CFG.tour, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense, light: { alert: CFG.alertDefenseBonus, overflowKeep: CFG.overflowKeep, offlineHours: CFG.offlineHours, wiltYield: CFG.wiltYield, shieldBubbles: CFG.shieldBubbles, repairBubblesPerHp: CFG.repairBubblesPerHp, bubblePoints: CFG.bubblePoints, mealBonus: CFG.mealBonus, mealGrowth: CFG.mealGrowth, mealReserve: CFG.mealReserve } },
   RES, PTYPES, MINE, RICH, BUILD, CROPS, FARM_UP, THEMES, BRANCHES, TIER_COST, TECH, SHIPS, PAINTS, FACTIONS, PREPS,
   COSMETICS, EVENTS, EV_POINTS, TUTORIAL, PRES: { parts: PRES_PARTS, prices: CFG.presPrices }, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
   contract: { graceMin: CFG.contractGraceMin, minShare: CFG.contractMinShare, maxShare: CFG.contractMaxShare, maxTotal: CFG.contractMaxTotal, minHours: CFG.contractMinHours, maxHours: CFG.contractMaxHours },
@@ -1387,6 +1503,7 @@ function staticView() {
   const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage } } };
   const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
   if (!on(2)) S.PREPS = {};
+  if (on(8)) S.SUPPLIES = SUPPLIES;
   S.FACTIONS = each(FACTIONS, f => { const { profile, counters, buildDef, immuneOn, counterHint, ...old } = f; return on(3) ? { ...f, counterHint: hintOf(f) } : old; });
   if (!on(4)) {
     S.CROPS = each(CROPS, ({ window, ...c }) => c);
@@ -1844,6 +1961,41 @@ function api(key, name, body) {
       logTo(key, pr.icon, `${planet.name}: ${pr.name}. ${pr.desc}`);
       save();
       return ok(key, planet);
+    }
+    case 'supply': { // raid supplies: each one once per raid, while the warning runs
+      if (!on(8)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const id = String(body.supply || ''), su = get(SUPPLIES, id), inv = activeInvasion(planet.id);
+      if (!su) return err('Unknown supplies.');
+      if (!inv || inv.hitAt <= now()) return err('There’s no raid coming here.');
+      if ((inv.sup || {})[id]) return err(`${su.name} is already on its way.`);
+      if (id === 'plating' && !defenders(inv).length) return err('There are no fighting ships here to plate.');
+      const cost = supplyCost(inv, id);
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      pay(me.res, cost);
+      (inv.sup = inv.sup || {})[id] = 1;
+      logTo(key, su.icon, `${planet.name}: ${su.name} for ${amtText(cost)}. ${su.desc}`);
+      save();
+      return ok(key, planet, { cost });
+    }
+    case 'nestsend': { // strike the nest with fighting ships, or salvage its wreck with cargo ships
+      if (!on(8)) return err('Unknown request.');
+      const n = liveNest(), salvage = !!(n && n.dead), m = mods(me), t0 = now(), go = [];
+      if (!n) return err('There’s no raider nest right now.');
+      if (salvage && !Object.values(n.wreck).some(v => v > 0)) return err('The wreck is empty.');
+      for (const id of new Set(Array.isArray(body.ships) ? body.ships.map(String).slice(0, 20) : [])) {
+        const [s, bad] = ownShip(me, id); if (bad) return bad;
+        if (salvage ? SHIPS[s.cls].cargo < 100 : !SHIPS[s.cls].combat) return err(salvage ? `${s.name} can’t carry salvage. Send a Cargo Ship or a Star Cruiser.` : `${s.name} isn’t a fighting ship.`);
+        if (s.mission) return err(`${s.name} is busy.`);
+        if (s.hp <= 0) return err(`${s.name} needs repairs first.`);
+        const ms = travelMs(dist(world.planets[s.at], world.planets[n.planet]), shipStats(s, m).spd);
+        if (t0 + ms > n.end) return err(`${s.name} can’t get there in time (needs ${Math.ceil(ms / 60000)} min).`);
+        go.push([s, ms]);
+      }
+      if (!go.length) return err('Pick at least one ship.');
+      for (const [s, ms] of go) s.mission = { type: salvage ? 'salvage' : 'nest', nest: n.id, from: s.at, to: n.planet, depart: t0, arrive: t0 + ms, leave: t0 + ms, back: t0 + 2 * ms };
+      save();
+      return ok(key, null, { flying: go.length, eta: Math.max(...go.map(x => x[1])), hub: hubView(key) });
     }
     case 'bubbleshield': { // Emergency Shield: the raid turns back
       if (!on(6)) return err('Unknown request.');
@@ -2312,6 +2464,11 @@ function tick() {
     }
   }
   world.contracts = world.contracts.filter(c => c.status !== 'done' || t - c.end < 24 * H); // finished ones show for a day
+  if (world.nest && world.nest.end <= t) { // the nest moved on, or the wreck drifted apart
+    const n = world.nest; world.nest = null; changed = true;
+    if (!n.dead) for (const k of Object.keys(n.by)) if (world.players[k]) logTo(k, '🪹', `The ${FACTIONS[n.faction].name} moved their nest before it fell. Next time, bring more ships.`);
+    for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest' });
+  }
   // galaxy events
   if (world.event && world.event.status === 'on' && world.event.end <= t) { finishEvent(world.event.progress >= world.event.goal && EVENTS[world.event.kind].coop); changed = true; }
   if (!world.nextEventAt) { world.nextEventAt = t + Math.round(CFG.eventFirstMin * 60000 / CFG.speed); changed = true; }
@@ -2339,4 +2496,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k) };
+module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k) };
