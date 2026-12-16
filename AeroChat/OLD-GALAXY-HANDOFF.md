@@ -33,6 +33,8 @@ When the test build goes live and the Harrow glasses the Frutiger Aero worlds, *
 2. **Who leads the old galaxy?** **A bunker survivor**: one of the named colonists (`citizensOf`) takes over. So each galaxy has its own president.
 3. **How many survive?** **A fixed few**, the same number in every colony. Five was the example given; put it in `CFG`.
 4. **Technology and ships?** **Starter resources only.** Research and fleet both start over in the old galaxy.
+5. **What starts the glassing?** (15:21) When the final playable test copy goes live, **a button that only the Admin account has** triggers the glassing
+   and the move to the new game. It doesn't start on its own. Check for the admin on the server too, not only by hiding the button.
 
 Follow-ups for the builder: research being gone means the starter crate and the rebuild costs must work with an empty tech tree, and rebuilding
 may not need a building's old research. Still open: whether the heir keeps the name, the look or both.

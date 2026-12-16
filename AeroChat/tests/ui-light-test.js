@@ -198,17 +198,24 @@ app.whenReady().then(async () => {
   await size(1280, 800);
 
   // the tutorial only teaches what is live
-  await js(`document.querySelector('.cv-tutbtn').click();`); await wait(600);
-  await js(`[...document.querySelectorAll('.cv-tutmenu .cv-row')].find(r => r.textContent.includes('Survival')).querySelector('button').click();`); await wait(900);
-  const steps = [];
-  for (let i = 0; i < 12; i++) {
-    const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
-    if (!t) break;
-    steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial');
-    await js(`document.querySelector('.cv-tut .next').click();`); await wait(800);
-  }
+  const tour = async chapter => {
+    await js(`document.querySelector('.cv-tutbtn').click();`); await wait(600);
+    await js(`[...document.querySelectorAll('.cv-tutmenu .cv-row')].find(r => r.textContent.includes('${chapter}')).querySelector('button').click();`); await wait(900);
+    const steps = [];
+    for (let i = 0; i < 12; i++) {
+      const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
+      if (!t) break;
+      steps.push(t); if (/Know your/.test(t)) await shot('13-tutorial'); if (/Fresh is/.test(t)) await shot('14-tutorial-crops'); if (/When storage/.test(t)) await shot('15-tutorial-storage');
+      await js(`const n = document.querySelector('.cv-tut .next'); if (n) n.click();`); await wait(800);
+    }
+    await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
+    return steps;
+  };
+  const steps = await tour('Survival');
   check(steps.length === 6 && /^5\/6 Be there/.test(steps[4]) && /^6\/6 Know your enemy/.test(steps[5]) && !/MISSING/.test(steps.join()), 'the Survival tour explains raids and raiders' + ' ' + JSON.stringify(steps));
-  await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
+  await colonyTab('Farm'); const farm = await tour('Farming'); await colonyTab('Overview'); const coll = await tour('Mining & collecting');
+  check(/^5\/5 Fresh is best/.test(farm[farm.length - 1]) && !/MISSING/.test(farm.join()), 'the Farming tour explains wilting ' + JSON.stringify(farm));
+  check(coll.some(t => /^3\/5 When storage is full/.test(t)) && !/MISSING/.test(coll.join()), 'the collecting tour explains overflow ' + JSON.stringify(coll));
 
   // ---------- classic look ----------
   await w.loadURL(`${BASE}/?quiet&classic`); await wait(1800);

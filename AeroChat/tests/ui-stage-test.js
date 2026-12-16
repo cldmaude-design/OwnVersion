@@ -112,17 +112,22 @@ app.whenReady().then(async () => {
   for (const [h, n] of [[18, 'dusk'], [23, 'night']]) { await js(`Date.prototype.getHours = () => ${h}; Date.prototype.getMinutes = () => 0;`); await colonyTab(); await shot('8-' + n); }
 
   // the tutorial only teaches what is live
-  await js(`document.querySelector('.cv-tutbtn').click();`); await wait(600);
-  await js(`[...document.querySelectorAll('.cv-tutmenu .cv-row')].find(r => r.textContent.includes('Survival')).querySelector('button').click();`); await wait(900);
-  const steps = [];
-  for (let i = 0; i < 12; i++) {
-    const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
-    if (!t) break;
-    steps.push(t); if (/Be there/.test(t)) await shot('13-tutorial');
-    await js(`document.querySelector('.cv-tut .next').click();`); await wait(800);
-  }
+  const tour = async chapter => {
+    await js(`document.querySelector('.cv-tutbtn').click();`); await wait(600);
+    await js(`[...document.querySelectorAll('.cv-tutmenu .cv-row')].find(r => r.textContent.includes('${chapter}')).querySelector('button').click();`); await wait(900);
+    const steps = [];
+    for (let i = 0; i < 12; i++) {
+      const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
+      if (!t) break;
+      steps.push(t);
+      await js(`const n = document.querySelector('.cv-tut .next'); if (n) n.click();`); await wait(800);
+    }
+    await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
+    return steps;
+  };
+  const steps = await tour('Survival');
   check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|Know your|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
-  await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300);
+  for (const [ch, tab] of [['Farming', 'Farm'], ['Mining & collecting', 'Overview']]) { await colonyTab(tab); const s = await tour(ch); check(/^4\/4/.test(s[s.length - 1]) && !/Fresh is|When storage|MISSING/.test(s.join()), `…nor does ${ch} ` + JSON.stringify(s)); }
 
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');

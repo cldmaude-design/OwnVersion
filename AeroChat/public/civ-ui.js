@@ -2497,10 +2497,12 @@ window.AeroCiv = function (A) {
       { el: () => q('.cv-side .pane-title', 'Seeds'), t: 'Seeds', text: 'Different crops grow different things: food, energy, even Science. Some like certain planets, and some unlock later.' },
       { el: () => q('.cv-side button', 'Plant all'), t: 'Plant!', text: 'Press "Plant all empty" to fill every free plot.', wait: () => colony && colony.plots.some(p => p.crop), none: 'No free plots right now. Every plot is already growing, or you need a Farming Station.' },
       { el: () => q('.cv-plot') || q('.cv-crops'), t: 'Growing…', text: 'Crops grow over time. When they’re ready, click them (or Harvest all) to collect. You’ll get a notification when they’re ready.' },
+      { stage: 4, el: () => q('.cv-plot.wilted') || q('.cv-plot.ready') || q('.cv-plot') || q('.cv-crops'), t: 'Fresh is best 🥕', text: 'Ripe crops stay fresh for 2 to 6 hours. After that they wilt and give only half. The seed list shows how long each crop lasts, so pick one that fits how often you visit. The Auto-Replanter upgrade harvests crops just before they wilt, for up to a day after your last visit.' },
     ] },
     { id: 'collect', icon: '📦', name: 'Mining & collecting', desc: 'Collect what your colony makes.', steps: [
       { go: () => toColony(), el: () => sideTab('Overview'), t: 'Overview', text: 'Click the Overview tab.', wait: () => colTab === 'overview' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Ready to collect'), t: 'Piling up', text: 'Mines, generators and labs fill these up over time, until storage is full. Hover a bar to see how much it holds.' },
+      { stage: 4, el: () => secOf('.cv-side .cv-sec h4', 'Ready to collect'), t: 'When storage is full 🫙', text: 'Not everything is lost: 60% of the extra goes straight to your resources, except rare ones like Crystal. That stops 24 hours after your last visit, and collecting in time gets you all of it.' },
       { el: () => q('.cv-side button', 'Collect everything'), t: 'Collect', text: 'Press Collect everything to add it all to your resources.', wait: 'click' },
       { el: () => sideTab('Mine'), t: 'Mines', text: 'On the Mine tab you choose what each mine digs. ★★★ deposits dig fastest, and rare ones need a higher-level mine.' },
     ] },
