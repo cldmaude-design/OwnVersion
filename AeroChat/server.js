@@ -1,6 +1,8 @@
 // AeroChat server: no dependencies. Run standalone with `node server.js`,
 // or require() it and call start() (the desktop app does this on the host PC).
 // Listens on 127.0.0.1 and this PC's Tailscale IP only (not the home LAN).
+// Friends reach it from the internet through Tailscale Funnel (https://<this PC>.ts.net),
+// which forwards to 127.0.0.1. New screen names need an invite code from a member.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -90,6 +92,46 @@ const accounts = new Map(); // lower name -> account
 const rooms = new Map();    // room name -> { name, topic, private, messages }
 const sessions = new Map(); // token -> session
 const loginFails = new Map();
+const invites = new Map();  // code -> { by, made }
+
+// ---------- invite codes ----------
+const INVITE_DAYS = 7;
+const INVITE_MAX_OPEN = 5; // unused codes one member can have at a time
+const INVITE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I look-alikes
+const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^AERO/, '');
+function newCode() {
+  let c = '';
+  for (const b of crypto.randomBytes(8)) c += INVITE_ABC[b % INVITE_ABC.length];
+  return c;
+}
+const showCode = c => `AERO-${c.slice(0, 4)}-${c.slice(4)}`;
+function pruneInvites() {
+  for (const [c, v] of invites) if (now() - v.made > INVITE_DAYS * 86400000) { invites.delete(c); save('invites'); }
+}
+
+// ---------- allowed addresses (blocks DNS rebinding and other websites posting to the chat) ----------
+let publicHost = (process.env.AEROCHAT_PUBLIC_HOST || '').toLowerCase(); // the Funnel name, found at start
+function hostOk(host) {
+  host = String(host || '').toLowerCase();
+  if (!host) return false;
+  const local = ['127.0.0.1', 'localhost', ...tailscaleIPs()].map(h => `${h}:${PORT}`);
+  if (local.includes(host)) return true;
+  if (publicHost) return host === publicHost;
+  return /^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(host); // name not found yet: only Tailscale names
+}
+function originOk(req) {
+  const o = req.headers.origin;
+  if (!o) return true; // same-origin GETs and scripts send none; browsers always send it cross-site
+  try { return hostOk(new URL(o).host); } catch { return false; }
+}
+function findPublicHost() {
+  if (publicHost) return;
+  const exe = process.platform === 'win32' ? 'C:\\Program Files\\Tailscale\\tailscale.exe' : 'tailscale';
+  require('child_process').execFile(exe, ['status', '--json'], { timeout: 8000, windowsHide: true }, (err, out) => {
+    if (err) return;
+    try { const n = JSON.parse(out).Self.DNSName.replace(/\.$/, '').toLowerCase(); if (n) publicHost = n; } catch { /* keep the .ts.net rule */ }
+  });
+}
 
 // ---------- persistence ----------
 const file = n => path.join(DATA_DIR, n);
@@ -101,15 +143,17 @@ function load() {
     }
   } catch { /* first run */ }
   for (const n of DEFAULT_ROOMS) if (!rooms.has(n)) rooms.set(n, { name: n, topic: '', private: false, messages: [] });
+  try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
 }
-const dirty = { accounts: false, rooms: false };
+const dirty = { accounts: false, rooms: false, invites: false };
 let saveTimer = null;
 function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
 function flush(sync) {
   const jobs = [];
   if (dirty.accounts) jobs.push(['accounts.json', [...accounts.values()]]);
   if (dirty.rooms) jobs.push(['rooms.json', [...rooms.values()]]);
-  dirty.accounts = dirty.rooms = false;
+  if (dirty.invites) jobs.push(['invites.json', Object.fromEntries(invites)]);
+  dirty.accounts = dirty.rooms = dirty.invites = false;
   for (const [name, data] of jobs) {
     const f = file(name), json = JSON.stringify(data);
     if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
@@ -213,7 +257,7 @@ function readBody(req, cb, limit = 4096) {
   req.on('data', d => { body += d; if (body.length > limit) req.destroy(); });
   req.on('end', () => { try { cb(JSON.parse(body)); } catch { cb(null); } });
 }
-const json = (res, code, data) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+const json = (res, code, data) => { res.writeHead(code, { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(data)); };
 const fail = (res, code, error) => json(res, code, { error });
 
 const INDEX = path.join(__dirname, 'public', 'index.html');
@@ -231,12 +275,23 @@ function login(req, res) {
     if (body.create) {
       if (acc) return fail(res, 409, 'That screen name is already taken. Try another!');
       const pw = String(body.password || '');
-      if (pw.length < 4 || pw.length > 64) return fail(res, 400, 'Passwords need 4–64 characters.');
+      if (pw.length < 8 || pw.length > 64) return fail(res, 400, 'Passwords need 8–64 characters.');
+      // The very first screen name (the host's) needs no code; everyone after needs an invite.
+      let invite = null;
+      if (accounts.size > 0) {
+        pruneInvites();
+        const code = normCode(body.invite);
+        invite = code && invites.get(code);
+        if (!invite) return fail(res, 403, code ? 'That invite code isn’t valid (each code works once, for 7 days). Ask a member for a new one.' : 'You need an invite code from a member to get a screen name.');
+        invites.delete(code);
+        save('invites');
+      }
       const salt = rand(16);
       acc = {
         name, salt, hash: hashPw(pw, salt), created: now(), lastSeen: now(),
         profile: '', icon: { type: 'emoji', emoji: pick(STARTER_ICONS), bg: pick(STARTER_BGS) },
         settings: {}, offline: [], remember: [], warn: 0, warnTs: 0,
+        invitedBy: invite ? invite.by : '',
       };
       accounts.set(key, acc);
       save('accounts');
@@ -336,6 +391,15 @@ function api(req, res) {
     };
 
     switch (body.type) {
+      case 'newinvite': { // a one-use code for a friend to make a screen name
+        pruneInvites();
+        const mine = [...invites.entries()].filter(([, v]) => v.by === s.key);
+        if (mine.length >= INVITE_MAX_OPEN) return fail(res, 429, `You already have ${INVITE_MAX_OPEN} unused invite codes. Wait until one is used or expires (7 days).`);
+        let code; do code = newCode(); while (invites.has(code));
+        invites.set(code, { by: s.key, made: now() });
+        save('invites');
+        return json(res, 200, { code: showCode(code), days: INVITE_DAYS, open: mine.length + 1 });
+      }
       case 'say': {
         const text = clean(body.text, 500);
         if (!text || !s.room) return ok();
@@ -600,6 +664,8 @@ function icon(req, res, name) {
 }
 
 function handler(req, res) {
+  if (!hostOk(req.headers.host)) { res.writeHead(421, { 'Content-Type': 'text/plain' }); return res.end('Wrong address for AeroChat.'); }
+  if (req.method !== 'GET' && !originOk(req)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Requests from other websites are not allowed.'); }
   const url = new URL(req.url, 'http://x');
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -647,6 +713,7 @@ function tailscaleIPs() {
 function start({ dataDir, log = console.log } = {}) {
   if (dataDir) { fs.mkdirSync(dataDir, { recursive: true }); DATA_DIR = dataDir; }
   load();
+  findPublicHost();
   civ.init({
     dataDir: DATA_DIR,
     notify: (key, event, data) => { const s = sessionOf(key); if (s) send(s, event, data); },
@@ -690,7 +757,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts }; // _accounts: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites }; // _accounts: for tests
 
 if (require.main === module) {
   start().then(r => {

@@ -2,9 +2,11 @@
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, powerMonitor } = require('electron');
 const path = require('path');
 
-// The chat server (the host's PC on Tailscale). Can be overridden with AEROCHAT_SERVER.
+// The chat server: the host's PC, reachable from anywhere through Tailscale Funnel.
+// HOST_IP is the host's Tailscale address, used only to tell whether this PC is the host.
+// Can be overridden with AEROCHAT_SERVER.
 const HOST_IP = '100.85.105.15';
-const REMOTE = process.env.AEROCHAT_SERVER || `http://${HOST_IP}:8790`;
+const REMOTE = process.env.AEROCHAT_SERVER || 'https://laptop-4cpp5lrv.tail93f07d.ts.net';
 const LOCAL = 'http://127.0.0.1:8790';
 let SERVER = REMOTE;
 

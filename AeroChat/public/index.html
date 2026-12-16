@@ -432,6 +432,9 @@
       <label class="field" id="pw2Field" style="display:none">Confirm Password
         <input type="password" id="pw2In" maxlength="64" autocomplete="new-password">
       </label>
+      <label class="field" id="inviteField" style="display:none">Invite Code <span style="font-weight:normal;color:#3d6584">(from the friend who invited you)</span>
+        <input type="text" id="inviteIn" maxlength="20" placeholder="AERO-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      </label>
       <label class="check" style="align-self:flex-start"><input type="checkbox" id="rememberIn" checked> Sign me on automatically</label>
       <div id="signonErr"></div>
       <button class="btn green" id="signonBtn" style="width:100%;padding:9px">Sign On</button>
@@ -492,6 +495,7 @@
         <button class="tb-btn" id="addBuddyBtn" title="Add a buddy">＋</button>
         <button class="tb-btn" id="galaxyBtn2" title="My Little Galaxy">🪐</button>
         <button class="tb-btn" id="dirBtn" title="Member Directory">📖</button>
+        <button class="tb-btn" id="inviteFriendBtn" title="Invite a friend to AeroChat">🎟</button>
         <button class="tb-btn" id="prefsBtn" title="Profile &amp; Preferences">⚙</button>
       </div>
       <ul class="list" id="buddies"></ul>
@@ -871,6 +875,7 @@
     S.creating = create;
     $('signonTitle').textContent = create ? 'Get a Screen Name' : 'Sign On';
     $('pw2Field').style.display = create ? '' : 'none';
+    $('inviteField').style.display = create ? '' : 'none';
     $('signonBtn').textContent = create ? 'Create & Sign On' : 'Sign On';
     $('modeBtn').textContent = create ? 'I already have a screen name' : 'Get a Screen Name';
     $('pwIn').autocomplete = create ? 'new-password' : 'current-password';
@@ -879,12 +884,12 @@
   function signonMsg(text, ok) { $('signonErr').textContent = text; $('signonErr').classList.toggle('ok', !!ok); }
   $('modeBtn').onclick = () => setMode(!S.creating);
   $('nameIn').value = localStorage.aeroName || '';
-  for (const id of ['nameIn', 'pwIn', 'pw2In']) $(id).onkeydown = e => { if (e.key === 'Enter') signOn(); };
+  for (const id of ['nameIn', 'pwIn', 'pw2In', 'inviteIn']) $(id).onkeydown = e => { if (e.key === 'Enter') signOn(); };
   $('signonBtn').onclick = signOn;
 
   async function doLogin(payload) {
     const r = await fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => null);
-    if (!r) return { error: 'Can’t reach the chat server. Is Tailscale on?' };
+    if (!r) return { error: 'Can’t reach the chat server. Check your internet connection; the host may also be offline.' };
     const body = await r.json().catch(() => ({}));
     return r.ok ? body : { error: body.error || 'Sign on failed.' };
   }
@@ -893,9 +898,10 @@
     const pw = $('pwIn').value;
     if (!name) return signonMsg('Type your screen name.');
     if (!pw) return signonMsg('Type your password.');
+    if (S.creating && pw.length < 8) return signonMsg('Pick a password with at least 8 characters.');
     if (S.creating && pw !== $('pw2In').value) return signonMsg('The passwords don’t match.');
     signonMsg('Signing on…', true);
-    const res = await doLogin({ name, password: pw, create: S.creating, remember: $('rememberIn').checked });
+    const res = await doLogin({ name, password: pw, create: S.creating, invite: S.creating ? $('inviteIn').value.trim() : undefined, remember: $('rememberIn').checked });
     if (res.error) return signonMsg(res.error);
     afterLogin(res);
   }
@@ -903,7 +909,7 @@
     S.session = res.session;
     localStorage.aeroName = res.name;
     if (res.remember) localStorage.aeroRemember = res.remember; else delete localStorage.aeroRemember;
-    $('pwIn').value = ''; $('pw2In').value = '';
+    $('pwIn').value = ''; $('pw2In').value = ''; $('inviteIn').value = '';
     S.justCreated = res.created;
     if (civ) civ.reset();
     connect();
@@ -1619,6 +1625,28 @@
     search.focus();
   }
   $('dirBtn').onclick = openDirectory;
+
+  // A one-use code a friend types when they get a screen name.
+  async function openFriendInvite() {
+    const r = await api('newinvite');
+    if (!r.ok) return;
+    const { el: w, existed } = makeWindow('friendinvite', { title: 'Invite a Friend', width: 360, height: 300 });
+    if (existed) { w.querySelector('.body')?.remove(); }
+    const code = el('input', { type: 'text', readonly: true, value: r.body.code, style: { width: '100%', fontSize: '20px', textAlign: 'center', letterSpacing: '2px', fontWeight: 600, margin: '8px 0' } });
+    code.value = r.body.code;
+    const copy = el('button', { class: 'btn green', text: 'Copy code', style: { width: '100%' } });
+    copy.onclick = () => {
+      code.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(r.body.code) : Promise.reject()).catch(() => document.execCommand('copy'))
+        .finally(() => toast('Invite code copied'));
+    };
+    w.append(el('div', { class: 'body' },
+      el('div', { text: 'Send your friend the AeroChat installer and this code. They pick “Get a Screen Name” and type it in.' }),
+      code, copy,
+      el('div', { class: 'note', style: { marginTop: '10px' }, text: `Each code works once and expires in ${r.body.days} days. You have ${r.body.open} unused.` })));
+    code.focus(); code.select();
+  }
+  $('inviteFriendBtn').onclick = openFriendInvite;
 
   function openInvite() {
     const people = [...S.online.values()].filter(p => lower(p.name) !== lower(S.me.name) && !blocked(p.name));

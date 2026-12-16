@@ -2,6 +2,16 @@
 
 These notes come from a review of the code on 2026-12-11. AeroChat is meant for **a small group of friends who trust each other**, reached over Tailscale. It is not hardened for public exposure. Fixes are listed below and haven't been made yet.
 
+## Update 2026-12-15: public address through Tailscale Funnel
+
+Friends now reach the chat at `https://laptop-4cpp5lrv.tail93f07d.ts.net` (Tailscale Funnel), so they don't need Tailscale. Funnel forwards to `127.0.0.1:8790` on the host. Before turning it on, these were fixed:
+
+- **#2 fixed:** the server answers only when `Host` is `127.0.0.1:8790`, `localhost:8790`, the host's Tailscale address or the Funnel name (421 otherwise). POST requests with an `Origin` from anywhere else are refused (403). JSON replies send `nosniff`.
+- **#4 fixed:** new screen names need a one-use invite code from a member (🎟 in the Buddy List; 7 days; at most 5 unused per member; `invites.json`). Only the very first account on an empty server needs none. New passwords need 8–64 characters. Existing accounts are unaffected.
+- **#1 mostly moot:** friends no longer need a Tailscale share. Remove old shares in the admin console if nobody uses them.
+- Still open: #3 (host can read data), tokens that never expire, look-alike names, unsigned installer. With Funnel the sign-on page is public, so rate limits are per name, not per person (Funnel traffic all arrives from 127.0.0.1).
+- Turn the public address off with `tailscale funnel --https=443 off`.
+
 ## What protects it now
 
 - **Network:** the server listens only on `127.0.0.1` and the host's Tailscale address, not on the LAN or the internet. Tailscale (WireGuard) encrypts traffic between devices and only lets in devices you approved.
