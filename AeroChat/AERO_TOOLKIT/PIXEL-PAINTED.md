@@ -163,6 +163,48 @@ buildings actually sitting on it, overlapping backdrop layers behind — to chec
 any of this becomes a spec. Start from `legacy-daycycle.html`: keep its renderer and its clock, replace
 the three terrain bands with the layered-overlap approach.
 
+## 5e. Joey 2026-12-16 12:12 — third region built; a biome is data *plus one switch*
+
+`AERO_TOOLKIT/legacy-region.html` now carries three regions on one renderer: temperate valley,
+highland and **ash flats**. Ash flats was built to answer the question §5d point 3 left open — does the
+structural-switch library stay small, or does every biome drag new code in with it? The answer, with the
+bill shown rather than asserted:
+
+- **Data, no code:** six crest functions, eight ramp tints, five numbers, one colour list, three vent
+  positions. That is the bulk of the region.
+- **Code, four small generalisations of things that already existed (6 lines total):** sky and cloud
+  became tintable like every other ramp (ash needs a dusty sky and the clock alone cannot give it one);
+  crops got their own ramp role, so the ground can be ash while the farm plot stays green; haze became a
+  per-region multiplier; the meadow and foreground passes take a region colour list, which turns flowers
+  into drifting ash flecks with no second pass.
+- **Code, one genuinely new structure (~22 lines): fumaroles.** A vented ground — dark fissure mouth,
+  ember lip that rides the `night` value, plume on the hulk's smoke trick. Neither of the first two
+  regions had any version of it. Written region-neutral so ice can use it for steam.
+
+**Tally: three regions, three structural switches** — back edge (trees *or* boulders), pale crest cap,
+vented ground. One per region, none of them free. So the Level 2 headroom rule still holds, but the
+honest form of it is *data plus one switch*, not data alone. Budget the library; don't assume it stops
+growing.
+
+**Checked, not assumed:** valley and highland render pixel-identical before and after the refactor
+(same renders diffed), so adding a region does not disturb the ones already signed off.
+
+**What to budget for the rest of the §5d catalog.** Coast and ice need standing water or ice — a surface
+this renderer has no version of at all. Jungle needs a canopy *in front of* the build strip; layer 7 is
+flowers only today, and anything in front of the colony must not hide it. Glass, for Harrow-touched
+worlds, needs a mirror pass that reflects the sky band. Those three are the expensive ones. Plan on
+**four to six more switches in total**, written once, after which biomes really are catalog entries.
+
+**Art note.** Ash flats reads as the cheap world — the one the survey said was unclaimed, not good.
+Crests go low and long so the eye runs to the horizon with nothing to stop it; the silhouette is carried
+by two cinder cones (clamped ridge functions with notched summits, not gaussian lobes — a volcano wants
+straight flanks) and the flats themselves are logistic terraces, flat-topped with one hard step, which is
+what a cooled flow field does and what a rounded valley lobe cannot fake. The farm plot is the only green
+thing in frame, which is §7's opening in one image: everything alive here, you brought.
+
+**Open, for the owner:** nothing new. The §9 questions and the landfall dead-end are still where they
+were — recommendations on record, not approved.
+
 ## 6. The renderer (set A, as written)
 
 ```html

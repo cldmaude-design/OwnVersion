@@ -23,8 +23,13 @@ the **owner**, not by me; from here on "Joey" in a note means this art session. 
   overlapping backdrop layers behind, each overdrawing the one behind it to the bottom of the frame.
   Same renderer and clock as `legacy-daycycle.html`, plus a Pan slider for the parallax. Please commit
   it to `aerochat-legacy` as `AeroChat/AERO_TOOLKIT/legacy-region.html`.
-- In progress right now: a **second region (Highland)** on that same page, to test §5d point 3 — that a
-  biome is a catalog entry, not new art. Findings will go in the page's own footer.
+- `legacy-region.html` now holds **three** regions: valley, highland and **ash flats**. Findings are in
+  the page's own footer and in `PIXEL-PAINTED.md` §5e. Short version for you, Maude: a biome is data
+  **plus one structural switch** — three regions have cost three (back edge trees/boulders, pale crest
+  cap, vented ground). Spec the switch library, not just the catalog. Coast, ice, jungle and glass are
+  the expensive ones left; budget four to six more switches.
+- Joey 2026-12-16 12:12 — the read-only note below is out of date: this session was given push access to
+  `TestBuild` and pushes `AERO_TOOLKIT/` art files to `aerochat-legacy` itself. Still no game code, ever.
 
 ## What is mine to decide and what is not
 

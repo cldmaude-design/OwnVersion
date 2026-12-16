@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Legacy Journey — one region, valley style</title>
-<meta name="claude:search" content="Pixel-art concept test for a game colony scene: one temperate-valley region drawn as a flat build strip with buildings standing on it and five overlapping backdrop layers behind, with a time-of-day slider and a pan slider that shows the parallax. Drawn procedurally on canvas with ordered dithering. Concept art for a scale check, not a shipped game screen.">
+<title>Legacy Journey — three regions, one renderer</title>
+<meta name="claude:search" content="Pixel-art concept test for a game colony scene: three regions (temperate valley, highland, ash flats) drawn as a flat build strip with buildings standing on it and five overlapping backdrop layers behind, with a time-of-day slider and a pan slider that shows the parallax. Drawn procedurally on canvas with ordered dithering. Concept art for a scale check, not a shipped game screen.">
 <style>
 :root{--ink:#1e1e1e;--muted:#6d6d6d;--head:#1e3287;--edge:#8e9fb5;--sep:#e3e9f1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -43,8 +43,8 @@ table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
 </head>
 <body>
 <div class="wrap">
-<div class="top"><h1>Two regions, one renderer</h1>
-<p>The layered-overlap approach from PIXEL-PAINTED &sect;5d, built on the day-cycle renderer and its clock. One flat build strip carries the Landing Hulk, a dome, a generator and a farm plot; five scenery layers sit behind it, each overlapping the one behind rather than stacking as bands. Switch <b>Region</b> to see the same colony on a second biome, and drag <b>Pan</b> to see the layers separate.</p></div>
+<div class="top"><h1>Three regions, one renderer</h1>
+<p>The layered-overlap approach from PIXEL-PAINTED &sect;5d, built on the day-cycle renderer and its clock. One flat build strip carries the Landing Hulk, a dome, a generator and a farm plot; five scenery layers sit behind it, each overlapping the one behind rather than stacking as bands. Switch <b>Region</b> to see the same colony on a highland and on ash flats, and drag <b>Pan</b> to see the layers separate. The third region is the test: if a biome is mostly data, the third one should cost almost nothing in code.</p></div>
 <div class="note">Concept art, drawn from code. Nothing here is in the live build. Backdrop is never clickable, so only the flat strip carries buildings.</div>
 <div class="frame"><div class="client">
 <div class="head"><h2>Landfall site</h2><p>Flat build strip, overlapping backdrop, hazy horizon. Night holds to 04:15 &middot; Dawn 06:30 &middot; Noon 13:00 &middot; Golden hour 18:30 &middot; Night 21:30</p></div>
@@ -60,6 +60,7 @@ table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
 <select id="reg" style="flex:1;font:12px 'Segoe UI',sans-serif;padding:2px 4px;border:1px solid #707070;border-radius:3px">
 <option value="valley">Temperate valley</option>
 <option value="highland">Highland</option>
+<option value="ash">Ash flats</option>
 </select>
 </div>
 <div class="bar">
@@ -79,11 +80,21 @@ table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
 <tr><td>Generator</td><td>19 px</td><td>about two people</td></tr>
 <tr><td>Dome</td><td>24 px</td><td>a building you could walk into</td></tr>
 <tr><td>Landing Hulk</td><td>36 px</td><td>a ship, parked, four people wide</td></tr>
-<tr><td>Near hill, right</td><td>~78 px of visible slope</td><td>a walk, not a backdrop prop</td></tr>
+<tr><td>Near hill, right</td><td>78 px valley &middot; 94 highland &middot; 26 ash</td><td>a walk, not a backdrop prop &mdash; and in ash, deliberately barely a rise</td></tr>
+<tr><td>Ash cinder cone</td><td>56 px, on the mid layer</td><td>the one thing on the horizon worth walking to</td></tr>
 <tr><td>Horizon haze line</td><td>y 150 of 288</td><td>a world that does not end in frame</td></tr>
 </table>
 <p class="foot"><b>What to look for.</b> Whether the colony reads as a small thing in a large place. The hulk is 36 px against a right-hand hill of roughly 78 px of visible slope and a horizon that never curves &mdash; the curved <b>lineAt(x)</b> is gone, so the ground is flat and the planet stops reading as a tiny globe. <b>Pan</b> moves six layers at six speeds: far ridges barely move, the build strip tracks the camera one for one. Every layer overdraws the one behind it down to the bottom of the frame, so no gap can render black.
-<br><br><b>What the second region cost.</b> Highland is one entry in <b>REGIONS</b>: six crest functions, a desaturate-and-cool tint per ramp role, and four switches. No new art, no second set of palettes &mdash; the tint rides the time-of-day blend, so the biome is free across all four keyframes. Honest exception: two things had to be written once, for both regions, and are code rather than data &mdash; the back edge of the strip can be trees <i>or</i> a boulder line, and far crests can take a pale cap. Budget a small library of those switches rather than assuming every biome is a palette. The buildings, the crate and the colonists are the same pixels in both.</p></p>
+<br><br><b>What the second region cost.</b> Highland is one entry in <b>REGIONS</b>: six crest functions, a desaturate-and-cool tint per ramp role, and four switches. No new art, no second set of palettes &mdash; the tint rides the time-of-day blend, so the biome is free across all four keyframes. Honest exception: two things had to be written once, for both regions, and are code rather than data &mdash; the back edge of the strip can be trees <i>or</i> a boulder line, and far crests can take a pale cap. Budget a small library of those switches rather than assuming every biome is a palette. The buildings, the crate and the colonists are the same pixels in both.</p>
+
+<p class="foot" style="border-top:0;margin-top:0"><b>Joey 2026-12-16 12:08 &mdash; what the third region cost, and whether the library stays small.</b>
+Ash flats is the honest test of &sect;5d point 3, so here is the full bill.
+<br><br><b>Data, no code:</b> six crest functions, eight ramp tints, five numbers (scrub, cap, flowers, scree, haze), one colour list, three vent positions.
+<br><b>Code, four small generalisations of things that already existed:</b> sky and cloud became tintable like every other ramp (2 lines) &mdash; ash needs a dusty sky and the clock alone could not give it one; crops got their own ramp role so the ground can be ash while the farm stays green (1 line); haze became a per-region multiplier (1 line); the meadow and fringe passes take a region colour list, which turns flowers into ash flecks with no second pass (2 lines).
+<br><b>Code, one genuinely new structure:</b> <b>fumaroles</b> &mdash; a vented ground, about 22 lines. Nothing in the first two regions had a version of it. It is written region-neutral, so ice can use it for steam vents.
+<br><br><b>The tally: three regions, three structural switches</b> &mdash; back edge (trees <i>or</i> boulders), pale crest cap, vented ground. One per region, and not one of them was free. That is the answer to the question this page was built to ask: a biome is <i>data plus one switch</i>, not data alone, and the switch library grows linearly rather than flattening out. It is still cheap &mdash; adding ash flats did not touch a single sprite, a single keyframe or either of the other two regions (checked by rendering valley and highland before and after: pixel-identical).
+<br><br><b>What to budget for the rest of &sect;5d's list.</b> Coast and ice both need standing water or ice, a surface this renderer has no version of at all. Jungle needs a canopy in front of the build strip; layer 7 is flowers only today, and anything in front of the colony has to not hide it. Glass, for Harrow-touched worlds, needs a mirror pass that reflects the sky band. Those three are the expensive ones; the rest of the catalog should cost what ash flats cost. Plan on <b>four to six more switches total</b>, written once, and then biomes really are catalog entries.
+<br><br><b>What ash flats is for, in the fiction.</b> It reads as the cheap world &mdash; the one you land on because the survey said it was unclaimed, not because it was good. Crests go low and long so the eye runs to the horizon with nothing to stop it; the only things worth looking at are two cinder cones and the three vents breathing. The farm plot is the single green thing in frame, which is the whole &sect;7 opening in one image: everything alive here, you brought.</p>
 </div></div></div>
 </div>
 <script>
@@ -155,7 +166,34 @@ var REGIONS={
    mid1:function(s,fbm,n){return 142-34*Math.exp(-Math.pow((s-128)/118,2))-19*Math.exp(-Math.pow((s-358)/136,2))+7*fbm(n,s/26,11,2);},
    mid2:function(s,fbm,n){return 157-27*Math.exp(-Math.pow((s-452)/146,2))-15*Math.exp(-Math.pow((s-198)/104,2))+7*fbm(n,s/22,19,2);},
    nearR:function(s,fbm,n){return 208-94*Math.exp(-Math.pow((s-566)/212,2))-14*Math.exp(-Math.pow((s-398)/82,2))+7*fbm(n,s/20,5,2);},
-   nearL:function(s,fbm,n){return 206-70*Math.exp(-Math.pow((s+18)/172,2))+8*fbm(n,s/19,27,2);}}}
+   nearL:function(s,fbm,n){return 206-70*Math.exp(-Math.pow((s+18)/172,2))+8*fbm(n,s/19,27,2);}}},
+ ash:{
+  name:'Ash flats',
+  /* The composition is the biome here: crests go LOW and LONG so the eye runs to the
+     horizon, and two cinder cones carry the whole silhouette. Same six functions. */
+  back:'rocks', scrub:.99, cap:0, flowers:300, scree:460, hazeK:1.2,
+  fcol:[[224,217,206],[166,161,156],[255,186,118]],      /* ash flecks, not flowers */
+  vents:[[200,210,.95],[476,216,.65],[352,276,.42]],
+  tint:{sky:{d:.52,c:[1.07,1.00,.90],g:.015},
+        cloud:{d:.42,c:[1.05,.99,.90]},
+        far:{d:.88,c:[.99,.95,.90],g:-.025},
+        mid:{d:.93,c:[1.01,.95,.88],g:-.005},
+        near:{d:.93,c:[1.02,.96,.89],g:-.02},
+        grass:{d:.95,c:[1.04,.99,.93],g:.015},          /* the ground is ash, not grass */
+        crop:{d:.56,c:[.86,.95,.82],g:-.02},            /* the farm stays green on purpose */
+        soil:{d:.62,c:[.90,.89,.93],g:-.035}},          /* cinder, colder and darker */
+  crest:{
+   /* Cones want straight flanks and a notched summit, so they are a clamped ridge
+      function, not a gaussian lobe. The big one sits on the MID layer where the haze
+      is light enough to keep it solid; a smaller sister sits two layers back. The
+      flats themselves are logistic terraces - flat tops, one hard step - which is
+      what a cooled flow field does and what a rounded valley lobe cannot fake. */
+   far1:function(s,fbm,n){return 130+5*Math.sin(s/124)+3*Math.sin(s/37+1.1)+5*fbm(n,s/46,3,2);},
+   far2:function(s,fbm,n){return 142-27*Math.pow(Math.max(0,1-Math.abs(s-404)/48),1.25)+3*Math.exp(-Math.pow((s-404)/6,2))+4*fbm(n,s/38,7,2);},
+   mid1:function(s,fbm,n){return 163-56*Math.pow(Math.max(0,1-Math.abs(s-148)/96),1.3)+7*Math.exp(-Math.pow((s-148)/8,2))+4*fbm(n,s/34,11,2);},
+   mid2:function(s,fbm,n){return 175-12/(1+Math.exp(-(s-336)/13))-6/(1+Math.exp(-(s-92)/9))+4*fbm(n,s/30,19,2);},
+   nearR:function(s,fbm,n){return 210-26/(1+Math.exp(-(s-298)/26))-8*Math.exp(-Math.pow((s-560)/180,2))+5*fbm(n,s/26,5,2);},
+   nearL:function(s,fbm,n){return 209-19/(1+Math.exp((s-152)/22))+5*fbm(n,s/23,27,2);}}}
 };
 
 /* ============ one region: temperate valley ============ */
@@ -171,10 +209,11 @@ var REGIONS={
 function region(id,S,PAN,R){
  var b=Buf(id); if(!b)return;
  var n=noise(11),n2=noise(31),n3=noise(53),n4=noise(71),r=mul(1234),x,y,i;
- var T=R.tint||{};
- var SKY=ramp(S.sky),CLOUD=ramp(S.cloud),
+ var T=R.tint||{}, HK=R.hazeK||1;
+ var SKY=tintRamp(ramp(S.sky),T.sky), CLOUD=tintRamp(ramp(S.cloud),T.cloud),
      FAR=tintRamp(ramp(S.far),T.far),   MID=tintRamp(ramp(S.mid),T.mid),
      NEAR=tintRamp(ramp(S.near),T.near),GRASS=tintRamp(ramp(S.grass),T.grass),
+     CROP=tintRamp(ramp(S.grass),T.crop||T.grass),
      SOIL=tintRamp(ramp(S.soil),T.soil),METAL=ramp(S.metal);
  var hor=150, LX=S.lx, NIGHT=S.night, HAZE=SKY[SKY.length-2];
  var CAPC=lerpC(SKY[SKY.length-1],[255,255,255],.4), CR8=R.crest;
@@ -239,7 +278,7 @@ function region(id,S,PAN,R){
          if(cl>cb) b.mix(xx,yy+1,o.ramp[0],.5);
        }
        if(o.cap>0&&d<o.cap) b.mix(xx,yy,CAPC,(1-d/o.cap)*.62*Math.max(0,Math.min(1,(132-top)/16)));
-       if(o.haze>0) b.mix(xx,yy,HAZE,o.haze);
+       if(o.haze>0) b.mix(xx,yy,HAZE,Math.min(.92,o.haze*HK));
      }
    }
  }
@@ -317,7 +356,8 @@ function region(id,S,PAN,R){
  /* meadow flowers across the whole strip, denser toward the front */
  for(i=0;i<R.flowers;i++){
    var mfx=((r()*W+PAN)%W+W)%W, mfy=STRIP+4+r()*r()*(H-STRIP-4);
-   var mp=r(); var mc=mp<.45?S.warm:(mp<.75?[244,250,210]:[236,242,248]);
+   var mp=r(), FC=R.fcol;
+   var mc=FC?FC[mp<.45?0:(mp<.75?1:2)]:(mp<.45?S.warm:(mp<.75?[244,250,210]:[236,242,248]));
    var mk=(.5+(mfy-STRIP)/(H-STRIP)*.5)*(1-NIGHT*.55);
    b.mix(mfx,mfy,mc,mk);
    if(mfy>STRIP+40) b.mix(mfx+1,mfy,mc,mk*.4);
@@ -340,6 +380,37 @@ function region(id,S,PAN,R){
      if(e2<.3&&rut<.5) continue;                       /* ragged, dithered edge */
      b.put(x,y,SOIL,.30+e2*.42+rut*.38);
      if(e2<.42) b.mix(x,y,GRASS[1],.35);
+   }
+ }
+ /* ---- fumaroles. THE ONE NEW CODE PATH region 3 needed: a vented ground is a thing
+        the first two regions had no version of. A dark fissure mouth, an ember lip that
+        rides NIGHT, and a plume on the same trick the hulk's smoke uses. Data decides
+        where and how big; nothing here is ash-specific, so ice can borrow it for steam. ---- */
+ var P0=Math.round(PAN);
+ if(R.vents) for(i=0;i<R.vents.length;i++){
+   var vx=R.vents[i][0]+P0, vy=R.vents[i][1], vs=R.vents[i][2], vq;
+   var vw=Math.round(vs*10);
+   for(y=-3;y<=2;y++)for(x=-vw;x<=vw;x++){
+     var vn=x/(vw+.001), vm=y/3.2;
+     if(vn*vn+vm*vm>1) continue;
+     b.put(vx+x,vy+y,ROCK,.02+Math.max(0,-(vn*LX+vm))*.26);
+     if(vm<-.55) b.mix(vx+x,vy+y,[8,8,10],.45);              /* the mouth itself */
+   }
+   for(x=-vw-1;x<=vw+1;x++){                                 /* lit rim on the sun side */
+     var rk=1-Math.abs(x)/(vw+1.001);
+     b.mix(vx+x,vy+2,[10,10,12],.5*rk);
+     if(x*LX<0) b.mix(vx+x,vy-3,ROCK[ROCK.length-1],.55*rk);
+   }
+   for(x=-Math.round(vs*5);x<=Math.round(vs*5);x++){
+     var ec=1-Math.abs(x)/(vs*5+.001);
+     b.mix(vx+x,vy-2,S.warm,(.34+.56*NIGHT)*ec);
+   }
+   if(NIGHT>.04) for(y=-10;y<=10;y++)for(x=-13;x<=13;x++)
+     b.mix(vx+x,vy-2+y,S.warm,Math.max(0,.28-(x*x*.55+y*y)/170)*NIGHT*vs);
+   for(vq=0;vq<Math.round(300*vs);vq++){                    /* plume: darker than the ash it lands on */
+     var vt=r(), vpy=vy-4-vt*(60*vs), vpx=vx+Math.sin(vt*4.2)*13*vt*vs+r()*6-3;
+     b.mix(vpx,vpy,lerpC([150,142,133],[104,108,116],NIGHT),(1-vt)*(1-vt*.35)*.52*vs);
+     if(vt<.18) b.mix(vpx,vpy-1,lerpC([212,204,194],[126,130,138],NIGHT),.3*vs);
    }
  }
  /* ---- buildings. all of them stand on the strip and nothing else does. ---- */
@@ -459,7 +530,7 @@ function region(id,S,PAN,R){
    var ry3=fy0+5+i*4;
    for(x=fx0+2;x<fx0+fw-2;x++){
      var hgt=3+Math.round(fbm(n4,x/5,ry3/4,2)*1.6);
-     for(y=ry3-hgt;y<=ry3;y++) b.put(x,y,GRASS,.26+fbm(n4,x/3,y/2,2)*.34);
+     for(y=ry3-hgt;y<=ry3;y++) b.put(x,y,CROP,.26+fbm(n4,x/3,y/2,2)*.34);
      b.mix(x,ry3+1,[0,0,0],.5);
    }
  }
@@ -496,7 +567,7 @@ function region(id,S,PAN,R){
         sitting on top of the ground instead of growing out of it, so they are gone. ---- */
  for(i=0;i<190;i++){
    var fx2=((r()*W+1.30*PAN)%W+W)%W, fy2=H-1-r()*r()*52;
-   var pal=r()<.62?S.warm:[232,246,250], k3=.9-NIGHT*.45;
+   var pal=R.fcol?(r()<.62?R.fcol[0]:R.fcol[1]):(r()<.62?S.warm:[232,246,250]), k3=.9-NIGHT*.45;
    b.mix(fx2,fy2,pal,k3); b.mix(fx2+1,fy2,pal,k3*.45); b.mix(fx2,fy2-1,pal,k3*.45);
  }
  b.done();
