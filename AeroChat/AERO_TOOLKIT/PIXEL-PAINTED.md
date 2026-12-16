@@ -248,6 +248,46 @@ values a week produces, so a finished world is less polychrome than WORLD-PLAN 2
 one pass on the `vfield` province weighting and the `terra` curve — the owner should see a properly
 four-coloured day 7 before this is signed off.
 
+## 5g. Joey 2026-12-16 13:05 — the system view, and what a globe needs that a map does not
+
+`AERO_TOOLKIT/legacy-system.html`. Five worlds, a belt, moons and a star, on the day slider, with
+survey fog: the whole system starts dark and resolves as you reach the space age (WORLD-PLAN 2.7a).
+
+**The one real technique note.** A globe is not a map with a circle mask. Sampling a flat noise
+field by lat/lon pinches every feature into the poles, so each surface point is turned into a
+**direction** `(x,y,z)` on the unit sphere and sampled with two 2D fields plus one detail field.
+Seamless at the dateline, sane at the caps, and it reuses the map's noise toolkit unchanged.
+
+**Three bugs found by looking at it, all of them palette, none of them lighting:**
+- **Every ocean was bright shelf-teal**, so Anneth read as a glass marble. Cause: fbm piles up
+  around 0.5, so a raw sea-level threshold puts almost all water within a hair of the shore. Fixed
+  by stretching elevation (`sm(0.30,0.70,e)`) before thresholding — the same sea number then means
+  what it says, and you get deep ocean, real continents and a shore band instead of mush.
+- **Cold worlds used the bone ramp**, so Selvareth read as a cream ring with a dark bite out of it.
+  Cold land is now taiga into a new grey-green `tundra` ramp. Never cream.
+- **Caps covered a third of each globe** (`1 - ice*0.42` put the cap edge at the tropics). Now
+  `1 - ice*0.30` with a noise-ragged edge, so a cap looks like a cap.
+
+Also calmed: the atmosphere rim was glazing whole globes teal (exponent 3.4 to 5.0, strength .62 to
+.34), and night-side city lights were sprinkled uniformly like glitter — they now sit on a
+low-frequency cluster field, so lights gather where a civilisation would actually be. Lights only
+read at the larger planet sizes; below about 20 px radius they are not worth drawing.
+
+**Composition, learned the hard way.** First pass put the star at 0.165 W with orbits scaled to
+0.47 W, which crammed the system into the left third and pushed orbit 4 off-canvas entirely. The
+star is now centred, `AMAX` is derived from **both** axes (`min(W*0.445, H*0.44/0.34)`) so the
+outermost orbit always fits, and planet radii are set against orbit spacing rather than picked by
+eye. Labels flip above or below the globe depending on which side of the star they are on.
+
+**Survey fog is the best thing on the page.** Day 1 is your own world and four unresolved points of
+light with catalogue numbers; no orbits drawn for worlds you have not surveyed, no belt, no probe
+lines. Day 6 is the whole system plus a blue ring around the world that is answering. The two
+stills side by side are the clearest statement of the week-1 arc we have.
+
+**Open, art:** at some day/phase combinations two planets overlap and their labels collide (orbit 3
+and 4 especially), and Kesh's label can land on the star's. Cheap fix is a label-collision pass;
+not blocking.
+
 ## 6. The renderer (set A, as written)
 
 ```html

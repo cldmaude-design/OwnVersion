@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vesh system — five worlds, one sun</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="A procedurally drawn top-down view of an alien solar system: an amber dwarf star, five tilted elliptical orbits, five inhabited planets with moons, and a mineable asteroid belt. Each globe is generated from noise with teal seas, rust vegetation, bone deserts and ice caps, lit from the star with night sides freckled by city lights. Worlds are unsurveyed points of light until the player reaches the space age and explores. Concept art for a strategy game's solar system view, drawn from code on canvas with ordered dithering.">
+<style>
+:root{--ink:#1e1e1e;--muted:#6d6d6d;--head:#1e3287;--edge:#8e9fb5;--sep:#e3e9f1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:#20313f;font:12px "Segoe UI",Tahoma,sans-serif;color:var(--ink);padding:18px}
+h1,h2,h3{font-family:"Segoe UI Light","Segoe UI",sans-serif;color:var(--head);font-weight:400;margin:0}
+.wrap{max-width:1180px;margin:0 auto}
+.top{color:#dfeaf2;margin:0 0 14px}
+.top h1{font-size:21px;color:#eaf6fb;margin-bottom:5px}
+.top p{margin:0;font-size:11px;max-width:860px;line-height:1.55}
+.frame{background:rgba(160,200,235,.55);border:1px solid rgba(0,0,0,.55);border-radius:7px 7px 3px 3px;padding:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);margin-bottom:16px}
+.client{background:#fff;border:1px solid var(--edge);border-radius:3px}
+.head{padding:8px 12px;border-bottom:1px solid var(--sep)}
+.head h2{font-size:17px}
+.head p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.body{padding:12px}
+.stage{position:relative;line-height:0;border:1px solid #0b1118;background:#040a12}
+.shot{display:block;width:100%;height:auto;image-rendering:pixelated}
+.lab{position:absolute;transform:translate(-50%,-50%);font:10px "Segoe UI",sans-serif;color:#f4f1e8;z-index:4;
+ text-shadow:0 0 3px #04121a,0 0 6px #04121a,1px 1px 0 #04121a;white-space:nowrap;pointer-events:none;line-height:1.1}
+.lab b{font-weight:600;letter-spacing:.3px}
+.lab i{font-style:normal;display:block;font-size:9px;opacity:.78}
+.lab.you b{color:#ffd79a}
+.lab.dark b{color:#9fb0bc;font-weight:400}
+.lab.dark i{opacity:.6}
+.lab.sig b{color:#8fd8ff}
+.bar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{font:12px "Segoe UI",sans-serif;padding:3px 12px;border:1px solid #707070;border-radius:3px;
+ background:linear-gradient(#f2f2f2,#ebebeb 50%,#dddddd 50%,#cfcfcf);cursor:pointer}
+.btn:hover{background:linear-gradient(#eaf6fd,#bee6fd 50%,#a7d9f5 50%,#bee6fd);border-color:#3c7fb1}
+.btn[aria-pressed=true]{background:linear-gradient(#dff0fa,#a7d9f5 50%,#8fcdf0 50%,#a7d9f5);border-color:#2f6f9e}
+.spacer{flex:1}
+.stat{color:#555;font-size:11px}
+.clock{font:13px "Segoe UI",sans-serif;text-align:right}
+.note{background:#f1f8fd;border:1px solid #99defd;border-radius:3px;padding:7px 10px;font-size:11px;color:#2b4a63;margin-bottom:14px}
+.foot{margin:11px 0 0;padding-top:9px;border-top:1px solid var(--sep);font-size:11px;line-height:1.6}
+.foot b{font-weight:600}
+table.sc{border-collapse:collapse;margin-top:10px;font-size:11px;width:100%}
+table.sc th,table.sc td{border:1px solid var(--sep);padding:3px 7px;text-align:left;vertical-align:top}
+table.sc th{background:#f6f9fc;font-weight:600;color:#1e3287}
+.worlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin-top:10px;
+ padding-top:9px;border-top:1px solid var(--sep);font-size:11px}
+.worlds div{display:flex;align-items:baseline;gap:6px}
+.worlds b{font-weight:600}
+.worlds u{text-decoration:none;color:#6d6d6d;margin-left:auto;white-space:nowrap}
+.worlds .me b{color:#1e3287}
+.worlds .dk b{color:#9aa3ab;font-weight:400}
+
+/* ---- app view: the system IS the screen (WORLD-PLAN 2.6) ---- */
+body.app{padding:0;background:#040a12;overflow:hidden}
+body.app .top,body.app .note,body.app .head,body.app .foot,body.app table.sc{display:none}
+body.app .wrap{max-width:none;margin:0}
+body.app .frame{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+body.app .client{border:0;border-radius:0;background:#040a12}
+body.app .body{padding:0}
+body.app .stage{border:0;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+body.app .shot{width:auto;height:auto;max-width:100vw;max-height:100vh}
+body.app .appbar{display:flex}
+body.app .worlds{position:fixed;z-index:8;top:12px;right:12px;width:330px;margin:0;padding:9px 11px;border:0;
+ background:rgba(6,16,26,.74);color:#dce9ef;border-radius:5px;backdrop-filter:blur(3px);grid-template-columns:1fr;gap:3px}
+body.app .worlds b{color:#f2f8fb}
+body.app .worlds u{color:#9fb6c0}
+body.app .worlds .me b{color:#ffd79a}
+body.app .worlds .dk b{color:#8c99a3}
+body.app .barfloat{position:fixed;z-index:8;left:50%;bottom:14px;transform:translateX(-50%);margin:0;
+ background:rgba(6,16,26,.76);backdrop-filter:blur(3px);padding:8px 13px;border-radius:6px;
+ width:min(1180px,calc(100vw - 28px));color:#dce9ef}
+body.app .barfloat span{color:#dce9ef}
+body.app .barfloat #probev{color:#9fd8ff!important}
+.appbar{display:none;position:fixed;top:12px;left:12px;gap:6px;z-index:9}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><h1>The system you all arrive in</h1>
+<p>Five inhabited worlds, a mineable belt and a handful of moons around one amber dwarf. Every player is dropped on <b>one</b> planet, chosen at random, and nobody chooses which &mdash; so the week-1 world (<b>legacy-worldmap.html</b>) is one of these five seen from the ground. <b>You do not start knowing any of this.</b> Drag the day slider: the system resolves out of the dark as you reach the space age and survey it, and the other player is the last thing you find.</p></div>
+<div class="note">Concept art, drawn from code. Nothing here is in the live build and no reference image is copied &mdash; surfaces, orbits, belt and star are generated. Palette follows PIXEL-PAINTED &sect;2 and START_HERE rule 6: teal, rust, bone, amber. No purple.</div>
+<div class="frame"><div class="client">
+<div class="head"><h2>Vesh system &mdash; survey</h2><p>Top-down, ecliptic tilted. <b id="resv">1600 &times; 900</b> drawn, displayed pixelated. Seed <b id="seedv">&mdash;</b>. <b>App view</b> drops the page chrome and runs it edge to edge, which is how it ships.</p></div>
+<div class="body">
+<div class="stage"><canvas id="sky" class="shot" width="1600" height="900"></canvas><div id="labels"></div></div>
+
+<div class="bar">
+<button class="btn" id="reroll">Re-roll system</button>
+<button class="btn" id="assign">Re-assign my world</button>
+<button class="btn" id="bFog" aria-pressed="true">Survey fog</button>
+<button class="btn" id="bOrbits" aria-pressed="true">Orbits</button>
+<button class="btn" id="bBelt" aria-pressed="true">Belt</button>
+<button class="btn" id="bMoons" aria-pressed="true">Moons</button>
+<button class="btn" id="bProbes" aria-pressed="true">Probe lines</button>
+<button class="btn" id="bLights" aria-pressed="true">Night lights</button>
+<button class="btn" id="bLabels" aria-pressed="true">Labels</button>
+<span style="color:#333">Resolution</span>
+<select id="res" style="font:12px 'Segoe UI',sans-serif;padding:2px 4px">
+<option value="1280">1280 &times; 720 — fast</option>
+<option value="1600" selected>1600 &times; 900 — desktop</option>
+<option value="1920">1920 &times; 1080 — fullscreen</option>
+<option value="2560">2560 &times; 1440 — 4K</option>
+</select>
+<button class="btn" id="appview">App view</button>
+<span class="spacer"></span>
+<span class="stat" id="stat">&mdash;</span>
+</div>
+
+<div class="bar barfloat">
+<button class="btn" id="playd">Play week</button>
+<span style="min-width:34px;color:#333">Day</span>
+<input type="range" id="day" min="0" max="7" value="0" step="1" style="flex:1;accent-color:#3c7fb1">
+<span class="clock" style="min-width:420px"><b id="dayv">0</b> &middot; <span id="probev" style="color:#2b6ea8"></span></span>
+</div>
+
+<div id="worlds" class="worlds"></div>
+<div class="appbar"><button class="btn" id="appout">Leave app view</button></div>
+
+<p class="foot"><b>Why one system and not five.</b> A civilisation that has just worked out orbit cannot cross to another star, so putting the players in separate systems would mean either pretending they can or keeping them apart all week. One star fixes both: a probe is a day away rather than a lifetime, and the shared history is free &mdash; the Harrow came through <i>this</i> system once, which is why all five worlds are post-apocalyptic and all five carry tribes. You are not landing on five unrelated planets. You are landing on five survivors of the same harvest.
+<br><br><b>Why the system is dark at the start.</b> You begin with a ridge, a crate and no telescope. The other worlds are unresolved points of light with catalogue numbers, the belt is a rumour, and nobody knows anybody. Survey is a space-age activity: around the middle of the week you start resolving planets, and somewhere between half and three-quarters of the way through you find the thing that matters &mdash; one of those worlds is answering on your own frequencies. <b>That is the moment the game changes</b>, and it is deliberately placed where the AI nations have just become genuinely dangerous, so first contact and the need for an ally arrive together.
+<br><br><b>What the belt and the moons are for.</b> They are the second half of the space age and the bridge to expansion 2: belt mining is the only source of the volumes a launch programme needs, and moon and planet colonies are the jumping-off points for interstellar range. Politics does not stop at the atmosphere &mdash; the same standing, factions and Compact rules apply to who gets which rock.
+<br><br><b>Drawn once, moved cheaply.</b> Star, dust, stars and orbit rings render into an offscreen plate once per seed. Each globe renders its albedo once into its own tile; a day change only re-lights and re-composites, the same cost rule as the region backdrops (PIXEL-PAINTED &sect;5d point 4).</p>
+
+<table class="sc"><tr><th>&nbsp;</th><th>World</th><th>Orbit</th><th>Gives</th><th>Costs</th></tr>
+<tbody id="tbl"></tbody></table>
+</div></div></div>
+</div>
+
+<script>
+/* =========================================================================
+   The Vesh system, drawn from code. Same family as legacy-worldmap.html:
+   value noise + fbm + ordered dither, teal/rust/bone/amber, no purple.
+
+   Pipeline:  seed -> five worlds -> albedo tile per world (sphere-mapped
+   noise) -> background plate (dust, stars, star, orbit rings, belt)
+   -> composite per day (survey state, position, lighting, probe arcs).
+
+   The one thing a globe needs that a map does not: the surface is sampled
+   as a DIRECTION on the unit sphere, not as a lat/lon pair. Sampling a flat
+   field by lat/lon pinches everything into the poles; sampling by (x,y,z)
+   is seamless at the dateline and sane at the caps.
+   ========================================================================= */
+var W=1600,H=900;
+var SC=W/1600;
+
+/* ---- shared toolkit, same as the world map ---- */
+var B=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+function dith(x,y){return (B[y&3][x&3]+0.5)/16;}
+function hex(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+function ramp(a){return a.map(hex);}
+function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};}
+function noise(seed){var p=new Float32Array(65536),r=mul(seed),i;
+ for(i=0;i<65536;i++)p[i]=r();
+ return function(x,y){
+  var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+  var u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  function g(a,b){return p[(((a&255)<<8)|(b&255))&65535];}
+  var a0=g(xi,yi),a1=g(xi+1,yi),b0=g(xi,yi+1),b1=g(xi+1,yi+1);
+  var t0=a0+(a1-a0)*u, t1=b0+(b1-b0)*u;
+  return t0+(t1-t0)*v;};}
+function fbm(n,x,y,o){var s=0,a=.5,t=0;for(var i=0;i<o;i++){s+=a*n(x,y);t+=a;a*=.5;x*=2;y*=2;}return s/t;}
+function cl(v,a,b){return v<a?a:v>b?b:v;}
+function sm(e0,e1,x){x=cl((x-e0)/(e1-e0),0,1);return x*x*(3-2*x);}
+function lerpC(a,b,k){return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];}
+function pick(r,t){t=cl(t,0,1);var f=t*(r.length-1),i=Math.floor(f);
+ return i>=r.length-1?r[r.length-1]:lerpC(r[i],r[i+1],f-i);}
+
+/* ---- the five. Orbit order. Nothing here is a difficulty tier: each slot
+   trades one advantage for one cost, so there is no good slot to roll. ---- */
+var WORLDS=[
+ {n:'Kesh',      rn:'I',   s:'the cinder world',      a:0.21, r:0.74, per:2.3,  moons:0,
+  sea:0.24, ice:0.02, veg:0.16, hot:1.00,
+  gives:'geothermal power, exposed metal, no winter',
+  costs:'water is a resource, not a background; the Harrow looks here first'},
+ {n:'Tovar',     rn:'II',  s:'the glassed world',     a:0.345,r:0.88, per:4.3,  moons:1,
+  sea:0.36, ice:0.06, veg:0.32, hot:0.72,
+  gives:'ruin caches everywhere, the fastest tech on the board',
+  costs:'cracking them insults two tribes before you have an army'},
+ {n:'Anneth',    rn:'III', s:'the green-rust world',  a:0.50, r:1.00, per:7.4,  moons:1,
+  sea:0.52, ice:0.16, veg:0.88, hot:0.46,
+  gives:'fertile and temperate; the easiest first fifty hours',
+  costs:'the crowded one: tribes start furthest ahead and nobody has room'},
+ {n:'Dur-Khalis', rn:'IV', s:'the long-winter world', a:0.72, r:0.95, per:11.6, moons:2,
+  sea:0.46, ice:0.34, veg:0.44, hot:0.24,
+  gives:'empty continents; expansion is the only cheap thing you have',
+  costs:'growth is slow and winter takes half the map off the table'},
+ {n:'Selvareth', rn:'V',   s:'the deep-ice world',    a:0.95, r:0.82, per:17.2, moons:1,
+  sea:0.32, ice:0.52, veg:0.14, hot:0.08,
+  gives:'intact pre-fall ruins and the longest grace period of the five',
+  costs:'everything you eat, you build; the surface gives nothing away'}
+];
+var BELT={a:0.610, w:0.052};        /* between III and IV, where the sixth world failed */
+
+var RMP={
+ deep  : ramp(['#062a36','#083340','#0b4350','#0e535d']),
+ shelf : ramp(['#11636a','#177c7a','#1f9289','#28a89a']),
+ strand: ramp(['#79cdbb','#c3d0b6','#d6ccab','#e4d9b4']),
+ bone  : ramp(['#a3956f','#b3a580','#c2b490','#cec29f','#dacfaf']),
+ scrub : ramp(['#6f5228','#875f30','#9e7139','#b48344','#c89c5c']),
+ rust  : ramp(['#43170e','#571f11','#702a15','#8e3b1b','#a85424','#c17432']),
+ cind  : ramp(['#2a1510','#3d1d14','#53291a','#6d3a22','#8a5230','#ab7244']),
+ glass : ramp(['#69798a','#85949f','#9faeb8','#b9c7d2','#dde6ec']),
+ taiga : ramp(['#24241a','#333120','#434029','#555239','#676349']),
+ tundra: ramp(['#4a5048','#585e54','#676b5c','#777b6b','#8d9183']),
+ ice   : ramp(['#b7ccd4','#cadce1','#dbeaec','#ecf5f7','#ffffff']),
+ rock  : ramp(['#4f4a45','#645e57','#79736a','#8e877c','#a39a8e'])
+};
+
+var cv=document.getElementById('sky'), cx=cv.getContext('2d');
+var plate=document.createElement('canvas'), px=plate.getContext('2d');
+var tiles=[], SEED=0, DAY=0, ME=2, SIG=0, GENMS=0, dtimer=null, PHASE=[], STAR=null, MOONS=[];
+var dayEl=document.getElementById('day'), dayV=document.getElementById('dayv');
+function on(id){return document.getElementById(id).getAttribute('aria-pressed')==='true';}
+
+/* ======================= survey: the system is dark ======================
+   Nothing is known on day 0 but the ground under your feet. Resolving a
+   world is a space-age act, so it starts just past the middle of the week;
+   nearer orbits resolve first, the belt is charted with them, and CONTACT -
+   finding the world that answers on your own frequencies - lands between
+   half and three quarters of the way through. That is where the design
+   wants it: the AI nations have just become dangerous and an ally is
+   suddenly worth more than another dome. */
+var DISC=[], BELTDAY=5, CONTACT=5;
+function buildSurvey(){
+ DISC=[];
+ var ord=[0,1,2,3,4].slice().sort(function(a,b){
+   return Math.abs(WORLDS[a].a-WORLDS[ME].a)-Math.abs(WORLDS[b].a-WORLDS[ME].a); });
+ for(var i=0;i<5;i++) DISC[i]=99;
+ DISC[ME]=0;
+ var day=4, k=0;
+ for(var j=0;j<ord.length;j++){
+  if(ord[j]===ME) continue;
+  DISC[ord[j]]=Math.min(6,day+Math.floor(k/2));   /* 4,4,5,5 */
+  k++;
+ }
+ BELTDAY=5;
+ /* the signal world: never your own, and never the last one you resolve */
+ var cand=[]; for(i=0;i<5;i++) if(i!==ME&&DISC[i]<=5) cand.push(i);
+ SIG=cand.length?cand[(SEED+ME)%cand.length]:(ME+1)%5;
+ CONTACT=Math.max(DISC[SIG],4)+1;                  /* 5 or 6: half to three-quarters in */
+}
+function seen(i){ return !on('bFog') || DAY>=DISC[i]; }
+function beltSeen(){ return !on('bFog') || DAY>=BELTDAY; }
+function contacted(){ return !on('bFog') || DAY>=CONTACT; }
+
+/* ================= one globe: sphere-mapped noise, lit later ============= */
+function makeTile(rad,seed){
+ var R=Math.max(7,Math.round(rad*SC)), d=R*2+2;
+ var n1=noise(seed*7+11), n2=noise(seed*13+29), n3=noise(seed*31+7), n4=noise(seed*53+3);
+ var img=px.createImageData(d,d), D=img.data;
+ var nz=new Float32Array(d*d*3), msk=new Uint8Array(d*d), lit=new Uint8Array(d*d);
+ var el=new Float32Array(d*d), la=new Float32Array(d*d), hz=new Float32Array(d*d), cls=new Float32Array(d*d);
+ for(var y=0;y<d;y++)for(var x=0;x<d;x++){
+  var k=y*d+x, o=k*4;
+  var nx=(x-R-1)/R, ny=(y-R-1)/R, q=nx*nx+ny*ny;
+  if(q>1){D[o+3]=0;continue;}
+  var nzz=Math.sqrt(1-q);
+  msk[k]=1; nz[k*3]=nx; nz[k*3+1]=ny; nz[k*3+2]=nzz;
+  /* a direction on the sphere, sampled by two fields plus one for detail */
+  var S=2.7;
+  var e=fbm(n1,nx*S+9,nzz*S+9,4)*.58 + fbm(n2,ny*S+4,(nx+nzz)*S*.5+4,3)*.42;
+  e+= (fbm(n3,nx*6.5+2,nzz*6.5+2,2)-.5)*.12;
+  /* fbm piles up around .5, so a raw sea-level threshold gives neither real
+     continents nor real deep ocean. Stretch the distribution first and the
+     same sea number starts meaning what it says. */
+  el[k]=sm(0.30,0.70,e);
+  la[k]=Math.abs(ny);
+  hz[k]=fbm(n4,nx*4.2+17,nzz*4.2+17,2);          /* province field: biome variety */
+  /* city clustering: low frequency, so lights gather instead of sprinkling */
+  cls[k]=fbm(n4,nx*2.1+41,nzz*2.1+41,2);
+  D[o+3]=255;
+ }
+ return {d:d,R:R,img:img,nz:nz,msk:msk,lit:lit,el:el,la:la,hz:hz,cls:cls};
+}
+
+function paintTile(T,wi,seed){
+ var Wd=WORLDS[wi], D=T.img.data, d=T.d, rm=mul(seed*131+9);
+ var jit=new Float32Array(d*d); for(var q=0;q<d*d;q++) jit[q]=rm();
+ for(var y=0;y<d;y++)for(var x=0;x<d;x++){
+  var k=y*d+x,o=k*4; if(!T.msk[k])continue;
+  var e=T.el[k], lat=T.la[k], h=T.hz[k], c, land=e>Wd.sea;
+  if(!land){
+   var dep=(Wd.sea-e)/Math.max(Wd.sea,.001);     /* 0 at the shore, 1 at the floor */
+   c=dep<.30?lerpC(pick(RMP.shelf,1-dep*3.2),pick(RMP.deep,.75),dep*2.2)
+            :pick(RMP.deep,1-(dep-.3)*1.3);
+  } else {
+   var t=(e-Wd.sea)/Math.max(1-Wd.sea,.001);
+   if(Wd.hot>.85)      c=pick(RMP.cind,t*.9+h*.1);
+   else if(Wd.hot<.28) c=h<.56?pick(RMP.taiga,t):pick(RMP.tundra,t*.85);
+   else if(Wd.veg>.70) c=t<.10?pick(RMP.strand,t*10):(h<Wd.veg?pick(RMP.rust,t):pick(RMP.scrub,t));
+   else                c=h<Wd.veg?pick(RMP.scrub,t):pick(RMP.bone,t);
+   if(t>.82) c=lerpC(c,pick(RMP.rock,(t-.82)*5.5),.60);
+   /* the same scar on every one of them: this system was harvested once */
+   var g=(h*2.3+e*1.7)%1;
+   var thr=(Wd.n==='Tovar')?.70:.945;
+   if(g>thr) c=lerpC(c,pick(RMP.glass,h),(Wd.n==='Tovar')?.70:.45);
+  }
+  /* polar caps: real caps sit in the top and bottom fifth, not halfway down */
+  var capAt=1-Wd.ice*0.30;
+  if(Wd.ice>.01){
+   var cf=sm(capAt-.10,capAt+.06,lat+ (h-.5)*.09);   /* ragged edge, not a seam */
+   if(cf>0) c=lerpC(c,pick(RMP.ice,cl((lat-capAt+.1)/.3,0,1)),cf*.94);
+  }
+  /* where a civilisation would actually be: land, off the caps, clustered */
+  T.lit[k]=(land && lat<capAt-.10 && T.cls[k]>.56 && jit[k]>.90)?1:0;
+  D[o]=Math.round(c[0]);D[o+1]=Math.round(c[1]);D[o+2]=Math.round(c[2]);
+ }
+}
+
+/* ================== background plate, once per seed ====================== */
+function orbA(i){ return AMAX*WORLDS[i].a; }
+var AMAX=1;
+function makePlate(seed){
+ plate.width=W; plate.height=H;
+ var img=px.createImageData(W,H), D=img.data, i,x,y;
+ var nn=noise(seed*53+3);
+ var sx=W*0.50, sy=H*0.515;
+ for(y=0;y<H;y++)for(x=0;x<W;x++){
+  i=(y*W+x)*4;
+  var f=fbm(nn,x/W*3.2+5,y/H*3.2+5,4);
+  var band=Math.exp(-Math.pow((y-H*0.515)/(H*0.42),2));
+  var g=cl(f*.78*band+.03,0,1);
+  var c=lerpC([4,9,16],[12,40,48],g*g);
+  var dx=x-sx, dy=(y-sy)/0.34, dd=Math.sqrt(dx*dx+dy*dy);
+  c=lerpC(c,[74,48,26],Math.exp(-dd/(W*0.26))*.5);
+  var dt=(dith(x,y)-.5)*5;
+  D[i]=cl(c[0]+dt,0,255);D[i+1]=cl(c[1]+dt,0,255);D[i+2]=cl(c[2]+dt,0,255);D[i+3]=255;
+ }
+ var r=mul(seed*31+7);
+ for(var s=0;s<Math.round(1500*SC);s++){
+  x=(r()*W)|0; y=(r()*H)|0; i=(y*W+x)*4;
+  var b=Math.pow(r(),2.8), vv=36+b*210, tint=r();
+  var cc=tint<.70?[vv,vv,vv]:(tint<.89?[vv,vv*.93,vv*.78]:[vv*.78,vv*.92,vv]);
+  D[i]=Math.max(D[i],cc[0]);D[i+1]=Math.max(D[i+1],cc[1]);D[i+2]=Math.max(D[i+2],cc[2]);
+ }
+ px.putImageData(img,0,0);
+
+ /* the star: granulated, limb-darkened, amber - not a flat orange disc */
+ var SR=Math.round(40*SC);
+ var gr=px.createRadialGradient(sx,sy,SR*0.3,sx,sy,SR*7.0);
+ gr.addColorStop(0,'rgba(255,214,150,0.40)');
+ gr.addColorStop(0.14,'rgba(228,150,70,0.17)');
+ gr.addColorStop(0.46,'rgba(150,80,40,0.055)');
+ gr.addColorStop(1,'rgba(0,0,0,0)');
+ px.fillStyle=gr; px.beginPath(); px.arc(sx,sy,SR*7.0,0,7); px.fill();
+ var sd=SR*2+2, si=px.createImageData(sd,sd), SD=si.data, ng=noise(seed*17+5);
+ for(y=0;y<sd;y++)for(x=0;x<sd;x++){
+  var kk=(y*sd+x)*4, nx=(x-SR-1)/SR, ny=(y-SR-1)/SR, qq=nx*nx+ny*ny;
+  if(qq>1){SD[kk+3]=0;continue;}
+  var nzz=Math.sqrt(1-qq);
+  var gran=fbm(ng,nx*9+3,nzz*9+3,3);
+  var limb=Math.pow(nzz,0.42);                 /* limb darkening */
+  var hot=cl(limb*(.80+gran*.40),0,1);
+  var c2=pick(ramp(['#8d3c10','#c4692a','#e89a42','#ffd79a','#fff4df']),hot);
+  var dt2=(dith(x,y)-.5)*6;
+  SD[kk]=cl(c2[0]+dt2,0,255);SD[kk+1]=cl(c2[1]+dt2,0,255);SD[kk+2]=cl(c2[2]+dt2,0,255);SD[kk+3]=255;
+ }
+ var st=document.createElement('canvas'); st.width=sd; st.height=sd;
+ st.getContext('2d').putImageData(si,0,0);
+ px.drawImage(st,Math.round(sx-SR-1),Math.round(sy-SR-1));
+ return {sx:sx,sy:sy,SR:SR};
+}
+
+function posOf(i,day){
+ var a=orbA(i), th=PHASE[i]+day/WORLDS[i].per*Math.PI*2;
+ return {x:STAR.sx+a*Math.cos(th), y:STAR.sy+a*0.34*Math.sin(th), th:th, a:a};
+}
+function sepGm(i,j,day){
+ var A=posOf(i,day),P=posOf(j,day);
+ var dx=A.x-P.x, dy=(A.y-P.y)/0.34;
+ return Math.sqrt(dx*dx+dy*dy)/W*520;
+}
+
+/* ============================== compositing ============================== */
+function drawOrbits(){
+ for(var i=0;i<5;i++){
+  var a=orbA(i), vis=seen(i);
+  cx.beginPath(); cx.ellipse(STAR.sx,STAR.sy,a,a*0.34,0,0,7);
+  if(i===ME){ cx.strokeStyle='rgba(255,215,154,0.52)'; cx.lineWidth=1.5*SC; cx.setLineDash([]); }
+  else if(vis){ cx.strokeStyle='rgba(150,200,214,0.22)'; cx.lineWidth=1*SC; cx.setLineDash([]); }
+  else { cx.strokeStyle='rgba(120,150,165,0.10)'; cx.lineWidth=1*SC; cx.setLineDash([3*SC,7*SC]); }
+  cx.stroke(); cx.setLineDash([]);
+ }
+}
+function drawBelt(){
+ if(!on('bBelt')) return;
+ var vis=beltSeen(), r=mul(SEED*7+3), n=Math.round(1700*SC);
+ for(var i=0;i<n;i++){
+  var th=r()*Math.PI*2, off=(r()-.5)*2;
+  var a=AMAX*(BELT.a+off*BELT.w*(0.5+r()*0.5));
+  var x=STAR.sx+a*Math.cos(th), y=STAR.sy+a*0.34*Math.sin(th);
+  var b=r();
+  cx.fillStyle=vis?('rgba('+Math.round(190+b*50)+','+Math.round(170+b*40)+','+Math.round(140+b*40)+','+(0.30+b*0.45)+')')
+                 :('rgba(140,160,170,'+(0.05+b*0.05)+')');
+  var sz=(b>.93?2:1)*SC;
+  cx.fillRect(x,y,sz,sz);
+ }
+}
+function drawMoons(wi,P,R){
+ if(!on('bMoons')||!seen(wi)) return;
+ var M=MOONS[wi];
+ for(var m=0;m<M.length;m++){
+  var th=M[m].ph+DAY/M[m].per*Math.PI*2;
+  var mx=P.x+Math.cos(th)*M[m].a*SC, my=P.y+Math.sin(th)*M[m].a*0.34*SC;
+  cx.beginPath(); cx.ellipse(P.x,P.y,M[m].a*SC,M[m].a*0.34*SC,0,0,7);
+  cx.strokeStyle='rgba(160,200,214,0.14)'; cx.lineWidth=1*SC; cx.stroke();
+  cx.fillStyle='#cfc6b4'; cx.beginPath(); cx.arc(mx,my,Math.max(1,M[m].r*SC),0,7); cx.fill();
+  cx.fillStyle='rgba(10,14,20,0.55)';
+  cx.beginPath(); cx.arc(mx+Math.max(1,M[m].r*SC)*0.45,my,Math.max(1,M[m].r*SC)*0.9,0,7); cx.fill();
+ }
+}
+function drawGlobe(wi,P){
+ var Wd=WORLDS[wi], T=tiles[wi], d=T.d, R=T.R;
+ var out=cx.createImageData(d,d), O=out.data, S=T.img.data;
+ var lx=STAR.sx-P.x, ly=STAR.sy-P.y, ll=Math.sqrt(lx*lx+ly*ly)||1;
+ lx/=ll; ly/=ll; var lz=0.46, ln=Math.sqrt(lx*lx+ly*ly+lz*lz);
+ lx/=ln; ly/=ln; lz/=ln;
+ var lights=on('bLights');
+ for(var y=0;y<d;y++)for(var x=0;x<d;x++){
+  var k=y*d+x,o=k*4;
+  if(!T.msk[k]){O[o+3]=0;continue;}
+  var nx=T.nz[k*3], ny=T.nz[k*3+1], nzz=T.nz[k*3+2];
+  var lam=nx*lx+ny*ly+nzz*lz;
+  var sh=sm(-0.10,0.34,lam), amb=0.07;
+  var r2=S[o]*(sh*1.20+amb), g2=S[o+1]*(sh*1.20+amb), b2=S[o+2]*(sh*1.20+amb);
+  if(sh>0.02){ var warm=Math.pow(cl(lam,0,1),2)*0.14; r2+=26*warm; g2+=14*warm; }
+  if(lights && sh<0.12 && T.lit[k]){
+   var pop=(1-sh/0.12)*0.62;
+   r2+=118*pop; g2+=78*pop; b2+=34*pop;
+  }
+  if(Wd.sea>0.25){
+   var rim=Math.pow(1-nzz,5.0)*cl(sh*1.5+.06,0,1)*0.34;
+   r2=r2*(1-rim*.35)+30*rim; g2=g2*(1-rim*.35)+124*rim; b2=b2*(1-rim*.35)+138*rim;
+  }
+  var dt=(dith(x,y)-.5)*5;
+  O[o]=cl(r2+dt,0,255);O[o+1]=cl(g2+dt,0,255);O[o+2]=cl(b2+dt,0,255);O[o+3]=255;
+ }
+ var tmp=document.createElement('canvas'); tmp.width=d; tmp.height=d;
+ tmp.getContext('2d').putImageData(out,0,0);
+ cx.drawImage(tmp,Math.round(P.x-R-1),Math.round(P.y-R-1));
+}
+function drawSpeck(wi,P){
+ /* unsurveyed: a point of light with a catalogue number, nothing more */
+ var r=2.2*SC;
+ var g=cx.createRadialGradient(P.x,P.y,0,P.x,P.y,r*4.5);
+ g.addColorStop(0,'rgba(226,238,246,0.85)');
+ g.addColorStop(0.35,'rgba(150,185,205,0.30)');
+ g.addColorStop(1,'rgba(0,0,0,0)');
+ cx.fillStyle=g; cx.beginPath(); cx.arc(P.x,P.y,r*4.5,0,7); cx.fill();
+ cx.fillStyle='#e8f2f8'; cx.beginPath(); cx.arc(P.x,P.y,r*0.75,0,7); cx.fill();
+}
+function draw(){
+ var t0=performance.now();
+ cx.drawImage(plate,0,0);
+ cx.imageSmoothingEnabled=false;
+ if(on('bOrbits')) drawOrbits();
+ drawBelt();
+
+ /* probe lines: only once you have actually found somebody */
+ if(on('bProbes')&&contacted()){
+  var P0=posOf(ME,DAY), P1=posOf(SIG,DAY);
+  cx.beginPath(); cx.moveTo(P0.x,P0.y);
+  var mx=(P0.x+P1.x)/2, my=(P0.y+P1.y)/2-Math.abs(P0.x-P1.x)*0.12;
+  cx.quadraticCurveTo(mx,my,P1.x,P1.y);
+  cx.strokeStyle='rgba(143,216,255,0.42)'; cx.lineWidth=1.3*SC;
+  cx.setLineDash([6*SC,6*SC]); cx.stroke(); cx.setLineDash([]);
+ }
+
+ var ord=[0,1,2,3,4].slice().sort(function(a,b){return posOf(a,DAY).y-posOf(b,DAY).y;});
+ for(var q=0;q<5;q++){
+  var wi=ord[q], P=posOf(wi,DAY);
+  if(seen(wi)){ drawGlobe(wi,P); drawMoons(wi,P,tiles[wi].R); }
+  else drawSpeck(wi,P);
+  if(wi===ME){
+   cx.beginPath(); cx.arc(P.x,P.y,tiles[wi].R+7*SC,0,7);
+   cx.strokeStyle='rgba(255,215,154,0.92)'; cx.lineWidth=1.4*SC; cx.stroke();
+  }
+  if(wi===SIG&&contacted()){
+   cx.beginPath(); cx.arc(P.x,P.y,tiles[wi].R+7*SC,0,7);
+   cx.strokeStyle='rgba(143,216,255,0.85)'; cx.lineWidth=1.4*SC; cx.stroke();
+  }
+ }
+ drawLabels();
+ var nseen=0; for(var i=0;i<5;i++) if(seen(i)) nseen++;
+ var msg;
+ if(!contacted()){
+  msg = nseen<2 ? 'pre-space age — '+(5-nseen)+' unresolved points of light, no contact'
+                : nseen+' of 5 worlds surveyed'+(beltSeen()?', belt charted':'')+' — no contact yet';
+ } else {
+  msg = 'CONTACT — '+WORLDS[SIG].n+' is answering · probe 24 h · '+
+        Math.round(sepGm(ME,SIG,DAY))+' Gm'+(beltSeen()?' · belt charted':'');
+ }
+ document.getElementById('probev').textContent=msg;
+ document.getElementById('stat').textContent=
+  'you are on '+WORLDS[ME].n+' (orbit '+(ME+1)+' of 5) · survey '+nseen+'/5 · contact day '+CONTACT+
+  ' · generated '+GENMS+' ms · painted '+Math.round(performance.now()-t0)+' ms';
+ drawWorlds();
+}
+function drawLabels(){
+ var host=document.getElementById('labels'); host.innerHTML='';
+ if(!on('bLabels')) return;
+ for(var i=0;i<5;i++){
+  var P=posOf(i,DAY), vis=seen(i), R=vis?tiles[i].R:3*SC, d=document.createElement('div');
+  var sig=(i===SIG&&contacted());
+  d.className='lab'+(i===ME?' you':(sig?' sig':(vis?'':' dark')));
+  var below=(P.y<STAR.sy+8*SC);              /* above the star: label underneath */
+  d.style.left=(P.x/W*100)+'%';
+  d.style.top=((P.y+(below?(R+17*SC):(-R-15*SC)))/H*100)+'%';
+  d.innerHTML= vis
+   ? '<b>'+WORLDS[i].n+(i===ME?' — you':(sig?' — contact':''))+'</b><i>orbit '+(i+1)+' · '+WORLDS[i].s+'</i>'
+   : '<b>Vesh '+WORLDS[i].rn+'</b><i>unsurveyed</i>';
+  host.appendChild(d);
+ }
+ var s=document.createElement('div'); s.className='lab';
+ s.style.left=(STAR.sx/W*100)+'%'; s.style.top=((STAR.sy-STAR.SR-16*SC)/H*100)+'%';
+ s.innerHTML='<b>Vesh</b><i>amber dwarf</i>';
+ host.appendChild(s);
+ if(beltSeen()&&on('bBelt')){
+  var b=document.createElement('div'); b.className='lab dark';
+  b.style.left='50%'; b.style.top=((STAR.sy+AMAX*BELT.a*0.34+14*SC)/H*100)+'%';
+  b.innerHTML='<b>the Vesh belt</b><i>mineable · where the sixth world never formed</i>';
+  host.appendChild(b);
+ }
+}
+function drawWorlds(){
+ var host=document.getElementById('worlds'); host.innerHTML='';
+ var tb=document.getElementById('tbl'); if(tb) tb.innerHTML='';
+ for(var i=0;i<5;i++){
+  var Wd=WORLDS[i], vis=seen(i), sig=(i===SIG&&contacted()), d=document.createElement('div');
+  d.className=(i===ME)?'me':(vis?'':'dk');
+  d.innerHTML= vis
+   ? '<b>'+(i+1)+'. '+Wd.n+(i===ME?' — you':(sig?' — contact':''))+'</b> <u>'+
+     (i===ME?'home':Math.round(sepGm(ME,i,DAY))+' Gm')+'</u>'
+   : '<b>'+(i+1)+'. Vesh '+Wd.rn+'</b> <u>unsurveyed</u>';
+  host.appendChild(d);
+  if(tb){ var tr=document.createElement('tr');
+   tr.innerHTML='<td>'+(i===ME?'<b>you</b>':'')+'</td><td><b>'+Wd.n+'</b><br><span style="color:#6d6d6d">'+Wd.s+
+    '</span></td><td>'+(i+1)+' of 5<br><span style="color:#6d6d6d">'+Wd.per.toFixed(1)+' d year · '+
+    (Wd.moons||'no')+' moon'+(Wd.moons===1?'':'s')+'</span></td>'+
+    '<td>'+Wd.gives+'</td><td>'+Wd.costs+'</td>';
+   tb.appendChild(tr); }
+ }
+}
+
+/* ================================ build ================================= */
+function gen(seed){
+ var t0=performance.now();
+ SEED=seed; document.getElementById('seedv').textContent=seed;
+ AMAX=Math.min(W*0.445,(H*0.44)/0.34);
+ var r=mul(seed*13+77);
+ STAR=makePlate(seed);
+ PHASE=[]; for(var i=0;i<5;i++) PHASE.push(r()*Math.PI*2);
+ tiles=[]; MOONS=[];
+ for(i=0;i<5;i++){
+  var T=makeTile(WORLDS[i].r*36,seed*5+i*131+1);
+  paintTile(T,i,seed*5+i*131+1);
+  tiles.push(T);
+  var ms=[];
+  for(var m=0;m<WORLDS[i].moons;m++)
+   ms.push({a:T.R/SC+7+m*6, r:1.6+r()*1.0, per:1.1+m*0.9+r()*0.6, ph:r()*Math.PI*2});
+  MOONS.push(ms);
+ }
+ buildSurvey();
+ GENMS=Math.round(performance.now()-t0);
+}
+function setRes(w){
+ W=w; H=Math.round(w*9/16); SC=W/1600;
+ cv.width=W; cv.height=H;
+ var rv=document.getElementById('resv'); if(rv) rv.innerHTML=W+' &times; '+H;
+ gen(SEED); draw();
+}
+function assign(){ ME=Math.floor(Math.random()*5); }
+
+dayEl.addEventListener('input',function(){ DAY=parseInt(this.value,10); dayV.textContent=DAY; draw(); });
+document.getElementById('playd').addEventListener('click',function(){
+ if(dtimer){clearInterval(dtimer);dtimer=null;this.textContent='Play week';return;}
+ this.textContent='Stop'; var self=this;
+ dtimer=setInterval(function(){
+  DAY=(DAY+1)%8; dayEl.value=DAY; dayV.textContent=DAY; draw();
+  if(DAY===7){clearInterval(dtimer);dtimer=null;self.textContent='Play week';}
+ },900);
+});
+['bFog','bOrbits','bBelt','bMoons','bProbes','bLights','bLabels'].forEach(function(id){
+ document.getElementById(id).addEventListener('click',function(){
+  this.setAttribute('aria-pressed', on(id)?'false':'true'); draw(); });
+});
+document.getElementById('res').addEventListener('change',function(){ setRes(parseInt(this.value,10)); });
+document.getElementById('reroll').addEventListener('click',function(){ gen((Math.random()*100000)|0); draw(); });
+document.getElementById('assign').addEventListener('click',function(){ assign(); buildSurvey(); draw(); });
+function appMode(v){
+ document.body.classList.toggle('app',v);
+ if(v&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+ else if(!v&&document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(function(){});
+ drawLabels();
+}
+document.getElementById('appview').addEventListener('click',function(){appMode(true);});
+document.getElementById('appout').addEventListener('click',function(){appMode(false);});
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') appMode(false); });
+
+assign(); gen(7731); draw();
+
+/* deep link: #app, #app&day=6, #app&me=3, #app&res=1920 */
+(function(){
+ var h=location.hash.slice(1); if(!h) return;
+ if(/(^|&)app/.test(h)) document.body.classList.add('app');
+ var m;
+ if((m=h.match(/res=(\d+)/))){ document.getElementById('res').value=m[1]; setRes(parseInt(m[1],10)); }
+ if((m=h.match(/me=(\d)/))){ ME=cl(parseInt(m[1],10)-1,0,4); buildSurvey(); }
+ if((m=h.match(/day=(\d)/))){ DAY=cl(parseInt(m[1],10),0,7); dayEl.value=DAY; dayV.textContent=DAY; }
+ draw();
+})();
+</script>
+</body>
+</html>

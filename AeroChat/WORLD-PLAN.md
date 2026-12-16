@@ -218,12 +218,83 @@ the generator changes, only the canvas it is drawn into and the layout around it
 |---|---|---|
 | **Terrain** | from landfall | the basemap as drawn today — relief, biomes, rivers, ice, with claims and settlements over it. The working view for the whole week. |
 | **Orbit** | once you are launching satellites (Age 5–6) | the planet seen from above as a body, not a sheet: a globe with the same biome and terraform data on it, satellite tracks, and the Harrow's approach drawn where it actually is. Earning it is the payoff for reaching space. |
-| **System / interstellar** | expansion 2 | colonising other worlds. Not now, and not designed here — but the view stack is built so it has somewhere to go. |
+| **Solar system** | once you can survey (mid-week) | the Vesh system: five worlds, a belt, moons, and eventually another player. Built: `AERO_TOOLKIT/legacy-system.html`. |
+
+**Three views, and that is the whole stack for now.** Interstellar and galactic views are future
+development — expansion 2 territory, not week 1, and nothing should be designed against them yet.
 
 The point of the pair is that **the same data gets a second reading**. Terraforming painted on a
 flat map is a map changing colour; the same thing on a globe at Age 6, with the harvest inbound,
 is a planet that got loud. It also solves the §5d consequence note cleanly: the globe lives in
 Orbit view, the flat sheet is for working, and the city scene is for standing on it.
+
+### 2.7 The system — one star, five worlds, everybody in it
+
+**Joey 2026-12-16 13:01, from the owner.** This replaces the earlier assumption that players are
+on separate worlds somewhere vaguely far apart, and it settles §12 item 2.
+
+**Everyone lands in the same system, on a different planet, assigned at random (1–5).** The reason
+is a hard one and it is worth stating plainly: *a civilisation that has just worked out orbit
+cannot cross to another star.* Separate systems would mean either pretending it can, or keeping
+the players apart for the whole week. One star removes the problem — a probe is a day away, not a
+lifetime — and it pays for itself in lore, because the Harrow came through **this** system once.
+That is why all five worlds are post-apocalyptic, why all five carry twelve tribes, and why the
+same glass scars show up on every one of them. You are not landing on five unrelated planets.
+You are landing on five survivors of the same harvest.
+
+**Five slots, no good slot.** Each orbit trades one advantage for one cost, so a random assignment
+is a different opening rather than a better or worse one:
+
+| # | World | Gives | Costs |
+|---|---|---|---|
+| 1 | **Kesh**, the cinder world | geothermal power, exposed metal, no winter | water is a resource, not a background; the Harrow looks here first |
+| 2 | **Tovar**, the glassed world | ruin caches everywhere, the fastest tech on the board | cracking them insults two tribes before you have an army |
+| 3 | **Anneth**, the green-rust world | fertile and temperate; the easiest first fifty hours | the crowded one: tribes start furthest ahead and nobody has room |
+| 4 | **Dur-Khalis**, the long-winter world | empty continents; expansion is the only cheap thing you have | growth is slow and winter takes half the map off the table |
+| 5 | **Selvareth**, the deep-ice world | intact pre-fall ruins, the longest grace period of the five | everything you eat, you build |
+
+Plus **the Vesh belt** between orbits 3 and 4, where a sixth world never formed, and **moons** on
+four of the five.
+
+### 2.7a Discovery — the system starts dark, and finding each other is the turn
+
+This is the part that makes the system a mechanic rather than a backdrop.
+
+**You begin knowing nothing but the ground under your feet.** The other four worlds are unresolved
+points of light with catalogue numbers — *Vesh I, Vesh II* — their orbits unknown, the belt a
+rumour. Survey is a **space-age activity**: you cannot resolve anything until you are building
+instruments and putting things in orbit.
+
+**The order it comes in:**
+1. **Mid-week (around day 4):** you resolve the nearest worlds. They are inhabited. That alone is
+   news — you are not the only civilisation that survived.
+2. **Day 5ish:** the belt is charted and the remaining worlds resolve.
+3. **Half to three-quarters of the way through the week (day 5–6):** **contact.** One of those
+   worlds is answering on your own frequencies. It is another player.
+
+**Why it is placed there, and not earlier.** By day 5 the AI nations are at Atomic and Orbital,
+the Compact is live, and Harrow attention is in the raiding band. That is precisely when a second
+human being is worth more than another dome — so first contact and the need for an ally arrive in
+the same twelve hours. Give it to players on day 2 and it is a chat window; give it on day 5 and
+it is a rescue.
+
+**Probes are gated on discovery, not just on tech** (this amends §7.1): you can build a probe
+around Age 3–4, but you cannot send one to somebody you have not found. The capability and the
+target arrive separately, and the gap between them is deliberate.
+
+### 2.7b What two players actually do together
+
+Once both are in space, cooperation has somewhere to happen that is not just talking:
+
+- **The belt.** Mining it is the only way to get the volumes a launch programme needs, and it is
+  big enough for two. Splitting it is the first real negotiation between players.
+- **Moons and the other three planets.** Colonies there are the jumping-off points for
+  interstellar range — which is expansion 2, and is the only thing week 1 needs to *point at*.
+- **The AI nations, who are now dangerous.** Twelve tribes per world, several at Orbital, some
+  consolidated into blocs. Two players coordinating against them is the intended late-week shape.
+- **Politics does not stop at the atmosphere.** Standing, factions, promises and Compact rules
+  apply to orbital claims exactly as they do to ground ones. Who gets which rock is a political
+  question, including between the two players.
 
 ## 3. Resources — four tiers, and every tier is made from the one below
 
@@ -405,13 +476,16 @@ expansion we are planning — a first probe carries a token amount, and hull, dr
 research raise it. That makes "what can you actually send me" a thing players ask each other, and
 makes probe capacity a research target that only matters because another human is at the far end.
 
-**Open, and it feeds §12 item 2.** Probes assume the other player is *somewhere else* — another
-world, far enough that light-speed hurts. §12 item 2 asks whether you and your friend share one
-planet. These two answers have to agree: same world means probes are pointless at week-1 ranges
-and player contact is just the map; separate worlds means probes are the whole channel and the
-twelve tribes are each player's private politics. Recommendation on record, not approved:
-**separate worlds, one shared galaxy** — it is what §9 of the handoff already says the journey
-does, and it is the reading that makes the 24-hour delay earn its place.
+**Gated on discovery, not just on tech** (§2.7a). Building a probe is an Age 3–4 capability;
+*having somewhere to send it* is a survey result that lands on day 5–6. You will have the probe
+before you have the target, and that gap is the point — the first probe you ever send goes to
+somebody you found hours earlier.
+
+**§12 item 2 is answered** (owner, 2026-12-16 13:01): separate planets, **same system**. Each
+player gets their own world and their own twelve tribes, and the twelve tribes are each player's
+private politics until contact. A probe crosses interplanetary distance, which a civilisation that
+has just reached orbit can actually do — unlike a crossing to another star, which it cannot, and
+which is why the players are not in separate systems.
 
 ---
 
@@ -519,6 +593,9 @@ And what this rewrite overrides inside *this* document, for anyone holding an ol
 | §8.1 conquered seats are *void* | **Replaced.** Seats consolidate into blocs and are always all present. |
 | §9 attention as the biomass index alone | **Amended.** Growth *plus* terraformed area, and the second term is the one that spikes. |
 | Terraforming (absent) | **Added, §2.5.** Habitability walks the biome ladder and is painted on the map. |
+| §7.1 probes gated on tech alone | **Amended, §2.7a.** Gated on *discovery*: you get the probe before you get a target. |
+| §12 item 2 open | **Answered.** Separate planets, one system (§2.7). |
+| The system layer (absent) | **Added, §2.7 / 2.7a / 2.7b.** Five worlds, belt, moons, survey fog, contact, and what two players do together. |
 
 **Honest scope warning.** LEGACY-PLAN budgeted Content Level 1 — about a week of play, built in
 stages. This plan is *considerably* larger than that: districts, four resource tiers, six ages,
@@ -535,9 +612,12 @@ the question that decides what actually gets made first.
    partial "Strip hull plating" for 40 Metal that leaves the hulk standing and spends the full
    120-Metal teardown — is still **not approved**. Under this plan the opening is a scripted two
    hours, so it must be answered first.
-2. **Are you and your friend on the same world — allied, or rivals?** This changes everything:
-   shared Compact seat or two, whether tribes can play you off each other, and the save shape.
-   Nothing else in this document is as load-bearing.
+2. ~~**Are you and your friend on the same world?**~~ **Answered 2026-12-16 13:01:** separate
+   planets, same system, assignment random 1–5 (§2.7). Each player has their own twelve tribes;
+   you find each other by survey around day 5–6 and talk by probe. *Still open underneath it:*
+   whether two players can end up **rivals** — one Compact per world makes the diplomatic win
+   private, so it is not obvious what "winning against the other player" would even mean, or
+   whether it should be possible at all.
 3. **Is the galaxy the week-2 payoff, or is it cut?** §8.3 assumes it survives as the escape.
 4. **Grace period:** can tribes attack you before Age 2, or are you beneath their notice until
    you claim a second district? (Recommendation on record, not approved: beneath notice.)
