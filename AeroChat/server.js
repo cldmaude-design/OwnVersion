@@ -230,6 +230,7 @@ function roomsFor(viewer) {
   }));
 }
 
+const CALL_KINDS = ['ring', 'accept', 'decline', 'busy', 'hangup', 'offer', 'answer', 'ice'];
 function send(s, event, data) { if (s.res) s.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
 function refresh() {
   for (const s of online()) {
@@ -489,6 +490,27 @@ function api(req, res) {
         }
         return ok();
       }
+      case 'call': { // voice call steps, relayed between two signed-on people; the audio itself is peer-to-peer
+        const kind = String(body.kind || '');
+        if (!CALL_KINDS.includes(kind)) return fail(res, 400, 'Unknown call step.');
+        const t = sessionOf(lower(body.to));
+        const id = String(body.id || '').slice(0, 40);
+        if (!id) return fail(res, 400, 'Missing call id.');
+        if (!t || t === s || (kind === 'ring' && !visible(t))) return fail(res, 404, `${clean(body.to, 20)} is offline, so you can't call them right now.`);
+        if (blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, `${t.acc.name} is not available right now.`);
+        if (kind === 'ring') {
+          s.callRings = (s.callRings || []).filter(x => now() - x < 60000);
+          if (s.callRings.length >= 6) return fail(res, 429, 'Too many calls. Wait a minute.');
+          s.callRings.push(now());
+        }
+        let data;
+        if (kind === 'offer' || kind === 'answer' || kind === 'ice') {
+          data = body.data;
+          if (!data || typeof data !== 'object' || JSON.stringify(data).length > 20000) return fail(res, 400, 'Bad call data.');
+        }
+        send(t, 'call', { from: acc.name, kind, id, data });
+        return ok();
+      }
       case 'imtyping': {
         const t = sessionOf(lower(body.to));
         if (t && !blocks(t.acc, s.key)) send(t, 'imtyping', { from: acc.name });
@@ -711,7 +733,7 @@ function handler(req, res) {
     return fs.createReadStream(path.join(__dirname, 'public', 'civ-ui.js')).pipe(res);
   }
   // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8' };
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
   // also img/aNN.jpg: the Stage 4 backdrop and planet photos
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname) || /^\/img\/(a[0-9]{1,3}|insta|wall-[a-z]{1,20})\.(jpg)$/.exec(url.pathname);
   if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {
@@ -803,7 +825,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites }; // _accounts: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {

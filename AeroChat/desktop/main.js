@@ -66,6 +66,12 @@ function createWindow() {
     },
   });
   win.setMenu(null);
+
+  // Voice calls need the microphone; allow it (audio only) for the chat page, nothing else changes.
+  win.webContents.session.setPermissionRequestHandler((_wc, perm, cb, details) => {
+    if (perm === 'media') return cb(!(details.mediaTypes || []).includes('video'));
+    cb(true);
+  });
   win.once('ready-to-show', () => win.show());
 
   // Server unreachable: show the friendly offline page instead of an error.

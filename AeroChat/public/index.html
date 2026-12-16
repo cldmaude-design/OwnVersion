@@ -576,6 +576,7 @@
 <script src="/scene.js"></script>
 <script src="/menu.js"></script>
 <script src="/civ-ui.js"></script>
+<script src="/voice.js"></script>
 
 <script>
 (() => {
@@ -1040,6 +1041,7 @@
     on('rooms', d => renderRooms(d.list));
     on('buddies', d => onBuddies(d.list));
     on('im', onIM);
+    on('call', d => { if (voice && !blocked(d.from)) voice.onSignal(d); });
     on('imtyping', d => { const w = ims.get(lower(d.from)); if (w) w.showTyping(); });
     on('typing', d => { if (d.room === S.room && !blocked(d.name)) showTyping(d.name); });
     on('invite', onInvite);
@@ -1050,7 +1052,7 @@
       sfx('alert');
       toast(`${d.by ? d.by + ' warned you' : 'You were warned anonymously'}. Your warning level is now ${d.level}%.`, { err: true, ms: 6000 });
     });
-    on('kicked', d => { S.es.close(); S.es = null; delete localStorage.aeroRemember; showSignOn(d.reason); });
+    on('kicked', d => { if (voice) voice.end(); S.es.close(); S.es = null; delete localStorage.aeroRemember; showSignOn(d.reason); });
     es.onerror = () => {
       if (S.es !== es) return;
       if (es.readyState === EventSource.CLOSED) {
@@ -1454,6 +1456,7 @@
   $('moodIn').onkeydown = e => { if (e.key === 'Enter') $('moodIn').blur(); };
   $('moodIn').onchange = () => { S.mood = $('moodIn').value.trim(); api('status', { mood: S.mood }); };
   $('signOffBtn').onclick = async () => {
+    if (voice) voice.end();
     if (S.es) { S.es.close(); S.es = null; }
     await api('signoff', { forget: true, rememberToken: localStorage.aeroRemember }, { quiet: true });
     delete localStorage.aeroRemember;
@@ -1560,6 +1563,7 @@
             el('span', { class: 'nm' }, el('span', { class: 'st ' + stateOf(p), style: { display: 'inline-block', marginRight: '6px' } }), name),
             el('span', { class: 'sub ' + sub.cls, text: blocked(name) ? '🚫 Blocked' : sub.text || 'Available' })),
           el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
+            voice && !blocked(name) ? voice.button(name) : null,
             el('button', { class: 'fbtn', title: 'Get Info', text: 'ℹ️', onclick: () => openInfo(name) }),
             el('button', { class: 'fbtn', title: 'Warn', text: '⚠️', onclick: () => warn(name) }),
             el('button', { class: 'fbtn', title: blocked(name) ? 'Unblock' : 'Block', text: blocked(name) ? '✅' : '🚫', onclick: () => toggleBlock(name) })));
@@ -2438,6 +2442,10 @@
   const civ = window.AeroCiv ? window.AeroCiv({ $, el, sv, api, toast, S, tone, petSVG, serverNow, showGalaxy, closeGalaxy, ask }) : null;
   $('coloniesBtn').onclick = () => { if (civ) civ.openColony(); };
   if (!civ) $('coloniesBtn').style.display = 'none';
+
+  // ---------- voice calls (voice.js; 1-on-1, peer-to-peer) ----------
+  const voice = window.AeroVoice ? window.AeroVoice({ api, el, S, toast, tone, makeWindow, openIM, ims, iconEl, lower }) : null;
+  window.aeroVoice = voice; // for tests
 
   // ---------- start ----------
   setMode(false);
