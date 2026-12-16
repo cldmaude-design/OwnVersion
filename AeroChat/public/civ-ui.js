@@ -204,6 +204,27 @@ window.AeroCiv = function (A) {
   .cv-pres .pr-buy { display: flex; flex-direction: column; gap: 4px; width: 100%; }
   .cv-pres .pr-note { font-size: 11px; text-align: center; color: #17406e; }
   .cv-pres-in { position: absolute; transform: translate(-50%, -100%); z-index: 3; cursor: pointer; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
+  .cv-walker { position: absolute; transform: translate(-50%, -100%); z-index: 4; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
+  .cv-walker .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff7c2; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  .cv-walker .body { line-height: 0; }
+  .cv-walk-say { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%) scale(.6); opacity: 0; transition: .2s; background: #fff; border: 2px solid #1b2033; padding: 3px 7px; font: 700 11px sans-serif; color: #1b2033; white-space: nowrap; box-shadow: 2px 2px 0 rgba(0,0,0,.25); }
+  .cv-walk-say.on { opacity: 1; transform: translateX(-50%) scale(1); }
+  .cv-scene.cv-visiting { cursor: pointer; }
+  .cv-wander { position: absolute; z-index: 3; cursor: pointer; transition: opacity 1s; filter: drop-shadow(0 3px 2px rgba(0,30,60,.3)); }
+  .cv-wander:hover { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 3px 2px rgba(0,30,60,.3)); }
+  .cv-wander.happy { animation: cvHop .4s ease-in-out 3; opacity: 0; transition-delay: .6s; }
+  .cv-wander.flee { opacity: 0; margin-left: 160px; transition: opacity 1s, margin-left 1s; }
+  .cv-encmenu { position: absolute; z-index: 6; transform: translate(-50%, 8px); display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: #fff; border: 2px solid #1b2033; box-shadow: 3px 3px 0 rgba(0,0,0,.25); font-size: 11px; min-width: 120px; }
+  .cv-encmenu .cap { color: #3d6584; font-size: 10px; max-width: 140px; }
+  .cv-hi { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 14px; animation: cvHop .5s ease-in-out 3; }
+  .cv-tv { position: absolute; left: 14px; top: 64px; z-index: 5; width: 230px; background: #2a2f45; border: 3px solid #1b2033; padding: 5px 5px 3px; box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
+  .cv-tv .scr { position: relative; height: 70px; overflow: hidden; background: linear-gradient(#1d5fa8, #0b2f63); display: flex; align-items: flex-end; }
+  .cv-tv .anc { flex: none; width: 48px; height: 66px; overflow: hidden; line-height: 0; margin-left: 4px; }
+  .cv-tv .live { position: absolute; right: 4px; top: 3px; font: 700 9px sans-serif; color: #ff5a5a; }
+  .cv-tv .txt { align-self: center; flex: 1; padding: 0 6px; font: 700 11px/1.25 sans-serif; color: #fff; text-shadow: 0 1px 0 #000; }
+  .cv-tv .txt.roll { animation: cvTvIn .35s ease-out; }
+  .cv-tv .cap { font: 700 9px sans-serif; color: #c9d6ff; text-align: center; padding-top: 2px; }
+  @keyframes cvTvIn { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
   .cv-pres-in .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   .cv-logi table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; }
   .cv-logi th, .cv-logi td { padding: 4px 8px; border-bottom: 1px solid #dbe9f5; text-align: right; white-space: nowrap; }
@@ -862,6 +883,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
     const fx = window.AeroScene ? colonyFx(sc, ground, c) : null;
     sc.appendChild(ground);
     const placed = []; // [node, f (0-1 across), drop (px below the ground line)]
+    const spots = { blds: [], cols: [] }; // for a visiting president: what's where
     const list = c.buildings, n = list.length;
     list.forEach((b, i) => {
       const def = ST.BUILD[b.kind];
@@ -884,6 +906,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       if (c.own) node.onclick = () => { colTab = b.kind === 'farm' ? 'farm' : b.kind === 'mine' ? 'mine' : 'build'; drawColony(); setTimeout(() => document.querySelector(`[data-b="${b.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); };
       sc.appendChild(node);
       placed.push([node, f, 10 + row * 46]);
+      spots.blds.push({ f, b, def });
     });
     if (c.plots.length) {
       const crops = el('div', { class: 'cv-crops' });
@@ -897,7 +920,7 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       placed.push([crops, .5, 150]);
     }
     const shown = Math.min(14, Math.floor(c.pop));
-    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); placed.push([n, .1 + Math.random() * .8, 70 + Math.random() * 60]); }
+    for (let i = 0; i < shown; i++) { const n = el('div', { class: 'cv-colonist', style: { animationDuration: 2.5 + Math.random() * 3 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null); sc.appendChild(n); const cf = .1 + Math.random() * .8; placed.push([n, cf, 70 + Math.random() * 60]); spots.cols.push({ f: cf, n }); }
     if (c.own && S.me.eco) { const pet = el('div', { class: 'cv-pet' }, petSVG(S.me.eco.pet, 54)); sc.appendChild(pet); placed.push([pet, .5, 135]); }
     if (c.ownerPres && window.AeroPres) {
       const pr = el('div', { class: 'cv-pres-in', title: c.own ? 'Your president. Click to change the outfit.' : `President ${c.owner}` }, el('span', { class: 'who', text: c.own ? '🎩 You' : '🎩 ' + c.owner }), AeroPres.node(c.ownerPres, 2, 'wave'));
@@ -916,10 +939,155 @@ const framed = () => !!window.AeroScene && innerWidth > 860;
       const k = Math.min(1, Hs / 700);
       for (const [node, f, drop] of placed) { const x = f * area; node.style.left = x + 'px'; node.style.top = lineAt(x) + drop * k + 'px'; }
       if (fx) fx(area, top, lineAt);
+      sc.geo = { area, top, lineAt, k };
+      if (sc.onGeo) sc.onGeo();
     };
     requestAnimationFrame(sc.relayout);
     sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`)));
+    if (!c.own && me && me.pres && window.AeroPres) visitLayer(sc, c, spots);
     return sc;
+  }
+
+  // ---------- Stage C: walk a friend's colony as your president ----------
+  // Click the ground (or use the arrow keys) to walk. Stop by a building to read its sign, walk up to colonists and they wave back.
+  // A news TV comments on the visit; aliens wander through: greet or shoo them for a small Money tip (server: civ.visit / civ.encounter).
+  let walkAt = null;   // { planet, f, d } so a redraw keeps the president where they were
+  let visitData = null; // { planet, day, v } the server's encounter for this colony today
+  const dayNow = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  function visitLayer(sc, c, spots) {
+    const P = c.planet, myName = (S.me && S.me.name) || 'You';
+    if (!walkAt || walkAt.planet !== P.id) walkAt = { planet: P.id, f: .12, d: 110 };
+    const W = walkAt;
+    let tf = W.f, td = W.d, dir = 1, mode = '', keys = {}, waveUntil = 0, lastStop = null;
+    const body = el('div', { class: 'body' });
+    const label = el('div', { class: 'cv-walk-say' });
+    const walker = el('div', { class: 'cv-walker', title: 'Your president. Click the ground or use the arrow keys to walk.' }, el('span', { class: 'who', text: '🎩 ' + myName }), body, label);
+    const setMode = m => { if (m === mode) return; mode = m; body.replaceChildren(AeroPres.node(me.pres, 2, m)); };
+    setMode('stand');
+    sc.appendChild(walker);
+    sc.classList.add('cv-visiting');
+    // the news TV
+    const anchor = { skin: P.id.length % 6, hair: 1, hairC: 0, suit: 0, suitC: 1, hat: 0, acc: 0 };
+    const tvText = el('div', { class: 'txt' });
+    const tv = el('div', { class: 'cv-tv', title: 'Galaxy News, live' }, el('div', { class: 'scr' }, el('div', { class: 'anc' }, AeroPres.node(anchor, 2, 'stand')), el('div', { class: 'live', text: '● LIVE' }), tvText), el('div', { class: 'cap', text: '📺 Galaxy News' }));
+    sc.appendChild(tv);
+    let tvQ = [], tvT = 0;
+    const news = (t, now_ = false) => { if (now_) { tvQ = []; tvT = 0; } tvQ.push(t); };
+    news(`BREAKING: President ${myName} lands on ${P.name}!`);
+    news(`${c.owner}’s colonists line up to wave.`);
+    // aliens wandering through
+    const aliens = [];
+    const FN = f => (ST.FACTIONS[f] || { name: 'alien' }).name;
+    function spawnAliens(v) {
+      for (const a of aliens) a.n.remove();
+      aliens.length = 0;
+      const left = v.aliens.filter(a => !a.done);
+      left.forEach((a, j) => {
+        const n = el('div', { class: 'cv-wander', title: `A wandering ${FN(a.f)}. Click to greet or shoo it.` }, alienSVG(a.f, 40));
+        const o = { a, n, f: .25 + .55 * Math.random(), d: 60 + Math.random() * 80, v: (Math.random() < .5 ? -1 : 1) * (.012 + Math.random() * .015), gone: false };
+        n.onclick = e => { e.stopPropagation(); alienMenu(o); };
+        sc.appendChild(n); aliens.push(o);
+      });
+      if (left.length) news(`Reports of ${left.length} wandering visitor${left.length === 1 ? '' : 's'} near the landing site…`);
+      else news(`All quiet on ${P.name}. Back to you in the studio.`);
+    }
+    let menu = null;
+    function alienMenu(o) {
+      if (menu) menu.remove();
+      const v = visitData.v, room = Math.max(0, v.cap - v.paidToday);
+      const tip = n => room ? ` +${Math.min(n, room)} 🪙` : '';
+      menu = el('div', { class: 'cv-encmenu' }, el('b', { text: FN(o.a.f) }),
+        el('button', { class: 'btn tiny green', text: '👋 Greet' + tip(v.greet), onclick: e => { e.stopPropagation(); meet(o, 'greet'); } }),
+        el('button', { class: 'btn tiny', text: '🧹 Shoo' + tip(v.shoo) + (room ? ` +${v.shooFood} ${R('food').icon}` : ''), onclick: e => { e.stopPropagation(); meet(o, 'shoo'); } }),
+        room ? null : el('div', { class: 'cap', text: 'No more tips today, but they still love a wave.' }));
+      menu.style.left = o.n.style.left; menu.style.top = o.n.style.top;
+      sc.appendChild(menu);
+    }
+    async function meet(o, how) {
+      if (menu) { menu.remove(); menu = null; }
+      if (o.gone) return;
+      const r = await api('civ.encounter', { planet: P.id, alien: o.a.i, action: how });
+      if (!r.ok) return;
+      setMe(r.body.me); visitData.v = r.body.visit;
+      o.gone = true; o.n.classList.add(how === 'greet' ? 'happy' : 'flee');
+      const got = r.body.got || {};
+      const gotTxt = Object.entries(got).map(([k, n]) => `+${n} ${R(k).icon}`).join(' ');
+      if (window.AeroScene) { const b = o.n.getBoundingClientRect(); AeroScene.float(how === 'greet' ? '👋 ' + (gotTxt || 'Hi!') : '💨 ' + (gotTxt || 'Shoo!'), { x: b.left + b.width / 2, y: b.top }, how === 'greet' ? '#1f8a3a' : '#0b6fae'); }
+      ding(how === 'greet' ? [660, 990] : [520, 390]);
+      news(how === 'greet' ? `President ${myName} greets a ${FN(o.a.f)}. A new friendship?` : `President ${myName} shoos a ${FN(o.a.f)} away. The crowd cheers!`, true);
+      if (!visitData.v.aliens.some(a => !a.done)) setTimeout(() => news(`That’s all the excitement on ${P.name} today. Back to you in the studio.`), 2500);
+      setTimeout(() => o.n.remove(), 1200);
+    }
+    // ask the server for today's encounter (cached per colony per day, so redraws don't ask again)
+    if (visitData && visitData.planet === P.id && visitData.day === dayNow()) spawnAliens(visitData.v);
+    else api('civ.visit', { planet: P.id }).then(r => { if (!r.ok || !sc.isConnected) return; setMe(r.body.me); visitData = { planet: P.id, day: dayNow(), v: r.body.visit }; spawnAliens(visitData.v); });
+    // walking
+    sc.addEventListener('click', e => {
+      if (e.target.closest('.cv-tv, .cv-wander, .cv-encmenu, .title, button')) return;
+      if (menu) { menu.remove(); menu = null; }
+      const g = sc.geo; if (!g) return;
+      const r = sc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      tf = Math.max(.03, Math.min(fMax(), x / g.area));
+      td = Math.max(20, Math.min(170, (y - g.lineAt(x)) / g.k + 44));
+    });
+    const onKey = e => {
+      if (!sc.isConnected) return removeEventListener('keydown', onKey), removeEventListener('keyup', onKey);
+      const t = e.target; if (t && (t.closest('input, textarea, select, [contenteditable]'))) return;
+      if (!/^Arrow/.test(e.key)) return;
+      keys[e.key] = e.type === 'keydown'; e.preventDefault();
+    };
+    addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+    // the walkable part: left of the colony panel when it's open
+    const fMax = () => { const g = sc.geo, side = document.querySelector('.cv-colony .cv-side'); if (!g || !side || !side.offsetWidth) return .97; const x = side.getBoundingClientRect().left - sc.getBoundingClientRect().left - 40; return Math.max(.3, Math.min(.97, x / g.area)); };
+    const nearB = () => { let best = null, bd = .045; for (const s of spots.blds) { const dd = Math.abs(s.f - W.f); if (dd < bd) { bd = dd; best = s; } } return best; };
+    let last = performance.now();
+    const step = t => {
+      if (!sc.isConnected) return removeEventListener('keydown', onKey), removeEventListener('keyup', onKey);
+      const dt = Math.min(.05, (t - last) / 1000); last = t;
+      const g = sc.geo;
+      if (g) {
+        const sp = 260 / g.area; // fraction per second
+        if (keys.ArrowLeft) tf = W.f - .05; if (keys.ArrowRight) tf = W.f + .05;
+        if (keys.ArrowUp) td = W.d - 20; if (keys.ArrowDown) td = W.d + 20;
+        const fm = fMax(); tf = Math.max(.03, Math.min(fm, tf)); td = Math.max(20, Math.min(170, td));
+        const df = tf - W.f, dd = td - W.d, moving = Math.abs(df) > .002 || Math.abs(dd) > 1;
+        if (moving) {
+          W.f += Math.sign(df) * Math.min(Math.abs(df), sp * dt);
+          W.d += Math.sign(dd) * Math.min(Math.abs(dd), 90 * dt);
+          if (Math.abs(df) > .002) dir = df > 0 ? 1 : -1;
+          setMode('walk'); label.classList.remove('on');
+        } else if (t < waveUntil) setMode('wave');
+        else {
+          setMode('stand');
+          // arrived: read a building's sign, and wave at colonists close by
+          const b = nearB();
+          if (b && lastStop !== b) {
+            lastStop = b;
+            label.textContent = `${b.def.icon} ${b.def.name}${b.b.level ? (b.def.decor ? '' : ' · level ' + b.b.level) : ' · being built'}`;
+            label.classList.add('on');
+            news(b.b.level ? `President ${myName} inspects ${c.owner}’s ${b.def.name}.` : `President ${myName} checks on the ${b.def.name} building site.`);
+          } else if (!b) lastStop = null;
+          const close = spots.cols.filter(s => Math.abs(s.f - W.f) * g.area < 60 && !s.waved);
+          if (close.length) {
+            waveUntil = t + 1400;
+            for (const s of close) { s.waved = true; const hi = el('span', { class: 'cv-hi', text: '👋' }); s.n.appendChild(hi); setTimeout(() => { hi.remove(); s.waved = false; }, 4000); }
+            if (Math.random() < .5) news(`${close.length === 1 ? 'A colonist waves' : close.length + ' colonists wave'} at President ${myName}!`);
+          }
+        }
+        const x = W.f * g.area;
+        walker.style.left = x + 'px'; walker.style.top = g.lineAt(x) + W.d * g.k + 'px'; walker.style.zIndex = 2 + Math.round(W.d / 30);
+        body.style.transform = dir < 0 ? 'scaleX(-1)' : '';
+        for (const o of aliens) {
+          if (o.gone) continue;
+          if (o.f > fm) o.f = fm - .01; o.f += o.v * dt; if ((o.f < .08 && o.v < 0) || (o.f > fm - .03 && o.v > 0)) o.v = -o.v;
+          const ax = o.f * g.area; o.n.style.left = ax + 'px'; o.n.style.top = g.lineAt(ax) + o.d * g.k + 'px';
+          o.n.style.transform = `translate(-50%, -100%) scaleX(${o.v < 0 ? -1 : 1})`;
+        }
+      }
+      if (t > tvT && tvQ.length) { tvText.textContent = tvQ.shift(); tvText.classList.remove('roll'); void tvText.offsetWidth; tvText.classList.add('roll'); tvT = t + 4500; }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   // ---------- Stage 4: colony scene life (visual only) ----------

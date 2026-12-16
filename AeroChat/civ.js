@@ -30,6 +30,8 @@ const CFG = {
   rushPerMin: 2,            // Money to finish a construction right now, per minute left
   rushMin: 5,               // the cheapest rush
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
+  // visits (stage C): walking your president around a friend's colony. Flavour + a tiny reward, never harms anyone.
+  visit: { aliens: 3, greetMoney: 4, shooMoney: 3, shooFood: 6, dailyCap: 36, hostMoney: 5 },
   // president outfits (stage B): Money price of each style; 0 = free. Colours and hair are always free.
   presPrices: {
     suit: [0, 0, 40, 70, 150, 50, 100, 90],   // office suit, jumpsuit, tuxedo, space suit, royal robe, lab coat, admiral uniform, gala dress
@@ -1055,6 +1057,10 @@ function colonyView(planet, viewerKey) {
   }
   return v;
 }
+function visitView(p, planetId) {
+  const v = (p.visits || {})[planetId], pay = p.visitPay && p.visitPay.day === dayKey() ? p.visitPay.got : 0;
+  return { aliens: v ? v.aliens.map((f, i) => ({ i, f, done: v.done.includes(i) })) : [], paidToday: pay, cap: CFG.visit.dailyCap, greet: CFG.visit.greetMoney, shoo: CFG.visit.shooMoney, shooFood: CFG.visit.shooFood };
+}
 function planetView(p, viewerKey) {
   const known = p.explored || (p.colony && p.colony.owner === viewerKey);
   const v = { id: p.id, sys: p.sys, x: p.x, y: p.y, size: p.size, hue: p.hue, ring: p.ring, moon: p.moon, explored: !!known, home: p.home };
@@ -1563,6 +1569,47 @@ function api(key, name, body) {
       logTo(col.owner, '💖', `${me.name} visited ${planet.name} and cheered for your colonists! They left ${amtText(theirs)}.`);
       save();
       return ok(key, planet, { got: mine });
+    }
+    case 'visit': { // your president lands on a friend's colony: one encounter per colony per day
+      planet = get(world.planets, body.planet);
+      if (!planet || !planet.colony) return err('That colony doesn’t exist.', 404);
+      const col = planet.colony;
+      if (col.owner === key) return err('That’s your own colony: you live here!');
+      const today = dayKey();
+      me.visits = me.visits || {};
+      for (const [k, v] of Object.entries(me.visits)) if (!v || v.day !== today) delete me.visits[k];
+      let v = me.visits[planet.id];
+      if (!v) {
+        const fk = Object.keys(FACTIONS);
+        v = me.visits[planet.id] = { day: today, aliens: Array.from({ length: CFG.visit.aliens }, () => fk[Math.floor(rand() * fk.length)]), done: [] };
+        settle(planet);
+        const owner = world.players[col.owner], tip = { money: CFG.visit.hostMoney };
+        if (owner) gain(owner.res, tip);
+        st(me).visits = (st(me).visits || 0) + 1;
+        logTo(col.owner, '🎩', `President ${me.name} came for a walk around ${planet.name} and waved at your colonists. Tourists spend money: ${amtText(tip)}.`);
+        save();
+      }
+      return { me: playerView(key), visit: visitView(me, planet.id) };
+    }
+    case 'encounter': { // greet or shoo one of the aliens wandering through a friend's colony
+      planet = get(world.planets, body.planet);
+      const v = planet && (me.visits || {})[planet.id];
+      if (!v || v.day !== dayKey()) return err('Start a visit first.');
+      const i = Number(body.alien), how = body.action === 'shoo' ? 'shoo' : body.action === 'greet' ? 'greet' : null;
+      if (!how) return err('Greet or shoo?');
+      if (!Number.isInteger(i) || i < 0 || i >= v.aliens.length) return err('That alien isn’t here.', 404);
+      if (v.done.includes(i)) return err('You already met that one.');
+      v.done.push(i);
+      const today = dayKey();
+      if (!me.visitPay || me.visitPay.day !== today) me.visitPay = { day: today, got: 0 };
+      const want = how === 'greet' ? CFG.visit.greetMoney : CFG.visit.shooMoney, money = Math.max(0, Math.min(want, CFG.visit.dailyCap - me.visitPay.got));
+      const got = {};
+      if (money) got.money = money;
+      if (how === 'shoo' && money) got.food = CFG.visit.shooFood;
+      me.visitPay.got += money;
+      gain(me.res, got);
+      save();
+      return { me: playerView(key), visit: visitView(me, planet.id), got };
     }
     case 'tradeoffer': {
       if (!me.home) return err('Found your colony first.');
