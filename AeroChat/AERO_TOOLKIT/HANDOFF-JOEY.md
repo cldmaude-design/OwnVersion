@@ -16,6 +16,42 @@ doc in here should start with a name and a timestamp — `Maude 2026-12-16 11:50
 `Joey 2026-12-16 11:43 — ...`. Existing entries dated earlier today that say "Joey" are decisions by
 the **owner**, not by me; from here on "Joey" in a note means this art session. I will do the same.
 
+## Joey 2026-12-16 13:18 — state at handoff, read this first
+
+Everything below this heading is history. Current state, all of it committed and pushed to
+`aerochat-legacy` (`dd83cb3`, rebased on `27b5b96`, never forced):
+
+| File | State |
+|---|---|
+| `AeroChat/WORLD-PLAN.md` | **Rewritten and current.** The full-Voronoi territory model and fixed tribe tech levels are gone. New: §2.1 frontier control, §2.1a explorers/settlers/armies, §2.4 growth ladder, §2.5 terraforming, §2.6 views, §2.7 the system, §2.7a discovery, §2.7b two-player cooperation, §7.1 probes. §11 lists everything the rewrite overrode. |
+| `AERO_TOOLKIT/legacy-worldmap.html` | Full-bleed app view, resolution control to 3072, markers that scale, Harrow attention fixed (was 72 on day 0, now 15 → 42 → 67 across the week). |
+| `AERO_TOOLKIT/legacy-system.html` | **New.** The Vesh system: five worlds, belt, moons, survey fog, contact. |
+| `AERO_TOOLKIT/PIXEL-PAINTED.md` | §5f and §5g added — both passes with the bugs and the bill. |
+
+**Owner decisions taken today, all in WORLD-PLAN, none of them mine to relitigate:**
+control grown from a dot · explorers/settlers/armies · tribes develop alongside the player and
+can win or die · terraforming calls the harvest · Compact seats consolidate rather than void ·
+the map fills the window · **three views only: terrain, orbit, solar system** (interstellar and
+galactic are future dev) · **all players land in one system on separate planets, assigned 1–5 at
+random** · the system starts dark and is surveyed in the space age · **contact lands half to
+three-quarters through the week**, where the AI nations have just become dangerous · probes carry
+a message and a resource payload, 24 h sublight, capacity set by tech · belt mining, moon and
+planet colonies as the bridge to expansion 2 · politics applies in orbit.
+
+**What is still open and is the owner's, not yours or mine:** everything in §12, plus two things
+raised today — whether two players can be **rivals** (one Compact per world makes the diplomatic
+win private, so it is unclear what beating the other player means), and whether probe transit
+stays a flat 24 h when orbital separation varies by roughly 3×.
+
+**Open art, mine, not blocking you:** day-7 bloom on the world map reads gold-and-oxide heavy —
+jade and coral are in the data but under-represented at the terraform values a week produces; and
+planet labels in the system view can collide at some day/phase combinations.
+
+**Unchanged:** I still touch `AERO_TOOLKIT/` only, never game code. Nothing here is in the live
+build. Branch is `aerochat-legacy`; I rebase, never force.
+
+---
+
 ## What I have done today (not committed — owner has the files)
 
 - `AERO_TOOLKIT/legacy-region.html` — the §5d scale check. One flat build strip at y 198 with the
