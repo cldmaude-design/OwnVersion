@@ -333,6 +333,49 @@
   .btn.galaxy { border-color: #4b2f9e; background: linear-gradient(#c9b8ff, #7a5cf0 50%, #6544e0 51%, #9b84ff); }
   .lvl { color: #f0a800; letter-spacing: -1px; font-size: 11px; }
 
+  /* ---------- virtual pet care ---------- */
+  .pet-meters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 10px; }
+  .pm { display: flex; align-items: center; gap: 2px; }
+  .pm .bar, .care-bar .bar { flex: 1; height: 6px; border-radius: 4px; background: rgba(0,50,100,.15); overflow: hidden; box-shadow: inset 0 1px 1px rgba(0,0,0,.15); }
+  .pm .bar i, .care-bar .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#9ff07a, #3fb51f); }
+  .pm .bar i.mid, .care-bar .bar i.mid { background: linear-gradient(#ffe48a, #f0a800); }
+  .pm .bar i.low, .care-bar .bar i.low { background: linear-gradient(#ffaaa0, #e0402f); }
+  .habitat .hab-dark { position: absolute; inset: 0; background: rgba(5,10,40,.62); pointer-events: none; z-index: 2; }
+  .habitat .hab-poop { position: absolute; bottom: 4px; font-size: 16px; z-index: 3; pointer-events: none; }
+  .habitat .hab-icon { position: absolute; font-size: 18px; z-index: 3; pointer-events: none; animation: petBob 2s ease-in-out infinite; }
+  .habitat .hab-zzz { position: absolute; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000a; z-index: 3; pointer-events: none; animation: zzz 2.4s ease-in-out infinite; }
+  @keyframes zzz { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(10px, -18px); opacity: 0; } }
+  .habitat .hab-alert { position: absolute; right: 6px; top: 6px; z-index: 4; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(#ff8a7a, #e0402f); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; box-shadow: 0 1px 3px #0005; animation: petHop 1s ease-out infinite; pointer-events: none; }
+  .habitat .hab-sign { position: absolute; inset: auto 6px 6px 6px; z-index: 4; text-align: center; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.88); border-radius: 8px; padding: 3px; pointer-events: none; }
+  .pet-anim.sick svg { filter: hue-rotate(70deg) saturate(.6); }
+  .pet-anim.gone { opacity: .45; animation: ghostUp 4s ease-in-out infinite; }
+  @keyframes ghostUp { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .pet-anim.look-l svg { transform: scaleX(-1) rotate(-6deg); transition: transform .25s; }
+  .pet-anim.look-r svg { transform: rotate(6deg); transition: transform .25s; }
+  .pet-anim.eat { animation: petEat .35s ease-in-out 3; }
+  @keyframes petEat { 50% { transform: scale(1.08, .92); } }
+  .pet-anim.egg svg { animation: eggWobble 2.2s ease-in-out infinite; transform-origin: 50% 90%; }
+  @keyframes eggWobble { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-8deg); } 86% { transform: rotate(8deg); } 94% { transform: rotate(-4deg); } }
+  .care-top { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 4px; }
+  .care-top .nm { font-size: 16px; font-weight: 700; cursor: pointer; }
+  .care-top .sub { font-size: 12px; color: #3d6584; flex: 1; }
+  .care-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; font-size: 12px; }
+  .care-bar { display: flex; align-items: center; gap: 6px; }
+  .care-bar .lb { width: 64px; }
+  .care-bar .bar { height: 9px; }
+  .care-facts { font-size: 11px; color: #3d6584; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .care-status { min-height: 18px; font-size: 12px; font-weight: 600; color: #b3361f; margin: 4px 0; }
+  .care-status.ok { color: #2a7d14; }
+  .care-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .care-btns .btn { padding: 6px 4px; font-size: 12px; }
+  .care-msg { min-height: 18px; font-size: 12px; text-align: center; margin-top: 6px; color: #0a4f85; }
+  .care-game { text-align: center; padding: 6px 0; }
+  .care-game .q { font-weight: 700; margin-bottom: 8px; }
+  .care-game .btn { min-width: 110px; margin: 0 6px; }
+  .care-game .dots { margin-top: 8px; letter-spacing: 4px; font-size: 16px; }
+  .memorial { font-size: 12px; margin-top: 8px; max-height: 110px; overflow: auto; }
+  .memorial div { padding: 2px 0; border-bottom: 1px dotted rgba(0,60,120,.2); }
+
   /* ---------- my little galaxy ---------- */
   #galaxy { position: fixed; inset: 0; z-index: 8; display: none; overflow: hidden; }
   #galaxy.on { display: block; animation: fadeIn .35s ease-out; }
@@ -454,7 +497,8 @@
       <button class="btn small">Go</button>
     </form>
     <div class="pet-pod">
-      <div class="habitat" id="habitat" title="Pet me!"></div>
+      <div class="habitat" id="habitat" title="Take care of your pet"></div>
+      <div class="pet-meters" id="petMeters"></div>
       <div class="pet-info">
         <span class="nm" id="petName" title="Rename your pet"></span>
         <span class="points" id="points" title="Bubbles: earn them by signing on every day"></span>
@@ -1580,9 +1624,10 @@
         kv, away, el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: 'Profile' }), prof,
         p.pet ? (() => {
           const hab = el('div', { class: 'habitat', style: { height: '96px', cursor: 'default', flex: '1' } });
-          habitatInto(hab, p.pet, 60);
+          habitatInto(hab, { ...p.pet, care: p.care ? { ...p.care, alerts: [], lights: p.care.lights } : null }, 60);
+          const cs = p.care ? (p.care.dead ? ' · floated off to the stars' : p.care.daycare ? ' · at Daycare' : p.care.asleep ? ' · sleeping' : p.care.sick ? ' · sick' : '') : '';
           return el('div', { style: { marginTop: '10px' } },
-            el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
+            el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: p.care ? `Pet: ${p.pet.name} · ${p.care.stageName}, ${fmtAge(p.care.ageMs)} old${cs}` : `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
             el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, hab,
               el('button', { class: 'btn small galaxy', text: '🪐 Visit Galaxy', onclick: () => { w.close(); showGalaxy(p.name, p.galaxy); } })));
         })() : null,
@@ -1856,7 +1901,21 @@
   const EYE_Y = { bubblet: 58, cloudlet: 60, sproutling: 62, starling: 58 };
   let gid = 0;
 
+  function eggSVG(pet, size = 76) {
+    const pal = PET_COLORS[pet.color] || PET_COLORS.aqua;
+    const id = 'eg' + (++gid);
+    const s = sv('svg', { viewBox: '0 0 100 100', width: size * .8, height: size * .8, style: 'overflow:visible;display:block' });
+    s.append(
+      sv('defs', {}, sv('radialGradient', { id, cx: '.38', cy: '.32', r: '.8' }, sv('stop', { offset: '0', 'stop-color': '#fff' }), sv('stop', { offset: '.55', 'stop-color': pal[0] }), sv('stop', { offset: '1', 'stop-color': pal[1] }))),
+      sv('ellipse', { cx: 50, cy: 94, rx: 24, ry: 4, fill: 'rgba(0,40,90,.18)' }),
+      sv('path', { d: 'M50 12 C70 12 80 48 80 64 C80 82 67 93 50 93 C33 93 20 82 20 64 C20 48 30 12 50 12 Z', fill: `url(#${id})`, stroke: pal[2], 'stroke-width': 1.5 }),
+      sv('circle', { cx: 40, cy: 52, r: 5, fill: pal[2], opacity: .5 }), sv('circle', { cx: 62, cy: 66, r: 6.5, fill: pal[2], opacity: .45 }), sv('circle', { cx: 52, cy: 32, r: 3.5, fill: pal[2], opacity: .5 }),
+      sv('ellipse', { cx: 40, cy: 30, rx: 7, ry: 11, fill: '#fff', opacity: .55, transform: 'rotate(-20 40 30)' }));
+    return s;
+  }
+
   function petSVG(pet, size = 76) {
+    if (pet.mood === 'egg') return eggSVG(pet, size);
     const sp = HEAD_TOP[pet.species] !== undefined ? pet.species : 'bubblet';
     const pal = PET_COLORS[pet.color] || PET_COLORS.aqua;
     const lvl = Math.max(1, Math.min(5, pet.level || 1));
@@ -1893,12 +1952,27 @@
     // gloss + face
     const top = HEAD_TOP[sp], ey = EYE_Y[sp];
     s.appendChild(sv('ellipse', { cx: 38, cy: top + 16, rx: 13, ry: 7, fill: '#fff', opacity: .6, transform: `rotate(-20 38 ${top + 16})` }));
-    s.appendChild(sv('g', { class: 'pet-eyes' },
-      sv('ellipse', { cx: 40, cy: ey, rx: 4.6, ry: 5.8, fill: '#10304f' }), sv('ellipse', { cx: 60, cy: ey, rx: 4.6, ry: 5.8, fill: '#10304f' }),
+    // face changes with the pet's mood (sleep, sick, sad, naughty…); no mood = happy
+    const md = pet.mood || 'happy', ink = { stroke: '#10304f', 'stroke-width': 2.4, fill: 'none', 'stroke-linecap': 'round' };
+    if (md === 'sleep' || md === 'gone') s.append(
+      sv('path', { d: `M35 ${ey} Q40 ${ey + 4} 45 ${ey}`, ...ink }), sv('path', { d: `M55 ${ey} Q60 ${ey + 4} 65 ${ey}`, ...ink }));
+    else if (md === 'sick') s.append(
+      sv('path', { d: `M36 ${ey - 4} L44 ${ey + 4} M44 ${ey - 4} L36 ${ey + 4}`, ...ink }), sv('path', { d: `M56 ${ey - 4} L64 ${ey + 4} M64 ${ey - 4} L56 ${ey + 4}`, ...ink }));
+    else s.appendChild(sv('g', { class: 'pet-eyes' },
+      sv('ellipse', { cx: 40, cy: ey, rx: 4.6, ry: md === 'sad' ? 4.6 : 5.8, fill: '#10304f' }), sv('ellipse', { cx: 60, cy: ey, rx: 4.6, ry: md === 'sad' ? 4.6 : 5.8, fill: '#10304f' }),
       sv('circle', { cx: 41.6, cy: ey - 2, r: 1.7, fill: '#fff' }), sv('circle', { cx: 61.6, cy: ey - 2, r: 1.7, fill: '#fff' })));
-    s.appendChild(sv('ellipse', { cx: 31, cy: ey + 8, rx: 5, ry: 3, fill: '#ff8fb1', opacity: .55 }));
-    s.appendChild(sv('ellipse', { cx: 69, cy: ey + 8, rx: 5, ry: 3, fill: '#ff8fb1', opacity: .55 }));
-    s.appendChild(sv('path', { d: `M45 ${ey + 9} Q50 ${ey + 14} 55 ${ey + 9}`, stroke: '#10304f', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }));
+    if (md === 'sad') s.append(sv('path', { d: `M33 ${ey - 9} L44 ${ey - 6}`, ...ink, 'stroke-width': 1.8 }), sv('path', { d: `M67 ${ey - 9} L56 ${ey - 6}`, ...ink, 'stroke-width': 1.8 }));
+    if (md === 'naughty') s.append(sv('path', { d: `M34 ${ey - 6} L45 ${ey - 9}`, ...ink, 'stroke-width': 1.8 }), sv('path', { d: `M66 ${ey - 6} L55 ${ey - 9}`, ...ink, 'stroke-width': 1.8 }));
+    if (md !== 'sick') {
+      s.appendChild(sv('ellipse', { cx: 31, cy: ey + 8, rx: 5, ry: 3, fill: '#ff8fb1', opacity: .55 }));
+      s.appendChild(sv('ellipse', { cx: 69, cy: ey + 8, rx: 5, ry: 3, fill: '#ff8fb1', opacity: .55 }));
+    }
+    const mouth = {
+      happy: `M45 ${ey + 9} Q50 ${ey + 14} 55 ${ey + 9}`, ok: `M46 ${ey + 11} L54 ${ey + 11}`,
+      sad: `M45 ${ey + 13} Q50 ${ey + 8} 55 ${ey + 13}`, sick: `M44 ${ey + 12} Q47 ${ey + 9} 50 ${ey + 12} Q53 ${ey + 15} 56 ${ey + 12}`,
+      naughty: `M44 ${ey + 10} Q51 ${ey + 14} 57 ${ey + 8}`, sleep: `M48 ${ey + 11} Q50 ${ey + 13} 52 ${ey + 11}`, gone: `M46 ${ey + 11} Q50 ${ey + 13} 54 ${ey + 11}`,
+    }[md] || `M45 ${ey + 9} Q50 ${ey + 14} 55 ${ey + 9}`;
+    s.appendChild(sv('path', { d: mouth, ...ink, 'stroke-width': 2.2 }));
 
     // accessories
     const t = top;
@@ -1937,37 +2011,154 @@
     if (decor && pet.home === 'aquarium') for (let i = 0; i < 6; i++) { const s = 4 + Math.random() * 7; box.appendChild(el('span', { class: 'mini-bubble', style: { left: Math.random() * 95 + '%', width: s + 'px', height: s + 'px', animationDuration: 5 + Math.random() * 6 + 's', animationDelay: -Math.random() * 8 + 's' } })); }
     if (decor && pet.home === 'starry') for (let i = 0; i < 14; i++) box.appendChild(el('span', { class: 'mini-star', style: { left: Math.random() * 100 + '%', top: Math.random() * 60 + '%', animationDelay: -Math.random() * 3 + 's' } }));
     if (pet.home === 'sky') box.appendChild(el('span', { style: { position: 'absolute', left: '62%', top: '14%', width: '46px', height: '14px', borderRadius: '50%', background: 'rgba(255,255,255,.85)', filter: 'blur(2px)' } }));
-    const anim = el('div', { class: 'pet-anim' }, petSVG(pet, petSize));
+    const care = pet.care;
+    const look = care ? { ...pet, mood: care.stage === 'egg' ? 'egg' : care.mood } : pet;
+    const anim = el('div', { class: 'pet-anim' + (care ? ' ' + (care.stage === 'egg' ? 'egg' : care.mood) : '') }, petSVG(look, petSize));
     box.append(el('div', { class: 'pet-stage' }, anim), el('div', { class: 'gloss' }));
+    if (care) {
+      if (care.asleep && !care.lights) box.appendChild(el('div', { class: 'hab-dark' }));
+      for (let i = 0; i < (care.poops || 0); i++) box.appendChild(el('span', { class: 'hab-poop', text: '💩', style: { left: (8 + i * 18) + 'px' } }));
+      if (care.asleep) ['z', 'Z', 'z'].forEach((z, i) => box.appendChild(el('span', { class: 'hab-zzz', text: z, style: { left: '58%', top: (22 - i * 6) + '%', fontSize: (10 + i * 3) + 'px', animationDelay: i * .7 + 's' } })));
+      if (care.sick && !care.dead) box.appendChild(el('span', { class: 'hab-icon', text: '🤒', style: { left: '30%', top: '12%' } }));
+      if (care.mood === 'naughty') box.appendChild(el('span', { class: 'hab-icon', text: '💢', style: { left: '62%', top: '10%' } }));
+      if (care.alerts && care.alerts.length) box.appendChild(el('span', { class: 'hab-alert', text: '!' }));
+      if (care.daycare) box.appendChild(el('div', { class: 'hab-sign', text: '🏨 At Daycare' }));
+      else if (care.dead) box.appendChild(el('div', { class: 'hab-sign', text: '🌟 Floated off to the stars' }));
+      else if (care.stage === 'egg') box.appendChild(el('div', { class: 'hab-sign', text: '🥚 Hatching soon…' }));
+    }
     return anim;
   }
 
   const pts = n => `🫧 ${n}`;
+  const withCare = e => ({ ...e.pet, care: e.care });
+  function hearts(box, ev) {
+    const r = box.getBoundingClientRect();
+    for (let i = 0; i < 3; i++) {
+      const h = el('span', { class: 'heart', text: ['💖', '💗', '✨'][i], style: { left: (ev.clientX - r.left - 8) + 'px', top: (ev.clientY - r.top - 10) + 'px', animationDelay: i * .12 + 's', zIndex: 5 } });
+      h.style.setProperty('--dx', (i - 1) * 18 + 'px');
+      box.appendChild(h);
+      setTimeout(() => h.remove(), 1500);
+    }
+  }
+  function meterBar(v) { return el('span', { class: 'bar' }, el('i', { class: v < 25 ? 'low' : v < 50 ? 'mid' : '', style: { width: Math.max(0, Math.min(100, v)) + '%' } })); }
+  const CARE_METERS = [['food', '🍙', 'Food'], ['fun', '🎈', 'Fun'], ['energy', '⚡', 'Energy'], ['health', '❤️', 'Health']];
   function drawPet() {
     const e = S.me && S.me.eco; if (!e) return;
-    const anim = habitatInto($('habitat'), e.pet, 72);
-    $('habitat').onclick = ev => {
-      anim.classList.remove('happy'); void anim.offsetWidth; anim.classList.add('happy');
-      if (!S.settings.prefs.muted) tone([880, 1175], { gap: .07, dur: .12, vol: .06 });
-      const r = $('habitat').getBoundingClientRect();
-      for (let i = 0; i < 3; i++) {
-        const h = el('span', { class: 'heart', text: ['💖', '💗', '✨'][i], style: { left: (ev.clientX - r.left - 8) + 'px', top: (ev.clientY - r.top - 10) + 'px', animationDelay: i * .12 + 's' } });
-        h.style.setProperty('--dx', (i - 1) * 18 + 'px');
-        $('habitat').appendChild(h);
-        setTimeout(() => h.remove(), 1500);
-      }
-    };
+    habitatInto($('habitat'), withCare(e), 72);
+    $('habitat').onclick = openCare;
+    const c = e.care;
+    $('petMeters').innerHTML = '';
+    if (c && !c.dead && c.stage !== 'egg') for (const [k, ic, lb] of CARE_METERS) $('petMeters').appendChild(el('span', { class: 'pm', title: `${lb}: ${c[k]}%` }, ic, meterBar(c[k])));
     $('petName').textContent = '';
-    $('petName').append(e.pet.name + ' ', el('span', { class: 'lvl', text: '★'.repeat(e.pet.level) }));
+    $('petName').append(e.pet.name + ' ', el('span', { class: 'lvl', text: c ? c.stageName : '★'.repeat(e.pet.level) }));
     $('points').textContent = pts(e.points);
+    if (wins.has('care')) drawCare();
   }
+
+  // ---------- pet care window ----------
+  const ALERT_TEXT = { sick: 'is sick 🤒 (give medicine)', hungry: 'is hungry', bored: 'is bored', poop: 'needs cleaning up', naughty: 'is misbehaving (scold it!)', lights: 'is asleep with the lights on', tired: 'is very tired' };
+  const fmtAge = ms => { const h = Math.floor(ms / 3600000), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${Math.floor(ms / 60000) % 60}m` : `${Math.max(0, Math.floor(ms / 60000))}m`; };
+  const CAUSE = { illness: 'an illness nobody treated', hunger: 'hunger', neglect: 'loneliness' };
+  let careMsg = '', careGame = null;
+  async function careAct(action, arg) {
+    const r = await api('care', { action, arg }, { quiet: true });
+    const b = r.body || {};
+    if (b.eco) S.me.eco = b.eco;
+    careMsg = b.error || b.msg || '';
+    if (action === 'play' && r.ok) careGame = b.done ? null : b;
+    if (r.ok && !S.settings.prefs.muted) tone(b.win === false ? [392, 330] : [880, 1175], { gap: .07, dur: .12, vol: .06 });
+    drawPet();
+    if (!wins.has('care')) { if (careMsg) toast(careMsg, { err: !r.ok }); return b; }
+    const a = wins.get('care').querySelector('.pet-anim');
+    if (a && b.anim) { a.classList.add(b.anim === 'happy' ? 'happy' : b.anim === 'eat' ? 'eat' : 'x'); }
+    if (a && b.look) { a.classList.add('look-' + b.look); }
+    return b;
+  }
+  function openCare() {
+    makeWindow('care', { title: 'My Pet', width: 400, height: 500, onClose: () => { careGame = null; } });
+    careMsg = '';
+    drawCare();
+    api('care', { action: 'view' }, { quiet: true }).then(r => { if (r.ok && r.body.eco) { S.me.eco = r.body.eco; drawPet(); } });
+  }
+  function drawCare() {
+    const w = wins.get('care'); if (!w || !S.me.eco) return;
+    const e = S.me.eco, c = e.care, name = e.pet.name;
+    w.querySelector('.body')?.remove();
+    const hab = el('div', { class: 'habitat', style: { height: '150px' }, title: 'Pat your pet' });
+    habitatInto(hab, withCare(e), 92);
+    hab.onclick = ev => { if (!c.dead && !c.asleep && c.stage !== 'egg' && !c.daycare) { hearts(hab, ev); careAct('pat'); } };
+    const body = el('div', { class: 'body' }, hab);
+    const nm = el('span', { class: 'nm', title: 'Rename', text: name });
+    nm.onclick = () => $('petName').click();
+    body.appendChild(el('div', { class: 'care-top' }, nm, el('span', { class: 'sub', text: `${c.stageName} · ${fmtAge(c.ageMs)} old · generation ${c.gen}` })));
+
+    if (c.dead) {
+      body.append(
+        el('div', { style: { margin: '6px 0' }, text: `${name} floated off to the stars after ${fmtAge(c.ageMs)}, from ${CAUSE[c.dead.cause] || 'neglect'}. Pets need food, fun, cleaning and medicine to stay healthy.` }),
+        el('button', { class: 'btn green', style: { width: '100%' }, text: '🥚 Hatch a new egg', onclick: () => careAct('hatch') }));
+    } else if (c.daycare) {
+      body.append(
+        el('div', { style: { margin: '6px 0' }, text: `${name} is being looked after at Daycare. Needs and growing up are paused. It costs ${c.daycareFee} Bubbles per day, paid when you pick it up.` }),
+        el('button', { class: 'btn green', style: { width: '100%' }, text: '🏠 Pick up from Daycare', onclick: () => careAct('daycare') }));
+    } else if (c.stage === 'egg') {
+      body.appendChild(el('div', { style: { margin: '6px 0' }, text: `The egg is warming up. It hatches in about ${Math.max(1, Math.ceil(c.hatchIn / 60000))} minute(s)!` }));
+    } else {
+      const bars = el('div', { class: 'care-bars' });
+      for (const [k, ic, lb] of CARE_METERS) bars.appendChild(el('div', { class: 'care-bar', title: `${c[k]}%` }, el('span', { class: 'lb', text: `${ic} ${lb}` }), meterBar(c[k])));
+      body.appendChild(bars);
+      body.appendChild(el('div', { class: 'care-facts' },
+        el('span', { text: `⚖ Weight ${c.weight}` }), el('span', { text: `🎓 Discipline ${c.disc}%` }), el('span', { text: `📝 Care mistakes ${c.mistakes}` })));
+      const st = c.alerts.map(a => ALERT_TEXT[a]).filter(Boolean);
+      body.appendChild(el('div', { class: 'care-status' + (st.length ? '' : ' ok'), text: st.length ? `${name} ${st.join(', ')}.` : c.asleep ? `${name} is sleeping peacefully.` : `${name} is doing great!` }));
+      if (careGame) {
+        const g = el('div', { class: 'care-game' },
+          el('div', { class: 'q', text: `Round ${Math.min(careGame.round + 1, careGame.rounds)} of ${careGame.rounds}: which way will ${name} look?` }),
+          el('button', { class: 'btn', text: '◀ Left', onclick: () => careAct('play', 'l') }),
+          el('button', { class: 'btn', text: 'Right ▶', onclick: () => careAct('play', 'r') }),
+          el('div', { class: 'dots', text: '★'.repeat(careGame.wins) + '☆'.repeat(careGame.round - careGame.wins) }));
+        body.appendChild(g);
+      } else {
+        const B = (txt, act, tip, dis) => el('button', { class: 'btn small', text: txt, title: tip, disabled: !!dis, onclick: () => careAct(act) });
+        const sleeping = c.asleep;
+        body.appendChild(el('div', { class: 'care-btns' },
+          B('🍙 Meal', 'meal', 'Fills Food. Adds a little weight.', sleeping),
+          B('🍬 Snack', 'snack', 'Lots of Fun, but too many sweets cause a tummy ache.', sleeping),
+          el('button', { class: 'btn small', text: '🎮 Play', title: 'Guess which way your pet looks. Win 3 of 5 for Fun and Bubbles.', disabled: sleeping, onclick: () => { careGame = { round: 0, wins: 0, rounds: c.playRounds || 5 }; careMsg = ''; drawCare(); } }),
+          B('🧽 Clean', 'clean', 'Clean up poop. Mess makes pets sick.'),
+          B('💊 Medicine', 'medicine', 'Cures sickness (may need two doses).'),
+          B(c.lights ? '💡 Lights off' : '💡 Lights on', 'lights', 'Turn the lights off when your pet sleeps.'),
+          B('✋ Scold', 'scold', 'Only when it misbehaves! Builds discipline.', sleeping),
+          B('☀️ Wake up', 'wake', 'Wake a napping pet (daytime only).', !sleeping),
+          B('🏨 Daycare', 'daycare', `Pauses everything while you're away. ${c.daycareFee} Bubbles a day.`)));
+      }
+    }
+    body.appendChild(el('div', { class: 'care-msg', text: careMsg }));
+    if (c.memorial && c.memorial.length) {
+      const m = el('div', { class: 'memorial' }, el('div', { style: { fontWeight: 700 }, text: '🌟 Star Garden: pets who came before' }));
+      for (const p of c.memorial) m.appendChild(el('div', { text: `${p.name} (gen ${p.gen}) · ${p.ageDays} days${p.form ? ' · ' + p.form : ''}` }));
+      body.appendChild(m);
+    }
+    w.appendChild(body);
+  }
+  // keep the bars moving while signed on
+  setInterval(() => { if (S.me && S.me.eco && wins.has('care') && !careGame) api('care', { action: 'view' }, { quiet: true }).then(r => { if (r.ok && r.body.eco) { S.me.eco = r.body.eco; drawPet(); } }); }, 60000);
   $('petName').onclick = async () => {
     const n = await ask({ title: 'Name Your Pet', label: 'What should your pet be called?', value: S.me.eco.pet.name });
     if (n && n.trim()) { const r = await api('petname', { name: n.trim() }); if (r.ok) setEco(r.body.eco); }
   };
   function setEco(eco) {
+    const before = S.me.eco && S.me.eco.care ? S.me.eco.care.alerts : [];
     S.me.eco = eco;
     drawPet();
+    const fresh = eco.care ? eco.care.alerts.filter(a => !before.includes(a) && ALERT_TEXT[a]) : [];
+    if (fresh.length && before !== undefined && S.petSeen) {
+      const text = `${eco.pet.name} ${fresh.map(a => ALERT_TEXT[a]).join(', ')}.`;
+      toast(text, { icon: '🐣' });
+      if (document.hidden && window.aero) window.aero.notify('alert', 'Your pet needs you', text);
+    }
+    if (eco.care && eco.care.dead && !(S.lastDead) && S.petSeen) toast(`${eco.pet.name} has floated off to the stars…`, { err: true });
+    S.lastDead = !!(eco.care && eco.care.dead);
+    S.petSeen = true;
     if (wins.has('shop')) drawShop();
     if ($('galaxy').classList.contains('on') && S.galaxyOwner === S.me.name) showGalaxy(S.me.name, eco.galaxy);
   }
@@ -2105,7 +2296,7 @@
 
   // ---------- shop ----------
   const SHOP_TABS = {
-    pet: [['species', '🐣 Pets'], ['color', '🎨 Colors'], ['hat', '🎀 Accessories'], ['home', '🏡 Homes'], ['grow', '⭐ Grow'], ['owned', '🎒 My Stuff']],
+    pet: [['species', '🐣 Pets'], ['color', '🎨 Colors'], ['hat', '🎀 Accessories'], ['home', '🏡 Homes'], ['owned', '🎒 My Stuff']],
     galaxy: [['planet', '🪐 Planets'], ['sun', '☀️ Suns'], ['deco', '🚀 Decorations'], ['theme', '🌌 Themes'], ['orbits', '⭕ Upgrades'], ['owned', '🎒 My Stuff']],
   };
   const DECO_EMOJI = { stardust: '✨', rocket: '🚀', satellite: '🛰️', comet: '☄️', ufo: '🛸', whale: '🐋' };

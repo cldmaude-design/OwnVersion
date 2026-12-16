@@ -11,6 +11,7 @@ Friends now reach the chat at `https://laptop-4cpp5lrv.tail93f07d.ts.net` (Tails
 - **#1 mostly moot:** friends no longer need a Tailscale share. Remove old shares in the admin console if nobody uses them.
 - Still open: #3 (host can read data), tokens that never expire, look-alike names, unsigned installer. With Funnel the sign-on page is public, so rate limits are per name, not per person (Funnel traffic all arrives from 127.0.0.1).
 - Turn the public address off with `tailscale funnel --https=443 off`.
+- Tests only: `AEROCHAT_TEST_SIGNUP=1` turns invite codes off and allows 4-character passwords, so the older test scripts can make accounts. Never set it on the real server.
 
 ## What protects it now
 

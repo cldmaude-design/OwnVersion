@@ -9,6 +9,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const civ = require('./civ');
+const petLife = require('./pet'); // the virtual pet's needs, growing up and care
 
 const PORT = Number(process.env.PORT) || 8790;
 let DATA_DIR = __dirname;
@@ -48,7 +49,6 @@ const SHOP = {
   'home:aquarium': { cat: 'home', name: 'Aquarium', price: 100, desc: 'Bubbly water home.' },
   'home:meadow':   { cat: 'home', name: 'Meadow', price: 100, desc: 'Green hills and sunshine.' },
   'home:starry':   { cat: 'home', name: 'Starry Night', price: 150, desc: 'Twinkling stars.' },
-  'upgrade:grow':  { cat: 'grow', name: 'Grow Up', levels: [100, 200, 350, 500], desc: 'Your pet grows bigger and sparklier.' },
   // galaxy
   'sun:little': { cat: 'sun', name: 'Little Sun', price: 0, desc: 'A sleepy little sun.' },
   'sun:bright': { cat: 'sun', name: 'Bright Sun', price: 150, desc: 'Big, happy and glowing.' },
@@ -82,9 +82,16 @@ function eco(acc) {
       daily: { last: '', streak: 0 },
     };
   }
+  petLife.ensure(acc.eco.pet);
   return acc.eco;
 }
-const ecoView = acc => { const e = eco(acc); return { points: e.points, owned: e.owned, pet: e.pet, galaxy: e.galaxy, streak: e.daily.streak }; };
+// The pet's look, without its life data (that goes out as `care`).
+const petLook = p => ({ name: p.name, species: p.species, color: p.color, hat: p.hat, home: p.home, level: p.level });
+const ecoView = acc => {
+  const e = eco(acc);
+  petLife.tick(e.pet);
+  return { points: e.points, owned: e.owned, pet: petLook(e.pet), care: petLife.view(e.pet), galaxy: e.galaxy, streak: e.daily.streak };
+};
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const orbitSlots = g => 1 + g.orbits; // 2 to start, up to 6
 
@@ -96,6 +103,8 @@ const invites = new Map();  // code -> { by, made }
 
 // ---------- invite codes ----------
 const INVITE_DAYS = 7;
+// Only the automated tests set this: open sign-up with 4-character passwords, like before invites.
+const TEST_SIGNUP = process.env.AEROCHAT_TEST_SIGNUP === '1';
 const INVITE_MAX_OPEN = 5; // unused codes one member can have at a time
 const INVITE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I look-alikes
 const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^AERO/, '');
@@ -275,10 +284,10 @@ function login(req, res) {
     if (body.create) {
       if (acc) return fail(res, 409, 'That screen name is already taken. Try another!');
       const pw = String(body.password || '');
-      if (pw.length < 8 || pw.length > 64) return fail(res, 400, 'Passwords need 8–64 characters.');
+      if (pw.length < (TEST_SIGNUP ? 4 : 8) || pw.length > 64) return fail(res, 400, `Passwords need ${TEST_SIGNUP ? 4 : 8}–64 characters.`);
       // The very first screen name (the host's) needs no code; everyone after needs an invite.
       let invite = null;
-      if (accounts.size > 0) {
+      if (accounts.size > 0 && !TEST_SIGNUP) {
         pruneInvites();
         const code = normCode(body.invite);
         invite = code && invites.get(code);
@@ -528,7 +537,7 @@ function api(req, res) {
           name: t.name, created: t.created, lastSeen: t.lastSeen, profile: t.profile, icon: iconDesc(t), warn: warnLevel(t),
           online: !!on, status: on ? ts.status : 'offline', away: on ? ts.away : '', mood: on ? ts.mood : '',
           idleSince: on ? ts.idleSince : null, signOnAt: on ? ts.signOnAt : null,
-          pet: eco(t).pet, galaxy: eco(t).galaxy, colony: civ.summary(lower(t.name)),
+          pet: petLook(petLife.tick(eco(t).pet)), care: petLife.publicView(eco(t).pet), galaxy: eco(t).galaxy, colony: civ.summary(lower(t.name)),
         });
       }
       case 'directory': {
@@ -626,6 +635,17 @@ function api(req, res) {
         }
         save('accounts');
         return json(res, 200, { eco: ecoView(acc) });
+      }
+      case 'care': { // feed, play, clean, medicine, lights, scold, daycare, hatch…
+        const e = eco(acc);
+        if (body.action === 'view') return json(res, 200, { eco: ecoView(acc) });
+        const r = petLife.act(e.pet, String(body.action || ''), body.arg, {
+          award: n => { e.points += n; },
+          spend: n => { const paid = Math.min(e.points, n); e.points -= paid; return paid; },
+        });
+        save('accounts');
+        if (r.error) return json(res, 400, { error: r.error, eco: ecoView(acc) });
+        return json(res, 200, { ...r, eco: ecoView(acc) });
       }
       case 'petname': {
         const name = clean(body.name, 16);
@@ -740,6 +760,17 @@ function start({ dataDir, log = console.log } = {}) {
       return eco(acc).points;
     },
   });
+  // Keep online members' pets ticking, and tell them when their pet needs something.
+  setInterval(() => {
+    for (const s of online()) {
+      const e = eco(s.acc);
+      petLife.tick(e.pet);
+      const v = petLife.view(e.pet), sig = [v.mood, v.stage, v.alerts.join(','), !!v.dead].join('|');
+      if (s.petSig !== undefined && s.petSig !== sig) send(s, 'eco', ecoView(s.acc));
+      s.petSig = sig;
+    }
+    if (online().length) save('accounts');
+  }, 60000).unref();
   // Forget sessions that have been disconnected for an hour.
   setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();
   const hosts = ['127.0.0.1', ...tailscaleIPs()];

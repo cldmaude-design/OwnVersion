@@ -1,6 +1,6 @@
 # AeroChat
 
-A classic-messenger-style group chat with a glossy Frutiger Aero look. It's built for a small group of friends connected over [Tailscale](https://tailscale.com). One PC hosts the chat, and everyone else connects to it.
+A classic-messenger-style group chat with a glossy Frutiger Aero look. It's built for a small group of friends. One PC hosts the chat, and friends reach it from anywhere through [Tailscale](https://tailscale.com) Funnel. They only need the AeroChat app and an invite code.
 
 ## Features
 
@@ -11,7 +11,8 @@ A classic-messenger-style group chat with a glossy Frutiger Aero look. It's buil
 - **IMs** with typing indicators, away auto-replies, and messages that wait for someone who's offline.
 - **Text formatting** (font, size, bold, italic, underline, colour, highlight), an emoji picker, and classic text smileys.
 - **Profiles**, buddy icons (an emoji or your own picture), Get Info, a Member Directory, Warn and Block.
-- **A pet** that you dress up and grow with *Bubbles* (points) earned from a daily sign-on bonus and streaks.
+- **A virtual pet** that lives on the server, even while you're offline. It hatches from an egg and grows up (Baby, Child, Teen, then a Radiant, Cheery or Scruffy Adult depending on care mistakes). It gets hungry and bored, poops, sleeps at night (turn the lights off), gets sick (medicine), misbehaves (scold it), and plays a left-or-right guessing game. Neglected for about 2½ days, it floats off to the stars and you hatch a new egg; past pets are kept in the Star Garden. Daycare pauses everything for 15 Bubbles a day. Dress it up with *Bubbles* (points) from the daily sign-on bonus, streaks and games. Rules are in `pet.js`.
+- **Invite codes:** the 🎟 button in the Buddy List makes a one-use code (7 days) for a friend's new screen name.
 - **My Little Galaxy:** a cartoon space scene with planets, suns, decorations and themes to buy, which friends can visit.
 
 See [SECURITY.md](SECURITY.md) for security notes and known weaknesses.
@@ -42,15 +43,16 @@ Timers run on the server clock, so colonies keep going while everyone is offline
 
 ## Tests
 
-Run from this folder: `node tests/civ-test.js`, `civ34-test.js`, `civ56-test.js`, `server-test.js` and `economy-test.js`. Run the screen tests with Electron, for example `desktop/node_modules/electron/dist/electron.exe tests/ui-civtut-test.js`; add `W=420 H=860` to test phone size. The test scripts load the server from `C:/Users/Fekre/aero-chat`, so change that path if your copy lives somewhere else.
+Run from this folder: `node tests/civ-test.js`, `civ34-test.js`, `civ56-test.js`, `server-test.js` and `economy-test.js`, with `AEROCHAT_TEST_SIGNUP=1` set (it lets those scripts make accounts without invite codes). `tests/pet-sim-test.js` fast-forwards a pet's life, and `tests/invite-test.js` checks invite codes and the address checks. Run the screen tests with Electron, for example `desktop/node_modules/electron/dist/electron.exe tests/ui-civtut-test.js`; add `W=420 H=860` to test phone size. The test scripts load the server from `C:/Users/Fekre/aero-chat`, so change that path if your copy lives somewhere else.
 
 ## Hosting
 
 1. Install Node.js and Tailscale on the host PC.
-2. Either run `Start AeroChat.bat`, or install the desktop app. The app hosts automatically on the PC whose Tailscale IP matches `HOST_IP` in `desktop/main.js`, so **change that to your own Tailscale IP** first.
-3. Share the host machine with friends from the Tailscale admin console.
+2. Either run `Start AeroChat.bat`, or install the desktop app. The app hosts automatically on the PC whose Tailscale IP matches `HOST_IP` in `desktop/main.js`, so **change that to your own Tailscale IP** first, and set `REMOTE` to your own Funnel address.
+3. Turn on the public address once: `tailscale funnel --bg 8790` (approve Funnel in the Tailscale admin console the first time). Turn it off with `tailscale funnel --https=443 off`.
+4. Send friends the installer and an invite code from the 🎟 button. The first screen name on a new server needs no code.
 
-The server listens only on `127.0.0.1` and the host's Tailscale address, not on the home network. Chat data (`accounts.json`, `rooms.json`) is stored next to `server.js`, or in `%APPDATA%\AeroChat` when the desktop app hosts. Passwords are stored as scrypt hashes.
+The server listens only on `127.0.0.1` and the host's Tailscale address, not on the home network; Funnel forwards public HTTPS traffic to `127.0.0.1`. It refuses requests for other host names and POSTs from other websites (see `SECURITY.md`). Chat data (`accounts.json`, `rooms.json`) is stored next to `server.js`, or in `%APPDATA%\AeroChat` when the desktop app hosts. Passwords are stored as scrypt hashes.
 
 ## Building the desktop app
 

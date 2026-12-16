@@ -55,10 +55,8 @@ const post = (p, body) => new Promise(resolve => {
   check('orbit upgrade', r.body.eco.galaxy.orbits === 2 && r.body.price === 100);
   r = await api('equip', { item: 'planet:ocean' });
   check('now it fits', r.body.eco.galaxy.planets.includes('ocean'));
-  for (let i = 0; i < 4; i++) r = await api('buy', { item: 'upgrade:grow' });
-  check('grow to level 5', r.body.eco.pet.level === 5);
   r = await api('buy', { item: 'upgrade:grow' });
-  check('grow maxed', r.status === 400);
+  check('Grow Up is no longer sold (pets grow with age and care)', r.status === 404);
   r = await api('petname', { name: 'Sir Wobbles' });
   check('rename pet', r.body.eco.pet.name === 'Sir Wobbles');
   r = await api('info', { name: 'Petra' });
