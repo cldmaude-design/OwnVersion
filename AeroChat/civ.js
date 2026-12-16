@@ -31,7 +31,9 @@ const CFG = {
   rushMin: 5,               // the cheapest rush
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
   // visits (stage C): walking your president around a friend's colony. Flavour + a tiny reward, never harms anyone.
-  visit: { greetMoney: 6, dailyCap: 36, hostMoney: 5 }, // greet = shake hands with the owner's president, once per colony per day
+  visit: { greetShare: 0.1, hostMoney: 5 }, // greet = shake hands with the owner's president: 10% of that president's hourly Money income (new money, not taken from them), once per president per day
+  // tourist ships (stage D): a Tourist Liner takes some colonists on holiday to a friend's colony. Fares for the sender, spending for the host.
+  tour: { seats: 6, keepHome: 2, stayMin: 20, farePer: 3, spendPer: 5, tierBonus: 0.25, paidTrips: 4, hostDailyCap: 150 },
   // president outfits (stage B): Money price of each style; 0 = free. Colours and hair are always free.
   presPrices: {
     suit: [0, 0, 40, 70, 150, 50, 100, 90],   // office suit, jumpsuit, tuxedo, space suit, royal robe, lab coat, admiral uniform, gala dress
@@ -242,6 +244,7 @@ const SHIPS = {
   cargo: { name: 'Cargo Ship', icon: '📦', role: 'Docked at a colony, adds 250 storage there.', atk: 1, def: 5, spd: 5, shd: 6, cargo: 250, cost: { metal: 120, energy: 30 }, mins: 5, tech: 'engines' },
   miner: { name: 'Mining Vessel', icon: '⛏️', role: 'Docked at a colony, adds 25% mining there.', atk: 2, def: 6, spd: 4, shd: 8, cargo: 60, cost: { metal: 160, crystal: 10, energy: 60 }, mins: 8, tech: 'deflectors' },
   interceptor: { name: 'Interceptor', icon: '⚡', role: 'Raider hunter: 1.5× power in battles.', atk: 16, def: 6, spd: 9, shd: 10, cargo: 0, cost: { metal: 180, titanium: 10, energy: 80 }, mins: 10, tech: 'blasters', combat: true, alien: 1.5 },
+  tourist: { name: 'Tourist Liner', icon: '🛳️', role: 'Takes up to 6 colonists on holiday to a friend’s colony. You earn fares, your friend earns what they spend.', atk: 0, def: 4, spd: 6, shd: 6, cargo: 0, cost: { metal: 150, energy: 60, money: 40 }, mins: 6, tour: true },
   cruiser: { name: 'Star Cruiser', icon: '🌟', role: 'Fights, explores and hauls.', atk: 24, def: 22, spd: 6, shd: 30, cargo: 150, cost: { metal: 400, crystal: 30, titanium: 40, quantum: 5 }, mins: 25, tech: 'cruiser', combat: true, explore: true },
 };
 const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff' };
@@ -644,7 +647,7 @@ function settlePlayer(key, t = now()) {
     const ms = s.mission;
     if (!ms) continue;
     if (!ms.arrived && ms.arrive <= t) { ms.arrived = true; arrive(p, key, s, ms); }
-    if (s.mission && s.mission.back && s.mission.back <= t) { s.mission = null; s.hpT = t; }
+    if (s.mission && s.mission.back && s.mission.back <= t) { if (s.mission.type === 'tour') tourReturn(p, key, s, s.mission, t); s.mission = null; s.hpT = t; }
   }
 }
 function arrive(p, key, s, ms) {
@@ -682,7 +685,58 @@ function arrive(p, key, s, ms) {
     }
     return;
   }
+  if (ms.type === 'tour') { tourArrive(p, key, s, ms, target); return; }
   // defend: nothing happens until the battle
+}
+// ---------- tourism (stage D) ----------
+function tourPay(n, hostTier) {
+  const T = CFG.tour;
+  return { fare: n * T.farePer, spend: Math.round(n * T.spendPer * (1 + T.tierBonus * (hostTier || 0))) };
+}
+function tourArrive(p, key, s, ms, target) {
+  const col = target && target.colony, T = CFG.tour, today = dayKey();
+  if (!col || col.owner === key) { ms.leave = now(); logTo(key, '🛳️', `${s.name} found nobody to visit at ${target ? target.name : 'that planet'} and is flying the tourists home.`); return; }
+  settle(target);
+  const host = world.players[col.owner], d = derive(target), pay = tourPay(ms.tourists, d.tier);
+  if (!p.tourPay || p.tourPay.day !== today) p.tourPay = { day: today, trips: 0 };
+  const paid = p.tourPay.trips < T.paidTrips;
+  if (paid) p.tourPay.trips++;
+  const fare = paid ? { money: pay.fare } : {};
+  gain(p.res, fare);
+  let spend = {};
+  if (host) {
+    if (!host.tourHost || host.tourHost.day !== today) host.tourHost = { day: today, got: 0 };
+    const m = Math.max(0, Math.min(pay.spend, T.hostDailyCap - host.tourHost.got));
+    host.tourHost.got += m;
+    if (m) spend = { money: m };
+    gain(host.res, spend);
+    st(host).tourists = (st(host).tourists || 0) + ms.tourists;
+  }
+  st(p).tours = (st(p).tours || 0) + 1;
+  ms.fare = fare.money || 0; ms.spend = spend.money || 0; ms.hostName = col.ownerName;
+  logTo(key, '🛳️', `${s.name} landed on ${target.name} with ${ms.tourists} of your colonists on holiday. ${paid ? 'Fares: ' + amtText(fare) + '.' : 'No fares today (you already ran ' + T.paidTrips + ' paid tours).'} They fly home in ${T.stayMin} minutes.`);
+  logTo(col.owner, '🛳️', `${ms.tourists} tourists from ${p.name}’s colony arrived on ${target.name}! ${spend.money ? 'They spent ' + amtText(spend) + '.' : 'They loved it, but your tourist takings are maxed for today.'}`);
+  notify(col.owner, 'civ', { kind: 'tourists', planet: target.id });
+  broadcast(`🛳️ ${ms.tourists} tourists landed on ${col.ownerName}’s colony ${target.name}.`, p.name);
+}
+// tourists going home (or lost, if their colony is gone)
+function tourReturn(p, key, s, ms, t) {
+  if (ms.returned) return; ms.returned = true;
+  const home = world.planets[ms.home];
+  if (home && home.colony && home.colony.owner === key) {
+    settle(home, t);
+    const room = Math.max(0, derive(home).housing - home.colony.pop), back = Math.min(ms.tourists, room);
+    home.colony.pop = round(home.colony.pop + back, 3);
+    logTo(key, '🛳️', `${s.name} brought ${back} happy tourists home to ${home.name}.${back < ms.tourists ? ' ' + (ms.tourists - back) + ' found no room and moved away.' : ''}`);
+  } else logTo(key, '🛳️', `${s.name} came back, but its tourists’ home colony is gone. They settled somewhere else.`);
+}
+function toursAt(planetId) {
+  const out = [], t = now();
+  for (const p of Object.values(world.players)) for (const s of p.ships) {
+    const ms = s.mission;
+    if (ms && ms.type === 'tour' && ms.to === planetId && ms.arrived && t < ms.leave) out.push({ owner: p.name, n: ms.tourists, leave: ms.leave });
+  }
+  return out;
 }
 
 // ---------- aliens ----------
@@ -713,7 +767,7 @@ function defenders(inv) {
   for (const [key, p] of Object.entries(world.players)) {
     for (const s of p.ships) {
       if (!SHIPS[s.cls].combat || s.hp <= 0) continue;
-      const home = key === inv.owner && s.at === inv.planet && !s.mission;
+      const home = s.at === inv.planet && !s.mission; // the owner's ships, and fighting ships friends parked there
       const sent = s.mission && s.mission.type === 'defend' && s.mission.inv === inv.id && s.mission.arrive <= inv.hitAt;
       if (home || sent) list.push({ key, p, s });
     }
@@ -1047,7 +1101,7 @@ function colonyView(planet, viewerKey) {
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? invasionView(inv) : null,
     trophies: (world.players[col.owner] || {}).trophies || {},
-    cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null, ownerPres: presOf(world.players[col.owner]), walkers: walkersAt(planet.id, viewerKey),
+    cheers: col.cheers || 0, hat: col.hat || null, flag: col.flag || null, ownerPres: presLoc(col.owner) === planet.id && !(walkers[planet.id] || {})[col.owner] ? presOf(world.players[col.owner]) : null, ownerHere: presLoc(col.owner) === planet.id, walkers: walkersAt(planet.id, viewerKey), tourists: toursAt(planet.id),
     cheered: !!viewerKey && !!world.players[viewerKey] && (world.players[viewerKey].cheered || {})[planet.id] === dayKey(),
   };
   if (own) {
@@ -1070,11 +1124,31 @@ function walkersAt(pid, except) {
 }
 function pushWalkers(pid, skip) { // the owner and every visitor there sees everyone else
   const pl = world.planets[pid], to = new Set([pl && pl.colony && pl.colony.owner, ...Object.keys(walkers[pid] || {})]);
-  for (const k of to) if (k && k !== skip) notify(k, 'civ', { kind: 'walkers', planet: pid, list: walkersAt(pid, k) });
+  const ownerHere = !!(pl && pl.colony && presLoc(pl.colony.owner) === pid);
+  for (const k of to) if (k && k !== skip) notify(k, 'civ', { kind: 'walkers', planet: pid, list: walkersAt(pid, k), ownerHere });
+}
+const lastAt = {}; // key -> own colony the president last walked (memory)
+// where a president is right now: the colony they are walking, else the own colony they last walked, else their home
+function presLoc(k) {
+  const t = now();
+  for (const [id, m] of Object.entries(walkers)) if (m[k] && t - m[k].t <= WALK_TTL) return id;
+  const p = world.players[k], la = lastAt[k], pl = la && world.planets[la];
+  if (pl && pl.colony && pl.colony.owner === k) return la;
+  return p ? p.home : null;
 }
 function visitView(p, planetId) {
   const v = (p.visits || {})[planetId], pay = p.visitPay && p.visitPay.day === dayKey() ? p.visitPay.got : 0;
-  return { greeted: !!(v && v.greeted), paidToday: pay, cap: CFG.visit.dailyCap, greet: CFG.visit.greetMoney };
+  return { greeted: !!(v && v.greeted), paidToday: pay, share: CFG.visit.greetShare };
+}
+// a player's Money per hour right now: colony taxes + markets, plus Money contracts coming in, minus the ones going out
+function moneyPerHour(k) {
+  const rateOf = k2 => { let m = 0; for (const id of (world.players[k2] || {}).colonies || []) { const pl = world.planets[id]; if (pl && pl.colony) m += derive(pl).rates.money || 0; } return m; };
+  const t = now(); let m = rateOf(k);
+  for (const c of world.contracts || []) if (c.res === 'money' && c.status === 'active' && c.end > t && t >= (c.taxFrom || 0)) {
+    const flow = rateOf(c.seller) * c.share / 100;
+    if (c.buyer === k) m += flow; if (c.seller === k) m -= flow;
+  }
+  return Math.max(0, m);
 }
 function planetView(p, viewerKey) {
   const known = p.explored || (p.colony && p.colony.owner === viewerKey);
@@ -1102,7 +1176,7 @@ function playerView(key) {
   };
 }
 const STATIC = {
-  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense },
+  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, tour: CFG.tour, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense },
   RES, PTYPES, MINE, RICH, BUILD, CROPS, FARM_UP, THEMES, BRANCHES, TIER_COST, TECH, SHIPS, PAINTS, FACTIONS,
   COSMETICS, EVENTS, EV_POINTS, TUTORIAL, PRES: { parts: PRES_PARTS, prices: CFG.presPrices }, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
   contract: { graceMin: CFG.contractGraceMin, minShare: CFG.contractMinShare, maxShare: CFG.contractMaxShare, maxTotal: CFG.contractMaxTotal, minHours: CFG.contractMinHours, maxHours: CFG.contractMaxHours },
@@ -1479,7 +1553,7 @@ function api(key, name, body) {
       save();
       return ok(key, null, { refund });
     }
-    case 'send': { // explore | colonize | station
+    case 'send': { // explore | colonize | station | tour
       [ship, e] = ownShip(me, body.ship); if (e) return e;
       const kind = String(body.mission || ''), c = SHIPS[ship.cls], m = mods(me), st = shipStats(ship, m);
       const target = get(world.planets, body.planet), from = world.planets[ship.at];
@@ -1501,9 +1575,27 @@ function api(key, name, body) {
         if (target.colony) return err('Someone already lives there.');
         if (me.colonies.length >= maxColonies(me)) return err(`You can run ${maxColonies(me)} colonies for now. Research Deep-Space Charts or Terraforming for more.`);
       } else if (kind === 'station') {
-        if (!target.colony || target.colony.owner !== key) return err('Ships can only be stationed at your own colonies.');
+        if (!target.colony || target.colony.owner !== key) { // fighting ships fly anywhere you know about (and guard friends' colonies)
+          if (!c.combat) return err('Only fighting ships can fly to other worlds. Other ships station at your own colonies.');
+          if (!target.explored && !target.colony) return err('Discover that world first.');
+        }
+      } else if (kind === 'tour') {
+        if (!c.tour) return err('Only a Tourist Liner can take tourists.');
+        if (!target.colony || target.colony.owner === key) return err('Tourists visit a friend’s colony, not your own.');
+        if (!from || !from.colony || from.colony.owner !== key) return err('Tourists board at one of your own colonies.');
+        settle(from);
       } else return err('Unknown mission.');
       const go = travelMs(d, spd), t0 = now();
+      if (kind === 'tour') {
+        const n = Math.min(CFG.tour.seats, Math.floor(from.colony.pop - CFG.tour.keepHome));
+        if (n < 1) return err(`${from.name} needs more than ${CFG.tour.keepHome} colonists before anyone can go on holiday.`);
+        from.colony.pop = round(from.colony.pop - n, 3);
+        const stay = Math.round(CFG.tour.stayMin * 60000 / CFG.speed);
+        ship.mission = { type: 'tour', from: ship.at, to: target.id, home: ship.at, tourists: n, depart: t0, arrive: t0 + go, leave: t0 + go + stay, back: t0 + 2 * go + stay };
+        logTo(key, '🛳️', `${ship.name} left ${from.name} with ${n} tourists for ${target.colony.ownerName}’s colony ${target.name}.`);
+        save();
+        return ok(key, null, { eta: go, tourists: n });
+      }
       ship.mission = { type: kind, from: ship.at, to: target.id, depart: t0, arrive: t0 + go, leave: t0 + go, back: kind === 'station' ? null : (kind === 'colonize' ? t0 + 2 * go : t0 + 2 * go) };
       if (kind === 'colonize') ship.mission.back = t0 + 2 * go; // only used if it can't land
       save();
@@ -1608,8 +1700,8 @@ function api(key, name, body) {
     case 'walk': { // where your president is on a friend's colony, so the owner and other visitors see you walk
       planet = get(world.planets, body.planet);
       if (!planet || !planet.colony) return err('That colony doesn’t exist.', 404);
-      if (planet.colony.owner === key) return err('That’s your own colony.');
       const pid = planet.id;
+      if (planet.colony.owner === key && !body.leave) lastAt[key] = pid; // presidents are in one place: where you last walked at home
       if (body.leave) { if (walkers[pid]) delete walkers[pid][key]; }
       else {
         const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
@@ -1631,7 +1723,7 @@ function api(key, name, body) {
       const text = kind === 'say' ? clean(body.text, 60) : '';
       if (kind === 'say' && !text) return err('Say something!');
       const t = now();
-      if (t - (emoteAt[key] || 0) < 800) return err('Easy there, Mr. President.', 429);
+      if (t - (emoteAt[key] || 0) < 100) return { ok: true }; // only a flood guard: talk, flirt and slap as much as you like
       emoteAt[key] = t;
       const who = new Set([owner, ...walkersAt(pid).map(w => w.id)]);
       for (const k of who) notify(k, 'civ', { kind: 'pact', planet: pid, act: kind, from: k === key ? 'me' : key, fromName: me.name, to: to && (k === to ? 'me' : to), text });
@@ -1644,8 +1736,11 @@ function api(key, name, body) {
       if (v.greeted) return err('You already said hello here today.');
       v.greeted = true;
       const today = dayKey();
-      if (!me.visitPay || me.visitPay.day !== today) me.visitPay = { day: today, got: 0 };
-      const money = Math.max(0, Math.min(CFG.visit.greetMoney, CFG.visit.dailyCap - me.visitPay.got)), got = money ? { money } : {};
+      if (!me.visitPay || me.visitPay.day !== today) me.visitPay = { day: today, got: 0, from: [] };
+      me.visitPay.from = me.visitPay.from || [];
+      const host = planet.colony.owner, first = !me.visitPay.from.includes(host);
+      const money = first ? Math.max(1, Math.round(moneyPerHour(host) * CFG.visit.greetShare)) : 0, got = money ? { money } : {};
+      if (first) me.visitPay.from.push(host);
       me.visitPay.got += money;
       gain(me.res, got);
       save();
@@ -1942,4 +2037,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp } = {}) {
   tickTimer.unref();
 }
 
-module.exports = { init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok) };
+module.exports = { init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k) };

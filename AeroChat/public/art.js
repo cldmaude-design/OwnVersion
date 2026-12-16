@@ -309,9 +309,10 @@
     miner: 'M28 26H80Q90 26 92 34L106 40L92 46Q90 54 80 54H28Q20 54 20 40Q20 26 28 26Z',
     interceptor: 'M108 40L66 31L40 12L48 33L28 35L28 45L48 47L40 68L66 49Z',
     cruiser: 'M14 40C14 30 30 27 50 27H88Q110 30 112 40Q110 50 88 53H50C30 53 14 50 14 40Z',
+    tourist: 'M22 44Q22 30 40 30H92Q108 32 108 44Q104 54 90 54H34Q22 54 22 44Z',
   };
-  const ENGINE_X = { explorer: 30, defender: 28, colony: 26, cargo: 25, miner: 21, interceptor: 29, cruiser: 15 };
-  const COCKPIT = { explorer: [84, 37, 7], defender: [82, 36, 8], colony: [84, 40, 7], cargo: [92, 38, 7], miner: [72, 36, 7], interceptor: [80, 38, 5.5], cruiser: [96, 38, 7] };
+  const ENGINE_X = { explorer: 30, defender: 28, colony: 26, cargo: 25, miner: 21, interceptor: 29, cruiser: 15, tourist: 24 };
+  const COCKPIT = { explorer: [84, 37, 7], defender: [82, 36, 8], colony: [84, 40, 7], cargo: [92, 38, 7], miner: [72, 36, 7], interceptor: [80, 38, 5.5], cruiser: [96, 38, 7], tourist: [96, 40, 6] };
   function ship(cls = 'explorer', paint = 'aqua', size = 72, o = {}) {
     const u = uid(), c = HULL[cls] ? cls : 'explorer', d = HULL[c], ex = ENGINE_X[c];
     const accent = paint === 'snow' ? '#5cc0f6' : '#fff';
@@ -323,6 +324,7 @@
     if (c === 'explorer') s += `<path d="M44 33L34 20H44L58 32Z M44 47L34 60H44L58 48Z" fill="url(#${u}p)" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>`;
     if (c === 'cargo') s += box(u, 'k1', 38, 18, 18, 12, '#ffb03a', 3) + box(u, 'k2', 60, 18, 18, 12, '#14c8e0', 3) + box(u, 'k3', 48, 50, 20, 11, '#85dc4f', 3);
     if (c === 'miner') s += `<path d="M40 26L34 14H46L52 26Z M40 54L34 66H46L52 54Z" fill="#c0c8d4" stroke="#fff" stroke-width="1"/>`;
+    if (c === 'tourist') for (let i = 0; i < 6; i++) s += `<circle cx="${38 + i * 9}" cy="42" r="2.6" fill="#c9f3ff" stroke="#fff" stroke-width=".8"/>`;
     if (c === 'cruiser') s += `<ellipse cx="56" cy="40" rx="9" ry="27" fill="none" stroke="url(#${u}p)" stroke-width="5"/>`;
     if (c === 'colony') s += `<path d="M27 44L10 30Q15 43 10 56Z" fill="url(#${u}p)" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>`;
     // hull, gloss and rim

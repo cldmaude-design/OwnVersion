@@ -198,6 +198,8 @@
   .line.action { font-style: italic; }
   .line.roll { color: #6a1b9a; }
   .line.galaxy { color: #5b3fc4; font-style: normal; font-weight: 600; }
+  #log .line.galaxy.breaking { color: #b00000; font-weight: 900; font-size: 1.12em; text-transform: uppercase; background: #fff1a8; border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; padding: 3px 6px; margin: 4px 0; animation: brkFlash 1s steps(2) 3; }
+  @keyframes brkFlash { 50% { background: #ff5a5a; color: #fff; } }
   #log .line.galaxy .gx-who { display: inline-block; min-width: 70px; margin-right: 8px; padding: 0 7px; border-radius: 3px; background: #e7f2fb; border: 1px solid #9cc3e0; color: #0b4f7d !important; font-weight: 700; font-style: normal; text-align: center; }
   #log .line.galaxy .gx-who.all { background: #f1ecff; border-color: #b9a8f0; color: #4a30c0 !important; }
   .line a { color: var(--aqua-deep); }
@@ -1130,6 +1132,7 @@
       div.classList.add('sys');
       if (m.sys === 'roll') div.classList.add('roll');
       if (m.sys === 'galaxy') div.classList.add('galaxy');
+      if (m.sys === 'galaxy' && m.breaking) div.classList.add('breaking');
       if (m.sys === 'galaxy' && m.who) div.appendChild(el('span', { class: 'gx-who' + (m.who === 'Galaxy' ? ' all' : ''), text: m.who }));
       else div.appendChild(el('span', { class: 'host', text: 'AeroHost: ' }));
       const text = m.sys === 'join' ? `${m.from} has entered the room.`

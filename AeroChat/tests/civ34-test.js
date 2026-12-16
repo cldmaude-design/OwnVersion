@@ -138,7 +138,8 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   await A.api('civ.shipbuild', { planet: home, cls: 'defender' }); due(pa.yard); r = await A.api('civ.state');
   const def = r.body.me.ships.find(s => s.cls === 'defender');
   r = await A.api('civ.send', { ship: def.id, mission: 'station', planet: bHome });
-  check('cannot station at someone else’s colony', r.status === 400);
+  check('fighting ships may fly to a friend’s colony (free movement)', r.status === 200, JSON.stringify(r.body));
+  pa.ships.find(s => s.id === def.id).mission = null; // keep it home for the rest of the test
   r = await A.api('civ.send', { ship: def.id, mission: 'station', planet: near.id });
   pa.ships.find(s => s.id === def.id).mission.arrive = Date.now() - 1;
   r = await A.api('civ.state');

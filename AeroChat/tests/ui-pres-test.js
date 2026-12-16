@@ -40,7 +40,7 @@ app.whenReady().then(async () => {
 
   await js(`coloniesBtn.click();`);
   await wait(1300);
-  check(await js(`return !!document.querySelector('.cv-scene .cv-pres-in .pres-spr');`), 'president stands in the colony');
+  check(await js(`return !!document.querySelector('.cv-scene .cv-walker .pres-spr');`), 'president stands in the colony');
   await shot('1-colony');
   check(await js(`const b = [...document.querySelectorAll('.cv-nav .btn')].find(x => x.textContent.includes('President')); if (!b) return false; b.click(); ${sleep} return true;`), 'President nav button');
   let s = await st();
@@ -82,8 +82,8 @@ app.whenReady().then(async () => {
 
   // back in the colony the new hat shows; a visitor sees it too
   await js(`[...document.querySelectorAll('.cv-nav .btn')].find(x => x.textContent.includes('Colony')).click(); ${sleep}`);
-  check(await js(`const p = document.querySelector('.cv-scene .cv-pres-in .pres-spr'); return p && p.dataset.pres.split('.')[5] === '2';`), 'colony president wears the new hat');
-  check(await js(`document.querySelector('.cv-scene .cv-pres-in').click(); ${sleep} return !!document.querySelector('.cv-pres');`), 'clicking the colony president opens the dress-up screen');
+  check(await js(`const p = document.querySelector('.cv-scene .cv-walker .pres-spr'); return p && p.dataset.pres.split('.')[5] === '2';`), 'colony president wears the new hat');
+  check(await js(`document.querySelector('.cv-scene .cv-walker').click(); ${sleep} return !!document.querySelector('.cv-pres');`), 'clicking the colony president opens the dress-up screen');
   civ.api('bolt', 'Bolt', { type: 'civ.state' });
   const view = civ.api('bolt', 'Bolt', { type: 'civ.colony', planet: pn.home });
   check(view.colony && view.colony.ownerPres.hat === 2, 'visitors get the owner president');

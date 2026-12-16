@@ -40,7 +40,7 @@ app.whenReady().then(async () => {
   // own colony: no walker, no TV
   await js(`coloniesBtn.click();`);
   await wait(1300);
-  check(await js(`return !!document.querySelector('.cv-scene') && !document.querySelector('.cv-walker') && !document.querySelector('.cv-tv');`), 'own colony has no visit layer');
+  check(await js(`return !!document.querySelector('.cv-scene .cv-walker .pres-spr') && !document.querySelector('.cv-scene .cv-pres-in') && !document.querySelector('.cv-tv');`), 'own colony: you walk your own president, no TV');
 
   // friend's colony
   const bMoney0 = pb.res.money;
@@ -87,7 +87,7 @@ app.whenReady().then(async () => {
   w.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
   w.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
   await wait(4000);
-  check(pn.res.money === nMoney0 + civ._cfg.visit.greetMoney, `handshake paid Money ${nMoney0} -> ${pn.res.money}`);
+  check(pn.res.money > nMoney0, `handshake paid Money ${nMoney0} -> ${pn.res.money}`);
   check(await js(`return /Hello, President Bolt/.test(document.querySelector('.cv-walk-say').textContent);`), 'says hello to the owner');
   check(await js(`return /Bolt/.test(document.querySelector('.cv-pbar .aim').textContent);`), 'buttons aim at the owner president');
   await js(`[...document.querySelectorAll('.cv-pbar button')].find(b => /Slap/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 300)); return true;`);
@@ -115,6 +115,13 @@ app.whenReady().then(async () => {
   let bv = civ.api('bolt', 'Bolt', { type: 'civ.colony', planet: friendHome });
   const nw = (bv.colony.walkers || []).find(x => x.id === 'nova');
   check(nw && Math.abs(nw.f - (await pos()).x / (await js(`return document.querySelector('.cv-scene').geo.area;`))) < .02, 'owner sees your president at your spot ' + JSON.stringify(nw));
+  // the friend walks around their own colony too: you see them move, and only once
+  civ.api('bolt', 'Bolt', { type: 'civ.walk', planet: friendHome, f: .6, d: 120 });
+  await wait(1500);
+  check(await js(`const g = document.querySelector('.cv-guest'); return !!g && /Bolt/.test(g.textContent) && document.querySelector('.cv-pres-in').style.display === 'none';`), 'host walking shows as one moving president (standing one hidden)');
+  civ.api('bolt', 'Bolt', { type: 'civ.walk', planet: friendHome, leave: true });
+  await wait(800);
+  check(await js(`return !document.querySelector('.cv-guest') && document.querySelector('.cv-pres-in').style.display !== 'none';`), 'host stops walking: stands again');
   // leaving the colony (back to your own) takes you off their colony
   await js(`[...document.querySelectorAll('.cv-nav .btn')].find(x => /Colony/.test(x.textContent)).click(); await new Promise(r => setTimeout(r, 1200)); return true;`);
   bv = civ.api('bolt', 'Bolt', { type: 'civ.colony', planet: friendHome });
@@ -132,7 +139,7 @@ app.whenReady().then(async () => {
   check(await js(`return !!document.querySelector('.cv-tv') && /BREAKING: President Bolt/.test(document.querySelector('.cv-tv').textContent);`), 'the OWNER gets the Breaking News TV');
   civ.api('bolt', 'Bolt', { type: 'civ.emote', planet: pn.home, kind: 'slap', to: 'nova' });
   await wait(300);
-  check(await js(`return document.querySelector('.cv-pres-in').classList.contains('slapped');`), 'owner sees the visitor slap their president');
+  check(await js(`return document.querySelector('.cv-scene .cv-walker:not(.cv-guest)').classList.contains('slapped');`), 'owner sees the visitor slap their president');
   await wait(5000);
   check(await js(`return /Diplomatic incident/.test(document.querySelector('.cv-tv').textContent);`), 'news covers the slap');
   check(await js(`return /Bolt/.test(document.querySelector('.cv-pbar .aim').textContent) && document.querySelector('.cv-pbar').style.display !== 'none';`), 'owner bar aims at the visitor');
@@ -143,7 +150,7 @@ app.whenReady().then(async () => {
   await wait(800);
   check(await js(`return !document.querySelector('.cv-guest');`), 'the visitor disappears when they leave');
   check(await js(`return document.querySelector('.cv-pbar').style.display === 'none';`), 'owner bar hides when nobody visits');
-  check(civ.api('nova', 'Nova', { type: 'civ.walk', planet: pn.home, f: .5 }).code === 400, 'cannot walk your own colony as a visitor');
+  check(civ.api('nova', 'Nova', { type: 'civ.walk', planet: pn.home, f: .5 }).ok === true, 'you can walk your own colony');
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   app.exit(fails ? 1 : 0);

@@ -84,6 +84,7 @@ function ship(cls, paint) {
   if (big) { shade(cv, mask(32, 22, m => m.disc(28.5, 11, 1.4)), GLASS); for (const [x, y] of [[11, 10], [10, 11], [11, 11], [12, 11], [11, 12]]) cv.set(x, y, '#fff3b0'); }
   if (cls === 'explorer') { cv.line(15, 6, 15, 2, '#ffffff'); cv.line(12, 2, 18, 2, '#c6d8ec'); cv.set(12, 1, '#c6d8ec'); cv.set(18, 1, '#c6d8ec'); cv.set(15, 1, '#ffd34d'); }
   if (cls === 'colony') { cv.line(13, 6, 13, 0, '#ffffff'); cv.rect(14, 0, 4, 3, '#55c24a'); cv.rect(14, 0, 4, 1, '#8fe36a'); }
+  if (cls === 'tourist') { for (let x = 10; x <= 20; x += 2) { cv.set(x, 12, '#ffffff'); cv.set(x, 13, '#9fdcff'); } cv.line(12, 6, 12, 1, '#ffffff'); cv.rect(13, 1, 4, 2, '#ff8fc8'); cv.set(16, 3, '#ffd34d'); }
   if (cls === 'cargo') shade(cv, mask(32, 22, m => m.rect(9, 3, 8, 4)), { o: '#6e3c18', b: '#d9a066', hi: '#ffe0b0', sh: '#b07a40' });
   if (cls === 'defender') for (let a = 0; a < 6.28; a += .2) { const x = Math.round(16 + Math.cos(a) * 15), y = Math.round(11 + Math.sin(a) * 10); if (!cv.alpha(x, y) && Math.round(a * 5) % 2) cv.set(x, y, '#a8ecff', 220); }
   save(cv, `px-sh-${cls}-${paint}`);
@@ -257,7 +258,7 @@ function deco(k) { const [w, h, fn] = DECO[k], cv = new C(w, h); fn(cv); save(cv
 
 // ================= run =================
 for (const t of Object.keys(SURF)) planet(t);
-for (const cls of ['explorer', 'defender', 'colony', 'cargo', 'miner', 'interceptor', 'cruiser']) for (const p of Object.keys(PAINTS)) ship(cls, p);
+for (const cls of ['explorer', 'defender', 'colony', 'cargo', 'miner', 'interceptor', 'cruiser', 'tourist']) for (const p of Object.keys(PAINTS)) ship(cls, p);
 for (const f of Object.keys(ALIEN)) { const cv = alienCv(f); save(cv, 'px-al-' + f); mothership(f); }
 SUITS.forEach((_, i) => colonist(i));
 for (const [k, fn] of Object.entries(HATS)) { const cv = new C(13, 8); fn(cv); save(cv, 'px-hat-' + k); }

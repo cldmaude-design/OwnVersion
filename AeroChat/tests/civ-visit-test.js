@@ -44,7 +44,9 @@ async function user(name) {
   r = await Cc.api('civ.greet', { planet: home });
   check('greet without a visit refused', r.status === 400);
   r = await B.api('civ.greet', { planet: home });
-  check('shaking hands pays Money', r.body && r.body.got.money === C.greetMoney && pb.res.money === bMoney0 + C.greetMoney && r.body.visit.greeted, JSON.stringify(r.body));
+  const want = Math.max(1, Math.round(civ._moneyPerHour('astra') * C.greetShare));
+  check('shaking hands pays 10% of the host president\'s hourly Money', r.body && r.body.got.money === want && pb.res.money === bMoney0 + want && r.body.visit.greeted, JSON.stringify(r.body) + ' want ' + want);
+  check('host is not charged for the handshake', pa.res.money === aMoney0 + C.hostMoney, `${aMoney0} -> ${pa.res.money}`);
   r = await B.api('civ.greet', { planet: home });
   check('only once per colony per day', r.status === 400);
   // talk / flirt / slap
@@ -56,8 +58,9 @@ async function user(name) {
   await wait(900);
   r = await B.api('civ.emote', { planet: home, kind: 'flirt', to: 'astra' });
   check('flirt with the owner works', r.status === 200, JSON.stringify(r.body));
-  r = await B.api('civ.emote', { planet: home, kind: 'slap', to: 'astra' });
-  check('too fast refused', r.status === 429);
+  await wait(150);
+  for (let i = 0; i < 3; i++) { r = await B.api('civ.emote', { planet: home, kind: 'slap', to: 'astra' }); await wait(150); }
+  check('slap as often as you like', r.status === 200, JSON.stringify(r.body));
   await wait(900);
   r = await B.api('civ.emote', { planet: home, kind: 'slap', to: 'comet' });
   check('slapping someone not there refused', r.status === 400);
@@ -72,11 +75,26 @@ async function user(name) {
   pb.visits[home].day = 'yesterday';
   r = await B.api('civ.visit', { planet: home });
   check('next day: can greet again + host tipped again', r.body.visit.greeted === false && pa.res.money === aMoney0 + 2 * C.hostMoney);
-  pb.visitPay.got = C.dailyCap - 1;
   r = await B.api('civ.greet', { planet: home });
-  check('daily cap trims the tip', r.body.got.money === 1, JSON.stringify(r.body.got));
+  check('same president, same day: no second payout', r.status === 200 && !r.body.got.money, JSON.stringify(r.body && r.body.got));
+  pb.visitPay.day = 'yesterday'; pb.visits[home].greeted = false;
+  r = await B.api('civ.greet', { planet: home });
+  check('next day pays again', r.body.got.money === want, JSON.stringify(r.body.got));
   r = await B.api('civ.visit', { planet: 'nope' });
   check('unknown planet refused', r.status === 404);
+  // one president, one place: the owner walks at home, then visits, then comes back
+  r = await A.api('civ.walk', { planet: home, f: .5, d: 100 });
+  check('owner can walk their own colony', r.status === 200, JSON.stringify(r.body));
+  check('president is at home', civ._presLoc('astra') === home);
+  let bv = await B.api('civ.colony', { planet: home });
+  check('visitor sees the owner walking, not standing', !bv.body.colony.ownerPres && bv.body.colony.walkers.some(w => w.id === 'astra'));
+  await A.api('civ.walk', { planet: pb.home, f: .3, d: 100 });
+  check('visiting moves the president', civ._presLoc('astra') === pb.home);
+  bv = await B.api('civ.colony', { planet: home });
+  check('gone from the home colony while away', !bv.body.colony.ownerPres && bv.body.colony.ownerHere === false && !bv.body.colony.walkers.some(w => w.id === 'astra'));
+  await A.api('civ.walk', { planet: pb.home, leave: true });
+  bv = await B.api('civ.colony', { planet: home });
+  check('back home after leaving', civ._presLoc('astra') === home && !!bv.body.colony.ownerPres);
   // the page has the walk layer
   const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'civ-ui.js'), 'utf8');
   check('page calls civ.visit + greet + walk + emote', ['visit', 'greet', 'walk', 'emote'].every(k => ui.includes(`'civ.${k}'`)) && !ui.includes('cv-wander'));
