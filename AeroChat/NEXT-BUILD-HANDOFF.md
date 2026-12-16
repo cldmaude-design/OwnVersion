@@ -3,7 +3,7 @@
 **ON HOLD. Do not build, switch on, merge or install anything from stages 8 to 10 without the owner's express permission.**
 
 ## The plan (owner's decision, 2026-12-16)
-1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). At this writing 1 to 5 are done; 6 and 7 are coded but switched off.
+1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). 1 to 6 are done; 7 is coded but switched off.
 2. **Stages 8 to 10 are the next build.** It starts only after stages 1 to 7 are on Live, and only when the owner says so.
 
 | Stage | What | Status |
