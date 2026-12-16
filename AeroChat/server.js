@@ -748,6 +748,18 @@ function handler(req, res) {
   }
   if (req.method === 'GET' && url.pathname === '/events') return events(req, res, url);
   if (req.method === 'GET' && url.pathname.startsWith('/icon/')) return icon(req, res, url.pathname.slice(6));
+  // Test build only: AEROCHAT_TEST_AUTOLOGIN=<name>:<password> makes /testlogin sign that account straight on (creating it if needed).
+  // Off unless the env var is set, and only answered for requests from this PC.
+  if (req.method === 'GET' && url.pathname === '/testlogin' && process.env.AEROCHAT_TEST_AUTOLOGIN && /^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress || '')) {
+    const [n, ...pw] = process.env.AEROCHAT_TEST_AUTOLOGIN.split(':'), cred = JSON.stringify({ name: n, password: pw.join(':') }).replace(/</g, '\\u003c');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(`<!DOCTYPE html><title>Signing on</title><p>Signing on the test account…</p><script>(async () => {
+  const c = ${cred}, post = b => fetch('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...c, remember: true, ...b }) });
+  let r = await post({}); if (r.status === 404) r = await post({ create: true });
+  const j = await r.json(); if (!r.ok) { document.body.textContent = j.error || 'Sign on failed.'; return; }
+  localStorage.aeroName = j.name; localStorage.aeroRemember = j.remember; location.replace('/');
+})();</script>`);
+  }
   if (req.method === 'POST' && url.pathname === '/login') return login(req, res);
   if (req.method === 'POST' && url.pathname === '/api') return api(req, res);
   res.writeHead(404); res.end('not found');
