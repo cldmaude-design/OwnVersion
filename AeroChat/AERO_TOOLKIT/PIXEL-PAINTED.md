@@ -205,6 +205,49 @@ thing in frame, which is §7's opening in one image: everything alive here, you 
 **Open, for the owner:** nothing new. The §9 questions and the landfall dead-end are still where they
 were — recommendations on record, not approved.
 
+## 5f. Joey 2026-12-16 12:55 — the map was too small, and it was a layout problem
+
+Owner's note, with a fullscreen reference: the world map *feels small*. It was, and almost none of
+it was the art.
+
+**What was actually wrong.** A 1024 x 512 canvas inside an 1180px page, with a title, a note, a
+button bar, a legend and two paragraphs around it. That frames the planet as a figure in a
+document. The reference is a basemap filling a 1600-wide window with nothing on it but a pause
+chip, and the difference in felt scale is almost entirely the chrome, not the pixels.
+
+**Three changes, in order of how much they bought:**
+
+1. **App view** (`#app`, or the button). Body class that drops the page entirely: the canvas goes
+   edge to edge at `100vw`, the ledger becomes a translucent panel pinned top-right at `z-index 8`,
+   the day slider floats at the bottom. This is how it ships, so the page should default to looking
+   like the product. Esc leaves; it also requests real fullscreen where the browser allows.
+2. **Resolution is a control, not a constant.** 1024 / 1536 / 2048 / 3072, default **1536** (near
+   1:1 on a 1600-wide desktop). `setRes()` re-allocates every map-sized array, the ImageData and
+   the canvas, then redraws the same seed. Because every noise field is measured in
+   features-per-map (`fbmW`'s P), **the world is identical at every resolution** — more pixels, not
+   more planet. Verified by eye across 1024 and 1536: same coastlines, same capitals.
+3. **Markers ride the resolution.** `SC = W/1024` now scales capital radii, town dots and road
+   width. Without it, 3072 gives you a beautiful planet with invisible settlements — the markers
+   were the one thing written in raw pixels.
+
+**One real bug found by looking at it rather than reading it.** Harrow attention read **72 on day
+0** and 56 on day 7, i.e. backwards and already maxed before the week started. The cause: it was
+an absolute log of total power, and twelve surviving nations are *already* a big number. It is now
+measured against **day 0 of that same world** (`G0`, cached in `buildHistory`), so every seed opens
+at 14 and climbs; the terraform term is weighted to outrun the growth term late. Current curve on
+seed 4821: **day 0 = 15, day 4 = 42 (surveying), day 7 = 67 (raiding)**. That is the shape
+WORLD-PLAN 2.5 and 9 describe — the harvest is called by the world getting beautiful, and now the
+slider actually shows it.
+
+**Also added:** deep links `#app&day=7&res=2048`, which is how the stills were shot and is handy
+for anyone wanting to open straight into one state.
+
+**Still open, art, not blocking:** at day 7 the bloom reads mostly gold-and-oxide. The four
+chemistries are in the data (`bl0..bl3`) but jade and coral are under-represented at the terraform
+values a week produces, so a finished world is less polychrome than WORLD-PLAN 2.5 promises. Worth
+one pass on the `vfield` province weighting and the `terra` curve — the owner should see a properly
+four-coloured day 7 before this is signed off.
+
 ## 6. The renderer (set A, as written)
 
 ```html
