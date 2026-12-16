@@ -128,6 +128,9 @@ Asset cost stays low because only the backdrop bands plus one global light pass 
 
 ## 5d. Joey 2026-12-16 11:13 — the planet gets bigger, and gets biomes
 
+**The reference images are in `AERO_TOOLKIT/refs/`** (Joey holds a licence to them; style only, never
+copy their pixels, never ship them). `refs/01-valley-hills-CHOSEN.jpg` is the one to match.
+
 **The chosen reference** for the landfall/colony panel is the green valley picture (overlapping hills
 receding into haze, a winding dirt path, a wildflower meadow in front). Style only, never its pixels.
 What to take from it: every hill lit along its sun-facing slope and dark at its base, layers that
