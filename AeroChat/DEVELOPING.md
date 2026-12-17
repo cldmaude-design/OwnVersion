@@ -57,6 +57,12 @@ Read this before changing anything. It is the process that has worked, plus the 
 - DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each, 5 GB per sender: oldest go first); DM text in dms.json; removed default rooms in admin.json.
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
 
+## Before every new stage: check for efficiencies first (Joey's rule, always)
+Do this before any code of the stage is written, and show the result in a few lines with the stage's plan:
+- Code: what can the new stage reuse, what got slow or is done twice (server ticks, page redraws, the size of the views, the tests, the sim)?
+- Work: what cost the most time or usage in the last stage, and how is it avoided in this one?
+Small safe wins go in first, as their own commit, with before and after numbers. Anything that changes how the game plays needs a yes.
+
 ## Cost habits
 - Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
 - grep for the exact function first (`grep -n "function name" file`), read only that range.
