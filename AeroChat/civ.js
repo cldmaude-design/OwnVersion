@@ -83,8 +83,10 @@ const CFG = {
   raidStealCap: [100, 4],   // stolen per resource: up to a + b × strength
   raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
-  // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 8,
+  // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
+  // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 11,
+  stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
   absentCooldownHours: 48,  // a colony whose owner is away (mercyHours) is raided at most this often, and never loses buildings
@@ -123,6 +125,13 @@ const CFG = {
   nestLoot: 1.5,            // × the reward of a won raid, shared by damage
   wreckHours: 3,            // how long the wreck of a nest can be salvaged
   wreckMetal: 4, wreckTitanium: 0.1, // per point of nest health
+  // month 1, stage 11
+  softRaid: 0.5, softLevels: 50, // [1] raids on a small player start at this share of their strength and grow to all of it at this many building levels (all colonies)
+  lateRaid: 0.5, lateFrom: 60, lateFull: 160, // [0] raids on a big player are up to this much stronger: from lateFrom levels, all of it at lateFull
+  orderMatch: 0.5, orderOther: 0.15, // a standing order's colony defense bonus: against the aliens it is made for, and against the others
+  toughOdds: 60,            // a tough win: the chance to hold was this or lower when the alarm went
+  awayReportHours: 1,       // away at least this long: raids you missed are told in one report
+  weekDays: 7,              // how long a week of the month lasts
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -239,7 +248,8 @@ const FARM_UP = {
 };
 
 const THEMES = { day: { name: 'Sunny Day', tier: 0 }, sunset: { name: 'Sunset', tier: 1 }, aurora: { name: 'Aurora', tier: 2 }, starry: { name: 'Starry Night', tier: 3 },
-  candy: { name: 'Cotton Candy', tier: 0, shop: 'sky:candy' }, sakura: { name: 'Petal Breeze', tier: 0, shop: 'sky:sakura' }, galaxy: { name: 'Galaxy', tier: 0, shop: 'sky:galaxy' } };
+  candy: { name: 'Cotton Candy', tier: 0, shop: 'sky:candy' }, sakura: { name: 'Petal Breeze', tier: 0, shop: 'sky:sakura' }, galaxy: { name: 'Galaxy', tier: 0, shop: 'sky:galaxy' },
+  dawn: { name: 'Ember Dawn', tier: 0, shop: 'sky:dawn', stage: 11 } };
 
 // ---------- research ----------
 const BRANCHES = {
@@ -328,6 +338,34 @@ const SUPPLIES = {
   ammo: { name: 'Turret ammo', icon: '🎯', desc: '+20% colony defense for this raid.', cost: { metal: 2, energy: 1 } },
   plating: { name: 'Hull plating', icon: '🔩', desc: 'Ships here fight 15% better and take half the damage.', cost: { metal: 1.5, minerals: 1 } },
 };
+// Standing orders (stage 11): a plan you leave behind per colony. It starts with the raid warning, at the same price as the preparation in `as`,
+// and you can still choose something else when you are there. vs = the aliens it is made for.
+const ORDERS = {
+  guns: { name: 'Man the guns', icon: '🎯', as: 'divert', vs: ['crystal', 'robot'], desc: 'Every turret crew on duty.' },
+  domes: { name: 'Seal the domes', icon: '🫧', as: 'divert', vs: ['blob', 'mushroom'], desc: 'Filters on, hatches shut. Nothing that creeps or floats gets in.' },
+  patrol: { name: 'Fast patrols', icon: '🚨', as: 'divert', vs: ['gremlin', 'robot'], desc: 'Scouts meet them before they land.' },
+  seal: { name: 'Seal the stores', icon: '📦', as: 'evacuate', vs: [], desc: 'You may lose the fight, but they can steal nothing.' },
+  shelter: { name: 'Shelter colonists', icon: '🏠', as: 'shelter', vs: [], desc: 'You may lose the fight, but nobody dies.' },
+};
+// The months. A new month is a new list of weeks: each has the stage that brings it, the rank you can earn in it, and its goals.
+// goal.of = what it counts, see seasonWin(). Goals stay open until you claim them, also in later weeks.
+const MONTH = { id: 'm1', name: 'From Rookie to Hero', weeks: [
+  { stage: 11, rank: 'rookie', name: 'First watch', desc: 'Learn to read a raid, then leave your colony in good hands.', goals: [
+    { level: 'easy', icon: '🛡️', name: 'Hold the line', text: 'Win 3 raids on your colonies.', of: 'wins', need: 3, bubbles: 50 },
+    { level: 'hard', icon: '👾', name: 'Know your enemy', text: 'Beat 4 different kinds of aliens. Helping a friend win counts too.', of: 'foes', need: 4, bubbles: 100, item: 'flag:scout' },
+    { level: 'heroic', icon: '🔥', name: 'Against the odds', text: 'Get a tough win on 2 different days.', of: 'tough', need: 2, bubbles: 200, item: 'sky:dawn' },
+  ] },
+  { stage: 12, rank: 'captain', name: 'Elite raids', desc: 'Hard raids that you choose to start.', goals: [] },
+  { stage: 13, rank: 'commander', name: 'Colony roles', desc: 'Farm, fortress or factory.', goals: [] },
+  { stage: 14, rank: 'hero', name: 'The big one', desc: 'A fight for the whole galaxy.', goals: [] },
+] };
+// Ranks come from skill and are kept forever. of = what counts in p.deeds. Later ranks get their rule with their stage; there is room above Hero.
+const RANKS = [
+  { id: 'rookie', name: 'Rookie', icon: '🎖️', stage: 11, needs: [{ of: 'prepared', need: 1, text: 'Win a raid you prepared for: choose a preparation, buy supplies or send ships during the warning.' }], item: 'flag:rookie', gives: 'Standing orders for your colonies' },
+  { id: 'captain', name: 'Captain', icon: '⭐', stage: 12, needs: [] },
+  { id: 'commander', name: 'Commander', icon: '🌟', stage: 13, needs: [] },
+  { id: 'hero', name: 'Hero', icon: '👑', stage: 14, needs: [] },
+];
 // the whole galaxy builds these together, in order. perks use the same keys as research (see mods()).
 const PROJECTS = [
   { id: 'beacons', name: 'Galactic Beacon Network', icon: '📡', stages: 3, goal: 3000, perks: { warnMin: 15 }, desc: 'Raid warnings come 15 minutes sooner for everyone.' },
@@ -346,7 +384,7 @@ let spend = () => false;    // (key, bubbles) -> takes Bubbles; returns what's l
 let saveTimer = null;
 let rand = Math.random;     // swapped in tests
 const now = () => Date.now();
-const on = stage => CFG.lightStage >= stage;        // is this stage of the ultralight update live?
+const on = stage => CFG.lightStage >= stage && !CFG.stagesOff.includes(stage);        // is this stage of the ultralight update live?
 const since = stage => world.light.start[stage];    // when it went live in this world: old crops and colonies get their grace from here
 const H = 3600000;
 
@@ -439,8 +477,13 @@ function load() {
   if (world.event && world.event.status === 'on' && !EVENTS[world.event.kind]) world.event = null;
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
-  for (let i = 1; i <= 8; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  const month = since(11);
+  for (let i = 1; i <= 14; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
+  if (on(11)) {
+    for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
+    if (!month) addNews('🎖️ Month 1 has begun! Earn ranks, take on weekly goals and leave standing orders behind. See the Month tab in the Hub.');
+  }
 }
 // ---------- Galaxy 2.0 ----------
 // All buildings and all research go, planets without a colony are undiscovered again, and a quarter of the cost waits behind each player's
@@ -471,6 +514,7 @@ function galaxy2() {
     const extra = {}; // nobody restarts with less than a brand-new player
     for (const [k, v] of Object.entries(CFG.startRes)) { const short = Math.ceil(v - (p.res[k] || 0) - (back[k] || 0)); if (short > 0) extra[k] = short; }
     if (p.home) p.g2 = { refund: back, extra, ...n };
+    if (p.season) p.season.t = t; // the month starts over with the galaxy; ranks and claimed goals stay
     if (p.home) {
       p.made = t; // the new-player shield starts again: empty colonies are not raided for the first two days
       const h = world.planets[p.home]; // old homes get the same metal as new ones
@@ -580,7 +624,8 @@ function petBonus(key, planetId) {
   if (!c || now() - c.t > 30000) c = petCache[key] = { t: now(), v: petOf(key) };
   return (c.v && !c.v.sick && CFG.pet[c.v.form || c.v.stage]) || {};
 }
-const prepOn = planet => { const inv = activeInvasion(planet.id); return inv && inv.prep; };
+const prepIs = inv => inv.prep || (inv.order && ORDERS[inv.order].as); // what the colony is doing for this raid: your choice, else the standing order
+const prepOn = planet => { const inv = activeInvasion(planet.id); return inv && prepIs(inv); };
 // Colonists eat from the owner's stockpile while the owner is around; a well fed colony makes more and grows faster.
 const fedNow = col => { const o = world.players[col.owner]; return !!(on(8) && CFG.mealPerColonist && o && (o.res.food || 0) > CFG.mealReserve && now() < (o.seen || 0) + CFG.offlineHours * H); };
 function derive(planet, fed = fedNow(planet.colony)) {
@@ -954,20 +999,33 @@ function toursAt(planetId) {
 // ---------- aliens ----------
 function devOf(col) { return col.buildings.reduce((a, b) => a + b.level, 0); }
 function activeInvasion(planetId) { return world.invasions.find(i => i.planet === planetId && i.status === 'coming'); }
+const raidersOf = (planet, dev) => Object.entries(FACTIONS).filter(([, f]) => dev >= f.minDev && !(on(3) && f.immuneOn || []).includes(planet.type)).map(([k, f]) => [k, f.likes.includes(planet.type) ? 3 : 1]); // who can come here, and how likely
+const raidStrength = (f, dev) => f.base * (1 + CFG.raidPerLevel * dev + CFG.raidPerLevelSq * dev * dev);
+// stage 11: raids go easy on a small player and get serious with a big one. It looks at all colonies together, so a new outpost doesn't make anything easier.
+function raidEase(key) {
+  if (!on(11)) return 1;
+  let n = 0; for (const id of world.players[key].colonies) { const pl = world.planets[id]; if (pl && pl.colony) n += devOf(pl.colony); }
+  return (CFG.softRaid + (1 - CFG.softRaid) * clamp(n / CFG.softLevels, 0, 1)) * (1 + CFG.lateRaid * clamp((n - CFG.lateFrom) / (CFG.lateFull - CFG.lateFrom), 0, 1));
+}
 function spawnInvasion(planet, factionKey) {
   const col = planet.colony, dev = devOf(col), m = modsOf(col.owner);
-  const fk = factionKey || pickW(Object.entries(FACTIONS).filter(([, f]) => dev >= f.minDev && !(on(3) && f.immuneOn || []).includes(planet.type)).map(([k, f]) => [k, f.likes.includes(planet.type) ? 3 : 1]));
+  const fk = factionKey || pickW(raidersOf(planet, dev));
   const f = FACTIONS[fk];
   const t = now();
   const inv = {
     id: 'i' + (world.nextId++), planet: planet.id, faction: fk, owner: col.owner,
-    strength: Math.round(f.base * (1 + CFG.raidPerLevel * dev + CFG.raidPerLevelSq * dev * dev) * (0.85 + rand() * 0.3)),
+    strength: Math.round(raidStrength(f, dev) * (0.85 + rand() * 0.3) * raidEase(col.owner)),
     spawn: t, hitAt: t + Math.round((CFG.invasionWarnMin * (1 + (m.warn || 0)) + (m.warnMin || 0) + (petBonus(col.owner, planet.id).warnMin || 0)) * 60000 / CFG.speed), status: 'coming',
   };
+  if (on(11)) { const e = raidEase(col.owner); if (Math.abs(e - 1) > 0.02) inv.ease = round(e, 2); }
   world.invasions.push(inv);
   col.lastInv = t;
+  if (on(11)) {
+    inv.open = oddsOf(inv).win; // the chance to hold before anybody did anything
+    if (hasOrders(world.players[col.owner]) && ORDERS[col.order]) { usePrep(planet, ORDERS[col.order].as); inv.order = col.order; }
+  }
   const mins = Math.round((inv.hitAt - t) / 60000);
-  logTo(col.owner, f.icon, `${f.name} inbound to ${planet.name}! Contact in ${mins} minutes. Strength about ${attackPower(inv)}; your defense is ${defensePower(inv).total}. ${on(3) ? hintOf(f) : 'If they break through they will take supplies, kill colonists and wreck buildings.'} ${on(2) ? 'Open the colony to choose a preparation, station ships, or call for help.' : 'Station ships or call for help.'}`, true);
+  logTo(col.owner, f.icon, `${f.name} inbound to ${planet.name}! Contact in ${mins} minutes. Strength about ${attackPower(inv)}; your defense is ${defensePower(inv).total}. ${on(3) ? hintOf(f) : 'If they break through they will take supplies, kill colonists and wreck buildings.'} ${inv.order ? `Your standing order “${ORDERS[inv.order].name}” is running. Open the colony to do more.` : on(2) ? 'Open the colony to choose a preparation, station ships, or call for help.' : 'Station ships or call for help.'}`, true);
   notify(col.owner, 'civ', { kind: 'invasion', inv: invasionView(inv) });
   broadcast(`🚨 ${f.icon} ${f.name} inbound to ${planet.name}. Contact in ${mins} min; send ships from the Star Map to help.`, col.ownerName);
   save();
@@ -1007,7 +1065,8 @@ function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and s
     const raw = D.core + D.turret + D.shield + D.tech;
     base = (on(3) ? Math.max(raw * CFG.defenseFloor, Object.values(parts).reduce((a, b) => a + b, 0)) : dv.defense) * (1 + (m['vs_' + inv.faction] || 0));
     const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, v = on(2) && prep === 'divert' ? CFG.prepDivertBonus : 0;
-    if (on(8)) base *= 1 + a + v + (sup.ammo ? CFG.ammoDefenseBonus : 0); // from stage 8 the bonuses add up instead of multiplying
+    const od = !prep && inv.order && ORDERS[inv.order].as === 'divert' ? (ORDERS[inv.order].vs.includes(inv.faction) ? CFG.orderMatch : CFG.orderOther) : 0; // a choice of your own takes its place
+    if (on(8)) base *= 1 + a + v + od + (sup.ammo ? CFG.ammoDefenseBonus : 0); // from stage 8 the bonuses add up instead of multiplying
     else { base *= 1 + a; base *= 1 + v; }
   }
   let ships = 0;
@@ -1038,7 +1097,7 @@ const supplyCost = (inv, id) => scaleAmt(SUPPLIES[id].cost, attackPower(inv));
 // for the owner's raid card: what each choice does to the odds, and the most that a lost raid can cost right now
 function raidPlan(inv) {
   const pl = world.planets[inv.planet], col = pl.colony, o = world.players[inv.owner], soft = mods(o).fortify ? 0.5 : 1, sup = inv.sup || {}, take = {};
-  if (inv.prep !== 'evacuate') for (const r of FACTIONS[inv.faction].steals) {
+  if (prepIs(inv) !== 'evacuate') for (const r of FACTIONS[inv.faction].steals) {
     const n = Math.floor(Math.min(CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1], (col.buf[r] || 0) + (o.res[r] || 0) * CFG.raidWalletShare) * soft);
     if (n > 0) take[r] = n;
   }
@@ -1046,19 +1105,19 @@ function raidPlan(inv) {
     preps: Object.fromEntries(Object.keys(PREPS).map(k => [k, oddsOf(inv, k).win])),
     sup: Object.fromEntries(Object.keys(SUPPLIES).map(k => [k, { has: !!sup[k], cost: supplyCost(inv, k), win: oddsOf(inv, inv.prep, { ...sup, [k]: 1 }).win }])),
     ships: defenders(inv).length,
-    risk: { take, pop: inv.prep === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && !defenders(inv).length },
+    risk: { take, pop: prepIs(inv) === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && !defenders(inv).length },
   };
 }
 function invasionView(inv) {
   const pl = world.planets[inv.planet], f = FACTIONS[inv.faction];
-  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), ...(on(8) ? { odds: oddsOf(inv), waves: wavesOf(inv) } : {}), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
+  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), ...(on(8) ? { odds: oddsOf(inv), waves: wavesOf(inv) } : {}), ...(on(11) ? { order: inv.order || null, ease: inv.ease } : {}), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
 }
 function resolveInvasion(inv) {
   const planet = world.planets[inv.planet];
   if (planet && planet.colony) settle(planet, inv.hitAt); // before the raid is done: a preparation still holds until now
   if (!planet || !planet.colony) { inv.status = 'done'; return; }
   const f = FACTIONS[inv.faction], owner = world.players[inv.owner], m = mods(owner);
-  const ds = defenders(inv), dp = defensePower(inv);
+  const ds = defenders(inv), dp = defensePower(inv), why = on(11) ? raidWhy(inv, ds) : null;
   // one roll each, or one per wave: every wave has to be held
   const waves = wavesOf(inv), strength = attackPower(inv);
   let defRoll = 0, alienRoll = 0, lostSev = 0, won = true, held = 0;
@@ -1090,7 +1149,7 @@ function resolveInvasion(inv) {
     }
   }
   const helpers = [...new Set(ds.filter(d => d.key !== inv.owner).map(d => d.key))];
-  const report = { id: inv.id, ts: inv.hitAt, planet: planet.name, planetId: planet.id, owner: planet.colony.ownerName, faction: inv.faction, strength, parts: dp.parts, alert: !!inv.alert, prep: inv.prep || null, ...(on(8) ? { sup: Object.keys(inv.sup || {}), partial: part, held } : {}), waves, hint: hintOf(f), base: dp.base, shipPower: dp.ships, defRoll, alienRoll, won, ships: shipsOut, helpers: helpers.map(k => world.players[k].name) };
+  const report = { ...(why ? why.tell : {}), id: inv.id, ts: inv.hitAt, planet: planet.name, planetId: planet.id, owner: planet.colony.ownerName, faction: inv.faction, strength, parts: dp.parts, alert: !!inv.alert, prep: inv.prep || null, ...(on(8) ? { sup: Object.keys(inv.sup || {}), partial: part, held } : {}), waves, hint: hintOf(f), base: dp.base, shipPower: dp.ships, defRoll, alienRoll, won, ships: shipsOut, helpers: helpers.map(k => world.players[k].name) };
   if (won) {
     const scale = inv.strength / f.base;
     const loot = scaleAmt(f.reward, scale);
@@ -1111,6 +1170,7 @@ function resolveInvasion(inv) {
       addReport(k, { ...report, loot: hl, bubbles: hb, trophy: ht, helped: true });
       logTo(k, '🛡️', `You helped ${planet.colony.ownerName} hold ${planet.name} against the ${f.name}. Got ${amtText(hl)} and 🫧 ${hb} Bubbles${ht ? ', and a trophy' : ''}.`, true);
     }
+    if (why) { seasonWin(inv.owner, inv, why); for (const k of helpers) seasonWin(k, inv, null); if (why.tough) report.tough = true; }
     addReport(inv.owner, report);
     logTo(inv.owner, '🛡️', `${planet.name} held against the ${f.name}. (${defRoll} vs ${alienRoll}) Salvage: ${amtText(loot)} and 🫧 ${bub} Bubbles${trophy ? ', plus a trophy' : ''}. Repair your ships before the next wave.`, true);
     broadcast(`🛡️ ${planet.name} held against the ${f.name}.${helpers.length ? ` ${helpers.map(k => world.players[k].name).join(', ')} fought alongside.` : ''}`, planet.colony.ownerName);
@@ -1120,7 +1180,7 @@ function resolveInvasion(inv) {
     report.severity = Math.round(severity * 100); report.mercy = away;
     // 1) supplies stolen
     const capAmt = CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1];
-    if (inv.prep !== 'evacuate') for (const r of f.steals) {
+    if (prepIs(inv) !== 'evacuate') for (const r of f.steals) {
       let want = Math.min(capAmt, (col.buf[r] || 0) + (owner.res[r] || 0) * CFG.raidWalletShare) * (0.5 + 0.5 * severity) * soft;
       const fromBuf = Math.min(col.buf[r] || 0, want); col.buf[r] = round((col.buf[r] || 0) - fromBuf, 3); want -= fromBuf;
       const fromWallet = Math.min(owner.res[r] || 0, want); owner.res[r] = round((owner.res[r] || 0) - fromWallet, 3);
@@ -1141,7 +1201,7 @@ function resolveInvasion(inv) {
       owner.colonies = owner.colonies.filter(id => id !== planet.id);
     } else {
       // 3) colonists killed
-      const killed = inv.prep === 'shelter' ? 0 : Math.min(Math.max(0, col.pop - 1), Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1] * sev) * (m.fortify ? 0.5 : 1)));
+      const killed = prepIs(inv) === 'shelter' ? 0 : Math.min(Math.max(0, col.pop - 1), Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1] * sev) * (m.fortify ? 0.5 : 1)));
       col.pop = round(col.pop - killed, 3);
       report.killed = killed;
       // 4) buildings knocked down a level (outposts can lose them entirely; the home always keeps level 1)
@@ -1190,6 +1250,70 @@ function resolveInvasion(inv) {
   notify(inv.owner, 'civ', { kind: 'battle', report });
   for (const k of helpers) notify(k, 'civ', { kind: 'battle', report });
   if (on(8)) openNest(inv, planet);
+}
+
+// ---------- month 1 (stage 11): ranks, weekly goals, standing orders ----------
+// What a raid report tells: the chance before anybody did anything, the chance when they came, and what would have helped. The same odds as everywhere else.
+function raidWhy(inv, ds) {
+  const p = world.players[inv.owner], mine = ds.some(d => d.key === inv.owner && d.s.mission && d.s.mission.type === 'defend'), o = ORDERS[inv.order];
+  const self = !!(inv.prep || Object.keys(inv.sup || {}).length || mine), planned = !inv.prep && !!o && o.vs.includes(inv.faction); // a fitting order is a plan too
+  const bare = { ...inv, prep: null, order: null, sup: {} }, best = Object.keys(ORDERS).find(k => ORDERS[k].as === 'divert' && ORDERS[k].vs.includes(inv.faction));
+  return { self, tough: inv.open != null && inv.open <= CFG.toughOdds && (self || planned), tell: { open: inv.open, chance: oddsOf(inv).win, order: inv.prep ? null : inv.order || null, ease: inv.ease,
+    could: { order: hasOrders(p) ? best : null, orderWin: oddsOf({ ...bare, order: best }).win, thereWin: oddsOf({ ...bare, alert: true }, 'divert', { ammo: 1 }).win } } };
+}
+const hasOrders = p => on(11) && !!(p && p.ranks && p.ranks.rookie);
+const weekMs = () => CFG.weekDays * 24 * H / CFG.speed;
+// p.season = { t: when this player's week 1 began, w: { week: what was done since it opened }, got: { 'm1:1:easy': when } }
+function seasonOf(p) {
+  if (!p.season) p.season = { t: Math.max(since(11) || now(), Math.min(now(), p.home && world.planets[p.home] && world.planets[p.home].colony ? world.planets[p.home].colony.founded || 0 : now())), w: {}, got: {} };
+  if (!p.ranks) p.ranks = {};
+  if (!p.deeds) p.deeds = { prepared: 0, tough: 0 };
+  return p.season;
+}
+const weekOpen = (s, i) => on(MONTH.weeks[i].stage) && now() >= s.t + i * weekMs();
+const goalId = (i, g) => `${MONTH.id}:${i + 1}:${g.level}`;
+const goalHave = (s, i, g) => { const c = s.w[i + 1] || {}, v = c[g.of]; return Math.min(g.need, Array.isArray(v) ? v.length : v || 0); };
+function seasonWin(key, inv, why) { // a won raid: your own (why), or one you helped with (null)
+  const p = world.players[key], s = seasonOf(p), day = dayKey(inv.hitAt), add = (a, x) => { if (!a.includes(x)) a.push(x); };
+  MONTH.weeks.forEach((w, i) => {
+    if (!weekOpen(s, i)) return;
+    const c = s.w[i + 1] = s.w[i + 1] || { wins: 0, foes: [], tough: [] };
+    if (why) c.wins++;
+    add(c.foes, inv.faction);
+    if (why && why.tough) add(c.tough, day); // one a day, so faking bad odds over and over is no use
+  });
+  if (why && why.self) p.deeds.prepared++;
+  if (why && why.tough && p.deeds.toughDay !== day) { p.deeds.toughDay = day; p.deeds.tough++; }
+  for (const r of RANKS) if (on(r.stage) && r.needs.length && !p.ranks[r.id] && r.needs.every(n => (p.deeds[n.of] || 0) >= n.need)) {
+    p.ranks[r.id] = now();
+    if (r.item && !p.cosmetics.includes(r.item)) p.cosmetics.push(r.item);
+    logTo(key, r.icon, `You are now a ${r.name}!${r.gives ? ` New: ${r.gives}.` : ''}${r.item ? ` You also got the ${COSMETICS[r.item].name}.` : ''}`, true);
+    broadcast(`${r.icon} ${p.name} earned the rank of ${r.name}!`);
+  }
+}
+const rankOf = p => { const r = on(11) && p && p.ranks && [...RANKS].reverse().find(x => p.ranks[x.id]); return r ? r.id : undefined; };
+const seasonReady = p => { const s = p.season; return s ? MONTH.weeks.reduce((n, w, i) => n + (weekOpen(s, i) ? w.goals.filter(g => goalHave(s, i, g) >= g.need && !s.got[goalId(i, g)]).length : 0), 0) : 0; };
+function seasonView(key) {
+  const p = world.players[key], s = seasonOf(p);
+  return { name: MONTH.name, weeks: MONTH.weeks.map((w, i) => { const opens = s.t + i * weekMs(), open = weekOpen(s, i);
+    return { n: i + 1, name: w.name, desc: w.desc, opens, open, soon: !open && now() >= opens, goals: open ? w.goals.map(g => ({ id: goalId(i, g), level: g.level, icon: g.icon, name: g.name, text: g.text, need: g.need, have: goalHave(s, i, g), bubbles: g.bubbles, item: g.item, got: !!s.got[goalId(i, g)] })) : [] }; }),
+  ranks: RANKS.map((r, i) => ({ id: r.id, name: r.name, icon: r.icon, week: i + 1, open: on(r.stage) && r.needs.length > 0, got: p.ranks[r.id] || null, gives: r.gives, item: r.item, needs: on(r.stage) ? r.needs.map(n => ({ text: n.text, need: n.need, have: Math.min(n.need, p.deeds[n.of] || 0) })) : [] })),
+  toughOdds: CFG.toughOdds, tough: p.deeds.tough };
+}
+// For the owner: who is likely to raid this colony, and the chance to hold an average raid with each standing order while you are away
+function ordersView(planet) {
+  const col = planet.colony, p = world.players[col.owner], dev = devOf(col), list = raidersOf(planet, dev), sum = list.reduce((a, [, n]) => a + n, 0), ease = raidEase(col.owner);
+  return { open: hasOrders(p), now: ORDERS[col.order] ? col.order : null, raiders: list.map(([k, n]) => {
+    const inv = { id: 'forecast', planet: planet.id, faction: k, owner: col.owner, strength: Math.round(raidStrength(FACTIONS[k], dev) * ease) };
+    return { faction: k, share: Math.round(100 * n / sum), win: Object.fromEntries([['none', null], ...Object.keys(ORDERS).filter(o => ORDERS[o].as === 'divert').map(o => [o, o])].map(([o, v]) => [o, oddsOf({ ...inv, order: v }).win])) };
+  }) };
+}
+// doing a preparation, by hand or by standing order
+function usePrep(planet, id) {
+  settle(planet); // what was made so far was made at the old rates
+  const col = planet.colony;
+  if (id === 'evacuate') { const got = {}; for (const [k, v] of Object.entries(col.buf)) { const n = Math.floor(v); if (n > 0) { got[k] = n; col.buf[k] = round(v - n, 3); } } gain(world.players[col.owner].res, got); }
+  if (id === 'shelter') for (const p of col.plots) if (p.crop && p.ready > now()) p.ready += CFG.prepShelterMin * 60000 / CFG.speed;
 }
 
 // ---------- raider nests (stage 8) ----------
@@ -1281,6 +1405,10 @@ const COSMETICS = {
   'flag:star': { kind: 'flag', name: 'Star Flag', icon: '⭐', price: 60, desc: 'A flag for your colony and your map tag.' },
   'flag:moon': { kind: 'flag', name: 'Moon Flag', icon: '🌙', price: 60, desc: 'A flag for your colony and your map tag.' },
   'flag:paw': { kind: 'flag', name: 'Paw Flag', icon: '🐾', price: 60, desc: 'A flag for your colony and your map tag.' },
+  // earned with ranks and weekly goals
+  'flag:rookie': { kind: 'flag', name: 'Rookie Flag', icon: '🎖️', stage: 11, from: 'Rookie rank', desc: 'You won a raid because you were ready for it.' },
+  'flag:scout': { kind: 'flag', name: 'Scout Flag', icon: '🧭', stage: 11, from: 'Weekly goal', desc: 'For those who know their enemy.' },
+  'sky:dawn': { kind: 'sky', name: 'Ember Dawn Sky', icon: '🌅', stage: 11, from: 'Heroic goal', desc: 'The first light after a night you should have lost.' },
   // earned in co-op events, not sold
   'flag:lantern': { kind: 'flag', name: 'Star Lantern Flag', icon: '🏮', desc: 'Earned by helping light the Great Star Lantern.' },
   'hat:helmet': { kind: 'hat', name: 'Mothership Buster Helmets', icon: '⛑️', desc: 'Earned by helping bring down the Harrower Mothership.' },
@@ -1413,7 +1541,7 @@ function leaders() {
   return Object.values(world.players).filter(p => p.home).map(p => {
     let dev = 0, cheers = 0;
     for (const id of p.colonies) { const pl = world.planets[id]; if (pl && pl.colony) { dev += devOf(pl.colony); cheers += pl.colony.cheers || 0; } }
-    return { name: p.name, dev, colonies: p.colonies.length, tech: p.tech.length, trophies: Object.values(p.trophies).reduce((a, b) => a + b, 0), discoveries: st(p).discoveries, cheers };
+    return { name: p.name, rank: rankOf(p), dev, colonies: p.colonies.length, tech: p.tech.length, trophies: Object.values(p.trophies).reduce((a, b) => a + b, 0), discoveries: st(p).discoveries, cheers };
   }).sort((a, b) => b.dev - a.dev || b.tech - a.tech).slice(0, 20);
 }
 function hubView(key) {
@@ -1421,6 +1549,7 @@ function hubView(key) {
   const opened = !!p.daily && p.daily.day === today;
   return {
     project: on(7) ? { ...projectView(key), leftToday: pledgeLeft(p) } : undefined,
+    season: on(11) && p.home ? seasonView(key) : undefined,
     daily: { opened, streak: opened ? p.daily.streak : nextStreak(p), reward: dailyReward(opened ? p.daily.streak + 1 : nextStreak(p)) },
     quests: QUESTS.map(q => ({ id: q.id, icon: q.icon, name: q.name, reward: q.reward, bubbles: q.bubbles || 0, done: !!q.test(p), claimed: p.quests.includes(q.id) })),
     trades: tradesFor(key), contracts: contractsFor(key), event: eventView(key), lastEvent: world.lastEvent || null, nextEventAt: world.nextEventAt || null,
@@ -1503,6 +1632,7 @@ function colonyView(planet, viewerKey) {
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
   if (own) {
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
+    if (on(11)) v.orders = ordersView(planet);
     v.buf = col.buf;
     v.yields = Object.fromEntries(Object.keys(CROPS).map(k => [k, { yield: cropYield(planet, k), ms: growMs(planet, k), locked: cropLocked(planet, k) }]));
     v.buildMs = Object.fromEntries(Object.keys(BUILD).map(k => [k, [1, 2, 3, 4, 5].map(L => buildMs(k, L, modsOf(viewerKey)))]));
@@ -1571,6 +1701,7 @@ function playerView(key) {
     g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined, foodCap: on(8) ? foodCap(p) : undefined,
+    ...(on(11) && p.home ? { rank: rankOf(p), seasonReady: seasonReady(p), away: p.away } : {}),
   };
 }
 const STATIC = {
@@ -1596,7 +1727,7 @@ function ownShip(me, id) {
 const ok = (key, planet, extra = {}) => ({ me: playerView(key), colony: planet ? colonyView(planet, key) : undefined, ...extra });
 // The rule book as the page gets it: whatever belongs to a later stage is left out, so nothing on screen talks about it.
 function staticView() {
-  const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage } } };
+  const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage, off: CFG.stagesOff, order: CFG.orderMatch, orderOther: CFG.orderOther } } };
   const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
   if (!on(2)) S.PREPS = {};
   if (on(8)) {
@@ -1609,6 +1740,8 @@ function staticView() {
     S.BUILD = { ...BUILD, storage: { ...BUILD.storage, desc: 'Holds more between visits, so less goes to waste.' } };
     S.FARM_UP = { ...FARM_UP, replant: { ...FARM_UP.replant, desc: 'Harvested plots plant the same seed again by themselves.' } };
   }
+  if (on(11)) { S.ORDERS = ORDERS; S.RANKS = RANKS.map(({ id, name, icon }) => ({ id, name, icon })); }
+  else for (const k of ['COSMETICS', 'THEMES']) S[k] = Object.fromEntries(Object.entries(S[k]).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
@@ -1623,6 +1756,10 @@ function api(key, name, body) {
   const me = player(key, name);
   if (on(2) && resolveDue()) save(); // before me.seen moves: a raid that landed while you were away is an away raid
   if (on(4) && now() - (me.seen || 0) > H) for (const id of me.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id]);
+  if (on(11) && me.home && me.seen && now() - me.seen >= CFG.awayReportHours * H) { // raids you missed: one report, kept until you have read it
+    const ids = me.reports.filter(r => !r.helped && r.ts > me.seen).map(r => r.id);
+    if (ids.length) me.away = { from: me.away ? me.away.from : me.seen, to: now(), ids: [...ids, ...(me.away ? me.away.ids : [])].slice(0, CFG.reportsMax) };
+  }
   me.seen = now();
   if (!on(2) && resolveDue()) save();
   if (on(2)) for (const inv of world.invasions) if (inv.owner === key && inv.status === 'coming' && !inv.alert) { inv.alert = true; save(); } // Garrison Alert: you're here for it
@@ -2054,14 +2191,41 @@ function api(key, name, body) {
       if (!pr) return err('Unknown preparation.');
       if (!inv || inv.hitAt <= now()) return err('There’s no raid coming here.');
       if (inv.prep) return err(`You already chose: ${PREPS[inv.prep].name}.`);
-      settle(planet); // what was made so far was made at the old rates
-      const col = planet.colony;
-      if (id === 'evacuate') { const got = {}; for (const [k, v] of Object.entries(col.buf)) { const n = Math.floor(v); if (n > 0) { got[k] = n; col.buf[k] = round(v - n, 3); } } gain(me.res, got); }
-      if (id === 'shelter') for (const p of col.plots) if (p.crop && p.ready > now()) p.ready += CFG.prepShelterMin * 60000 / CFG.speed;
+      if (prepIs(inv) !== id || id === 'evacuate') usePrep(planet, id); else settle(planet); // the fields fall behind only once
       inv.prep = id;
+      delete inv.order;
       logTo(key, pr.icon, `${planet.name}: ${pr.name}. ${pr.desc}`);
       save();
       return ok(key, planet);
+    }
+    case 'order': { // the standing order of a colony: what it does when raiders come and you are not there
+      if (!on(11)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const id = String(body.order || '');
+      if (!hasOrders(me)) return err('Standing orders come with the rank of Rookie. Win a raid you prepared for.');
+      if (id && !get(ORDERS, id)) return err('Unknown order.');
+      if (id) planet.colony.order = id; else delete planet.colony.order;
+      save();
+      return ok(key, planet);
+    }
+    case 'goal': { // claim a weekly goal
+      if (!on(11) || !me.home) return err('Unknown request.');
+      const s = seasonOf(me); let hit = null;
+      MONTH.weeks.forEach((w, i) => { if (weekOpen(s, i)) for (const g of w.goals) if (goalId(i, g) === String(body.goal || '')) hit = [i, g]; });
+      if (!hit) return err('Unknown goal.');
+      const [i, g] = hit, id = goalId(i, g);
+      if (s.got[id]) return err('You already claimed that one.');
+      if (goalHave(s, i, g) < g.need) return err('Not done yet!');
+      s.got[id] = now();
+      if (g.item && !me.cosmetics.includes(g.item)) me.cosmetics.push(g.item);
+      award(key, g.bubbles);
+      save();
+      return ok(key, null, { bubbles: g.bubbles, item: g.item || null, hub: hubView(key) });
+    }
+    case 'awayseen': { // the report of what happened while you were away has been read
+      if (!on(11)) return err('Unknown request.');
+      delete me.away; save();
+      return ok(key, null);
     }
     case 'supply': { // raid supplies: each one once per raid, while the warning runs
       if (!on(8)) return err('Unknown request.');
