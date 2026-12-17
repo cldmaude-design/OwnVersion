@@ -121,7 +121,7 @@ async function user(name) {
   r = await C.api('civ.tradeaccept', { trade: priv.id });
   check('others can’t take private offers', r.status === 403);
   r = await A.api('civ.tradecancel', { trade: priv.id });
-  check('cancel refunds', r.status === 200 && pa.res.food === 1000);
+  check('cancel refunds', r.status === 200 && Math.abs(pa.res.food - 1000) < 1, pa.res.food); // the colonists nibble while the test runs
   r = await A.api('civ.tradeoffer', { to: 'Astra', give: { food: 1 }, want: { metal: 1 } });
   check('no trading with yourself', r.status === 400);
   // limit + expiry

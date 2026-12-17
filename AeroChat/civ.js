@@ -113,7 +113,9 @@ const CFG = {
   partialLoss: 0.5,         // a raid in waves where at least one wave was held: losses are cut to this share
   mealPerColonist: 0.3,     // [0] Food per colonist per hour
   mealReserve: 50,          // colonists never eat the last of it, so there is always some for seeds
-  mealBonus: 0.05,          // production of a well fed colony
+  mealTier: [1, 3, 8, 15],  // [[1, 1, 1, 1]] how much more they eat in a Rough, Settled, Thriving, Paradise colony
+  mealBonus: 0.15,          // production of a well fed colony
+  foodCap: 3000, foodCapPerStorage: 1500, // [Infinity] harvests fill a player's food up to this (+ per Resource Storage level, all colonies). Nothing already owned is ever lost
   mealGrowth: 0.25,         // and how much faster colonists move in. Running out only ends the bonus
   nestHours: 6,             // [0] how long a raider nest stays in the open after a raid
   nestHealth: 1.5,          // × the strength of the raid that gave it away
@@ -631,7 +633,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   const defense = Math.round(def.core + def.turret + def.shield + def.tech);
   return {
     supply: round(supply, 1), demand, powerEff: round(powerEff, 3), crew, crewEff: round(crewEff, 3), housing, plots, hab, habTotal, tier, rates, caps,
-    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * CFG.mealPerColonist, 1) } : {}), builders: builders(m), cargoN, minerN,
+    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * CFG.mealPerColonist * CFG.mealTier[tier], 1) } : {}), builders: builders(m), cargoN, minerN,
   };
 }
 
@@ -660,7 +662,7 @@ function advance(planet, ms) {
   const hereFor = owner ? clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - from) / ms, 0, 1) : 0; // the share of this stretch that it counts for
   let fedFor = 0; // the share of this stretch that they had a meal
   if (meals && owner) {
-    const here = clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - Math.max(t0, since(8))) / ms, 0, 1), need = col.pop * CFG.mealPerColonist * hrs * here;
+    const here = clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - Math.max(t0, since(8))) / ms, 0, 1), need = col.pop * CFG.mealPerColonist * CFG.mealTier[d.tier] * hrs * here;
     const eaten = Math.min(need, Math.max(0, (owner.res.food || 0) - CFG.mealReserve));
     if (eaten > 0) { owner.res.food = round(owner.res.food - eaten, 3); fedFor = here * eaten / need; }
   }
@@ -719,6 +721,20 @@ function reap(planet, owner, p, t, got) {
   p.crop = crop; p.planted = t; p.ready = t + growMs(planet, crop);
   return true;
 }
+// How much food a player can store. Only harvests stop at it: whatever somebody already has stays.
+function foodCap(p) {
+  if (!on(8)) return Infinity;
+  let L = 0;
+  for (const id of p.colonies) { const c = world.planets[id] && world.planets[id].colony; if (c) for (const b of c.buildings) if (b.kind === 'storage') L += levelOf(b); }
+  return CFG.foodCap + CFG.foodCapPerStorage * L;
+}
+// cuts a harvest's food to what still fits, and answers how much didn't
+function fitFood(p, got) {
+  if (!got.food) return 0;
+  const fits = Math.min(got.food, Math.max(0, Math.floor(foodCap(p) - (p.res.food || 0)))), lost = got.food - fits;
+  got.food = fits;
+  return lost;
+}
 // the Auto-Replanter brings crops in when their window closes, so nothing wilts (for a day after the owner was last here)
 function autoHarvest(planet, t) {
   const col = planet.colony, owner = world.players[col.owner];
@@ -732,9 +748,10 @@ function autoHarvest(planet, t) {
   }
   if (!n) return;
   for (const k of Object.keys(got)) got[k] = Math.round(got[k]);
+  const lost = fitFood(owner, got);
   gain(owner.res, got);
   st(owner).harvests += n;
-  logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${n} crop${n === 1 ? '' : 's'} before ${n === 1 ? 'it' : 'they'} wilted: ${amtText(got)}.`);
+  logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${n} crop${n === 1 ? '' : 's'} before ${n === 1 ? 'it' : 'they'} wilted: ${amtText(got) || 'nothing that fit'}.${lost ? ` ${RES.food.icon} ${lost} Food didn’t fit: your food store is full.` : ''}`);
 }
 function cropYield(planet, crop) {
   const c = CROPS[crop], T = PTYPES[planet.type], col = planet.colony, d = derive(planet), m = modsOf(col.owner);
@@ -1803,11 +1820,12 @@ function api(key, name, body) {
       }
       if (!n) return err(body.plot === 'all' ? 'Nothing is ready to harvest yet.' : 'That crop isn’t ready yet.');
       for (const k of Object.keys(got)) got[k] = Math.round(got[k]);
+      const foodLost = fitFood(me, got);
       gain(me.res, got);
       st(me).harvests += n;
       col.notifiedReady = 0; col.wiltWarned = 0;
       save();
-      return ok(key, planet, { got, harvested: n, replanted });
+      return ok(key, planet, { got, harvested: n, replanted, ...(foodLost ? { foodLost } : {}) });
     }
     case 'farmup': {
       [planet, e] = ownColony(key, body.planet); if (e) return e;

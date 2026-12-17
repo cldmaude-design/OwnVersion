@@ -63,13 +63,13 @@ check('no raid: nothing to supply', (reset(), !!N('supply', { planet: home.id, s
   check('a partial loss costs less', part.killed < lost.killed && Object.entries(part.lost).every(([k, v]) => v <= lost.lost[k]), [part.killed, lost.killed]); }
 
 // ---------- meals ----------
-{ reset([['dome', 5], ['solar', 5], ['market', 1]]); const eats = civ._derive(home).eats, f0 = pn.res.food; check('a well fed colony eats', civ._derive(home).fed && eats === 9, eats);
-  clock += H; pn.seen = clock; civ._settle(home); check('0.3 Food per colonist per hour', Math.abs(f0 - pn.res.food - 9) < 0.2, f0 - pn.res.food); const fed = home.colony.buf.energy;
+{ reset([['dome', 5], ['solar', 5], ['market', 1]]); const eats = civ._derive(home).eats, f0 = pn.res.food; check('a well fed colony eats', civ._derive(home).fed && eats === 27, eats);
+  clock += H; pn.seen = clock; civ._settle(home); check('0.3 Food per colonist per hour, 3 times that in a Settled colony', Math.abs(f0 - pn.res.food - 27) < 0.2, f0 - pn.res.food); const fed = home.colony.buf.energy;
   reset([['dome', 5], ['solar', 5], ['market', 1]]); pn.res.food = 50; clock += H; pn.seen = clock; civ._settle(home);
-  check('the last 50 Food is never eaten', pn.res.food === 50 && !civ._derive(home).fed); check('meals: +5% production', Math.abs(fed / home.colony.buf.energy - 1.05) < 0.002, [fed, home.colony.buf.energy]);
+  check('the last 50 Food is never eaten', pn.res.food === 50 && !civ._derive(home).fed); check('meals: +15% production', Math.abs(fed / home.colony.buf.energy - 1.15) < 0.002, [fed, home.colony.buf.energy]);
   reset([['dome', 5]], { pop: 10 }); pn.seen = clock; clock += H; pn.seen = clock; civ._settle(home); const a = home.colony.pop - 10; reset([['dome', 5]], { pop: 10 }); pn.res.food = 0; clock += H; pn.seen = clock; civ._settle(home);
   check('and 25% faster growth; without food nobody starves', home.colony.pop > 10 && Math.abs(a / (home.colony.pop - 10) - 1.25) < 0.01, [a, home.colony.pop - 10]);
-  reset([['dome', 5], ['solar', 5]]); pn.seen = clock; const f1 = pn.res.food; clock += 72 * H; civ._settle(home); check('away: they stop eating your stockpile after a day', Math.abs(f1 - pn.res.food - 9 * 24) < 3, f1 - pn.res.food); }
+  reset([['dome', 5], ['solar', 5]]); pn.seen = clock; const f1 = pn.res.food; clock += 72 * H; civ._settle(home); check('away: they stop eating your stockpile after a day', Math.abs(f1 - pn.res.food - 27 * 24) < 3, f1 - pn.res.food); }
 
 // ---------- nests ----------
 const nestNow = () => { const i = civ._spawn(home.id, 'gremlin'); i.strength = 40; told.length = 0; land(i); return W.nest; };
