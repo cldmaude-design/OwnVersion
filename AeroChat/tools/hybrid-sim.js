@@ -6,6 +6,7 @@
 //   node tools/hybrid-sim.js --players regular:1     a lone player (kinds: grinder regular casual light away)
 //   node tools/hybrid-sim.js --set invasionHours=10,turretDefense=20     try other CFG numbers
 //   node tools/hybrid-sim.js --world copy-of-world.json --restart        your galaxy, with the Galaxy 2.0 restart
+//   node tools/hybrid-sim.js --days 28 --from 22      the raid table from day 22 on (default: day 15)
 //   node tools/hybrid-sim.js --days 21 --role farm   week 3 and later: everybody makes every colony a farm (factory, fortress, none)
 //   node tools/hybrid-sim.js --story                 what happened in one galaxy
 //   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way (15 minutes; add --runs 3 for a one-minute check)
@@ -422,7 +423,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
 // ===================== command line, threads, report =====================
 function args() {
   const a = process.argv.slice(2), o = { runs: 200, days: 7, seed: 1, threads: Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length), civ: path.join(__dirname, '..', 'civ.js'), players: 'grinder:1,regular:2,casual:2,away:1' };
-  for (let i = 0; i < a.length; i++) { const k = a[i].replace(/^--/, ''); if (k === 'role') { o.role = a[++i]; if (!['farm', 'factory', 'fortress', 'none'].includes(o.role)) throw new Error('--role takes farm, factory, fortress or none'); continue; } if (['story', 'verify', 'restart', 'noorders', 'noelite'].includes(k)) o[k] = true; else if (['runs', 'days', 'seed', 'threads', 'stage'].includes(k)) { o[k] = Number(a[++i]); if (!(o[k] >= 1)) throw new Error('--' + k + ' needs a number of 1 or more'); } else if (['civ', 'players', 'set', 'world', 'json'].includes(k)) o[k] = a[++i]; else throw new Error('Unknown option ' + a[i]); }
+  for (let i = 0; i < a.length; i++) { const k = a[i].replace(/^--/, ''); if (k === 'role') { o.role = a[++i]; if (!['farm', 'factory', 'fortress', 'none'].includes(o.role)) throw new Error('--role takes farm, factory, fortress or none'); continue; } if (['story', 'verify', 'restart', 'noorders', 'noelite'].includes(k)) o[k] = true; else if (['runs', 'days', 'seed', 'threads', 'stage', 'from'].includes(k)) { o[k] = Number(a[++i]); if (!(o[k] >= 1)) throw new Error('--' + k + ' needs a number of 1 or more'); } else if (['civ', 'players', 'set', 'world', 'json'].includes(k)) o[k] = a[++i]; else throw new Error('Unknown option ' + a[i]); }
   o.players = o.players.split(',').map(s => { const [k, n] = s.split(':'); if (!KINDS[k]) throw new Error('Unknown kind of player: ' + k + '. Use ' + Object.keys(KINDS).join(', ')); return [k, Number(n || 1)]; });
   if (o.set) { const known = loadGame(o.civ, 'fast').X.CFG; o.set = Object.fromEntries(o.set.split(',').map(s => { const [k, v] = s.split('='); if (typeof known[k] !== 'number' || !isFinite(v)) throw new Error('--set works with plain CFG numbers; not with ' + s); return [k, Number(v)]; })); if ('speed' in o.set) throw new Error('speed is fixed at 1 in the simulation'); }
   if (o.world) o.world = fs.readFileSync(o.world, 'utf8');
@@ -454,10 +455,11 @@ function report(R, opt, ms) {
   line('online in the warning', raids.filter(v => v.alert), all); line('not online', raids.filter(v => !v.alert), all);
   for (let d = 1; d < opt.days; d++) line('day ' + (d + 1), raids.filter(v => Math.floor((v.t - T0) / (24 * H)) === d), all);
   table(rr); console.log('  * building levels, per lost raid');
-  if (opt.days > 14) { // week 3: colony roles
-    const w3 = raids.filter(v => v.t >= T0 + 14 * 24 * H), n = R.reduce((a, r) => a + r.kinds.length, 0), won = x => x.length ? (100 * x.filter(v => v.won).length / x.length).toFixed(1) + '%' : '-';
-    console.log('\nFrom day 15 on: raids won (per player per week: raids)');
-    const row = (name, x) => [name, f1(x.length / n / (opt.days - 14) * 7), won(x), won(x.filter(v => v.alert)), won(x.filter(v => !v.alert)), won(x.filter(v => v.foe)), won(x.filter(v => v.role && !v.foe))];
+  const from = Math.min(opt.from || 15, opt.days);
+  if (opt.days > 14) { // week 3 and later: colony roles. --from N picks the first day of this table (default 15)
+    const w3 = raids.filter(v => v.t >= T0 + (from - 1) * 24 * H), n = R.reduce((a, r) => a + r.kinds.length, 0), won = x => x.length ? (100 * x.filter(v => v.won).length / x.length).toFixed(1) + '%' : '-';
+    console.log(`\nFrom day ${from} on: raids won (per player per week: raids)`);
+    const row = (name, x) => [name, f1(x.length / n / (opt.days - from + 1) * 7), won(x), won(x.filter(v => v.alert)), won(x.filter(v => !v.alert)), won(x.filter(v => v.foe)), won(x.filter(v => v.role && !v.foe))];
     const t3 = [['colony', 'raids', 'won', 'there', 'away', 'own aliens', 'other aliens'], row('ALL', w3)];
     for (const k of ['farm', 'factory', 'fortress', null]) if (w3.some(v => v.role === k)) t3.push(row(k || 'all-round', w3.filter(v => v.role === k)));
     table(t3); const d14 = raids.filter(v => v.t >= T0 + 7 * 24 * H && v.t < T0 + 14 * 24 * H), P = R.reduce((a, r) => [a[0] + r.S.packs.hand, a[1] + r.S.packs.order], [0, 0]), d = i => f1(mean(R.flatMap(r => (r.daily[i - 1] || []).filter(Boolean).map(v => v.dev))));
