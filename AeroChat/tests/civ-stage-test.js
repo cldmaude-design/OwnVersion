@@ -1,5 +1,5 @@
 // The stages of the ultralight update (CFG.lightStage in civ.js, ULTRALIGHT-UPDATE.md).
-// 1. Stage 1 plays exactly like the rules before the update: the old civ.js (fixtures/civ-before-light.js, 6dfbc0d) and the new one get the same
+// 1. Stage 1 plays exactly like the rules before the update: the old civ.js (fixtures/civ-before-light.js, Live at 9245e5a) and the new one get the same
 //    world, clock, dice and thousands of the same moves, and everything they answer, save, announce and pay must match.
 // 2. Each stage switches on its own rules and nothing from a later one.   3. Crops and industry get their grace from the start of their own stage.
 process.env.AEROCHAT_LIGHT_STAGE = '1';
@@ -100,9 +100,15 @@ const RULES = { // rule: [its stage, is it on?]
   'doubled raid Bubbles': [6, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.strength = 10; i.hitAt = clock - 1; g.N('state'); return g.pn.reports[0].won && g.pn.reports[0].bubbles === 24; }],
   'ship repair with Bubbles': [6, g => { reset(g, BASE); g.pn.ships = [{ id: 's1', cls: 'defender', name: 'D', lvl: 1, hp: 10, hpT: clock, at: g.home.id, owner: 'nova', mission: null, paint: 'aqua' }]; return typeof g.N('shiprepair', { ship: 's1', pay: 'bubbles' }).bubbles === 'number'; }],
   'galaxy projects': [7, g => !!g.N('hub').hub.project && !g.N('pledge', { bubbles: 5 }).error],
+  'raid odds and the plan': [8, g => { reset(g, BASE); civ._spawn(g.home.id, 'blob'); const i = g.N('colony', { planet: g.home.id }).colony.invasion; return !!i.odds && !!i.plan; }],
+  'raid supplies': [8, g => { reset(g, BASE); civ._spawn(g.home.id, 'blob'); Object.assign(g.pn.res, { metal: 9999, energy: 9999 }); return !g.N('supply', { planet: g.home.id, supply: 'ammo' }).error; }],
+  'supplies in the rule book': [8, g => !!g.N('state', { static: true }).static.SUPPLIES],
+  'bonuses that add up': [8, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'), a = civ._defense(i).base; g.N('state'); g.N('prep', { planet: g.home.id, prep: 'divert' }); const k = civ._defense(i).base / a; return k > 1.7 && k < 1.87; }],
+  'meals': [8, g => { reset(g, BASE); if (g.W.light.start[8]) g.W.light.start[8] = clock - 99 * H; g.pn.res.food = 500; g.home.colony.t = clock - 5 * H; civ._settle(g.home); return g.pn.res.food < 500; }],
+  'raider nests': [8, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.N('state'); return !!g.W.nest && !!g.N('state').me.nest; }],
   'project perks': [7, g => { g.W.perks = { colonies: 1 }; const a = g.N('state').me.maxColonies; g.W.perks = {}; return a > g.N('state').me.maxColonies; }],
 };
-for (let s = 1; s <= 7; s++) {
+for (let s = 1; s <= 8; s++) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

@@ -82,7 +82,7 @@ const CFG = {
   raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 5,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 8,
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
   absentCooldownHours: 48,  // a colony whose owner is away (mercyHours) is raided at most this often, and never loses buildings
@@ -116,6 +116,10 @@ const CFG = {
   nestLoot: 1.5,            // × the reward of a won raid, shared by damage
   wreckHours: 3,            // how long the wreck of a nest can be salvaged
   wreckMetal: 4, wreckTitanium: 0.1, // per point of nest health
+  // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
+  // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
+  galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
+  galaxy2Refund: 0.25,      // of what every building level and every research cost
   // social
   giftsPerDay: 5,
   maxTrades: 5,             // open offers per player
@@ -429,6 +433,51 @@ function load() {
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
   for (let i = 1; i <= 8; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
+}
+// ---------- Galaxy 2.0 ----------
+// All buildings and all research go, planets without a colony are undiscovered again, and a quarter of the cost waits behind each player's
+// Migrate button (civ.migrate). Kept: colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests.
+function galaxy2() {
+  const file = path.join(DATA_DIR, 'world-before-galaxy2.json');
+  try { if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(world)); } // the first copy is the real one: never write over it
+  catch (e) { console.error('Galaxy 2.0 did not run, because the backup could not be saved: ' + e.message); return; }
+  const t = now(), part = CFG.galaxy2Refund;
+  settleAll(t); for (const key of Object.keys(world.players)) settlePlayer(key, t);
+  for (const inv of world.invasions) if (inv.status === 'coming') { inv.status = 'done'; inv.cancelled = true; inv.hitAt = t; standDown(inv, t); } // nobody can defend an empty colony
+  const add = (o, cost) => { for (const [k, v] of Object.entries(cost)) o[k] = (o[k] || 0) + v * part; };
+  for (const [key, p] of Object.entries(world.players)) {
+    const back = {}, n = { buildings: 0, tech: p.tech.length + (p.research ? 1 : 0) };
+    for (const id of p.colonies) {
+      const pl = world.planets[id], col = pl && pl.colony; if (!col) continue;
+      const got = {}; // what was made and what is ripe still belongs to the owner
+      for (const [k, v] of Object.entries(col.buf)) got[k] = (got[k] || 0) + Math.floor(v);
+      for (const x of col.plots) if (x.crop && x.ready <= t) for (const [k, v] of Object.entries(cropYield(pl, x.crop))) got[k] = (got[k] || 0) + Math.round(v * (t > wiltAt(pl, x) ? CFG.wiltYield : 1));
+      gain(p.res, got);
+      for (const b of col.buildings) { n.buildings++; for (let L = 1; L <= b.level + (b.done ? 1 : 0); L++) add(back, scaleCost(BUILD[b.kind].cost, L)); }
+      Object.assign(col, { buildings: [], plots: [], buf: {}, notifiedReady: 0, wiltWarned: 0, t });
+    }
+    for (const id of p.tech) if (TECH[id]) add(back, techCost(id));
+    if (p.research) add(back, techCost(p.research.id));
+    p.tech = []; p.research = null;
+    for (const k of Object.keys(back)) back[k] = Math.floor(back[k]);
+    const extra = {}; // nobody restarts with less than a brand-new player
+    for (const [k, v] of Object.entries(CFG.startRes)) { const short = Math.ceil(v - (p.res[k] || 0) - (back[k] || 0)); if (short > 0) extra[k] = short; }
+    if (p.home) p.g2 = { refund: back, extra, ...n };
+    // ships near a world that is about to disappear from the map wait at home
+    for (const s of p.ships) {
+      const ms = s.mission, away = id => !(world.planets[id] && world.planets[id].colony);
+      if (ms && ['explore', 'colonize', 'station'].includes(ms.type) && !ms.arrived && away(ms.to)) { s.mission = null; s.hpT = t; }
+      if (away(s.at) && p.home) { s.at = p.home; if (s.mission && s.mission.from !== p.home && away(s.mission.from)) s.mission.from = p.home; }
+    }
+  }
+  for (const pl of Object.values(world.planets)) {
+    if (pl.colony) pl.colony.pop = Math.min(pl.colony.pop, derive(pl).housing);
+    else if (pl.explored) { pl.explored = false; pl.discoveredBy = null; delete pl.discoveredAt; }
+  }
+  world.galaxy2 = t;
+  addNews('🌌 Galaxy 2.0 has begun! Every colony starts over, and the empty worlds are waiting to be discovered again.');
+  flush(true);
 }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
@@ -1129,11 +1178,11 @@ function openNest(inv, from) {
   world.nextNest = (world.nextNest || 0) + 1;
   world.nest = { id: 'n' + world.nextNest, faction: inv.faction, planet: free.id, hp: Math.max(20, Math.round(inv.strength * CFG.nestHealth)), dmg: 0, by: {}, end: t + CFG.nestHours * H / CFG.speed, dead: false, wreck: null };
   broadcast(`${f.icon} The trail of the ${f.name} leads to their nest. Strike it together from the 🌟 Hub in the next ${CFG.nestHours} hours.`);
-  for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest' });
+  for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest', open: f.name, hours: CFG.nestHours });
 }
 function nestArrive(p, key, s, ms) { // one strike per flight
   const n = world.nest;
-  if (!on(8) || !n || n.id !== ms.nest || n.dead || ms.arrive > n.end) { logTo(key, '🪹', `${s.name} found the nest empty and is flying home.`); return; }
+  if (!on(8) || !n || n.id !== ms.nest || n.dead || ms.arrive > n.end) { logTo(key, '👾', `${s.name} found the nest empty and is flying home.`); return; }
   const f = FACTIONS[n.faction], sst = shipStats(s, mods(p));
   const hit = Math.max(1, Math.round(sst.power * ((f.counters || {})[s.cls] || 1) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
   s.hp = Math.max(1, Math.round(s.hp - sst.maxHp * (0.15 + rand() * 0.15))); s.hpT = ms.arrive; // it comes home hurt, never destroyed
@@ -1169,8 +1218,11 @@ function salvageArrive(p, key, s, ms) {
 }
 function nestView(key) {
   const n = liveNest(); if (!n) return null;
-  const f = FACTIONS[n.faction], pl = world.planets[n.planet];
-  return { id: n.id, faction: n.faction, name: f.name, planet: n.planet, where: pl.explored ? pl.name : 'an unexplored planet', x: pl.x, y: pl.y, hp: n.hp, dmg: n.dmg, mine: n.by[key] || 0, helpers: Object.keys(n.by).length, end: n.end, dead: n.dead, wreck: n.wreck, best: Object.keys(f.counters || {}).filter(k => SHIPS[k]) };
+  const f = FACTIONS[n.faction], pl = world.planets[n.planet], me = world.players[key], m = mods(me);
+  return { id: n.id, faction: n.faction, name: f.name, planet: n.planet, where: pl.explored ? pl.name : 'an unexplored planet', x: pl.x, y: pl.y, hp: n.hp, dmg: n.dmg, mine: n.by[key] || 0, helpers: Object.keys(n.by).length, end: n.end, dead: n.dead, wreck: n.wreck, best: Object.keys(f.counters || {}).filter(k => SHIPS[k]),
+    ships: me.ships.filter(s => !s.mission && s.hp > 0 && (n.dead ? SHIPS[s.cls].cargo >= 100 : SHIPS[s.cls].combat)).map(s => { // who could go now: flight time, and about how hard it would hit
+      const sst = shipStats(s, m); return { id: s.id, eta: travelMs(dist(world.planets[s.at], pl), sst.spd), hit: Math.round(sst.power * ((f.counters || {})[s.cls] || 1) * (0.5 + 0.5 * s.hp / sst.maxHp)), cargo: sst.cargo };
+    }) };
 }
 function addReport(key, r) {
   const p = world.players[key];
@@ -1186,7 +1238,7 @@ function resolveDue(t = now()) {
 }
 
 // ---------- social: shop cosmetics, quests, daily crates, trading, cheers, galaxy events ----------
-// Cosmetics never change how the game plays. Bubbles only buy looks.
+// Cosmetics never change how the game plays.
 const COSMETICS = {
   'sky:candy': { kind: 'sky', name: 'Cotton Candy Sky', icon: '🍭', price: 120, desc: 'Pink and blue swirls over your colony.' },
   'sky:sakura': { kind: 'sky', name: 'Petal Breeze Sky', icon: '🌸', price: 150, desc: 'A soft spring sky with drifting petals.' },
@@ -1323,7 +1375,11 @@ function eventView(key) {
 }
 function tradeView(tr, key) { return { id: tr.id, fromName: tr.fromName, toName: tr.toName || null, give: tr.give, want: tr.want, note: tr.note, made: tr.made, expires: tr.expires, mine: tr.from === key, forMe: tr.to === key }; }
 function contractView(c, key) { return { id: c.id, buyerName: c.buyerName, sellerName: c.sellerName || null, toName: c.toName || null, pay: c.pay, res: c.res, share: c.share, hours: c.hours, status: c.status, made: c.made, expires: c.expires, start: c.start || null, taxFrom: c.taxFrom || null, end: c.end || null, got: Math.floor(c.got || 0), cancelReq: !!c.cancelReq, cancelled: !!c.cancelled, mine: c.buyer === key, selling: c.seller === key, forMe: c.status === 'open' && c.to === key }; }
-function contractsFor(key) { return world.contracts.filter(c => c.buyer === key || c.seller === key || (c.status === 'open' && (!c.to || c.to === key))).map(c => contractView(c, key)); }
+function contractsFor(key) { // an ended contract shows once to each side ("ended · you got N"), then it is gone for them
+  const out = world.contracts.filter(c => (c.buyer === key || c.seller === key || (c.status === 'open' && (!c.to || c.to === key))) && !(c.status === 'done' && (c.seen || {})[key]));
+  for (const c of out) if (c.status === 'done') (c.seen = c.seen || {})[key] = 1;
+  return out.map(c => contractView(c, key));
+}
 const soldShare = (key, res) => world.contracts.filter(c => c.status === 'active' && c.seller === key && c.res === res).reduce((a, c) => a + c.share, 0);
 function tradesFor(key) { return world.trades.filter(tr => !tr.to || tr.to === key || tr.from === key).map(tr => tradeView(tr, key)); }
 function leaders() {
@@ -1472,7 +1528,7 @@ function playerView(key) {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
     ships: p.ships.map(s => shipView(s, m)), reports: p.reports, trophies: p.trophies, mods: m,
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
-    cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
+    g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined,
   };
@@ -1997,6 +2053,16 @@ function api(key, name, body) {
       save();
       return ok(key, null, { flying: go.length, eta: Math.max(...go.map(x => x[1])), hub: hubView(key) });
     }
+    case 'migrate': { // Galaxy 2.0: the one-time button. Hands over the refund, then it is gone
+      if (!me.g2) return err('You already moved to Galaxy 2.0.');
+      const got = {};
+      for (const o of [me.g2.refund, me.g2.extra]) for (const [k, v] of Object.entries(o)) if (v > 0) got[k] = (got[k] || 0) + v;
+      gain(me.res, got);
+      delete me.g2;
+      logTo(key, '🌌', `Welcome to Galaxy 2.0! You got ${amtText(got) || 'nothing back'}. Time to build.`);
+      flush(true);
+      return ok(key, null, { got });
+    }
     case 'bubbleshield': { // Emergency Shield: the raid turns back
       if (!on(6)) return err('Unknown request.');
       [planet, e] = ownColony(key, body.planet); if (e) return e;
@@ -2301,6 +2367,7 @@ function api(key, name, body) {
       const t = now(), sp = world.players[c.seller];
       if (sp && c.taxFrom <= t) for (const id of sp.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id], Math.min(t, c.end)); // share owed up to now
       c.end = t; c.status = 'done'; c.cancelled = true;
+      world.contracts.splice(world.contracts.indexOf(c), 1); // cancelled: gone from the list at once (both sides get a log line)
       logTo(c.seller, '📜', `${me.name} agreed: the contract is cancelled. No more ${RES[c.res].name} goes to them; what was already paid stays paid.`, true);
       logTo(key, '📜', `Contract with ${c.sellerName} cancelled. You got ${Math.floor(c.got || 0)} ${RES[c.res].name} in total; no refunds.`);
       save();
@@ -2463,10 +2530,10 @@ function tick() {
       changed = true;
     }
   }
-  world.contracts = world.contracts.filter(c => c.status !== 'done' || t - c.end < 24 * H); // finished ones show for a day
+  world.contracts = world.contracts.filter(c => c.status !== 'done' || (!c.cancelled && !(c.seen && c.seen[c.buyer] && c.seen[c.seller]) && t - c.end < 24 * H)); // ended: kept until both sides saw it (a day at most); cancelled: gone
   if (world.nest && world.nest.end <= t) { // the nest moved on, or the wreck drifted apart
     const n = world.nest; world.nest = null; changed = true;
-    if (!n.dead) for (const k of Object.keys(n.by)) if (world.players[k]) logTo(k, '🪹', `The ${FACTIONS[n.faction].name} moved their nest before it fell. Next time, bring more ships.`);
+    if (!n.dead) for (const k of Object.keys(n.by)) if (world.players[k]) logTo(k, '👾', `The ${FACTIONS[n.faction].name} moved their nest before it fell. Next time, bring more ships.`);
     for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest' });
   }
   // galaxy events

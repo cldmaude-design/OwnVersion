@@ -1,19 +1,19 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 5. Not merged, not installed, not live.**
+Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`, with Live's contracts fix (`9245e5a`) merged in. **Set to stage 7: Hybrid is complete. Not merged, not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
+**You are on `claude/aero-stage8`: Hybrid plus stage 8 (war economy), see `NEXT-BUILD-HANDOFF.md`. The text below describes Hybrid itself.**
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
-## Where we are (2026-12-16, fifth chat)
+## Where we are (2026-12-16, eighth chat)
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
-- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 5 finished. Tutorial steps: 2, 3 and 5 (industry) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs).
-  All 32 test files pass at stage 5. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
-- **Next:** stage 6 (Bubbles and pet: Emergency Shield, ship repair, doubled raid Bubbles, the pet's colony), after the owner says yes. To finish a stage: raise `CFG.lightStage`, add its tutorial lines, `node tests/run.js all`, push.
-- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. Stages 6 and 7 have none yet. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
-  update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps.
+- **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 7 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair), 7 in The Hub (galaxy projects).
+  All 34 test files pass at stage 7. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
+- **Next:** going live (below), only after the owner says yes. Live's contracts fix is merged and tested. The Galaxy 2.0 restart is built but off: it needs its own yes.
+- **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
+  update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps (they are in the count, not in the list).
 - **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
-- **Still owed before going live:** a full run at stage 7 (cut off twice). The last stage's own run covers it.
 
 ## Roadmap
 | Stage | What it adds | Once live, it works if |
@@ -22,19 +22,37 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 | 2 Raids (done) | Fixes 1 and 2: Garrison Alert, raids while away, preparations | Three days of steady raids |
 | 3 Factions (done) | Fix 3: each alien has strengths and counters | No faction feels unwinnable |
 | 4 Farming (done) | Fixes 5 and 6: overflow, crop freshness | Collecting still feels worth it |
-| **5 Choices (done, now)** | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
-| 6 Bubbles and pet | Fixes 8 and 9 | Bubbles are being spent |
-| 7 Projects | Fix 10: galaxy projects | First project stage finished together |
+| 5 Choices (done) | Fixes 4 and 7: either-or research, industry cost | Both halves of the pairs get picked |
+| 6 Bubbles and pet (done) | Fixes 8 and 9 | Bubbles are being spent |
+| **7 Projects (done, now)** | Fix 10: galaxy projects | First project stage finished together |
 
-## Going live (once, when stage 7 is finished; ask the owner before each step)
+## Going live (once, stage 7 is finished; ask the owner before each step)
 1. Copy the branch's changes into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo them otherwise.
    Check first that the working copy has nothing newer than `aerochat`.
+   **Galaxy 2.0 is off.** Only if the owner says yes to it in the go-live chat: `galaxy2: true` in `CFG` (`civ.js`), in the copy that goes live. See below.
 2. `node tests/run.js all` on the PC.
 3. Back up `%APPDATA%\AeroChat`, rebuild the installer, the owner quits from the tray, install, start. Exact commands: "Going live" in `DEVELOPING.md`.
    (`civ.js` and `server.js` changed, so `sync.js hot` is not enough.)
 4. Check the page locally and on the Funnel URL, then watch for a few days.
 
 **If something goes wrong once live:** lower `CFG.lightStage` in `civ.js`, `node tests/run.js all`, install. Later stages switch off again.
+
+## Galaxy 2.0: the restart at go-live (owner's decision, 2026-12-16)
+When Hybrid goes live, the live world starts over **once**:
+- All buildings and all research go, running ones too. A quarter of their cost comes back (`CFG.galaxy2Refund`), for every level and every research.
+- Planets without a colony are undiscovered again.
+- Each player gets a one-time **🌌 Migrate** button in the top bar. Its window explains the restart and pays the refund (`civ.migrate`), then the button is gone.
+- **Kept:** colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests. Uncollected goods and ripe crops go to the stockpile first; growing crops are lost.
+- **Details chosen while building:** a coming raid is called off. Ships near a world that disappears from the map wait at home. Nobody restarts with less than a new player has.
+  Running contracts keep running, so a seller makes little for the buyer until they rebuild (48 h at most).
+
+How it runs: `galaxy2()` in `civ.js`, from `load()`, only with `galaxy2: true` **and** stage 7, and never twice on one world (`world.galaxy2`).
+It saves `world-before-galaxy2.json` next to `world.json` first, and does nothing if that fails. **Lowering `CFG.lightStage` does not bring the old world back:**
+to undo it, quit the app and put that file back as `world.json`, with `galaxy2: false`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`.
+
+## After stage 7
+Hybrid ends at stage 7. Stages 8 to 10 are the **next build**, after 1 to 7 are on Live: stage 8 is built on `claude/aero-stage8` (not live), 9 and 10 are still to be announced by the owner.
+Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
 
 ## The stage switch
 - `civ.js`: `on(stage)` guards every rule, `since(stage)` is when it started. Replaced numbers (raid timing, raid Bubbles) are in `CFG.before`.
@@ -72,7 +90,7 @@ Numbers are in `CFG` under "the ultralight update".
 | Look | `citizensOf` (names) | `townsfolk` (footpaths), `daylight` (sky), `relayout` (buildings), `fitUnderBar`, `boxed` |
 
 ## Look: things to know before changing it
-- `fitUnderBar()` stacks nav bar, resource bar, raid pill, panels and TV. A new panel must be added to `UNDER_BAR`.
+- `fitUnderBar()` stacks nav bar, resource bar, raid pill, panels and TV. A new panel must be added to `UNDER_BAR`. `barWatch` runs it again when the resource bar changes size (the skins restyle it late; that was the 6 px overlap in the Hangar).
 - `boxed()` is true only in the classic look. Buildings use 2 or 3 rows; `place()` in `relayout()` moves a lower one down until it clears those above.
 - `townsfolk()` is drawing only: up to 14 colonists, jobs by `crew` x level, sheltering in a raid, mostly in at night. Reduced motion: they stand still.
 - `citizensOf` and the name lists are copied **verbatim** from `aerochat-legacy`, so the same people can board there. Keep one copy if the branches merge.
@@ -81,7 +99,7 @@ Numbers are in `CFG` under "the ultralight update".
 ## Tests
 - `node tests/run.js quick` while building (rules, about 10 s), the test you touched by name, `node tests/run.js all` once before a push. Groups and options: top of `tests/run.js`.
 - Another stage: `AEROCHAT_LIGHT_STAGE=7 node tests/run.js all` (PowerShell: `$env:AEROCHAT_LIGHT_STAGE=7`, and clear it afterwards). Never set it for the live app.
-- `civ-stage-test`: the old `civ.js` (`fixtures/civ-before-light.js`) and this one get the same world, clock, dice and 7,500 moves at stage 1, and every answer, save,
+- `civ-stage-test`: Live's `civ.js` at `9245e5a` (`fixtures/civ-before-light.js`; refresh it if Live's `civ.js` changes again) and this one get the same world, clock, dice and 7,500 moves at stage 1, and every answer, save,
   news line and Bubble must match. Then each stage's rules on, later ones off, and each grace. Delete the fixture and that part once Hybrid is live.
 - `ui-stage-test`: every screen at stage 1, fails on any control or word from a later stage. `civ-light-test`, `ui-light-test`: everything on, always stage 7.
 - Cloud session: `node tools/cloud-setup.js` once, then use the line it prints. Put its `NODE_OPTIONS` in front of **every** run: "Cannot find module C:/Users/…" means it was missing.

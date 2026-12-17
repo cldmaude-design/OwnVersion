@@ -47,6 +47,7 @@ const H = 3600000;
   // jump: an hour of production inside the paying window
   const rate = civ.api('bolt', 'Bolt', { type: 'civ.colony', planet: pb.home }).colony.derived.rates.metal;
   const t = Date.now(); c.taxFrom = t - H; c.end = t + H; home.t = t - H;
+  if (W.light.start[8]) W.light.start[8] = t - 9 * H; // meals count from the start of their stage
   const am = pa.res.metal, buf0 = home.buf.metal || 0;
   B('state');
   check('buyer gets 20% of an hour of metal', Math.abs((pa.res.metal - am) - rate * 0.2) < 0.05, `${pa.res.metal - am} vs ${rate * 0.2}`);
@@ -74,11 +75,18 @@ const H = 3600000;
   const am2 = W.players.astra.res.metal, bm2 = W.players.bolt.res.metal;
   const ans = A('contractcancelanswer', { contract: c2.id, agree: true });
   check('agreed: contract ends now, marked cancelled', c2.status === 'done' && c2.cancelled && c2.end <= Date.now());
+  check('agreed: cancelled contract leaves both lists at once', !W.contracts.includes(c2) && !A('hub').hub.contracts.some(x => x.id === c2.id) && !B('hub').hub.contracts.some(x => x.id === c2.id));
   check('agreed: no refund, signer keeps the payment', !ans.refund && W.players.bolt.res.metal >= bm2, JSON.stringify(ans));
   // ending
   c.end = Date.now() - 1;
   civ.tick();
   check('contract ends on time', c.status === 'done');
+  check('ended: the buyer sees it once, with what they got', A('hub').hub.contracts.some(x => x.id === c.id && x.status === 'done') && !A('hub').hub.contracts.some(x => x.id === c.id));
+  civ.tick();
+  check('ended: kept until the other side has seen it too', W.contracts.includes(c));
+  check('ended: the seller sees it once', B('hub').hub.contracts.some(x => x.id === c.id) && !B('hub').hub.contracts.some(x => x.id === c.id));
+  civ.tick();
+  check('ended: removed once both sides saw it', !W.contracts.includes(c));
   // cancel + expiry refund
   const m1 = pa.res.metal;
   r = A('contractoffer', { pay: { metal: 10 }, res: 'food', share: 10, hours: 1 });

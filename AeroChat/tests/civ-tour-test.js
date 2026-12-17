@@ -41,10 +41,10 @@ async function user(name) {
   ca.pop = 2.5;
   r = await A.api('civ.send', { ship: liner.id, mission: 'tour', planet: bh });
   check('needs more than keepHome colonists', r.status === 400, JSON.stringify(r.body));
-  ca.pop = 12;
+  ca.pop = 10; // exactly full: more than there is room for gets trimmed, but not within the same millisecond
   r = await A.api('civ.send', { ship: liner.id, mission: 'tour', planet: bh });
   check('tour leaves with up to seats colonists', r.status === 200 && r.body.tourists === T.seats && liner.mission.type === 'tour', JSON.stringify(r.body));
-  check('colonists leave home', ca.pop <= 12 - T.seats + 0.05 && ca.pop >= 1, ca.pop);
+  check('colonists leave home', ca.pop <= 10 - T.seats + 0.05 && ca.pop >= 1, ca.pop);
   r = await A.api('civ.send', { ship: liner.id, mission: 'tour', planet: bh });
   check('busy ship refused', r.status === 400);
   const am0 = pa.res.money, bm0 = pb.res.money;
@@ -66,7 +66,7 @@ async function user(name) {
   pa.tourPay = { day: 'x', trips: 0 }; pa.tourPay.day = Object.values(W.players)[0].tourPay ? pa.tourPay.day : pa.tourPay.day;
   const today = (await A.api('civ.state')) && pa.tourPay && pa.tourPay.day;
   pa.tourPay = { day: new Date().getFullYear() + '-' + (new Date().getMonth() + 1) + '-' + new Date().getDate(), trips: T.paidTrips };
-  ca.pop = 12;
+  ca.pop = 10; // exactly full: more than there is room for gets trimmed, but not within the same millisecond
   r = await A.api('civ.send', { ship: liner.id, mission: 'tour', planet: bh });
   const am1 = pa.res.money; liner.mission.arrive = Date.now() - 1; await A.api('civ.state');
   check('no fares past the daily paid trips', pa.res.money === am1, pa.res.money - am1);

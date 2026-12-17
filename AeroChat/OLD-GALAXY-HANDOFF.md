@@ -38,3 +38,8 @@ When the test build goes live and the Harrow glasses the Frutiger Aero worlds, *
 
 Follow-ups for the builder: research being gone means the starter crate and the rebuild costs must work with an empty tech tree, and rebuilding
 may not need a building's old research. Still open: whether the heir keeps the name, the look or both.
+
+## Added by the owner (2026-12-16, 15:47)
+
+**A glassed planet turns into a wasteland, and gets its old look back as its habitability goes up.**
+So the planet needs to remember how it looked before the glassing. Not built yet, and not part of the Hybrid build.

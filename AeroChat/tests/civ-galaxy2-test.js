@@ -1,0 +1,58 @@
+// Galaxy 2.0 (galaxy2() in civ.js): the one-time restart when Hybrid goes live. Rules only: no server, throwaway data.
+process.env.AEROCHAT_LIGHT_STAGE = '7'; process.env.AEROCHAT_GALAXY2 = '1';
+const path = require('path'), fs = require('fs');
+const DATA = path.join(__dirname, 'testdata-civg2'), WORLD = path.join(DATA, 'world.json'), BACK = path.join(DATA, 'world-before-galaxy2.json'), H = 3600000;
+fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
+const civ = require('C:/Users/Fekre/aero-chat/civ.js'), CFG = civ._cfg, results = [];
+const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${!c && x !== '' ? ' — ' + JSON.stringify(x) : ''}`);
+const src = JSON.parse(JSON.stringify(require('./fixtures/world-pre-light.js'))), d = Date.now() - src.savedAt;
+(function shift(o) { for (const k in o) { const v = o[k]; if (typeof v === 'number' && v > 1e12) o[k] = v + d; else if (v && typeof v === 'object') shift(v); } })(src.world);
+const w = src.world, p = w.players.nova, h = w.planets[p.home], c = h.colony, t0 = Date.now(), empty = Object.values(w.planets).filter(x => !x.colony);
+// Nova is rich, has a third-level mine, a building going up, a raid coming, research running and ships all over the place
+c.buildings = [{ id: 'b1', kind: 'mine', level: 3, done: null, dep: 0 }, { id: 'b2', kind: 'dome', level: 1, done: null, dep: null }, { id: 'b3', kind: 'lab', level: 0, done: t0 + H, started: t0, dep: null }];
+c.pop = 9; c.t = t0; c.buf = { metal: 150.7 }; c.plots = []; p.seen = t0;
+for (const k of Object.keys(p.res)) p.res[k] = 5000;
+p.tech = ['scanners', 'fortify']; p.research = { id: 'radar', done: t0 + H, started: t0 };
+empty[0].explored = empty[1].explored = true; empty[0].discoveredBy = 'Nova'; empty[0].discoveredAt = t0;
+const ship = (id, at, mission = null) => ({ id, cls: 'defender', name: id, lvl: 2, hp: 50, hpT: t0, at, owner: 'nova', mission, paint: 'aqua' });
+p.ships = [ship('s1', h.id), ship('s2', empty[0].id), ship('s3', h.id, { type: 'station', from: h.id, to: empty[1].id, depart: t0, arrive: t0 + H, leave: t0 + H, back: null })];
+w.invasions = [{ id: 'i1', planet: h.id, faction: 'blob', owner: 'nova', strength: 50, spawn: t0, hitAt: t0 + H, status: 'coming' }];
+const q = w.players.pip; for (const k of Object.keys(q.res)) q.res[k] = 0; q.ships = []; // Pip is broke
+const start = JSON.stringify(w), put = () => fs.writeFileSync(WORLD, start);
+const boot = () => civ.init({ dataDir: DATA, notify: () => {}, broadcast: () => {}, award: () => {}, spend: () => false, petOf: () => null });
+const N = (t, b = {}, k = 'nova') => civ.api(k, k === 'nova' ? 'Nova' : 'Pip', { type: 'civ.' + t, ...b });
+
+CFG.galaxy2 = false; put(); boot();
+check('nothing happens while the switch is off', civ._world().players.nova.tech.length === 2 && !fs.existsSync(BACK) && !N('state').me.g2);
+CFG.galaxy2 = true; CFG.lightStage = 6; put(); boot();
+check('nothing happens before stage 7', civ._world().players.nova.tech.length === 2 && !fs.existsSync(BACK));
+CFG.lightStage = 7; put(); boot();
+let W = civ._world(), pn = W.players.nova, pp = W.players.pip, home = W.planets[pn.home];
+check('the old world is backed up first', fs.existsSync(BACK) && JSON.parse(fs.readFileSync(BACK, 'utf8')).players.nova.tech.length === 2);
+check('every building is gone, the colonies stay', Object.values(W.planets).filter(x => x.colony).length === 2 && Object.values(W.planets).every(x => !x.colony || !x.colony.buildings.length));
+check('all research is gone, finished and running', Object.values(W.players).every(x => !x.tech.length && !x.research));
+check('planets without a colony are undiscovered, the others are not', Object.values(W.planets).every(x => !!x.colony === !!x.explored) && !W.planets[empty[0].id].discoveredBy);
+check('uncollected goods reached the stockpile', pn.res.metal >= 5150, pn.res.metal);
+const S = N('state', { static: true }).static, want = {}, add = o => { for (const k in o) want[k] = (want[k] || 0) + o[k] / 4; };
+for (const [k, n] of [['mine', 3], ['dome', 1], ['lab', 1]]) for (let L = 0; L < n; L++) add(Object.fromEntries(Object.entries(S.BUILD[k].cost).map(([r, v]) => [r, Math.round(v * CFG.costGrowth ** L)])));
+for (const id of ['scanners', 'fortify', 'radar']) add(S.TIER_COST[S.TECH[id].t].cost);
+for (const k in want) want[k] = Math.floor(want[k]);
+let g = N('state').me.g2;
+check('the refund is a quarter of every level and every research', JSON.stringify(Object.entries(g.refund).sort()) === JSON.stringify(Object.entries(want).sort()), [g.refund, want]);
+check('…with the counts for the Migrate window', g.buildings === 3 && g.tech === 3 && !Object.keys(g.extra).length, g);
+check('the raid is called off', W.invasions.every(i => i.status !== 'coming'));
+check('ships are kept and wait at home', pn.ships.length === 3 && pn.ships.every(s => s.at === home.id && !s.mission && s.lvl === 2), pn.ships);
+check('colonists fit in the landing pod', home.colony.pop === CFG.basePop, home.colony.pop);
+const m = pn.res.metal, r = N('migrate');
+check('Migrate pays the refund', !r.error && Math.round(pn.res.metal - m) === want.metal && !r.me.g2, [r.error, pn.res.metal - m]);
+check('Migrate works only once', !!N('migrate').error);
+N('migrate', {}, 'pip');
+check('a broke player restarts with a new player’s kit', Object.entries(CFG.startRes).every(([k, v]) => pp.res[k] >= v), pp.res);
+check('and can build again from nothing', ['dome', 'farm'].every(kind => !N('build', { planet: pp.home, kind }, 'pip').error || pp.colonies.length) && !!W.planets[pp.home].colony.buildings.length);
+civ.flush(true); boot(); W = civ._world();
+check('a restart of the app does not do it again', W.planets[pp.home].colony.buildings.length && !W.players.nova.g2);
+for (let i = 0; i < 3; i++) civ.tick();
+check('the game keeps ticking', !N('colony', { planet: home.id }).error);
+civ.flush(true); fs.rmSync(DATA, { recursive: true, force: true });
+console.log(results.join('\n')); const bad = results.filter(x => x.startsWith('FAIL')).length;
+console.log(`\n${results.length - bad}/${results.length} passed`); process.exit(bad ? 1 : 0);

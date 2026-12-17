@@ -101,6 +101,10 @@ app.whenReady().then(async () => {
   pn.ships = [{ id: 's1', cls: 'defender', name: 'Buddy', lvl: 1, hp: 60, hpT: Date.now(), at: home.id, owner: 'nova', mission: null, paint: 'aqua' }];
   await clicks('Hangar', '.cv-nav .btn', 'Hangar', 1200); await plain('Hangar');
   check(await js(`return [...document.querySelectorAll('.cv-hangar .btn')].filter(b => /Repair/.test(b.textContent)).length;`) === 2, 'repairs cost Metal or Money'); await clean('hangar'); await shot('5-hangar');
+  // a slow PC restyles the chips late: the bar then wraps to more rows long after the panel was placed
+  const rows = () => js(`return new Set([...document.querySelectorAll('#galaxy .cv-res > *')].map(e => Math.round(e.getBoundingClientRect().top))).size;`);
+  const r0 = await rows(); await js(`document.querySelectorAll('#galaxy .cv-res > *').forEach(e => { e.style.paddingRight = '60px'; });`); await wait(300);
+  check(await rows() > r0, `the resource bar wraps to more rows (${r0} -> ${await rows()})`); await clean('hangar, after the resource bar grew late');
   await clicks('Hub', '.cv-nav .btn', 'Hub', 1200);
   for (const t of await js(`return [...document.querySelectorAll('.cv-hub .tabs .tab')].map(x => x.textContent);`)) { await click('.cv-hub .tabs .tab', t.replace(/[^\w ]/g, '').trim()); await plain('Hub ' + t.trim()); if (/Today/.test(t)) await shot('6-hub'); }
 
@@ -126,9 +130,11 @@ app.whenReady().then(async () => {
     return steps;
   };
   const steps = await tour('Survival');
-  check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|Know your|Industry has|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
+  check(steps.length === 4 && /^4\/4/.test(steps[3]) && !/Be there|Know your|Industry has|Your pet|Emergency|MISSING/.test(steps.join()), 'the Survival tour says nothing about later rules' + ' ' + JSON.stringify(steps));
   for (const [ch, tab] of [['Farming', 'Farm'], ['Mining & collecting', 'Overview']]) { await colonyTab(tab); const s = await tour(ch); check(/^4\/4/.test(s[s.length - 1]) && !/Fresh is|When storage|MISSING/.test(s.join()), `…nor does ${ch} ` + JSON.stringify(s)); }
   await click('.cv-nav .btn', 'Research', 1300); const res = await tour('tech tree'); check(/^4\/4/.test(res[res.length - 1]) && !/One or the/.test(res.join()), '…nor does Research ' + JSON.stringify(res));
+  await click('.cv-nav .btn', 'Hangar', 1200); const ships = await tour('Ships & exploring'); check(/^6\/6/.test(ships[ships.length - 1]) && !/Bubbles/.test(ships.join()), '…nor does Ships & exploring ' + JSON.stringify(ships));
+  await click('.cv-nav .btn', 'Hub', 1200); const hubT = await tour('The Hub'); check(hubT.length === 9 && /^10\/10/.test(hubT[8]) && !/project/i.test(hubT.join()), '…nor does The Hub ' + JSON.stringify(hubT));
 
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
