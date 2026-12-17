@@ -10,6 +10,10 @@
 //   node tools/hybrid-sim.js --days 21 --role farm   week 3 and later: everybody makes every colony a farm (factory, fortress, none)
 //   node tools/hybrid-sim.js --story                 what happened in one galaxy
 //   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way (15 minutes; add --runs 3 for a one-minute check)
+// Play styles for strategy research (environment switches, off by default, see STRATEGY-DEPTH-RESEARCH.md on claude/aero-month1):
+//   UNSKILLED=1 no preparations, no help, random build order;  SMART_PREP=1 always answers the raid card, elite raids always picky;
+//   SMART_SUPPLY=1 buys ammo whenever it helps;  DEF_FIRST=1 half again as many turrets and shields;  SMALL=N stops building a colony at N levels;
+//   BLIND=1 careless elite raids pick a random plan without looking at the odds
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
@@ -95,12 +99,15 @@ const KINDS = {
   light: { perDay: 1, mins: 8, step: 4, answer: 0.05, help: 0.1, prep: 0.5, show: 0.7, pet: 'child' },
   away: { perDay: 4, mins: 15, step: 3, answer: 0.35, help: 0.45, prep: 0.85, show: 0.95, pet: 'scruffy', gone: [2, 6] },
 };
-const PLAN = [ // what a sensible player builds, in order: kind and total levels wanted in the colony
+if (process.env.SMART_PREP) for (const k in KINDS) KINDS[k].prep = 1;
+if (process.env.UNSKILLED) for (const k in KINDS) { KINDS[k].prep = 0; KINDS[k].help = 0; }
+const PLAN0 = [ // what a sensible player builds, in order: kind and total levels wanted in the colony
   ['mine', 2], ['oxygen', 1], ['water', 1], ['solar', 2], ['farm', 2], ['dome', 2], ['oxygen', 2], ['storage', 1], ['turret', 1], ['lab', 1], ['market', 1], ['spaceport', 1],
   ['mine', 4], ['farm', 3], ['turret', 2], ['water', 2], ['park', 1], ['lab', 2], ['storage', 2], ['oxygen', 3], ['climate', 1], ['turret', 4], ['mine', 6], ['park', 2], ['market', 2], ['farm', 4], ['spaceport', 2],
   ['lab', 3], ['flowers', 1], ['fountain', 1], ['climate', 2], ['turret', 6], ['shield', 1], ['park', 3], ['mine', 9], ['storage', 4], ['market', 4], ['lab', 5], ['turret', 9], ['shield', 3], ['climate', 3], ['farm', 8], ['spaceport', 4],
   ['mine', 14], ['turret', 14], ['lab', 9], ['market', 8], ['shield', 5], ['storage', 7], ['farm', 12], ['mine', 20], ['turret', 20], ['lab', 14],
 ];
+const PLAN = process.env.UNSKILLED ? (() => { let x = 7; const r = () => (x = (x * 16807) % 2147483647) / 2147483647; const a = PLAN0.map(e => [...e]); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })() : process.env.DEF_FIRST ? PLAN0.map(([k, n]) => k === 'turret' || k === 'shield' ? [k, Math.ceil(n * 1.5)] : [k, n]) : PLAN0;
 const RESEARCH = ['soil', 'drills', 'solar', 'scanners', 'radar', 'silos', 'planetshield', 'irrigation', 'deepcore', 'engines', 'construction', 'autoturret', 'hydro', 'deflectors', 'sensors', 'thrusters', 'fortify', 'drones',
   'discovery', 'genetic', 'automine', 'deepspace', 'blasters', 'cargobays', 'emp', 'orbital', 'perennial', 'cleanmine', 'survey', 'swarm', 'beacon', 'terraform', 'alienbotany', 'excavators', 'detect', 'cruiser'];
 const GOAL = { metal: 1500, minerals: 900, crystal: 200, titanium: 200, quantum: 30, alientech: 8 }; // about how much of it feels like enough
@@ -124,9 +131,9 @@ function makeBots(G, opt, seed, bubbles, S) {
         for (const s of p.ships) if (free(s) && X.SHIPS[s.cls].combat && s.at !== inv.planet) call(b, 'defend', { invasion: inv.id, ships: [s.id] });
         const win = (q, s) => X.oddsOf(inv, q, s).win, plain = win(undefined, {}), div = win('divert', {}), ammo = win('divert', { ammo: 1 });
         if (Math.max(div, ammo) < 35 && bubbles[b.key] >= CFG.shieldBubbles && (pl.colony.shieldUsed || '') !== X.dayKey()) { if (call(b, 'bubbleshield', { planet: pl.id })) { S.shields++; continue; } }
-        let prep = plain >= 97 ? null : ammo >= 30 ? 'divert' : pl.colony.pop > 12 && b.r() < 0.5 ? 'shelter' : 'evacuate';
+        let prep = plain >= (process.env.SMART_SUPPLY ? 100 : 97) ? null : ammo >= 30 ? 'divert' : pl.colony.pop > 12 && b.r() < 0.5 ? 'shelter' : 'evacuate';
         if (prep) call(b, 'prep', { planet: pl.id, prep });
-        if (prep === 'divert' && div < 90 && ammo > div && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
+        if (prep === 'divert' && (process.env.SMART_SUPPLY ? ammo > div : div < 90 && ammo > div) && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
         if (X.PACKS && CFG.lightStage >= 13 && p.packs) for (const k in X.PACKS) if (p.packs[k] > 0 && X.oddsOf(inv).win < 90 && (k !== 'rations' || X.defenders(inv).length)) { if (call(b, 'pack', { planet: pl.id, pack: k })) S.packs.hand++; }
         if (X.defenders(inv).length && can(p, X.supplyCost(inv, 'plating'))) call(b, 'supply', { planet: pl.id, supply: 'plating' });
       } else if (pl && b.r() < b.k.help / 3 && !p.colonies.some(id => X.activeInvasion(id))) {
@@ -180,8 +187,8 @@ function makeBots(G, opt, seed, bubbles, S) {
     const look = (o, pl, ships, sup, level) => X.holding(pl, () => X.eliteLook(b.key, o, pl, ships, sup, level));
     const start = (o, pl, ships, sup, level, plan, how) => { const r = call(b, 'elitestart', { offer: o.id, planet: pl.id, ships: ships.map(s => s.id), sup: Object.keys(sup), level, plan }); if (r) { S.eliteHow[b.key + ':' + o.id] = how; S.eliteWait.push(V.list.length); } };
     const top = L => Object.keys(L.plans).sort((a, z) => L.plans[z].win - L.plans[a].win)[0];
-    if (b.r() > b.k.prep) { const pl = W.planets[p.home], ships = all.slice(0, CFG.eliteShips), L = look(V.list[0], pl, ships, {}, 1), k = top(L); if (L.plans[k].win >= 35) start(V.list[0], pl, ships, {}, 1, k, 'careless'); return; }
-    const how = hash(V.list[0].id + b.key) % 2 ? 'picky' : 'solid';
+    if (b.r() > b.k.prep) { const pl = W.planets[p.home], ships = all.slice(0, CFG.eliteShips), L = look(V.list[0], pl, ships, {}, 1), ks = Object.keys(L.plans), k = process.env.BLIND ? ks[Math.floor(b.r() * ks.length)] : top(L); if (process.env.BLIND || L.plans[k].win >= 35) start(V.list[0], pl, ships, {}, 1, k, 'careless'); return; }
+    const how = process.env.SMART_PREP || hash(V.list[0].id + b.key) % 2 ? 'picky' : 'solid';
     let best = null;
     for (const o of how === 'picky' ? V.list : V.list.slice(0, 1)) for (const pl of cols) for (const level of V.two ? [2, 1] : [1]) {
       const pw = look(o, pl, all, {}, 1).power, ships = [...all].sort((a, z) => pw[z.id] - pw[a.id]).slice(0, CFG.eliteShips), sup = {};
@@ -211,6 +218,7 @@ function makeBots(G, opt, seed, bubbles, S) {
   }
   function build(b, p, pl) {
     const col = pl.colony, m = X.mods(p);
+    if (process.env.SMALL && X.devOf(col) >= +process.env.SMALL) return;
     let busy = 0; for (const x of col.buildings) if (x.done) busy++;
     for (let turn = 0; turn < 3 && busy < 1 + (m.builders || 0); turn++) {
       const d = X.derive(pl), lv = {}; for (const x of col.buildings) lv[x.kind] = (lv[x.kind] || 0) + x.level + (x.done ? 1 : 0);
