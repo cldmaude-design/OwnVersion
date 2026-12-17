@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 15,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 16,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -174,6 +174,14 @@ const CFG = {
   monStatue: 40000,         // points given before your colony gets the Monument Flag
   // stage 15: after week 4 a new patrol week every week, for as long as people play. Goals stay open like all goals
   patrolBubbles: { easy: 30, hard: 60, heroic: 120 },
+  // stage 16: the Galaxy Market. Money buys one lot of a resource at a time: [amount, price in Money, lots a day].
+  // Prices are set against what a typical player earns (about 16,000 Money a day from day 14, see ULTRALIGHT-UPDATE.md)
+  // Crystal and Titanium are left out on purpose: in the sim even 1 lot a day of either let casual players win 3.5 to 4 more normal raids in 100
+  // from day 15 (the limit is 2). Prices for them, if ever wanted: crystal [200, 1600, 2], titanium [100, 1300, 3]
+  market: { metal: [1000, 800, 5], food: [1000, 1000, 3], energy: [1000, 1500, 3], minerals: [1000, 2500, 2], science: [500, 2500, 2],
+    quantum: [20, 1800, 2], alientech: [2, 5000, 1] },
+  marketDays: 3,            // lots you didn't use pile up to this many days' worth, so nobody has to come every day
+  marketSell: 0.4,          // selling a lot gives this share of its price back, always less than buying, so nothing loops
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -1755,6 +1763,45 @@ function monumentGive(key) {
   if (up) broadcast(`🏛️ The monument where the Hive Ark fell grew to tier ${M.tier}, thanks to ${p.name}.`, p.name);
   return null;
 }
+// ---------- the Galaxy Market (stage 16) ----------
+// p.mkt = { at, buy: { res: lots left }, sell: { res: lots left } }. Lots come back at the daily rate, up to marketDays days' worth.
+function marketFill(p, t = now()) {
+  const m = p.mkt = p.mkt || { at: t, buy: {}, sell: {} }, days = Math.max(0, (t - m.at) / (24 * H));
+  for (const [r, [, , n]] of Object.entries(CFG.market)) for (const side of ['buy', 'sell']) {
+    const v = m[side][r];
+    m[side][r] = v === undefined ? n : Math.min(n * CFG.marketDays, v + n * days);
+  }
+  m.at = t;
+  return m;
+}
+// when the next whole lot comes, or null when it's full
+function marketNext(m, side, r, t = now()) {
+  const n = CFG.market[r][2], v = m[side][r];
+  return v >= n * CFG.marketDays ? null : t + Math.ceil((1 - (v - Math.floor(v))) / n * 24 * H);
+}
+function marketView(key) {
+  const p = world.players[key]; if (!on(16) || !p.home) return null;
+  const m = marketFill(p), t = now();
+  return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(CFG.market).map(([res, [amt, price, perDay]]) => ({
+    res, amt, price, sell: Math.round(price * CFG.marketSell), perDay, buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
+    buyNext: marketNext(m, 'buy', res, t), sellNext: marketNext(m, 'sell', res, t) })) };
+}
+function marketTrade(key, r, side) {
+  const p = world.players[key], L = Object.hasOwn(CFG.market, r) && CFG.market[r];
+  if (!L) return 'The market doesn’t trade that.';
+  if (!p.home) return 'Settle a home colony first.';
+  const m = marketFill(p), [amt, price] = L, back = Math.round(price * CFG.marketSell);
+  if (m[side][r] < 1) return `No ${RES[r].name} left to ${side} for now. Another lot comes in about ${Math.max(1, Math.round((marketNext(m, side, r) - now()) / H))} h.`;
+  if (side === 'buy') {
+    if (!canPay(p.res, { money: price })) return `A lot of ${RES[r].name} costs ${amtText({ money: price })}.`;
+    pay(p.res, { money: price }); gain(p.res, { [r]: amt });
+  } else {
+    if (!canPay(p.res, { [r]: amt })) return `Selling takes a whole lot: ${amtText({ [r]: amt })}.`;
+    pay(p.res, { [r]: amt }); gain(p.res, { money: back });
+  }
+  m[side][r] -= 1;
+  return null;
+}
 function addReport(key, r) {
   const p = world.players[key];
   p.reports.unshift(r);
@@ -2197,6 +2244,7 @@ function playerView(key) {
     ...(on(11) && p.home ? { rank: rankOf(p), seasonReady: seasonReady(p), away: p.away } : {}),
     ...(on(12) ? { elite: eliteView(key) } : {}),
     ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
+    ...(on(16) && p.home ? { market: marketView(key) } : {}),
   };
 }
 const STATIC = {
@@ -2241,6 +2289,7 @@ function staticView() {
   S.PAINTS = Object.fromEntries(Object.entries(PAINTS).filter(([k]) => paintLive(k))); // a paint without its shop item would look free to everybody
   if (on(12)) Object.assign(S, { TWISTS, ELITE_PLANS, ELITE: { hours: CFG.eliteHours, max: CFG.eliteMax, mins: CFG.eliteMins, ships: CFG.eliteShips, two: CFG.eliteTwo, hurt: CFG.eliteHurt, bubbles: CFG.eliteBubbles } });
   if (on(13)) Object.assign(S, { ROLES, PACKS, ROLE: { settle: CFG.roleSettleHours, hours: CFG.roleHours, commander: CFG.roleHoursCommander, foe: CFG.roleFoe, packHours: CFG.packHours, packMax: CFG.packMax, packKeep: CFG.packKeep, below: CFG.packBelow } });
+  if (on(16)) S.MARKET = { items: CFG.market, days: CFG.marketDays, sell: CFG.marketSell };
   if (on(14)) S.ARK = { shieldHours: CFG.arkShieldHours, health: CFG.arkHealth, activeDays: CFG.arkActiveDays, counter: CFG.arkCounter, strikeHours: CFG.arkStrikeHours, awayMin: CFG.arkAwayMin, hurt: CFG.arkHurt, packShips: CFG.arkPackShips, packMax: CFG.arkPackMax, food: CFG.arkFood, metal: CFG.arkMetal, keep: CFG.arkAutoKeep, nextDays: CFG.arkNextDays, heroShare: CFG.arkHeroShare, bubbles: CFG.arkBubbles, packPower: CFG.packPower, monChunk: CFG.monChunk, monFirst: CFG.monFirst, monStep: CFG.monStep, monStatue: CFG.monStatue };
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
@@ -2827,6 +2876,11 @@ function api(key, name, body) {
     case 'arkauto': { // send spare packs to the Ark by themselves (keeps arkAutoKeep of each for raids)
       if (!on(14)) return err('Unknown request.');
       (me.arkp = me.arkp || {}).auto = !!body.on; if (me.arkp.auto) arkAuto(key);
+      save(); return ok(key, null);
+    }
+    case 'market': { // buy or sell one lot at the Galaxy Market
+      if (!on(16)) return err('Unknown request.');
+      const e = marketTrade(key, String(body.res || ''), body.sell ? 'sell' : 'buy'); if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'monument': { // give one gift of metal and money to the monument

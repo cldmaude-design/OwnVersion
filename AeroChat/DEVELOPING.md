@@ -101,6 +101,10 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - To add weeks without touching the month, go through one function (`weeksOf`) and swap every `MONTH.weeks` loop for it. With `on(15)` off it returns the old list, so the sim hashes for stages 8 to 14 stayed the same.
 - The goal view has no `of` field: find a goal in a test by its level.
 - Hash check for "nothing changed": `--json out.json` on both civ.js files, `--stage N`, 6 galaxies, then md5. 5 stages took under 2 minutes.
+### Stage 16
+- The sim swaps `playerView` for a fast copy, so anything a view fills in (like `p.mkt`) is not there for the bots: have them just try the call and move on when it's refused.
+- Measure what a new thing does to raids before settling it: one variant civ.js per question (copy, change one CFG line, run casual:3 at 40 galaxies, about 30 s each, side by side) found that Crystal and Titanium alone moved casual raids by 3.5 points.
+- Spending Money on the market also means fewer monument gifts (they wait for 60,000 Money), so metal piles up higher: watch metal when Money gets a new use.
 
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.

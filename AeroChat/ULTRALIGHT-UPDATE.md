@@ -196,6 +196,32 @@ Status: done. Nothing in the docs defined stage 15, so it is the owner's "LATER"
 
 Sim (20 galaxies, three casual players, 42 days): about 2.7 patrol goals claimed in the first patrol week, 4.3 after two (of 6), raids won from day 29 on 92.4%. Stages 8, 11, 12, 13 and 14 play exactly as at `622cf54` (sim, 6 galaxies, 28 days). Tests: `civ-patrol-test`, `ui-ark-test` (now at stage 15, with a patrol check), `civ-stage-test`. Sim: `--days 42` prints a patrol table.
 
+## Stage 16: the Galaxy Market (2026-12-17, branch `claude/aero-month1`)
+Status: done. Design questions: `STAGE-16-17-DESIGN.md` on `main`. Money (🪙) buys one lot of a resource at a time.
+
+Measured first (sim, 40 galaxies, 28 days, median player): Money income about 4,000 to 14,000 a day by day 7 and about 16,000 a day from day 14; players held 60,000 to 270,000 Money by day 21 with little to spend it on. A lot costs about what a day's Money buys of that resource's normal daily output, the scarce ones dearest.
+
+| Lot | Buy | Sell back (40%) | Lots a day |
+|---|---|---|---|
+| 1,000 Metal | 800 | 320 | 5 |
+| 1,000 Food | 1,000 | 400 | 3 |
+| 1,000 Energy | 1,500 | 600 | 3 |
+| 1,000 Minerals | 2,500 | 1,000 | 2 |
+| 500 Science | 2,500 | 1,000 | 2 |
+| 20 Quantum Fragments | 1,800 | 720 | 2 |
+| 2 Alien Tech | 5,000 | 2,000 | 1 |
+
+| Rule | As built | Dials and names |
+|---|---|---|
+| Lots | Each resource has its own buy and sell lots. They come back at the daily rate and pile up to 3 days' worth, so nobody has to come every day | `market`, `marketDays`, `marketFill` |
+| Prices | Fixed, the same solo or in a group, shown on the screen. Selling pays 40% of the price, so buying and selling never loops | `marketSell` |
+| Food | Bought Food may go over the food limit, like gifts and loot (owner's decision) | |
+| Crystal, Titanium | Not traded. In the sim even 1 lot a day of either made casual players win 3.5 to 4 more normal raids in 100 from day 15 (limit 2). The screen says so | comment at `market` |
+| Projects | Unchanged: they already take only `projectDayPoints` a day, so bought resources can't rush them | |
+| Screen | A Market tab in the Hub: a row per resource with Buy and Sell, lots left and when the next comes | `hubMarket` (`.cv-market`) |
+
+Sim (40 galaxies, 28 days, bots keep 30,000 Money and buy what they hold least of; stage 15 → 16): raids won from day 15 casual:3 90.4% → 89.7%, regular:1 96.9% → 95.7%, group 96.3% → 96.3%. Bots bought 73 to 107 lots each (200,000 to 290,000 Money) and sold 36 to 75 lots of metal. Stages 8, 11, 12, 13 and 15 play exactly as at `fafe058`. Tests: `civ-market-test`, `ui-market-test` (port 8829), `civ-stage-test`.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.

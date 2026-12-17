@@ -400,6 +400,9 @@ window.AeroCiv = function (A) {
   .cv-ark .h { display: flex; gap: 10px; align-items: center; } .cv-ark .h .grow { flex: 1; } .cv-ark .big { font-size: 36px; } .cv-ark h4 { margin: 0; color: #4b2f9e; font-size: 15px; }
   .cv-signal { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #1b1440; color: #d8ccff; font-size: 12px; }
   .cv-monument { border: 2px solid #d8b23c; background: linear-gradient(#fffbea, #fff1c2); }
+  .cv-market { border: 2px solid #3c8f10; background: linear-gradient(#f4fff0, #e2f7d8); }
+  .cv-mkt > div { display: grid; grid-template-columns: 1.1fr 1.3fr 1.1fr; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
+  .cv-mkt > div.h { font-weight: 700; } .cv-mkt small { color: #5c7086; }
   .cv-pl .cv-arkmark { font-size: 20px; }
   /* month 1: ranks, weekly goals, standing orders, the away report */
   .cv-rank { cursor: help; } .cv-ranks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
@@ -2354,14 +2357,14 @@ window.AeroCiv = function (A) {
     const root = frame('hub', '🌟 Hub');
     resBar(root);
     const tabs = el('div', { class: 'tabs' });
-    if ((hubTab === 'month' && !hub.season) || (hubTab === 'elite' && !me.elite)) hubTab = 'today';
-    const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ['galaxy', '🏆 Galaxy']];
+    if ((hubTab === 'month' && !hub.season) || (hubTab === 'elite' && !me.elite) || (hubTab === 'market' && !(lit(16) && me.market))) hubTab = 'today';
+    const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ...(lit(16) && me.market ? [['market', '🪙 Market']] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ['galaxy', '🏆 Galaxy']];
     for (const [k, label] of T) {
       const badge = k === 'today' && (me.dailyReady || me.questsReady) ? ' •' : k === 'month' && me.seasonReady > 0 ? ' •' : k === 'trade' && hub.trades.some(t => t.forMe) ? ' •' : '';
       tabs.appendChild(el('button', { class: 'tab' + (hubTab === k ? ' on' : ''), text: label + badge, onclick: () => { hubTab = k; drawHub(); } }));
     }
     const body = el('div', { class: 'body' });
-    ({ today: hubToday, month: hubMonth, elite: hubElite, trade: hubTrade, shop: hubShop, galaxy: hubGalaxy })[hubTab](body);
+    ({ today: hubToday, month: hubMonth, elite: hubElite, market: hubMarket, trade: hubTrade, shop: hubShop, galaxy: hubGalaxy })[hubTab](body);
     const win = el('div', { class: 'win cv-hub' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: 'Star Colonies Hub' }), el('span', { class: 'cv-bub', text: `🫧 ${fmtN(bubbles())} Bubbles` })), tabs, body);
     root.insertBefore(win, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
@@ -2555,6 +2558,28 @@ window.AeroCiv = function (A) {
   }
 
   // ---------- trading ----------
+  // ---------- the Galaxy Market (stage 16): Money buys a lot of a resource at a time ----------
+  function hubMarket(body) {
+    const M = me.market; if (!M) return;
+    const sec = el('div', { class: 'cv-sec cv-market' }, el('h4', { text: '🪙 Galaxy Market' }),
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price. A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. Prices never change. Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
+    const tb = el('div', { class: 'cv-mkt' });
+    tb.appendChild(el('div', { class: 'h' }, el('span', { text: 'Lot' }), el('span', { text: 'Buy' }), el('span', { text: 'Sell' })));
+    const when = t => t ? `next in ${fmtDur(t - now())}` : 'full';
+    for (const it of M.items) {
+      const lot = amtList({ [it.res]: it.amt });
+      tb.appendChild(el('div', { class: 'cv-mrow', 'data-res': it.res },
+        el('span', { class: 'lot', title: `${R(it.res).name}: ${fmtN(it.perDay)} lots a day`, text: `${lot} ${R(it.res).name}` }),
+        el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
+          onclick: () => hubAct('market', { res: it.res }, () => { ding([660, 880]); toast(`🪙 Bought ${lot}.`); }) }),
+          el('small', { text: ` ${it.buyLeft} left · ${when(it.buyNext)}` })),
+        el('span', {}, el('button', { class: 'btn tiny sell', disabled: !it.sellLeft || !canPay({ [it.res]: it.amt }), text: `Sell · ${amtList({ money: it.sell })}`,
+          onclick: () => hubAct('market', { res: it.res, sell: true }, () => { ding([520]); toast(`🪙 Sold ${lot} for ${amtList({ money: it.sell })}.`); }) }),
+          el('small', { text: ` ${it.sellLeft} left` }))));
+    }
+    sec.appendChild(tb);
+    body.appendChild(sec);
+  }
   function hubTrade(body) {
     const resKeys = Object.keys(ST.RES);
     const rows = (label) => {
