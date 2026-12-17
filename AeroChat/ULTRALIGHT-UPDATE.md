@@ -105,6 +105,26 @@ Raids won in the simulation (100 to 300 galaxies; guessed players, so trust comp
 
 Building levels, research and projects on day 14 are the same. `lateRaid` 0.5 was tried first: casual players fell to 72%, so the owner chose 0.25. Tests: `civ-month-test`, `ui-month-test`, `civ-stage-test`.
 
+## Month 1, stage 12: week 2, "Elite raids" (2026-12-17, branch `claude/aero-month1`)
+Status: built. The quick rule tests and the new screen test pass. The FULL test run was not finished yet.
+| Rule | As built | Dials and names |
+|---|---|---|
+| Chances | 2 when week 2 opens, then one every 12 hours, up to 4 saved. They never go away | `eliteStart`, `eliteHours`, `eliteMax`, `eliteOf`, `p.elite` |
+| Twists | Turrets at 25%; ships at 40%; two fronts (win both); Interceptors 150% and other ships 50%. Each comes once in four | `TWISTS` |
+| Plans | Guns +60% colony, patrols +60% ships, Dig in: half the twist and +10% on both | `ELITE_PLANS`, `elitePlan`, `eliteDig`, `eliteDigAll` |
+| The raid | Up to 8 ships, 5 minutes, strength follows the biggest colony. Level II is 25% stronger and opens with Captain | `eliteShips`, `eliteMins`, `eliteBase` 75, `eliteTwo`, `eliteLook`, `resolveElite` |
+| Losing | The chance, the supplies and at most 25% ship health. Nothing else | `eliteHurt` |
+| Winning | 20 Bubbles (40 at level II), half the salvage of a normal raid | `eliteBubbles`, `eliteLoot` |
+| Captain | 2 tough wins and 1 elite win: red paint, level II | `RANKS`, `p.deeds.elite`, `rankUp` |
+| Kept apart | No tough win, week 1 goal, trophy or nest from elite raids. None can start while a normal raid is on its way | `seasonWin`, `underRaid` |
+| Button | Harvest and collect everywhere: the same as doing it in every colony | `case 'gather'`, `harvestAt`, `collectAt` |
+
+On screen: `hubElite`, `plotBox`, `eliteCard`. Requests: `elitelook` (changes nothing), `elitestart`. Battle reports are only sent when they change (`rk`, `repKey`).
+
+Normal raids won, days 8 to 14, 200 galaxies, without / with elite raids: three casual 81.7 / 81.8%, one regular 94.9 / 94.3%, group 93.2 / 93.0%.
+Level I elite raids won in the group sim (60 galaxies): regular 87%, casual 82%. Captain by day 14: regular 95%, casual 53%.
+The sim's players almost never build Environment Shields, so it says nothing about shields. Tests: `civ-elite-test`, `ui-elite-test` (port 8826), `civ-stage-test`.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.

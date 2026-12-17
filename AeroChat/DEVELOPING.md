@@ -63,6 +63,23 @@ Do this before any code of the stage is written, and show the result in a few li
 - Work: what cost the most time or usage in the last stage, and how is it avoided in this one?
 Small safe wins go in first, as their own commit, with before and after numbers. Anything that changes how the game plays needs a yes.
 
+## When something runs long: stop and look for a faster way (Joey's rule, always)
+- Before a job of more than 2 minutes: say how long it will take, and ask first if a smaller run answers the same question.
+- A job that takes twice as long as expected is probably stuck. Look at its output, stop it, find out why. Don't just wait.
+- After every 15 minutes of work on one task: is there a cheaper way? Tell Joey what is left and how long it takes.
+
+## Lessons from each stage (add yours when a stage is done, push it with the stage, read it before the next)
+### Stage 12
+- `node --check tests/<new-test>.js` before running a new screen test. An Electron test with a syntax error hangs until the time limit (cost 6 minutes).
+- Run one new screen test with `timeout 150`. The elite one takes 60 seconds.
+- Sim: 40 to 60 galaxies to tune, one run of 100 at the end. 200 galaxies x 6 setups cost 6 minutes and said the same.
+- Tune with `--set name=value` (plain CFG numbers). No edit of civ.js needed.
+- Simulated players who pick only good odds win about 90% at any strength. Measure difficulty with players who take what comes ('solid' in the elite table).
+- Profile before optimizing (`node --cpu-prof`). The first guess for the slow order forecast was wrong; it was mods(), worked out again for every ship.
+- In a rule test that moves the clock, clear W.invasions and set lastInv: normal raids arrive and block other actions.
+- A new paint needs its colour in three places (PAINTS in civ.js, public/art.js, tools/pixel-civ.js) and a COSMETICS entry with a stage. Without that entry everybody gets it for free.
+- Start the full test run last and alone. It takes about 8 minutes.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
