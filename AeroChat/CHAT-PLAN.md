@@ -53,8 +53,16 @@ Most stages change server.js, so going live means that few-second restart (ask J
 
 ---
 
-## RESUME HERE (updated 2026-12-17, Stages 6-7)
-- **Stages 6 + 7 BUILT** (Joey: "push live when it's done").
+## RESUME HERE (updated 2026-12-17 ~17:20 ET)
+- **ALL 7 STAGES LIVE** (Stages 6-7 pushed ~16:01, 36/36 tests). Live + repo in sync; aerochat branch pushed (4d5263e).
+- After that, also LIVE: delete your own messages with one click (hover 🗑) or right-click > Delete message, no confirm, in rooms,
+  DMs and IM windows; gone for everyone. IMs now get ids (server `im`), new `imdel` api + 'imdel' event (receiver drops only
+  lines from that sender; queued offline IMs removed too). Tested in ui-msg-test.
+- Joey SKIPPED the TURN relay: don't offer it again unless he reports voice failing on strict networks.
+- New installer (screen share in the app): desktop\dist\AeroChat-Setup.exe, copy at Downloads\AeroChat-Setup-for-Gabe.exe.
+- Nothing pending. Next: whatever Joey asks.
+
+## Stage 6-7 notes
 - Stage 6: voice in every room (🎧 titlebar button `#voiceBtn`, room list 🎧N, Discord-style: you stay in voice while browsing
   other rooms). Server `voice` api (join/leave/state/sig), events `voice` + `vsig`, `s.voice`, VOICE_CAP 8, 15 s grace on a
   dropped connection, `hello` has `ice` + `voice`. Page code in voice.js (`vr`, mesh: the newcomer offers to everyone).
