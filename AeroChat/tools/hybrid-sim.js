@@ -1,4 +1,4 @@
-// The Hybrid Sim: a fast simulation of Star Colonies (the Hybrid build, stages 1 to 8). It runs the REAL civ.js (read fresh each time, never changed on disk) on a virtual clock
+// The Hybrid Sim: a fast simulation of Star Colonies (the Hybrid build, stages 1 to 8, and month 1 from stage 11). It runs the REAL civ.js (read fresh each time, never changed on disk) on a virtual clock
 // with simulated players, so it follows every tuning change by itself. It never opens the network or writes the game's data.
 //
 //   node tools/hybrid-sim.js                         200 galaxies of 6 friends for 7 days
@@ -8,7 +8,7 @@
 //   node tools/hybrid-sim.js --world copy-of-world.json --restart        your galaxy, with the Galaxy 2.0 restart
 //   node tools/hybrid-sim.js --story                 what happened in one galaxy
 //   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way
-// Also: --seed N, --threads N, --stage N, --civ path, --json out.json
+// Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
 // (2) the raid roll of every skipped tick is added up as hazard, so the raid comes at exactly the odds of rolling each tick;
@@ -73,7 +73,7 @@ function cropYield(planet, crop) {
 function cropYield0(planet, crop) {`);
     swap('function logTo(key, icon, text, alert = false) {', 'function logTo() {}\nfunction logTo0(key, icon, text, alert = false) {');
   }
-  src += '\nmodule.exports._x = { petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
+  src += '\nmodule.exports._x = { ordersView: typeof ordersView === "function" ? ordersView : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
   const SIM = { t: T0, random: Math.random, roll: null };
   const fakeFs = { readFileSync: () => { if (!worldJson) throw new Error('none'); return worldJson; }, existsSync: () => false, writeFileSync() {}, writeFile() {}, renameSync() {}, rename() {} };
   const mod = { exports: {} };
@@ -129,6 +129,17 @@ function makeBots(G, opt, seed, bubbles, S) {
         const go = p.ships.filter(s => free(s) && X.SHIPS[s.cls].combat && s.at !== pl.id && s.hp > 40 && SIM.t + X.travelMs(X.dist(W.planets[s.at], pl), X.shipStats(s, X.mods(p)).spd) < inv.hitAt);
         if (go.length) call(b, 'defend', { invasion: inv.id, ships: go.map(s => s.id) });
       }
+    }
+  }
+  function month(b, p) { // month 1 (stage 11 and later): claim goals, read the away report, leave standing orders
+    for (const w of X.seasonView(b.key).weeks) for (const g of w.goals) if (!g.got && g.have >= g.need) call(b, 'goal', { goal: g.id });
+    if (p.away) call(b, 'awayseen');
+    if (!p.ranks.rookie || opt.noorders) return;
+    for (const id of p.colonies) {
+      const pl = W.planets[id]; if (!pl || !pl.colony || b.r() > b.k.prep) continue;
+      const v = X.ordersView(pl); let best = null, top = -1; // the order that holds most of the raids to be expected here
+      for (const o in v.raiders[0].win) if (o !== 'none') { let sum = 0; for (const x of v.raiders) sum += x.share * x.win[o]; if (sum > top) { top = sum; best = o; } }
+      if (best !== pl.colony.order) call(b, 'order', { planet: id, order: best });
     }
   }
   function farm(b, p, pl, gap) {
@@ -237,6 +248,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     raid(b, p);
     if (!(p.daily && p.daily.day === X.dayKey())) call(b, 'daily');
     for (const q of X.QUESTS) if (!p.quests.includes(q.id) && q.test(p)) call(b, 'quest', { quest: q.id });
+    if (first && p.season) month(b, p);
     for (const id of [...p.colonies]) {
       const pl = W.planets[id]; if (!pl || !pl.colony) continue;
       for (const k in pl.colony.buf) if (pl.colony.buf[k] >= 1) { call(b, 'collect', { planet: id }); break; }
@@ -288,7 +300,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
   const G = runGalaxy.cache && runGalaxy.mode === mode ? runGalaxy.cache : (runGalaxy.mode = mode, runGalaxy.cache = loadGame(opt.civ, mode, opt.world)), { civ, X, SIM } = G, { CFG } = X;
   SIM.t = T0; SIM.random = rng(hash(seed + ':world')); civ._setRand(rng(hash(seed + ':dice')));
   for (const k in X.petCache) delete X.petCache[k]; // the one thing the game remembers outside the world
-  CFG.lightStage = opt.stage || 8; CFG.galaxy2 = !!opt.restart; Object.assign(CFG, opt.set || {});
+  G.stage = G.stage || CFG.lightStage; CFG.lightStage = opt.stage || G.stage; CFG.galaxy2 = !!opt.restart; Object.assign(CFG, opt.set || {});
   const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], nests: { open: 0, cleared: 0 }, events: {} };
   const haz = new Map(), hz = id => { let h = haz.get(id); if (!h) { const r = rng(hash(seed + ':raid:' + id)); haz.set(id, h = { r, h: -Math.log(1 - r()) }); } return h; };
   SIM.roll = (id, chance) => { const z = hz(id); z.h += Math.log1p(-chance); if (z.h > 1e-9) return false; z.h = -Math.log(1 - z.r()); return true; };
@@ -334,7 +346,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     });
     return k;
   };
-  const daily = [], snap = d => daily.push(B.bots.map(b => { const p = W.players[b.key]; if (!p || !p.home) return null; let dev = 0, pop = 0, best = 0; for (const id of p.colonies) { const pl = W.planets[id]; if (!pl || !pl.colony) continue; dev += X.devOf(pl.colony); pop += pl.colony.pop; best = Math.max(best, X.derive(pl).habTotal); } return { dev, pop: Math.round(pop), hab: best, colonies: p.colonies.length, tech: p.tech.length, ships: p.ships.length, food: Math.round(p.res.food || 0), metal: Math.round(p.res.metal || 0), money: Math.round(p.res.money || 0), science: Math.round(p.res.science || 0), bubbles: bubbles[b.key] || 0 }; }));
+  const daily = [], snap = d => daily.push(B.bots.map(b => { const p = W.players[b.key]; if (!p || !p.home) return null; const done = p.season ? { rank: Object.keys(p.ranks || {}).length, tough: (p.deeds || {}).tough || 0, goals: Object.keys(p.season.got).map(k => k.split(':').pop()), orders: p.colonies.map(id => W.planets[id] && W.planets[id].colony && W.planets[id].colony.order).filter(Boolean) } : {}; let dev = 0, pop = 0, best = 0; for (const id of p.colonies) { const pl = W.planets[id]; if (!pl || !pl.colony) continue; dev += X.devOf(pl.colony); pop += pl.colony.pop; best = Math.max(best, X.derive(pl).habTotal); } return { dev, pop: Math.round(pop), hab: best, colonies: p.colonies.length, tech: p.tech.length, ships: p.ships.length, food: Math.round(p.res.food || 0), metal: Math.round(p.res.metal || 0), money: Math.round(p.res.money || 0), science: Math.round(p.res.science || 0), bubbles: bubbles[b.key] || 0, ...done }; }));
   let day = 1;
   for (;;) {
     let a = Infinity, who = null; for (const b of B.bots) { const n = B.next(b); if (n < a) { a = n; who = b; } }
@@ -357,7 +369,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
 // ===================== command line, threads, report =====================
 function args() {
   const a = process.argv.slice(2), o = { runs: 200, days: 7, seed: 1, threads: Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length), civ: path.join(__dirname, '..', 'civ.js'), players: 'grinder:1,regular:2,casual:2,away:1' };
-  for (let i = 0; i < a.length; i++) { const k = a[i].replace(/^--/, ''); if (['story', 'verify', 'restart'].includes(k)) o[k] = true; else if (['runs', 'days', 'seed', 'threads', 'stage'].includes(k)) { o[k] = Number(a[++i]); if (!(o[k] >= 1)) throw new Error('--' + k + ' needs a number of 1 or more'); } else if (['civ', 'players', 'set', 'world', 'json'].includes(k)) o[k] = a[++i]; else throw new Error('Unknown option ' + a[i]); }
+  for (let i = 0; i < a.length; i++) { const k = a[i].replace(/^--/, ''); if (['story', 'verify', 'restart', 'noorders'].includes(k)) o[k] = true; else if (['runs', 'days', 'seed', 'threads', 'stage'].includes(k)) { o[k] = Number(a[++i]); if (!(o[k] >= 1)) throw new Error('--' + k + ' needs a number of 1 or more'); } else if (['civ', 'players', 'set', 'world', 'json'].includes(k)) o[k] = a[++i]; else throw new Error('Unknown option ' + a[i]); }
   o.players = o.players.split(',').map(s => { const [k, n] = s.split(':'); if (!KINDS[k]) throw new Error('Unknown kind of player: ' + k + '. Use ' + Object.keys(KINDS).join(', ')); return [k, Number(n || 1)]; });
   if (o.set) { const known = loadGame(o.civ, 'fast').X.CFG; o.set = Object.fromEntries(o.set.split(',').map(s => { const [k, v] = s.split('='); if (typeof known[k] !== 'number' || !isFinite(v)) throw new Error('--set works with plain CFG numbers; not with ' + s); return [k, Number(v)]; })); if ('speed' in o.set) throw new Error('speed is fixed at 1 in the simulation'); }
   if (o.world) o.world = fs.readFileSync(o.world, 'utf8');
@@ -389,6 +401,13 @@ function report(R, opt, ms) {
   line('online in the warning', raids.filter(v => v.alert), all); line('not online', raids.filter(v => !v.alert), all);
   for (let d = 1; d < opt.days; d++) line('day ' + (d + 1), raids.filter(v => Math.floor((v.t - T0) / (24 * H)) === d), all);
   table(rr); console.log('  * building levels, per lost raid');
+  if (R.some(r => r.daily.some(d => d.some(v => v && v.goals)))) { // month 1
+    console.log('\nMonth 1 (share of players who have it)');
+    const mr = [['player', 'day', 'Rookie', 'easy', 'hard', 'heroic', 'tough wins', 'most used orders']];
+    for (const k of kinds) for (const d of [3, 7, 14].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)), c = {}; for (const v of x) for (const o of v.orders) c[o] = (c[o] || 0) + 1; const all = Object.values(c).reduce((a, z) => a + z, 0);
+      mr.push([k, d, pct(x.filter(v => v.rank).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => v.goals.includes(g)).length, x.length)), f1(mean(x.map(v => v.tough))), Object.entries(c).sort((a, z) => z[1] - a[1]).map(([o, n]) => o + ' ' + pct(n, all)).join(' ') || '-']); }
+    table(mr);
+  }
   const s = f => R.reduce((a, r) => a + f(r), 0), wk = opt.days / 7;
   console.log(`\nFood: the stockpile was empty (colonists not eating) on ${pct(s(r => r.S.hungry), s(r => r.S.visits))} of visits. A mine store was full on ${pct(s(r => r.S.full), s(r => r.S.visits))} of visits.`);
   console.log(`Raider nests: ${f1(s(r => r.S.nests.open) / R.length)} per galaxy, ${pct(s(r => r.S.nests.cleared), s(r => r.S.nests.open))} destroyed. Emergency Shields: ${f1(s(r => r.S.shields) / R.length)} per galaxy.`);
