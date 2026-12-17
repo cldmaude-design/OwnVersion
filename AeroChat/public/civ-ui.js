@@ -1564,7 +1564,8 @@ window.AeroCiv = function (A) {
       el('b', { text: 'Jobs' }), el('span', { text: `${d.crew} needed · buildings at ${Math.round(d.crewEff * 100)}%` }),
       el('b', { text: 'Power' }), el('span', { text: `${d.supply} made / ${d.demand} used${d.powerEff < 1 ? ` · buildings at ${Math.round(d.powerEff * 100)}%` : ''}` }),
       el('b', { text: 'Spots' }), el('span', { text: `${d.slotsUsed} / ${d.slots} buildings` })));
-    if (c.own && d.eats != null) pp.appendChild(el('div', { class: 'cv-meals', style: { fontSize: '12px', margin: '4px 0' }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. They eat ${d.eats} Food an hour.` : `🍲 No meals right now. With more than ${LT().mealReserve} Food in your stockpile they eat ${d.eats} an hour and make ${Math.round(LT().mealBonus * 100)}% more. Nobody starves without it.` }));
+    if (c.own && c.hunger) pp.appendChild(mealLine(c, d));
+    else if (c.own && d.eats != null) pp.appendChild(el('div', { class: 'cv-meals', style: { fontSize: '12px', margin: '4px 0' }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. They eat ${d.eats} Food an hour.` : `🍲 No meals right now. With more than ${LT().mealReserve} Food in your stockpile they eat ${d.eats} an hour and make ${Math.round(LT().mealBonus * 100)}% more. Nobody starves without it.` }));
     if (c.own && c.feast) pp.appendChild(feastBox(c));
     if (c.own && d.powerEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '⚡ Not enough power! Build or upgrade an Energy Generator.' }));
     if (c.own && d.crewEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '👾 Not enough colonists for every job. More move in over time, faster when habitability is high.' }));
@@ -2245,6 +2246,13 @@ window.AeroCiv = function (A) {
     return card;
   }
   // ---------- supply orders, museum, feasts (stage 10) ----------
+  function mealLine(c, d) { // from stage 10 on they can starve
+    const h = c.hunger, eat = `They eat ${d.eats} Food an hour.`, bad = !d.fed && h.hours > 0, dying = h.hours >= h.grace && c.pop > h.floor;
+    return el('div', { class: 'cv-meals' + (bad ? ' hungry' : ''), style: { fontSize: '12px', margin: '4px 0', ...(bad ? { color: '#b3301a', fontWeight: 700 } : {}) }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. ${eat} At 0 Food they starve.`
+      : dying ? `💀 Starving! You lose about ${Math.round(h.rate * 100)}% of the colonists here every hour. ${eat} Plant Space Carrots: the seeds are free.`
+        : h.hours >= h.grace ? `🍽️ Nothing to eat. The last ${h.floor} colonists are holding on. ${eat}`
+          : `🍽️ Nothing to eat! ${eat} In ${fmtDur((h.grace - h.hours) * 3600000 / ST.CFG.speed)} they start to starve.` });
+  }
   function feastBox(c) {
     const f = c.feast, pc = Math.round(f.bonus * 100), box = el('div', { class: 'cv-feast', style: { fontSize: '12px', margin: '4px 0' } });
     if (f.until > now()) { const left = el('span'), upd = () => { left.textContent = f.until > now() ? fmtDur(f.until - now()) : 'a moment'; }; upd(); live.push(upd); box.append(`🎉 Feast! +${pc}% production for another `, left, '.'); return box; }
@@ -2286,6 +2294,7 @@ window.AeroCiv = function (A) {
     const part = f => Object.fromEntries(Object.entries(r.change).filter(([, v]) => f(v)).map(([k, v]) => [k, Math.abs(v)])), up = amtList(part(v => v > 0)), down = amtList(part(v => v < 0));
     const bye = async to => { closeTutMenu(); me.recap = null; const q = await api('civ.recapok', {}, { quiet: true }); if (q.ok) setMe(q.body.me); if (to) to(); };
     sec('Your stockpile', [up && `▲ ${up}`, down && `▼ ${down}${r.raids.some(x => !x.won && !x.helped) ? '  (meals, trades and raids)' : '  (meals and trades)'}`]);
+    if (r.starved) sec('Hunger', [`💀 ${r.starved} colonist${r.starved === 1 ? '' : 's'} starved while you were away. Space Carrot seeds are free.`]);
     sec('Raids', [...r.raids.map(x => `${x.won ? '🛡️' : '💥'} The ${x.name} ${x.won ? 'were beaten at' : 'broke through at'} ${x.planet}.`), r.coming && `🚨 Raiders are on their way to you right now!`]);
     sec('Finished', [...r.done.map(x => `${x.icon} ${x.text}`), ...r.trips.map(x => `${ST.SIGNALS[x.kind].icon} ${ST.SIGNALS[x.kind].name}: ${tripText(x)}`)]);
     sec('Ready for you', [Object.keys(r.wait).length && `📦 To collect: ${amtList(r.wait)}`, r.crops.ripe && `🌾 ${r.crops.ripe} ripe crop${r.crops.ripe === 1 ? '' : 's'}`, r.crops.wilted && `🥀 ${r.crops.wilted} wilted crop${r.crops.wilted === 1 ? '' : 's'}, still good for half`, r.choose && `🛰️ ${r.choose === 1 ? 'An expedition is' : r.choose + ' expeditions are'} waiting for your choice`, me.dailyReady && '🎁 Your daily supply crate']);
@@ -2686,7 +2695,7 @@ window.AeroCiv = function (A) {
   // Tutorial (opened from the 📖 Tutorial button) and hover tips
   // =====================================================================
   const RES_TIP = {
-    get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` Colonists eat ${lit(10) ? '' : 'a little '}every hour, but never your last ${LT().mealReserve}.` : '') + (lit(10) ? ' Feasts and supply orders use it too, and orders pay best for Food.' : ''); },
+    get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` ${lit(10) ? 'Colonists eat every hour, and starve when there is none left.' : `Colonists eat a little every hour, but never your last ${LT().mealReserve}.`}` : '') + (lit(10) ? ' Feasts and supply orders use it too, and orders pay best for Food.' : ''); },
     energy: 'Made by Energy Generators. Most buildings, research and ships need some.',
     metal: 'Dug by mines. The main building material for buildings and ships.',
     minerals: 'Dug by mines. Used for buildings, upgrades and research.',
@@ -2807,7 +2816,7 @@ window.AeroCiv = function (A) {
       { stage: 5, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Industry') || q('.cv-fac'), t: 'Industry has a price ⛏️', text: 'Mines and the Spaceport lower habitability by 1 point per level. Colonies from before this rule have 3 days before it starts. Domes, farms and gardens make up for it, and the Clean Extraction research removes it.' },
       { stage: 6, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Your pet') || q('.cv-scene .cv-pet') || q('.cv-fac'), t: 'Your pet helps out 🐾', text: 'Your pet lives in one colony and makes it nicer. As it grows up, crops there give more too, and a happy grown-up pet spots raiders earlier. A sick pet can’t help. Got a second colony? Press “Move your pet here” on its Overview tab.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
-      { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', get text() { return `Colonists eat ${lit(10) ? '' : 'a little '}Food from your stockpile every hour. A well fed colony makes ${lit(10) ? 10 : 5}% more of everything and grows 25% faster. They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus.${lit(10) ? ' Got Food to spare? Throw a feast: 15% more of everything for 8 hours.' : ''}`; } },
+      { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', get text() { return `Colonists eat ${lit(10) ? '' : 'a little '}Food from your stockpile every hour. A well fed colony makes ${lit(10) ? 10 : 5}% more of everything and grows 25% faster. ${lit(10) ? 'Careful: after 2 hours without Food they start to starve.' : 'They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus.'}${lit(10) ? ' Got Food to spare? Throw a feast: 15% more of everything for 8 hours.' : ''}`; } },
       { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided. You get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
       { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', text: 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what. Away for 12 hours or more? Then losses are halved and no buildings are hit.' },
       { stage: 3, el: () => q('.cv-inv .cv-hint') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your enemy 👾', text: 'Every kind of raider has its own strengths and weak spots, so one kind of defense won’t stop them all. When a raid is coming, its card has a tip about that kind. For example, shields work best against the Gloom Swarm, and turrets against the Shard Hive.' },

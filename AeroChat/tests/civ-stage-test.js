@@ -113,6 +113,7 @@ const RULES = { // rule: [its stage, is it on?]
   'the museum': [10, g => { const h = g.N('hub').hub, S = g.N('state', { static: true }).static; return !!h.museum && !!S.SETS && !!S.COSMETICS['flag:museum'] && !!S.THEMES.museum; }],
   'museum perks': [10, g => { const a = civ._derive(g.home).defense; g.W.museum = { finds: {}, done: { camp: 1 } }; const b = civ._derive(g.home).defense; g.W.museum = { finds: {}, done: {} }; return b > a; }],
   'feasts': [10, g => { reset(g, BASE); g.pn.res.food = 5000; return !g.N('feast', { planet: g.home.id }).error; }],
+  'starving': [10, g => { reset(g, BASE); g.home.colony.hungry = 5; g.home.colony.pop = 20; g.pn.res.food = 0; g.pn.seen = clock; g.home.colony.t = clock - 3 * H; if (g.W.light.start[10]) g.W.light.start[10] = clock - 99 * H; civ._settle(g.home); const v = g.home.colony.pop < 19; delete g.home.colony.hungry; return v; }],
   'six crops': [10, g => { const S = g.N('state', { static: true }).static; return Object.values(S.CROPS).filter(c => !c.old).length === 6; }],
   'project perks': [7, g => { g.W.perks = { colonies: 1 }; const a = g.N('state').me.maxColonies; g.W.perks = {}; return a > g.N('state').me.maxColonies; }],
 };
