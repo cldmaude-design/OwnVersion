@@ -302,6 +302,17 @@ function makeBots(G, opt, seed, bubbles, S) {
     if (W.monument && (p.res.metal || 0) > 60000 && (p.res.money || 0) > 60000 && b.r() < b.k.prep) { if (call(b, 'monument', {})) S.ark.gifts++; } // spare metal and money
     if (ev && ev.kind === 'mothership' && !threatened) { const list = able().filter(s => !ev.attacked.includes(b.key + ':' + s.id)); if (list.length) call(b, 'eventattack', { ships: list.map(s => s.id) }); }
   }
+  function market(b, p) { // stage 16: spare Money buys what's scarce, a pile of metal is sold. Keeps 30,000 Money for rushes and the monument
+    const keep = 30000, tried = new Set();
+    if ((p.res.metal || 0) > 80000) for (let i = 0; i < 3; i++) { if (call(b, 'market', { res: 'metal', sell: true })) S.mkt.sold++; else break; }
+    for (let n = 0; n < 4 && b.r() < b.k.prep + 0.3; n++) {
+      const pick = ['science', 'crystal', 'titanium', 'quantum', 'alientech'].filter(r => CFG.market[r] && !tried.has(r) && (p.res.money || 0) - CFG.market[r][1] > keep)
+        .sort((x, y) => (p.res[x] || 0) / CFG.market[x][0] - (p.res[y] || 0) / CFG.market[y][0]);
+      let got = false;
+      for (const r of pick) { tried.add(r); if (call(b, 'market', { res: r })) { S.mkt.bought++; S.mkt.spent += CFG.market[r][1]; tried.delete(r); got = true; break; } }
+      if (!got) break;
+    }
+  }
   function look(b, first, gap) {
     if (!W.players[b.key] || !W.players[b.key].home) { if (!call(b, 'found', { ptype: b.home, name: 'Home ' + b.name })) return; for (const c in X.TUTORIAL) call(b, 'tutorial', { chapter: c }); }
     call(b, 'state');
@@ -312,6 +323,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     if (!(p.daily && p.daily.day === X.dayKey())) call(b, 'daily');
     for (const q of X.QUESTS) if (!p.quests.includes(q.id) && q.test(p)) call(b, 'quest', { quest: q.id });
     if (first && p.season) { month(b, p); roles(b, p); }
+    if (first && p.home && CFG.market && CFG.lightStage >= 16) market(b, p);
     if (p.season) elite(b, p);
     for (const id of [...p.colonies]) {
       const pl = W.planets[id]; if (!pl || !pl.colony) continue;
@@ -365,7 +377,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
   SIM.t = T0; SIM.random = rng(hash(seed + ':world')); civ._setRand(rng(hash(seed + ':dice')));
   for (const k in X.petCache) delete X.petCache[k]; // the one thing the game remembers outside the world
   G.stage = G.stage || CFG.lightStage; CFG.lightStage = opt.stage || G.stage; CFG.galaxy2 = !!opt.restart; Object.assign(CFG, opt.set || {});
-  const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], elites: [], eliteHow: {}, eliteWait: [], packs: { hand: 0, order: 0 }, nests: { open: 0, cleared: 0 }, events: {}, ark: { strikes: 0, packs: 0, res: 0, gifts: 0, fell: [] } };
+  const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], elites: [], eliteHow: {}, eliteWait: [], packs: { hand: 0, order: 0 }, nests: { open: 0, cleared: 0 }, events: {}, ark: { strikes: 0, packs: 0, res: 0, gifts: 0, fell: [] }, mkt: { bought: 0, sold: 0, spent: 0 } };
   const haz = new Map(), hz = id => { let h = haz.get(id); if (!h) { const r = rng(hash(seed + ':raid:' + id)); haz.set(id, h = { r, h: -Math.log(1 - r()) }); } return h; };
   SIM.roll = (id, chance) => { const z = hz(id); z.h += Math.log1p(-chance); if (z.h > 1e-9) return false; z.h = -Math.log(1 - z.r()); return true; };
   let B = null;
@@ -413,7 +425,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     });
     return k;
   };
-  const daily = [], snap = d => daily.push(B.bots.map(b => { const p = W.players[b.key]; if (!p || !p.home) return null; const done = p.season ? { rank: Object.keys(p.ranks || {}).length, tough: (p.deeds || {}).tough || 0, goals: Object.keys(p.season.got).filter(k => k.startsWith('m1:1:')).map(k => k.split(':').pop()), goals2: Object.keys(p.season.got).filter(k => k.startsWith('m1:2:')).map(k => k.split(':').pop()), hero: !!(p.ranks || {}).hero, goals4: Object.keys(p.season.got).filter(k => k.startsWith('m1:4:')).map(k => k.split(':').pop()), patrol: Object.keys(p.season.got).filter(k => +k.split(':')[1] > 4).length, orders: p.colonies.map(id => W.planets[id] && W.planets[id].colony && W.planets[id].colony.order).filter(Boolean) } : {}; let dev = 0, pop = 0, best = 0; for (const id of p.colonies) { const pl = W.planets[id]; if (!pl || !pl.colony) continue; dev += X.devOf(pl.colony); pop += pl.colony.pop; best = Math.max(best, X.derive(pl).habTotal); } return { dev, pop: Math.round(pop), hab: best, colonies: p.colonies.length, tech: p.tech.length, ships: p.ships.length, food: Math.round(p.res.food || 0), metal: Math.round(p.res.metal || 0), money: Math.round(p.res.money || 0), science: Math.round(p.res.science || 0), bubbles: bubbles[b.key] || 0, ...done }; }));
+  const daily = [], snap = d => daily.push(B.bots.map(b => { const p = W.players[b.key]; if (!p || !p.home) return null; const done = p.season ? { rank: Object.keys(p.ranks || {}).length, tough: (p.deeds || {}).tough || 0, goals: Object.keys(p.season.got).filter(k => k.startsWith('m1:1:')).map(k => k.split(':').pop()), goals2: Object.keys(p.season.got).filter(k => k.startsWith('m1:2:')).map(k => k.split(':').pop()), hero: !!(p.ranks || {}).hero, goals4: Object.keys(p.season.got).filter(k => k.startsWith('m1:4:')).map(k => k.split(':').pop()), patrol: Object.keys(p.season.got).filter(k => +k.split(':')[1] > 4).length, orders: p.colonies.map(id => W.planets[id] && W.planets[id].colony && W.planets[id].colony.order).filter(Boolean) } : {}; let dev = 0, pop = 0, best = 0; for (const id of p.colonies) { const pl = W.planets[id]; if (!pl || !pl.colony) continue; dev += X.devOf(pl.colony); pop += pl.colony.pop; best = Math.max(best, X.derive(pl).habTotal); } return { dev, pop: Math.round(pop), hab: best, colonies: p.colonies.length, tech: p.tech.length, ships: p.ships.length, food: Math.round(p.res.food || 0), metal: Math.round(p.res.metal || 0), money: Math.round(p.res.money || 0), science: Math.round(p.res.science || 0), res: Object.fromEntries(Object.entries(p.res).map(([k, v]) => [k, Math.round(v || 0)])), rates: (() => { const r = {}; for (const id of p.colonies) { const pl = W.planets[id]; if (pl && pl.colony) for (const [k, v] of Object.entries(X.derive(pl).rates || {})) r[k] = (r[k] || 0) + v; } return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v * 10) / 10])); })(), bubbles: bubbles[b.key] || 0, ...done }; }));
   let day = 1;
   for (;;) {
     let a = Infinity, who = null; for (const b of B.bots) { const n = B.next(b); if (n < a) { a = n; who = b; } }
@@ -485,6 +497,7 @@ function report(R, opt, ms) {
     console.log(`  First Ark down in ${pct(first.length, R.length)} of galaxies; it opened on day ${f1(mean(first.map(x => dd(x.open - T0)) ) + 1)} and took ${f1(mean(first.map(x => dd(x.fell - x.open))))} days (fastest ${f1(Math.min(...first.map(x => dd(x.fell - x.open))))}, slowest ${f1(Math.max(...first.map(x => dd(x.fell - x.open))))}). Arks down in all: ${f1(fell.length / R.length)} per galaxy.`);
     const up = R.filter(r => r.ark && !r.ark.dead); if (up.length) console.log(`  Still up at the end: ${up.length} galaxies, on shield ${f1(mean(up.map(r => r.ark.shield + 1)))} with ${pct(mean(up.map(r => r.ark.left)), mean(up.map(r => r.ark.hp)))} of it left.`);
     console.log(`  Per player: ${f1(R.reduce((a, r) => a + r.S.ark.strikes, 0) / n)} strikes, ${f1(R.reduce((a, r) => a + r.S.ark.packs, 0) / n)} packs sent, ${f1(R.reduce((a, r) => a + r.S.ark.res, 0) / n)} paid in food or metal, ${f1(R.reduce((a, r) => a + r.S.ark.gifts, 0) / n)} gifts to the monument (tier ${f1(mean(R.map(r => r.monument || 0)))} at the end).`);
+    if (R.some(r => r.S.mkt && r.S.mkt.bought + r.S.mkt.sold)) console.log(`  Galaxy Market per player: ${f1(R.reduce((a, r) => a + r.S.mkt.bought, 0) / n)} lots bought for ${Math.round(R.reduce((a, r) => a + r.S.mkt.spent, 0) / n)} Money, ${f1(R.reduce((a, r) => a + r.S.mkt.sold, 0) / n)} lots of metal sold.`);
     const hr = [['player', 'day', 'Hero', 'week 4 easy', 'hard', 'heroic']];
     for (const k of kinds) for (const d of [25, 28].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)); hr.push([k, d, pct(x.filter(v => v.hero).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => (v.goals4 || []).includes(g)).length, x.length))]); }
     table(hr);
