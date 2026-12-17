@@ -69,11 +69,12 @@ const CFG = {
   invasionCooldownHours: 6, // and get this long of peace after a battle
   invasionWarnMin: 45,      // warning before the aliens arrive
   invasionActiveDays: 3,    // who counts as active for galaxy events and project goals (raids no longer use it)
-  baseColonyDefense: 8,
+  baseColonyDefense: 20,
+  raidPerLevel: 0.02, raidPerLevelSq: 0.0008, // raid strength = base x (1 + a x levels + b x levels squared): gentle on small colonies, hard on big ones
   turretDefense: 15,
   shieldDefense: 20,        // per Environment Shield level
   // raids (Stage 4: survival rules)
-  newPlayerShieldHours: 24, // a brand-new player's colonies are never raided this long
+  newPlayerShieldHours: 48, // a brand-new player's colonies are never raided this long
   mercyHours: 12,           // owner not seen this long: raid damage halved and the colony can't be wiped out
   wipeSeverity: 0.6,        // an undefended raid at least this one-sided destroys a (non-home) colony
   raidPopLoss: [0.1, 0.4],  // colonists lost: base + severity × extra
@@ -934,7 +935,7 @@ function spawnInvasion(planet, factionKey) {
   const t = now();
   const inv = {
     id: 'i' + (world.nextId++), planet: planet.id, faction: fk, owner: col.owner,
-    strength: Math.round(f.base * (1 + 0.05 * dev) * (0.85 + rand() * 0.3)),
+    strength: Math.round(f.base * (1 + CFG.raidPerLevel * dev + CFG.raidPerLevelSq * dev * dev) * (0.85 + rand() * 0.3)),
     spawn: t, hitAt: t + Math.round((CFG.invasionWarnMin * (1 + (m.warn || 0)) + (m.warnMin || 0) + (petBonus(col.owner, planet.id).warnMin || 0)) * 60000 / CFG.speed), status: 'coming',
   };
   world.invasions.push(inv);
