@@ -841,7 +841,7 @@ function api(req, res) {
         if (!text) return ok();
         if (blocks(tacc, s.key)) return fail(res, 404, `${tacc.name} is not available right now.`);
         const err = rateOk(); if (err) return fail(res, 429, err);
-        const m = { from: acc.name, to: tacc.name, text, style: cleanStyle(body.style), ts: now() };
+        const m = { id: rand(6), from: acc.name, to: tacc.name, text, style: cleanStyle(body.style), ts: now() };
         const t = sessionOf(key);
         if (!t) {
           tacc.offline = [...(tacc.offline || []), m].slice(-50);
@@ -925,6 +925,16 @@ function api(req, res) {
         t.room = null; // no "has left" line: the kick line says it
         enterRoom(t, to);
         return json(res, 200, { done: `${t.acc.name} was removed from "${r.name}".` });
+      }
+      case 'imdel': { // delete your own IM: both windows drop the line (the other side only drops lines from the sender)
+        const key = lower(body.to), tacc = accounts.get(key), id = String(body.id || '').slice(0, 20);
+        if (!tacc || !id) return fail(res, 404, 'That message is gone.');
+        const before = (tacc.offline || []).length;
+        tacc.offline = (tacc.offline || []).filter(x => !(x.id === id && lower(x.from) === s.key));
+        if (tacc.offline.length !== before) save('accounts');
+        for (const x of online()) if (x.key === key) send(x, 'imdel', { from: acc.name, id });
+        for (const x of online()) if (x.key === s.key) send(x, 'imdel', { from: acc.name, with: tacc.name, id });
+        return ok();
       }
       case 'imtyping': {
         const t = sessionOf(lower(body.to));

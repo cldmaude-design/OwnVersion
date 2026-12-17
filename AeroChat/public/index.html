@@ -1217,6 +1217,11 @@
     on('friends', onFriends);
     on('dm', onDM);
     on('toast', d => toast(d.text, { ms: 5000 }));
+    on('imdel', d => { // an IM was deleted by its sender
+      const w = ims.get(lower(d.with || d.from)); if (!w) return;
+      w.log.querySelectorAll('.line[data-id]').forEach(n => { if (n.dataset.id === d.id && n.dataset.from === lower(d.from)) n.remove(); });
+      if (toolsFor && !toolsFor.isConnected) hideTools();
+    });
     on('delmsg', d => {
       const w = d.with ? dmWins.get(lower(d.with)) : null;
       if (w) w.msgs = w.msgs.filter(x => x.id !== d.id);
@@ -1426,6 +1431,8 @@
       }
       div.appendChild(row);
     }
+    const mineM = S.me && lower(m.from) === lower(S.me.name);
+    if (mineM || (S.me && (S.me.admin || S.me.role) && !withName)) div.oncontextmenu = e => { e.preventDefault(); hideTools(); menu([{ icon: '🗑', label: 'Delete message', click: () => msgAct(m, withName, 'del') }], e.clientX, e.clientY); };
     div.addEventListener('mouseenter', () => showTools(div, m, withName));
     div.addEventListener('mouseleave', e => { if (!msgTools.contains(e.relatedTarget)) hideTools(); });
   }
@@ -1444,13 +1451,20 @@
     if (open) btn('↩', 'Reply', () => { hideTools(); startReply(m, withName); });
     if (mine && !m.file && !m.poll) btn('✏️', 'Edit', () => { hideTools(); startEdit(div, m, withName); });
     if (!withName && S.canPin) btn(m.pinned ? '📍' : '📌', m.pinned ? 'Unpin' : 'Pin (adds it to this room’s pin list)', () => { hideTools(); api('pin', { id: m.id, on: !m.pinned }); });
-    if (mine || ((S.me.admin || S.me.role) && !withName)) btn('🗑', 'Delete (Shift-click skips the question)', (b, e) => {
-      if (e.shiftKey || b.classList.contains('sure')) { hideTools(); msgAct(m, withName, 'del'); }
-      else { b.classList.add('sure'); b.textContent = 'Delete?'; }
-    });
+    if (mine || ((S.me.admin || S.me.role) && !withName)) btn('🗑', 'Delete', () => { hideTools(); msgAct(m, withName, 'del'); });
     if (!msgTools.children.length) { toolsFor = null; return; }
     document.body.appendChild(msgTools);
     const r = div.getBoundingClientRect(), box = (div.closest('#log, .imlog') || div).getBoundingClientRect();
+    msgTools.style.left = Math.max(box.left + 4, Math.min(r.right, box.right - 10) - msgTools.offsetWidth) + 'px';
+    msgTools.style.top = Math.max(box.top + 2, r.top - msgTools.offsetHeight + 6) + 'px';
+  }
+  function showIMTools(div, m) {
+    if (toolsFor === div || !S.me) return;
+    toolsFor = div;
+    msgTools.innerHTML = '';
+    msgTools.appendChild(el('button', { class: 'fbtn', title: 'Delete', text: '🗑', 'data-pop': '', onclick: () => { hideTools(); api('imdel', { to: m.to, id: m.id }); } }));
+    document.body.appendChild(msgTools);
+    const r = div.getBoundingClientRect(), box = (div.closest('.imlog') || div).getBoundingClientRect();
     msgTools.style.left = Math.max(box.left + 4, Math.min(r.right, box.right - 10) - msgTools.offsetWidth) + 'px';
     msgTools.style.top = Math.max(box.top + 2, r.top - msgTools.offsetHeight + 6) + 'px';
   }
@@ -2529,6 +2543,12 @@
     if (!m.auto) applyStyle(body, m.style);
     richText(body, m.auto ? fillAway(m.text, m.from === S.me.name ? m.to : S.me.name) : m.text);
     div.append(who, body);
+    if (m.id && !m.auto) { div.dataset.id = m.id; div.dataset.from = lower(m.from); }
+    if (m.id && !m.auto && lower(m.from) === lower(S.me.name)) { // your own IMs: hover -> Delete
+      div.addEventListener('mouseenter', () => showIMTools(div, m));
+      div.oncontextmenu = e => { e.preventDefault(); hideTools(); menu([{ icon: '🗑', label: 'Delete message', click: () => api('imdel', { to: m.to, id: m.id }) }], e.clientX, e.clientY); };
+      div.addEventListener('mouseleave', e => { if (!msgTools.contains(e.relatedTarget)) hideTools(); });
+    }
     if (note) w.log.appendChild(el('div', { class: 'note', text: note }));
     w.log.appendChild(div);
     w.log.scrollTop = w.log.scrollHeight;

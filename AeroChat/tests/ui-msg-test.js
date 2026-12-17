@@ -35,7 +35,8 @@ app.whenReady().then(async () => {
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   const room = await js(`return document.getElementById('roomTitle').textContent.replace('🔒 ', '');`);
   const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session;
-  const ev = http.get({ host: '127.0.0.1', port: 8808, path: '/events?s=' + bolt }, () => {});
+  let boltEv = '';
+  const ev = http.get({ host: '127.0.0.1', port: 8808, path: '/events?s=' + bolt }, x => { x.setEncoding('utf8'); x.on('data', d => { boltEv += d; }); });
   await wait(400);
   await post('/api', { s: bolt, type: 'room', room });
   await post('/api', { s: bolt, type: 'say', text: 'hello from Bolt' });
@@ -73,7 +74,7 @@ app.whenReady().then(async () => {
   await shot('3-edited');
   // delete own (two clicks)
   const edited = `[...document.querySelectorAll('#log .line')].find(l => /my better answer/.test(l.textContent))`;
-  await js(hover(edited) + `const b = document.querySelector('.msg-tools button[title^="Delete"]'); b.click(); b.click();`);
+  await js(hover(edited) + `const b = document.querySelector('.msg-tools button[title^="Delete"]'); b.click();`);
   await wait(700);
   check(await js(`return ![...document.querySelectorAll('#log .line')].some(l => /my better answer/.test(l.textContent));`), 'delete removes my message');
   // DM
@@ -93,6 +94,24 @@ app.whenReady().then(async () => {
   await wait(500);
   check(await js(`return !!${dmL}.querySelector('.msg-react');`), 'DM reaction appears live');
   await shot('4-dm');
+  // right-click -> Delete message, no question (DM)
+  const rclick = sel => `const n = ${sel}; n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); await new Promise(r => setTimeout(r, 150)); const b = [...document.querySelectorAll('.menu button')].find(x => /Delete message/.test(x.textContent)); if (!b) return 'nomenu'; b.click(); return 'ok';`;
+  const dmMine = `[...document.querySelectorAll('.win.dm .imlog .line')].find(l => /dm answer/.test(l.textContent))`;
+  check(await js(rclick(dmMine)) === 'ok', 'right-click my DM shows Delete message');
+  await wait(600);
+  check(await js(`return !${dmMine};`), 'DM deleted in one go');
+  // IM window: right-click delete removes it on both sides
+  await js(`document.querySelector('#people li[data-name="bolt"]').click();`);
+  await wait(400);
+  await js(`const f = [...document.querySelectorAll('.win.float')].find(w => !w.classList.contains('dm') && w.querySelector('.imlog') && /Bolt/.test(w.textContent)).querySelector('form'); f.querySelector('input[type=text], textarea').value = 'oops wrong window'; f.requestSubmit();`);
+  await wait(700);
+  const imMine = `[...document.querySelectorAll('.win.float:not(.dm) .imlog .line')].find(l => /oops wrong window/.test(l.textContent))`;
+  check(await js(`return !!${imMine} && !!${imMine}.dataset.id;`), 'my IM has an id');
+  const imId = await js(`return ${imMine}.dataset.id;`);
+  check(await js(rclick(imMine)) === 'ok', 'right-click my IM shows Delete message');
+  await wait(600);
+  check(await js(`return !${imMine};`), 'IM deleted in my window');
+  check(boltEv.includes('event: imdel') && boltEv.includes(imId), 'the other person is told to drop it');
   ev.destroy();
   check(!errors.length, 'no console errors ' + errors.join(' | '));
   console.log(fails ? `${fails} failed` : 'all ui msg checks passed');
