@@ -1,6 +1,8 @@
 # Stages 8 to 10: the next build after Hybrid
 
-**Stage 8 is built (the owner authorized it on 2026-12-16), and is now part of `claude/aero-ultralight`. It goes live together with stages 1 to 7 (`GO-LIVE.md`). Not installed, not live yet. Stages 9 and 10 are not to be started.**
+**Stage 8 is built (the owner authorized it on 2026-12-16), and is now part of `claude/aero-ultralight`. It goes live together with stages 1 to 7 (`GO-LIVE.md`). Not installed, not live yet. Stage 10 is not to be started.**
+
+**You are on `claude/aero-stage9`: Hybrid (stages 1 to 8) at `b494141` plus stage 9, set to stage 9. `claude/aero-ultralight` stays at stage 8, and `GO-LIVE.md` is about that branch. Merging, installing and going live each need the owner's yes.**
 
 ## The plan (owner's decision, 2026-12-16)
 1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). All seven are done on the branch, not live yet.
@@ -9,7 +11,7 @@
 | Stage | What | Status |
 |---|---|---|
 | 8 War economy | Ties resources and combat together (below) | **Built and tested**, goes live with 1 to 7 |
-| 9 | To be announced by the owner | Don't guess or plan it |
+| 9 Expeditions | Exploring that never runs out, and a welcome-back card (below) | **Built** on `claude/aero-stage9` only. Not merged, not live |
 | 10 | To be announced by the owner | Don't guess or plan it |
 
 ## Stage 8 as built
@@ -34,3 +36,24 @@
 ## For stages 1 to 7, before going live
 - Done: Live's contracts fix (`9245e5a`) is merged into the branch, all 34 test files pass. If `aerochat` gets newer commits before going live, merge those too.
 - If the owner says yes in the go-live chat, the live world restarts once as **Galaxy 2.0**, with a one-time Migrate button: see `ULTRALIGHT-UPDATE.md`. It resets all research, so nobody is locked out of the new tier-5 partners.
+
+## Stage 9 as built (the owner authorized it on 2026-12-16)
+Why: a new world has 36 planets to find, each only once. After that Explorers, the Meteor Shower and both top Exploration researches had nothing left to do.
+
+| Idea | Rule | First numbers, to be tuned |
+|---|---|---|
+| Signals | Open spots on the Star Map, for everyone. Each captain can visit each one once, so nobody races a friend | 3 at once, 18 to 30 h each, always one easy one. 50 / 35 / 15% for ★ / ★★ / ★★★ |
+| Expeditions | Send 1 to 3 ships, choose when they arrive: two risky choices or play it safe. Six kinds of signal (`SIGNALS`) | Reward × 1 / 1.8 / 3, 5 Bubbles per star |
+| Chances | Firepower, cargo space or scouting against what the choice asks for. Shown before the flight and when choosing | Exactly enough = 75%, always 5 to 95% |
+| Going wrong | Damaged ships, or home 90 min later. Never destroyed | 25 to 45% of health |
+| Together | Up to 3 captains. The one who started it chooses, everybody gets a full share, helpers can call their ships home | |
+| Lead away | Ships wait, then play it safe by themselves | 12 h |
+| Research | Scanners, Thrusters, Discovery Matrix and Survey also work on expeditions. Rare Planet Detection: +10% on every chance | |
+| Welcome-back card | Stockpile changes, raids, what finished, what is ready. Stays until it is closed | After 3 h away |
+
+- **Rules** (`civ.js`): `SIGNALS`, `SKILLS`, `SAFE`, `addSignal`, `expTick`, `expArrive`, `expHave`, `expChance`, `expDecide`, `homeward`, `signalsView`, `expView`, `recap`, `recapView`, `case 'expsend'`, `'expchoose'`, `'expleave'`, `'recapok'`. `api` is now a thin wrapper around `play`: it remembers the stockpile (`lastRes`) for the card.
+- **Screens** (`civ-ui.js`): `.cv-sig` in `openMap`, `signalPlan` (planning), `expBox` (flying, choosing), `expCard` (Hub, Today), `showTrip` (result), `openRecap`. Tutorial: one step in Ships & exploring, one in The Hub.
+- A signal has no planet: its ships carry `mission.xy` instead of `mission.to`. Ships have no way back (`back: null`) until the lead chooses; if stage 9 is switched off, `settlePlayer` sends them home.
+- **Old bug fixed on the way, from stage 9 on:** the badges on the menu buttons (🎁, 🚨, 👾) were written after a `return` in `nav`, so nobody ever saw them.
+- **Tests:** `civ-exp-test` (rules; the chances on the card against 2,000 real ones each), `ui-exp-test` (screens, port 8824), and the stage 9 lines in `civ-stage-test`.
+- **Not done:** balancing after real play. Look at: do three signals a day feel like enough, does anyone team up for ★★★, are 95% chances too easy for a big fleet. Ideas left for stage 10, not decided: supply orders, a discovery museum.

@@ -106,9 +106,12 @@ const RULES = { // rule: [its stage, is it on?]
   'bonuses that add up': [8, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'), a = civ._defense(i).base; g.N('state'); g.N('prep', { planet: g.home.id, prep: 'divert' }); const k = civ._defense(i).base / a; return k > 1.7 && k < 1.87; }],
   'meals': [8, g => { reset(g, BASE); if (g.W.light.start[8]) g.W.light.start[8] = clock - 99 * H; g.pn.res.food = 500; g.home.colony.t = clock - 5 * H; civ._settle(g.home); return g.pn.res.food < 500; }],
   'raider nests': [8, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.N('state'); return !!g.W.nest && !!g.N('state').me.nest; }],
+  'signals and expeditions': [9, g => { reset(g, BASE); g.W.signals = []; g.W.expeditions = []; const m = g.N('state').me; g.pn.ships = [{ id: 's1', cls: 'explorer', name: 'E', lvl: 1, hp: 10, hpT: clock, at: g.home.id, owner: 'nova', mission: null, paint: 'aqua' }]; return !!m.signals && m.signals.length === 3 && !g.N('expsend', { signal: m.signals[0].id, ships: ['s1'] }).error; }],
+  'expeditions in the rule book': [9, g => { const S = g.N('state', { static: true }).static; return !!S.SIGNALS && !!S.EXP && /expeditions/.test(S.TECH.scanners.desc); }],
+  'the welcome-back card': [9, g => { reset(g, BASE); g.pn.seen = clock - 5 * H; return !!g.N('state').me.recap && !g.N('recapok').error; }],
   'project perks': [7, g => { g.W.perks = { colonies: 1 }; const a = g.N('state').me.maxColonies; g.W.perks = {}; return a > g.N('state').me.maxColonies; }],
 };
-for (let s = 1; s <= 8; s++) {
+for (let s = 1; s <= 9; s++) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

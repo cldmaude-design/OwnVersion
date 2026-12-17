@@ -388,6 +388,18 @@ window.AeroCiv = function (A) {
   .cv-odds { font-size: 12px; margin: 4px 0; } .cv-odds b { font-size: 14px; } .cv-odds.good b { color: #2f7d14; } .cv-odds.mid b { color: #8a5a00; } .cv-odds.bad b { color: #b3301a; }
   .cv-prep i { font-style: normal; font-weight: 700; color: #1f5f9e; } .cv-prep:disabled { opacity: .6; cursor: default; background: #fff; }
   .cv-nest { border: 2px solid #ff9f80; background: linear-gradient(#fff8f4, #ffe9df); }
+  .cv-sig { position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px; z-index: 2; cursor: pointer; display: grid; place-items: center; font-size: 19px; background: #eaf7ff; border: 2px solid #19a7e0; }
+  .cv-sig::after { content: ''; position: absolute; inset: -7px; border: 2px solid #9fe3ff; opacity: .7; animation: cvSig 2.4s infinite steps(6); pointer-events: none; }
+  @keyframes cvSig { from { transform: scale(.75); opacity: .8; } to { transform: scale(1.35); opacity: 0; } }
+  .cv-sig .st { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; font-size: 10px; line-height: 1; color: #ffe27a; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+  .ph-side .cv-card.sig { max-height: 78%; } .ph-side .cv-card.sig ~ .ph-scard:not(.grow) { display: none; } .cv-opt.mini { padding: 4px 7px; margin-bottom: 3px; } .cv-sig.been { opacity: .6; filter: grayscale(.8); } .cv-sig.been::after { display: none; } .cv-sig.mine { border-color: #ffe27a; } .cv-sig.sel { box-shadow: 0 0 0 3px #fff; }
+  @media (prefers-reduced-motion: reduce) { .cv-sig::after { animation: none; transform: none; } }
+  .cv-exp { border: 2px solid #8f9bf0; background: linear-gradient(#f6f7ff, #e6eaff); }
+  .cv-opt { display: block; width: 100%; text-align: left; font: inherit; font-size: 12px; margin: 0 0 5px; padding: 6px 8px; background: #fff; border: 2px solid #8e9fb5; color: #10304f; }
+  button.cv-opt { cursor: pointer; } button.cv-opt:hover { border-color: #19a7e0; background: #f0faff; } button.cv-opt:disabled { opacity: .6; cursor: default; }
+  .cv-opt .top { display: flex; gap: 6px; align-items: baseline; } .cv-opt .top b { flex: 1; font-size: 13px; } .cv-opt .pc { font-weight: 700; white-space: nowrap; }
+  .cv-opt .pc.good { color: #2f7d14; } .cv-opt .pc.mid { color: #8a5a00; } .cv-opt .pc.bad { color: #b3301a; } .cv-opt small { display: block; color: #3d6584; font-size: 11.5px; }
+  .cv-recap h4 { margin: 10px 0 3px; font-size: 13px; color: #0b5c94; } .cv-recap h4:first-child { margin-top: 0; } .cv-recap .ln { font-size: 13px; line-height: 1.5; } .cv-recap .ft { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
   .cv-alertok { font-size: 12px; font-weight: 700; color: #2f7d14; }
   .cv-plot.wilted { filter: saturate(.45); }
   .cv-tech.shut { background: repeating-linear-gradient(45deg, #e6ebf0 0 7px, #d3dbe4 7px 14px); color: #7d8fa3; opacity: .8; }
@@ -551,6 +563,19 @@ window.AeroCiv = function (A) {
   }
   function nav(active) {
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
+    // a little siren when one of your colonies is under threat, a gift that is ready, a choice to make. (Until stage 9 this stood after the return, so nobody ever saw it.)
+    if (lit(9)) setTimeout(() => {
+      if (!me) return;
+      openRecap();
+      me.invasions = me.invasions || [];
+      const mineUnder = me.invasions.some(i => i.ownerKey === (S.me && S.me.name.toLowerCase()));
+      const any = me.invasions.length;
+      document.querySelectorAll('.cv-nav .btn').forEach(x => {
+        if (mineUnder && x.textContent.includes('Colony')) x.appendChild(el('span', { class: 'badge', text: '🚨' }));
+        if (any && x.textContent.includes('Star Map')) x.appendChild(el('span', { class: 'badge', text: '👾' }));
+        if (x.textContent.includes('Hub') && (me.dailyReady || me.questsReady || me.event || (me.exps || []).some(e => e.mine && e.here))) x.appendChild(el('span', { class: 'badge', text: (me.exps || []).some(e => e.mine && e.here) ? '🛰️' : me.event ? me.event.icon : '🎁' }));
+      });
+    });
     return el('span', { class: 'cv-nav' },
       b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); }),
       b('map', '🗺 Star Map', () => openMap()),
@@ -560,18 +585,6 @@ window.AeroCiv = function (A) {
       b('logi', '📦 Logistics', () => openLogistics()),
       b('hub', '🌟 Hub', () => openHub()),
       b('pres', '🎩 President', () => openPres()));
-    // a little siren when one of your colonies is under threat
-    setTimeout(() => {
-      if (!me) return;
-      me.invasions = me.invasions || [];
-      const mineUnder = me.invasions.some(i => i.ownerKey === (S.me && S.me.name.toLowerCase()));
-      const any = me.invasions.length;
-      document.querySelectorAll('.cv-nav .btn').forEach(x => {
-        if (mineUnder && x.textContent.includes('Colony')) x.appendChild(el('span', { class: 'badge', text: '🚨' }));
-        if (any && x.textContent.includes('Star Map')) x.appendChild(el('span', { class: 'badge', text: '👾' }));
-        if (x.textContent.includes('Hub') && (me.dailyReady || me.questsReady || me.event)) x.appendChild(el('span', { class: 'badge', text: me.event ? me.event.icon : '🎁' }));
-      });
-    });
   }
   const barWatch = new ResizeObserver(() => fitUnderBar());
   function resBar(root) {
@@ -693,8 +706,21 @@ window.AeroCiv = function (A) {
       nodes.set(p.id, n);
       world.appendChild(n);
     }
+    const sigs = lit(9) ? [...(me.signals || [])] : [];
+    for (const x of lit(9) ? me.exps || [] : []) if (!sigs.some(g => g.id === x.sig)) sigs.push({ id: x.sig, kind: x.kind, lvl: x.lvl, x: x.x, y: x.y, been: true, join: [], ships: [] }); // it faded, but my ships are still there
+    for (const g of sigs) {
+      const G = ST.SIGNALS[g.kind], n = el('div', { class: 'cv-sig' + (myExp(g) ? ' mine' : g.been ? ' been' : ''), style: { left: g.x + 'px', top: g.y + 'px' }, title: `${G.name} ${stars(g.lvl)}: a signal from deep space. Click to plan a trip.` }, el('span', { text: G.icon }), el('span', { class: 'st', text: stars(g.lvl) }));
+      n.onpointerdown = e => e.stopPropagation();
+      n.onclick = e => { e.stopPropagation(); selectSignal(g); };
+      nodes.set(g.id, n); world.appendChild(n);
+    }
+    function selectSignal(g) {
+      mapSel = g.id; card.classList.toggle('sig', !g.been); nodes.forEach((n, id) => n.classList.toggle('sel', id === g.id));
+      card.style.display = ''; card.innerHTML = '';
+      card.append(el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `${ST.SIGNALS[g.kind].name} ${stars(g.lvl)}` }), el('button', { class: 'xbtn', text: '✕', onclick: () => { card.classList.remove('sig'); card.style.display = 'none'; mapSel = null; nodes.forEach(n => n.classList.remove('sel')); } })), el('div', { class: 'body' }, signalPlan(g)));
+    }
     function select(p) {
-      mapSel = p.id;
+      mapSel = p.id; card.classList.remove('sig');
       nodes.forEach((n, id) => n.classList.toggle('sel', id === p.id));
       card.style.display = '';
       card.innerHTML = '';
@@ -799,7 +825,7 @@ window.AeroCiv = function (A) {
       el('button', { class: 'btn small silver', text: '⌂ Fit', onclick: () => { cam = fit(); apply(); } }),
       me.home ? el('button', { class: 'btn small green', text: '🏡 My colony', onclick: () => openColony(me.home) }) : el('button', { class: 'btn small green', text: '🚀 Found a colony', onclick: openFound })));
     root.appendChild(el('div', { class: 'cv-legend' },
-      el('span', {}, el('span', { class: 'lg lg-mine', text: '🟢 Your colonies' }), ' · ', el('span', { class: 'lg lg-friend', text: '🏷 Friends’ colonies' }), ' · ', el('span', { class: 'lg lg-unk', text: '❔ Unexplored' })),
+      el('span', {}, el('span', { class: 'lg lg-mine', text: '🟢 Your colonies' }), ' · ', el('span', { class: 'lg lg-friend', text: '🏷 Friends’ colonies' }), ' · ', el('span', { class: 'lg lg-unk', text: '❔ Unexplored' }), lit(9) ? [' · ', el('span', { class: 'lg', text: '🛰️ Signals' })] : null),
       el('span', { text: (n => `${n} ${n === 1 ? 'colony' : 'colonies'}, ${planets.filter(p => p.explored).length} of ${planets.length} planets explored. Drag to move, scroll to zoom.`)(planets.filter(p => p.owner).length) })));
     mapPlanets = new Map(planets.map(p => [p.id, p]));
     for (const tr of r.body.traffic || []) {
@@ -818,8 +844,9 @@ window.AeroCiv = function (A) {
       world.appendChild(node);
     }
     if (window.AeroScene) mapFx(root, world, systems, planets, r.body.traffic || [], select);
-    const sel = planets.find(p => p.id === (focusId || mapSel || (framed() && me.home)));
-    if (sel) select(sel);
+    const want = focusId || mapSel || (framed() && me.home), sig = sigs.find(g => g.id === want);
+    const sel = planets.find(p => p.id === want) || (framed() && !sig ? planets.find(p => p.id === me.home) : null); // the signal we looked at may be gone
+    if (sig) selectSignal(sig); else if (sel) select(sel);
   }
 
   // ---------- Stage 4: star map life (visual only; positions and times come from the server) ----------
@@ -838,7 +865,7 @@ window.AeroCiv = function (A) {
     const side = el('div', { class: 'ph-side' });
     root.appendChild(side);
     if (card) side.appendChild(card);
-    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Striking', tour: 'Touring', nest: 'Striking', salvage: 'Salvaging' };
+    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Striking', tour: 'Touring', nest: 'Striking', salvage: 'Salvaging', exp: 'Expedition' };
     const ships = (me.ships || []).slice(0, 6);
     side.appendChild(el('div', { class: 'ph-scard' }, el('div', { class: 'ct', text: 'Fleet' }),
       ships.length ? ships.map(s => el('div', { class: 'frow', title: shipStatus(s) }, shipSVG(s.cls, s.paint, 24), el('b', { text: s.name }),
@@ -1816,6 +1843,11 @@ window.AeroCiv = function (A) {
     const verb = { explore: 'Exploring', colonize: 'Flying to settle', station: 'Moving to', defend: 'Flying to defend', tour: `Taking ${m.tourists} tourists to` }[m.type] || 'Flying to';
     if (m.type === 'event') return `🛸 Striking the mothership · back in ${fmtDur(Math.max(0, m.back - t))}`;
     if ((m.type === 'nest' || m.type === 'salvage') && t < m.arrive) return `${m.type === 'nest' ? '💥 Flying to the raider nest' : '📦 Flying to the wreck'} · arrives in ${fmtDur(m.arrive - t)}`;
+    if (m.type === 'exp') {
+      const x = (me.exps || []).find(y => y.id === m.exp);
+      if (x && t < m.arrive) return `🛰️ Flying to the ${ST.SIGNALS[x.kind].name} · arrives in ${fmtDur(m.arrive - t)}`;
+      if (x) return `🛰️ At the ${ST.SIGNALS[x.kind].name} · waiting for ${x.mine ? 'your choice' : x.lead}`;
+    }
     if (t < m.arrive) return `🚀 ${verb} ${planetName(m.to)} · arrives in ${fmtDur(m.arrive - t)}`;
     if (m.type === 'tour' && t < m.leave) return `📸 ${m.tourists} tourists on holiday at ${planetName(m.to)} · home in ${fmtDur(m.back - t)}`;
     if (m.type === 'defend' && t < m.leave) return `🛡️ Guarding ${planetName(m.to)} · battle in ${fmtDur(m.leave - t)}`;
@@ -2086,6 +2118,134 @@ window.AeroCiv = function (A) {
   const bubbles = () => (S.me && S.me.eco ? S.me.eco.points : 0);
   const COS = () => ST.COSMETICS;
   const owned = id => (me.cosmetics || []).includes(id);
+  // ---------- expeditions (stage 9) ----------
+  const stars = n => '★'.repeat(n);
+  const myExp = g => (me.exps || []).find(x => x.sig === g.id);
+  const pcOf = n => el('span', { class: 'pc ' + (n >= 70 ? 'good' : n >= 40 ? 'mid' : 'bad'), text: n + '%' });
+  const whenBad = o => (!o.skill ? 'Always works.' : ST.SKILLS[o.skill].bad === 'lost' ? `If it goes wrong: your ships get lost and come home ${ST.EXP.lostMin} minutes later.` : 'If it goes wrong: your ships come home damaged.');
+  // one choice: what it leans on, the chance, the reward, and what can go wrong. A button when it can be chosen now
+  function optionBox(x, o, { chance, loot, have, need, onclick, mini }) {
+    const K = ST.SKILLS[o.skill];
+    if (mini) return el('div', { class: 'cv-opt mini', 'data-opt': o.id, title: `${o.desc} ${K ? `${K.name}: ${K.tip} ` : ''}${whenBad(o)}` }, // while planning: two lines, so the chances stay in view
+      el('div', { class: 'top' }, el('b', { text: o.name }), chance == null ? null : pcOf(chance)),
+      el('small', { text: `${K ? `${K.icon} ${have == null ? '' : fmtN(have) + ' of '}${fmtN(need)} · ` : ''}${amtList(loot)}${o.skill ? `  🫧 ${ST.EXP.bubbles * x.lvl}` : ''}` }));
+    return el(onclick ? 'button' : 'div', { class: 'cv-opt', 'data-opt': o.id, ...(onclick ? { onclick } : {}) },
+      el('div', { class: 'top' }, el('b', { text: o.name }), chance == null ? null : pcOf(chance)),
+      el('small', { text: o.desc }),
+      K ? el('small', { text: `${K.icon} ${K.name}${have == null ? '' : `: you have ${fmtN(have)}, ${fmtN(need)} gives ${Math.round(ST.EXP.even * 100)}%`}` }) : null,
+      el('small', {}, el('b', { text: `${amtList(loot)}${o.skill ? `  🫧 ${ST.EXP.bubbles * x.lvl}` : ''}` })), el('small', { text: whenBad(o) }));
+  }
+  async function expAct(type, data, after) {
+    const r = await api('civ.' + type, data);
+    if (!r.ok) return null;
+    setMe(r.body.me); if (after) after(r.body);
+    if (current === 'map') openMap(mapSel); else if (current === 'hub') openHub();
+    return r.body;
+  }
+  // my expedition: on its way, or waiting for the lead to choose
+  function expBox(x) {
+    const box = el('div', { class: 'cv-expbox' }), G = ST.SIGNALS[x.kind], need = o => ST.SKILLS[o.skill].need[x.lvl - 1], friends = x.crew.filter(c => c.name !== S.me.name);
+    const clock = (to, f, gone) => { const e = el('span'), upd = () => { e.textContent = to > now() ? f(fmtDur(to - now())) : gone; }; upd(); live.push(upd); return e; };
+    box.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: G.desc }));
+    for (const c of friends) box.appendChild(el('div', { style: { fontSize: '12px' } }, '🤝 ', clock(c.arrive, d => `${c.name} arrives in ${d} with ${c.ships.length} ship${c.ships.length === 1 ? '' : 's'}.`, `${c.name} is there with ${c.ships.length} ship${c.ships.length === 1 ? '' : 's'}.`)));
+    if (!x.here) { box.appendChild(el('div', { style: { fontSize: '12px', fontWeight: 700 } }, '🚀 ', clock(x.arrive, d => `${x.mine ? 'Your ships arrive' : 'The expedition arrives'} in ${d}. Then ${x.mine ? 'you choose' : x.lead + ' chooses'} what to do.`, 'Arriving now…'))); }
+    else if (x.mine) {
+      box.append(el('b', { style: { fontSize: '13px', display: 'block', margin: '6px 0 4px' }, text: 'Your ships are there. What now?' }));
+      const coming = friends.some(c => c.arrive > now());
+      for (const o of G.options) { const v = x.options.find(q => q.id === o.id); box.appendChild(optionBox(x, o, { chance: v.chance, loot: v.loot, have: o.skill ? x.have[o.skill] : null, need: o.skill ? need(o) : null, onclick: e => {
+        const all = [...box.querySelectorAll('button.cv-opt')]; all.forEach(b => { b.disabled = true; }); e.stopPropagation();
+        expAct('expchoose', { exp: x.id, choice: o.id }, b => showTrip(b.result)).then(r => { if (!r) all.forEach(b => { b.disabled = false; }); });
+      } })); }
+      box.appendChild(el('div', { style: { fontSize: '11.5px', color: '#3d6584' } }, coming ? 'Friends on their way only count once they arrive, but they get their share either way. ' : '', clock(x.until, d => `No hurry: after ${d}, your ships play it safe by themselves.`, 'Your ships are about to play it safe.')));
+    } else box.appendChild(el('div', { style: { fontSize: '12px' }, text: `${x.lead} leads this one and chooses what to do. You get a full share.` }));
+    if (!x.mine) box.appendChild(el('button', { class: 'btn tiny silver', style: { marginTop: '6px' }, text: '↩️ Call my ships home', onclick: () => expAct('expleave', { exp: x.id }, () => toast('↩️ Your ships are flying home.')) }));
+    return box;
+  }
+  function showTrip(r) { // how it went, right after choosing
+    closeTutMenu(); ding(r.won ? [523, 659, 784, 1047] : [440, 392, 330]);
+    const G = ST.SIGNALS[r.kind];
+    document.body.appendChild(el('div', { class: 'win cv-tutmenu cv-trip', role: 'dialog' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `${G.name} ${stars(r.lvl)}` }), el('button', { class: 'xbtn', text: '✕', onclick: closeTutMenu })),
+      el('div', { class: 'body' }, el('b', { style: { fontSize: '15px' }, text: r.safe ? '🏠 Safe and sound' : r.won ? '🎉 It worked!' : '😬 That went wrong' }),
+        el('p', { style: { margin: '4px 0 8px' }, text: tripText(r) }),
+        el('div', { class: 'cv-g2back', style: r.won ? {} : { background: '#fff8ea', borderColor: '#d09a2c' } }, el('b', { text: 'You bring home' }), el('div', { text: `${amtList(r.got)}${r.bub ? `  🫧 ${r.bub}` : ''}${r.rare ? '  ✨ A rare find!' : ''}` })),
+        el('button', { class: 'btn green', text: 'Nice!', onclick: closeTutMenu }))));
+  }
+  const tripText = r => (r.safe ? (r.auto ? 'Nobody chose in time, so your ships played it safe.' : 'You played it safe.') : r.won ? `“${r.choice}” worked.` : `“${r.choice}” went wrong. ${r.lost ? `Your ships got lost and come home ${ST.EXP.lostMin} minutes later.` : r.hurt.length ? `Damaged: ${r.hurt.join(', ')}.` : ''}`) + (r.crew.length ? ` You went with ${r.crew.join(' and ')}.` : '');
+  // the Star Map card of a signal: what you could do there, and who goes
+  function signalPlan(g) {
+    const mine = myExp(g); if (mine) return expBox(mine);
+    const G = ST.SIGNALS[g.kind], box = el('div', { class: 'cv-sigplan' });
+    const left = el('span'), upd = () => { left.textContent = g.end > now() ? `Fades in ${fmtDur(g.end - now())}.` : 'Fading away…'; }; upd(); live.push(upd);
+    box.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 6px' } }, G.desc + ' ', left));
+    if (g.been) { box.appendChild(el('b', { style: { fontSize: '12px' }, text: '✅ You’ve been here. New signals turn up every day.' })); return box; }
+    if (!me.home) { box.appendChild(el('span', { style: { fontSize: '12px' }, text: 'Found your colony first.' })); return box; }
+    let join = null; const opts = el('div'), picks = [], btn = el('button', { class: 'btn small green' });
+    const draw = () => { // the chances for the ships that are ticked, before anybody flies
+      const on = g.ships.filter(s => picks.some(c => c.checked && c.value === s.id)), sum = k => on.reduce((a, s) => a + s[k], 0) + (join ? join.have[k] : 0);
+      opts.innerHTML = '';
+      for (const o of G.options) {
+        const need = o.skill && ST.SKILLS[o.skill].need[g.lvl - 1], bonus = join ? join.bonus : g.bonus;
+        const pc = !o.skill ? 100 : Math.round(Math.max(ST.EXP.min, Math.min(ST.EXP.max, ST.EXP.even * sum(o.skill) / need + bonus)) * 100);
+        opts.appendChild(optionBox(g, o, { chance: on.length ? pc : null, loot: g.loot[o.id], have: on.length && o.skill ? sum(o.skill) : null, need, mini: true }));
+      }
+      picks.forEach(c => { c.disabled = !c.checked && on.length >= ST.EXP.ships; });
+      const bad = [...new Set(G.options.filter(o => o.skill).map(o => ST.SKILLS[o.skill].bad))];
+      opts.appendChild(el('div', { style: { fontSize: '11.5px', color: '#3d6584', margin: '2px 0 6px' }, text: `If a risky choice goes wrong, ships come home ${bad.map(b => (b === 'lost' ? `${ST.EXP.lostMin} minutes late` : 'damaged')).join(' or ')}.` }));
+      const eta = on.length ? Math.max(...on.map(s => s.eta)) : 0;
+      btn.textContent = `${join ? `🤝 Join ${join.lead}` : '🛰️ Start the expedition'}${eta ? ` · ${fmtDur(eta)}` : ''}`;
+    };
+    if (g.join.length) {
+      const row = el('div', { class: 'cv-pick', style: { margin: '0 0 8px' } });
+      [null, ...g.join].forEach(x => row.appendChild(el('label', {}, el('input', { type: 'radio', name: 'cvjoin', checked: !x, onchange: () => { join = x; draw(); } }), x ? `🤝 Join ${x.lead}: ${x.here ? 'already there' : `arrives in ${fmtDur(x.arrive - now())}`}. ${x.lead} chooses, and you get a full share.` : 'Go on my own')));
+      box.appendChild(row);
+    }
+    box.append(el('b', { style: { fontSize: '12px', display: 'block', marginBottom: '4px' }, text: 'What you could do there (you choose when you arrive)' }), opts);
+    const pick = el('div', { class: 'cv-pick' }, el('b', { style: { fontSize: '12px' }, text: `Who goes? Up to ${ST.EXP.ships} ships`, title: Object.values(ST.SKILLS).map(k => `${k.icon} ${k.name}: ${k.tip}`).join(' ') }));
+    if (!g.ships.length) pick.appendChild(el('span', { style: { fontSize: '12px', color: '#3d6584' }, text: 'No ship free. Build one in the 🛸 Hangar (your colony needs a Spaceport). Colony Pods and Tourist Liners can’t go.' }));
+    for (const s of g.ships) {
+      const x = me.ships.find(y => y.id === s.id); if (!x) continue;
+      const cb = el('input', { type: 'checkbox', value: s.id, onchange: draw }); picks.push(cb);
+      pick.appendChild(el('label', {}, cb, shipSVG(x.cls, x.paint, 30), el('span', {}, `${x.name} · ${fmtDur(s.eta)}`, el('br'), el('small', { text: `💥 ${fmtN(s.fight)}  📦 ${fmtN(s.haul)}  🔭 ${fmtN(s.scout)}` }))));
+    }
+    if (g.ships.length) {
+      btn.onclick = () => {
+        const ships = picks.filter(c => c.checked).map(c => c.value); if (!ships.length) return toast('Pick a ship first.');
+        btn.disabled = true;
+        expAct('expsend', { signal: g.id, ships, ...(join ? { join: join.id } : {}) }, b => { ding([660, 880, 1100]); toast(`🛰️ On the way! Arrives in ${fmtDur(b.eta)}.`); }).then(r => { if (!r) btn.disabled = false; });
+      };
+      pick.append(btn, el('span', { style: { fontSize: '11.5px', color: '#3d6584' }, text: 'Ships on an expedition can’t guard your colony. They are never destroyed out there.' }));
+    }
+    draw(); box.appendChild(pick);
+    return box;
+  }
+  function expCard() { // Hub, Today: my expeditions, and the signals of today
+    if (!lit(9)) return null;
+    const card = el('div', { class: 'cv-sec cv-event cv-exp' }, el('div', { class: 'h' }, el('span', { class: 'big', text: '🛰️' }), el('div', { class: 'grow' }, el('h4', { text: 'Deep-space expeditions' }), el('div', { style: { fontSize: '12px' }, text: 'New signals turn up every day. Send ships, then choose what to do when they get there.' }))));
+    for (const x of me.exps || []) card.append(el('h4', { style: { margin: '8px 0 2px' }, text: `${ST.SIGNALS[x.kind].icon} ${ST.SIGNALS[x.kind].name} ${stars(x.lvl)}` }), expBox(x));
+    const open = (me.signals || []).filter(g => !myExp(g));
+    for (const g of open) card.appendChild(el('div', { class: 'cv-row' + (g.been ? ' dim' : '') }, el('div', { class: 'ic', text: ST.SIGNALS[g.kind].icon }),
+      el('div', { class: 'grow' }, el('b', { text: `${ST.SIGNALS[g.kind].name} ${stars(g.lvl)}` }), el('div', { style: { color: '#3d6584' }, text: g.been ? 'You’ve been here.' : g.join.length ? `${g.join.map(x => x.lead).join(' and ')} could use your help.` : `Useful: ${[...new Set(ST.SIGNALS[g.kind].options.filter(o => o.skill).map(o => ST.SKILLS[o.skill].name.toLowerCase()))].join(' or ')}. Fades in ${fmtDur(g.end - now())}.` })),
+      el('div', { class: 'acts' }, g.been ? null : el('button', { class: 'btn tiny green', text: '🗺 Plan a trip', onclick: () => openMap(g.id) }))));
+    if (!open.length && !(me.exps || []).length) card.appendChild(el('div', { style: { fontSize: '12px' }, text: 'It’s quiet out there. New signals turn up soon.' }));
+    const last = (me.trips || [])[0];
+    if (last) card.appendChild(el('div', { class: 'cv-lasttrip', style: { fontSize: '12px', marginTop: '6px' }, text: `Last trip: ${ST.SIGNALS[last.kind].name} ${stars(last.lvl)}. ${tripText(last)} ${amtList(last.got)}${last.bub ? `  🫧 ${last.bub}` : ''}` }));
+    return card;
+  }
+  // ---------- welcome back (stage 9) ----------
+  function openRecap() {
+    const r = me && me.recap; if (!r || !lit(9) || tut.ch || document.querySelector('.cv-tutmenu')) return;
+    const b = el('div', { class: 'body cv-recap' }), sec = (t, lines) => { lines = lines.filter(Boolean); if (lines.length) b.append(el('h4', { text: t }), ...lines.map(x => el('div', { class: 'ln', text: x }))); };
+    const part = f => Object.fromEntries(Object.entries(r.change).filter(([, v]) => f(v)).map(([k, v]) => [k, Math.abs(v)])), up = amtList(part(v => v > 0)), down = amtList(part(v => v < 0));
+    const bye = async to => { closeTutMenu(); me.recap = null; const q = await api('civ.recapok', {}, { quiet: true }); if (q.ok) setMe(q.body.me); if (to) to(); };
+    sec('Your stockpile', [up && `▲ ${up}`, down && `▼ ${down}${r.raids.some(x => !x.won && !x.helped) ? '  (meals, trades and raids)' : '  (meals and trades)'}`]);
+    sec('Raids', [...r.raids.map(x => `${x.won ? '🛡️' : '💥'} The ${x.name} ${x.won ? 'were beaten at' : 'broke through at'} ${x.planet}.`), r.coming && `🚨 Raiders are on their way to you right now!`]);
+    sec('Finished', [...r.done.map(x => `${x.icon} ${x.text}`), ...r.trips.map(x => `${ST.SIGNALS[x.kind].icon} ${ST.SIGNALS[x.kind].name}: ${tripText(x)}`)]);
+    sec('Ready for you', [Object.keys(r.wait).length && `📦 To collect: ${amtList(r.wait)}`, r.crops.ripe && `🌾 ${r.crops.ripe} ripe crop${r.crops.ripe === 1 ? '' : 's'}`, r.crops.wilted && `🥀 ${r.crops.wilted} wilted crop${r.crops.wilted === 1 ? '' : 's'}, still good for half`, r.choose && `🛰️ ${r.choose === 1 ? 'An expedition is' : r.choose + ' expeditions are'} waiting for your choice`, me.dailyReady && '🎁 Your daily supply crate']);
+    if (!b.children.length) b.appendChild(el('div', { class: 'ln', text: 'All quiet. Your colony is just as you left it.' }));
+    b.appendChild(el('div', { class: 'ft' }, r.coming ? el('button', { class: 'btn small green', text: '🛡️ Defend', onclick: () => bye(() => openColony((me.invasions.find(i => i.ownerKey === S.me.name.toLowerCase()) || {}).planet)) }) : null,
+      el('button', { class: 'btn small ' + (r.coming ? 'silver' : 'green'), text: '🏡 To my colony', onclick: () => bye(() => openColony()) }), el('button', { class: 'btn small silver', text: '🌟 To the Hub', onclick: () => bye(() => openHub('today')) })));
+    document.body.appendChild(el('div', { class: 'win cv-tutmenu cv-back-card', role: 'dialog' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `👋 Welcome back! You were away ${fmtDur(r.to - r.from)}` }), el('button', { class: 'xbtn', text: '✕', onclick: () => bye() })), b));
+  }
   async function openHub(tab) {
     if (!(await ensure())) return;
     if (tab) hubTab = tab;
@@ -2134,8 +2294,10 @@ window.AeroCiv = function (A) {
         dots,
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: 'Open one every day for a bigger crate. Day 7 includes Quantum Cores.' })),
       dy.opened ? null : el('button', { class: 'btn green', text: '📦 Open', onclick: () => hubAct('daily', {}, b => { ding([523, 659, 784, 1047]); toast(`📦 Day ${b.streak}! You got ${amtList(b.got)}`, { ms: 5000 }); }) })));
+    const waiting = (me.exps || []).some(x => x.mine && x.here), trips = expCard(); if (trips && waiting) body.appendChild(trips); // a choice to make comes first
     const nest = nestCard(); if (nest) body.appendChild(nest);
     body.appendChild(eventCard());
+    if (trips && !waiting) body.appendChild(trips);
     body.appendChild(projectCard());
     if ((me.tut || []).length < CHAPTERS.length) body.appendChild(el('div', { class: 'cv-row', style: { marginBottom: '12px' } }, el('div', { class: 'ic', text: '📖' }), el('div', { class: 'grow' }, el('b', { text: 'New here, or forgot something?' }), el('div', { style: { color: '#3d6584' }, text: `The tutorial walks you through everything, with a small reward per chapter. ${(me.tut || []).length} / ${CHAPTERS.length} done.` })), el('div', { class: 'acts' }, el('button', { class: 'btn tiny green', text: '📖 Tutorial', onclick: () => openTutMenu() }))));
     const sec = el('div', { class: 'cv-sec' }, el('h4', { text: `🧭 Captain’s Guide · ${hub.quests.filter(q => q.claimed).length} / ${hub.quests.length}` }));
@@ -2616,13 +2778,15 @@ window.AeroCiv = function (A) {
       { stage: 6, el: () => q('.cv-hangar .btn', 'Repair · 🫧') || q('.cv-hangar > .win'), t: 'Repair with Bubbles 🔧', text: 'Damaged ships have repair buttons for Metal, Money or Bubbles. It costs 1 Bubble for every 2 health, and the ship is as good as new right away.' },
       { el: () => navBtn('Star Map'), t: 'The Star Map', text: 'Now open the Star Map.', wait: () => current === 'map' },
       { el: () => [...document.querySelectorAll('.cv-pl')].find(x => vis(x) && /^Unexplored/.test(x.dataset.tip || x.title || '')), t: 'Unexplored planets ❓', text: 'Click a “?” planet, then send an Explorer to discover it. Everyone sees who found it first!' },
+      { stage: 9, el: () => q('.cv-sig:not(.been)') || q('.cv-sig'), t: 'Signals from deep space 🛰️', text: 'New signals turn up every day, so there’s always something to explore. Click one to see what you could do there, then pick up to 3 ships. More stars means more risk and a bigger reward. The card shows your chances before anybody flies.' },
       { el: () => q('.cv-pl.mine'), t: 'Your colony on the map', text: 'When raiders are inbound, a planet glows red and friends can send ships to help. A Colony Pod lets you settle an explored, empty planet.' },
     ] },
     { id: 'hub', icon: '🌟', name: 'The Hub', desc: 'Daily crate, goals, trading, shop and events.', steps: [
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
       { go: () => { if (hubTab !== 'today') { hubTab = 'today'; drawHub(); } }, el: () => q('.cv-crate'), t: 'Daily crate 📦', text: 'Open a free supply crate every day. Keep your streak going for bigger crates.' },
-      { el: () => q('.cv-event:not(.cv-proj):not(.cv-nest)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Galaxy events 🌟', text: 'Every few hours something happens. Some events give everyone a bonus, and some ask the whole galaxy to team up.' },
-      { stage: 8, el: () => q('.cv-nest') || q('.cv-event:not(.cv-proj):not(.cv-nest)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Raider nests 👾', text: 'After a raid, the raiders’ nest is in the open for 6 hours and shows up here. Send fighting ships to destroy it together and share the loot. They can’t guard your colony while they’re away! A destroyed nest leaves a wreck for 3 hours: Cargo Ships and Star Cruisers can bring home Metal and Titanium.' },
+      { el: () => q('.cv-event:not(.cv-proj):not(.cv-nest):not(.cv-exp)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Galaxy events 🌟', text: 'Every few hours something happens. Some events give everyone a bonus, and some ask the whole galaxy to team up.' },
+      { stage: 8, el: () => q('.cv-nest') || q('.cv-event:not(.cv-proj):not(.cv-nest):not(.cv-exp)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Raider nests 👾', text: 'After a raid, the raiders’ nest is in the open for 6 hours and shows up here. Send fighting ships to destroy it together and share the loot. They can’t guard your colony while they’re away! A destroyed nest leaves a wreck for 3 hours: Cargo Ships and Star Cruisers can bring home Metal and Titanium.' },
+      { stage: 9, el: () => q('.cv-exp'), t: 'Expeditions 🛰️', text: 'When your ships reach a signal, you choose what to do here. You can always play it safe. If a risky choice goes wrong, ships come home late or damaged, but they’re never destroyed. Friends can join each other’s expeditions, and everyone gets a full share.' },
       { stage: 7, el: () => q('.cv-proj'), t: 'Galaxy projects 🏗️', text: 'Everyone builds these together, one at a time. Give resources or Bubbles: the small number next to each shows how many points one is worth. When a stage is finished, everyone who helped gets 15 Bubbles. When the whole project is done, every player gets its bonus for good!' },
       { el: () => secOf('.cv-hub .cv-sec h4', 'Captain'), t: 'Captain’s Guide 🧭', text: 'Goals to try next. Finish one and claim its reward here.' },
       { el: () => hubTabBtn('Trade'), t: 'Trading', text: 'Click Trade.', wait: () => current === 'hub' && hubTab === 'trade' },
@@ -2799,7 +2963,8 @@ window.AeroCiv = function (A) {
       if (me) me.event = dt.event;
     } else if (dt.kind === 'event' && me) me.event = null;
     if (dt.kind === 'nest' && dt.open) { const t = `👾 The ${dt.open} gave away their nest! Strike it from the 🌟 Hub in the next ${dt.hours} hours.`; toast(t, { ms: 8000 }); desktop(t); }
-    if (['event', 'eventprogress', 'trades', 'nest'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
+    if (dt.kind === 'exp' && current === 'map' && $('galaxy').classList.contains('civ') && !document.querySelector('.cv-sigplan input[type=checkbox]:checked')) { clearTimeout(onEvent.x); onEvent.x = setTimeout(() => { if (current === 'map') openMap(mapSel); }, 500); } // not while somebody is picking ships
+    if (['event', 'eventprogress', 'trades', 'nest', 'exp'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
       clearTimeout(onEvent.h);
       onEvent.h = setTimeout(() => openHub(), 500);
     }
