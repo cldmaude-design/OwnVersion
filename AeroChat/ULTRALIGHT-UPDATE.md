@@ -48,7 +48,7 @@ It saves `world-before-galaxy2.json` next to `world.json` first, and does nothin
 to undo it, quit the app and put that file back as `world.json`, with `galaxy2: false`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`.
 
 ## After stage 7
-Stage 8 goes live together with 1 to 7. Stage 9 is built on `claude/aero-stage9` only. Stage 10 is still to be announced by the owner.
+Stage 8 goes live together with 1 to 7. Stage 9 is built on `claude/aero-stage9` only. Stage 10 (supply orders, discovery museum) is planned there, not built.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
 
 ## The stage switch

@@ -12,7 +12,7 @@
 |---|---|---|
 | 8 War economy | Ties resources and combat together (below) | **Built and tested**, goes live with 1 to 7 |
 | 9 Expeditions | Exploring that never runs out, and a welcome-back card (below) | **Built** on `claude/aero-stage9` only. Not merged, not live |
-| 10 | To be announced by the owner | Don't guess or plan it |
+| 10 Supply orders and discovery museum | Helping friends, and a shared collection (plan at the end) | **Planned, not built.** Start only when the owner says so |
 
 ## Stage 8 as built
 | Idea | Rule | First numbers, to be tuned |
@@ -56,4 +56,16 @@ Why: a new world has 36 planets to find, each only once. After that Explorers, t
 - A signal has no planet: its ships carry `mission.xy` instead of `mission.to`. Ships have no way back (`back: null`) until the lead chooses; if stage 9 is switched off, `settlePlayer` sends them home.
 - **Old bug fixed on the way, from stage 9 on:** the badges on the menu buttons (🎁, 🚨, 👾) were written after a `return` in `nav`, so nobody ever saw them.
 - **Tests:** `civ-exp-test` (rules; the chances on the card against 2,000 real ones each), `ui-exp-test` (screens, port 8824), and the stage 9 lines in `civ-stage-test`.
-- **Not done:** balancing after real play. Look at: do three signals a day feel like enough, does anyone team up for ★★★, are 95% chances too easy for a big fleet. Ideas left for stage 10, not decided: supply orders, a discovery museum.
+- **Not done:** balancing after real play. Look at: do three signals a day feel like enough, does anyone team up for ★★★, are 95% chances too easy for a big fleet. Next: stage 10, below.
+
+## Stage 10: the plan (from the stage 9 chat, 2026-12-16; nothing is built)
+Why: the 15 goals are one-time, and expeditions bring home only resources, nothing to collect.
+
+| Idea | How it plays |
+|---|---|
+| Supply orders | Colonists ask for a mix of goods. Fill the order yourself, or a friend helps and both get paid |
+| Discovery museum | Finds from expeditions fill collections that the whole galaxy shares. A finished set gives everyone a small bonus or a decoration |
+
+- **Still open, ask the owner:** how many orders a day and what they pay, what the collections are, and whether a set gives a bonus or only looks.
+- Build it on its own branch, cut from `claude/aero-stage9` (the museum needs expeditions), behind `on(10)` / `lit(10)`.
+- Extra idea, not part of the plan yet: colonists who want different crops, because meals cost almost nothing now.
