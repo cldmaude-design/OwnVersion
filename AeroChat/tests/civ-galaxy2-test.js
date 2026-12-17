@@ -18,6 +18,8 @@ const ship = (id, at, mission = null) => ({ id, cls: 'defender', name: id, lvl: 
 p.ships = [ship('s1', h.id), ship('s2', empty[0].id), ship('s3', h.id, { type: 'station', from: h.id, to: empty[1].id, depart: t0, arrive: t0 + H, leave: t0 + H, back: null })];
 w.invasions = [{ id: 'i1', planet: h.id, faction: 'blob', owner: 'nova', strength: 50, spawn: t0, hitAt: t0 + H, status: 'coming' }];
 const q = w.players.pip; for (const k of Object.keys(q.res)) q.res[k] = 0; q.ships = []; // Pip is broke
+p.made = q.made = t0 - 90 * 24 * H; for (const x of h.deposits) if (x.res === 'metal') x.rich = 1; // both started long ago, Nova on poor metal
+for (const x of empty) for (const d of x.deposits || []) if (d.res === 'metal') d.rich = 1;
 const start = JSON.stringify(w), put = () => fs.writeFileSync(WORLD, start);
 const boot = () => civ.init({ dataDir: DATA, notify: () => {}, broadcast: () => {}, award: () => {}, spend: () => false, petOf: () => null });
 const N = (t, b = {}, k = 'nova') => civ.api(k, k === 'nova' ? 'Nova' : 'Pip', { type: 'civ.' + t, ...b });
@@ -42,6 +44,8 @@ check('the refund is a quarter of every level and every research', JSON.stringif
 check('…with the counts for the Migrate window', g.buildings === 3 && g.tech === 3 && !Object.keys(g.extra).length, g);
 check('the raid is called off', W.invasions.every(i => i.status !== 'coming'));
 check('ships are kept and wait at home', pn.ships.length === 3 && pn.ships.every(s => s.at === home.id && !s.mission && s.lvl === 2), pn.ships);
+check('the new-player shield starts again: 48 hours without raids', [pn, pp].every(x => x.made >= t0 && x.made <= Date.now()) && CFG.newPlayerShieldHours === 48 && N('state').me.protectedUntil >= t0 + 48 * H, [pn.made, pp.made]);
+check('old homes get metal of at least rich 2, other worlds keep theirs', W.planets[pn.home].deposits.filter(x => x.res === 'metal').every(x => x.rich >= 2) && W.planets[pn.home].deposits.some(x => x.res === 'metal') && empty.every(e => W.planets[e.id].deposits.every(x => x.res !== 'metal' || x.rich === 1)));
 check('colonists fit in the landing pod', home.colony.pop === CFG.basePop, home.colony.pop);
 const m = pn.res.metal, r = N('migrate');
 check('Migrate pays the refund', !r.error && Math.round(pn.res.metal - m) === want.metal && !r.me.g2, [r.error, pn.res.metal - m]);
@@ -49,7 +53,8 @@ check('Migrate works only once', !!N('migrate').error);
 N('migrate', {}, 'pip');
 check('a broke player restarts with a new player’s kit', Object.entries(CFG.startRes).every(([k, v]) => pp.res[k] >= v), pp.res);
 check('and can build again from nothing', ['dome', 'farm'].every(kind => !N('build', { planet: pp.home, kind }, 'pip').error || pp.colonies.length) && !!W.planets[pp.home].colony.buildings.length);
-civ.flush(true); boot(); W = civ._world();
+const made1 = pn.made; civ.flush(true); boot(); W = civ._world();
+check('a restart of the app does not start the shield again', W.players.nova.made === made1);
 check('a restart of the app does not do it again', W.planets[pp.home].colony.buildings.length && !W.players.nova.g2);
 for (let i = 0; i < 3; i++) civ.tick();
 check('the game keeps ticking', !N('colony', { planet: home.id }).error);

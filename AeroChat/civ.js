@@ -471,6 +471,11 @@ function galaxy2() {
     const extra = {}; // nobody restarts with less than a brand-new player
     for (const [k, v] of Object.entries(CFG.startRes)) { const short = Math.ceil(v - (p.res[k] || 0) - (back[k] || 0)); if (short > 0) extra[k] = short; }
     if (p.home) p.g2 = { refund: back, extra, ...n };
+    if (p.home) {
+      p.made = t; // the new-player shield starts again: empty colonies are not raided for the first two days
+      const h = world.planets[p.home]; // old homes get the same metal as new ones
+      if (h) for (const d of h.deposits) if (d.res === 'metal') d.rich = Math.max(d.rich, CFG.homeMetalRich);
+    }
     // ships near a world that is about to disappear from the map wait at home
     for (const s of p.ships) {
       const ms = s.mission, away = id => !(world.planets[id] && world.planets[id].colony);
