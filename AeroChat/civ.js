@@ -10,6 +10,7 @@ const path = require('path');
 // ===================== tuning =====================
 const CFG = {
   speed: 1,                 // 2 = every timer runs twice as fast (handy for testing)
+  homeMetalRich: 2,         // [1] a home world's metal is at least this rich (homes only)
   startRes: { food: 120, energy: 60, metal: 160, minerals: 110, crystal: 10, money: 100 },
   basePop: 4,               // the landing pod's room before any domes
   startPop: 4,
@@ -1626,6 +1627,7 @@ function api(key, name, body) {
       const r = rng(world.seed ^ (world.nextId * 7919));
       const p = newPlanet(r, { type, sys, slot: CFG.planetsPerSystem + counts[sys], home: true, name: nm });
       for (const res of ['metal', 'minerals']) if (!p.deposits.some(d => d.res === res)) p.deposits.unshift({ res, rich: 1 });
+      for (const d of p.deposits) if (d.res === 'metal') d.rich = Math.max(d.rich, CFG.homeMetalRich);
       p.deposits = p.deposits.slice(0, 4);
       p.discoveredBy = name;
       newColony(p, key, name, ['dome', 'farm', 'solar', 'mine'], CFG.startPop);
