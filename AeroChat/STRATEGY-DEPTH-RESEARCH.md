@@ -1,4 +1,4 @@
-# Strategy depth research (2026-12-17, paused, nothing built)
+# Strategy depth research (2026-12-17, done: stages 18 to 20 planned, nothing built)
 
 Owner's goals, in their words where possible:
 - "83% is too high to win for someone who doesn't know mechanics." Late game should "feel challenging and require strategy, but expansion should be beneficial still".
@@ -60,3 +60,27 @@ Each should widen the gap between unskilled and smart play, keep plain play near
 6. **A late time ramp** (section 2) on top of whichever of 1 to 5 lands, tuned last.
 
 Order suggested: measure 1 and 2 first (cheap, CFG or view only), then 3 and 4.
+
+## 4. Results of the second research session (2026-12-17)
+Same setup (40 galaxies, 28 days, stage 17). Casual late raids (days 15-28) and elite raids, unskilled / plain / smart.
+
+**Cut-off test 1: elite raids with no odds shown (`BLIND=1`).** Win rate per try: 42% / 51% / 93% (today 89 / 89 / 93). But elite wins per player per month barely move: 17.6 / 20.3 / 32.0 (today 15.9 / 19.9 / 32.0). A started elite raid already leaves the list; guessers simply use more of the ~42 chances a month (a new one every 12 hours) because a loss costs almost nothing. Hiding the odds only matters together with a cost for losing. Note: elite wins per player already show a skill gap (16 / 20 / 32); only the win rate looks flat.
+
+**Cut-off test 2: sharper counters.** `defenseFloor` 0.35: no change at all (the floor never binds). Counters 2× instead of 1.5× (with the floor at 0.35, temporary copy of civ.js): raids get easier for everyone (unskilled late 67% to 73%, smart 97% to 99%), so it widens nothing.
+
+**Prototypes (temporary civ.js copies, not committed):**
+| Version | Casual late raids | Regular late raids | Buildings day 28 | Notes |
+|---|---|---|---|---|
+| Today | 69 / 89 / 97 | 69 / 96 / 98 | 216 / 205 / 199 | |
+| `raidPerLevelSq` 0.0012, `orderMatch` 0.8, `orderOther` 0 | 48 / 74 / 88 | 53 / 87 / 94 | 219 / 211 / 206 | too hard for plain |
+| Same with 0.001 | 59 / 82 / 95 | 58 / 93 / 96 | 219 / 205 / 204 | elite raids also stronger: Captain heroic for plain 65% to 38% |
+| 0.001, elite raids kept on the old curve | **57 / 84 / 94** | **59 / 93 / 96** | 220 / 205 / 202 | Captain heroic kept (69%); weeks 1-2: 67 / 75 / 87 |
+Unskilled bots never leave standing orders (they never win a prepared raid, so they never get the Rookie rank), so the order bonus only helps players who learn.
+
+**Elite raids with hidden odds, by knowledge** (from the recorded odds of 3 runs): picking at random 75% average odds (42% measured with the bots' ships); a twist-only rule (jam and fronts: patrol, fast and storm: guns) 84%; a faction-and-twist table 88%; always the best plan 91%.
+
+**Money:** the 220k pile is mostly the unskilled bot (13 Market lots a month against 59 for plain, never the Exchange). The Market sells metal, food, energy, minerals, science, quantum and alien tech; crystal and titanium are out. Money income about 16,600 a day by day 28.
+
+**Other games:** `STRATEGY-OTHER-GAMES.md` (13 mechanics with sources: telegraphed threats, escalating counter types, battle logs, adjacency, scouting, money sinks, offline shields...).
+
+**Decided order (owner):** stage 18 = know your enemy, elite raids that need knowledge, a battle report with one main reason (`STAGE-18-PLAN.md`); stage 19 = shield after a heavy loss, neighbour bonuses, Money for defense (`STAGE-19-PLAN.md`); stage 20 = Market and Money from the Whiterun mod (`STAGE-20-MONEY-PLAN.md`).

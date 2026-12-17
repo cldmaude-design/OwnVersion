@@ -113,6 +113,12 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A thing that both goes bust and gets rescued must sit in only one branch of the daily loop (`held` set), or it settles twice.
 - Order matters for the bots: run a new spender before the market, or the market eats the Money first and the new thing never shows up in the sim.
 
+### Strategy research (after stage 17)
+- Win rates can hide a skill gap: elite win rate looked flat (89% for everyone), but elite wins per player were 16 / 20 / 32. Look at both rate and count.
+- A change that hides information only matters if a wrong guess costs something: blind elite raids halved the win rate per try but guessers just tried twice as often.
+- A CFG number that feeds two systems (raidPerLevelSq: normal and elite raids) moves both. Check goals tied to the second one (Captain heroic fell 65% to 38%).
+- 40 galaxies × 28 days × 6 play styles take under a minute on 4 cores; a variant civ.js per question in /tmp, never committed.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

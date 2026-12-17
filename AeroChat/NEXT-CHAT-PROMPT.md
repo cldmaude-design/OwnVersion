@@ -1,60 +1,47 @@
-# Star Colonies: prompt for the next chat (strategy depth research, after stage 17)
+# Star Colonies: prompt for the next chat (build stage 18)
 
-Repo: mickyy212/TestBuild. Stages 14 to 17 of Star Colonies are built, tested and pushed. Read `AeroChat/STRATEGY-DEPTH-RESEARCH.md`, `AeroChat/ULTRALIGHT-UPDATE.md` (sections for stages 14 to 17) and `AeroChat/DEVELOPING.md` (lessons) first, and only the functions you need from the code map. NO CODE before my yes on a plan.
+Repo: mickyy212/TestBuild. Build stage 18 of Star Colonies. Read `AeroChat/STAGE-18-PLAN.md` first, then `AeroChat/STRATEGY-DEPTH-RESEARCH.md` (section 4) and the lessons in `AeroChat/DEVELOPING.md`. Use the code map; read only the functions you need.
 
 ## Where things stand
-- Stages 14 to 17 are built, tested and pushed on `claude/aero-month1` (last game change afe0d3c). The research below is saved in `AeroChat/STRATEGY-DEPTH-RESEARCH.md` on the same branch (the commit that adds this file).
-- Sim branch `claude/hybrid-sim-month1` at 2c42414: `tools/hybrid-sim.js` now has play-style switches (UNSKILLED, SMART_PREP, SMART_SUPPLY, DEF_FIRST, SMALL=N, BLIND), off by default.
-- Expected heads: claude/aero-month1 (the commit that adds this file), claude/hybrid-sim-month1 2c42414, claude/aero-ultralight b494141, aerochat e0ba9f4. If anything is newer, tell me first.
-- Full test run (50 files) passed at db263ec; quick tests pass at that commit.
+- Stages 14 to 17 are built, tested and pushed on `claude/aero-month1`. The research and the plans for stages 18 to 20 are in the commit that adds this file (docs only, no game code).
+- Sim branch `claude/hybrid-sim-month1` at 671ef4b: play-style switches (UNSKILLED, SMART_PREP, SMART_SUPPLY, DEF_FIRST, SMALL=N, BLIND) and `tools/sim-summary.js` (one line per `--json` run).
+- Expected heads: claude/aero-month1 (the commit that adds this file), claude/hybrid-sim-month1 671ef4b. Fetch first; if anything is newer, tell me.
+- Quick tests pass on both branches.
 
-## Pick up here: strategy depth across the whole game
-Read `STRATEGY-DEPTH-RESEARCH.md` first. My goals:
-- 83% is too high a win rate for someone who doesn't know the mechanics. The late game should feel challenging and need strategy, and expansion must still pay.
-- Look at the game as a whole, not only raids: economy, building choices, roles, the Market and Exchange, colonies and expansion.
-- Play-and-leave must mostly work, a lost fight must explain itself, growth must pay, no daily must-dos, no content that disappears. Casual players may be slightly worse off.
+## Order (decided)
+- **Stage 18 (this chat):** 1) Know your enemy: normal raids a bit stronger, the right standing order counts more, the wrong one nothing, and the order screen shows a counter chart instead of the odds per order. 2) Elite raids that need knowledge: a scout report with one easy / even / tough rating instead of each plan's odds, and a loss pushes the next chance back 12 hours. 3) A battle report with one main reason.
+- Stage 19: shield after a heavy loss, neighbour bonuses for buildings, Money for defense (`STAGE-19-PLAN.md`).
+- Stage 20: Market and Money from the Whiterun mod (`STAGE-20-MONEY-PLAN.md`; go through the whole mod in `whiterun-reference/` on main for more ideas).
 
-Findings so far (casual, unskilled / plain / smart): late raids won 69% / 89% / 97%; elite raids 89% / 85% / 90% (no skill gap); a random build order grows as fast as a planned one; unskilled players sit on 220k+ unused Money; the hero boss's heroic rank 0% / 65% / 88% (rewards skill).
+## Targets for stage 18 (sim, 40 galaxies, 28 days)
+- Casual late raids (days 15-28) unskilled / plain / smart: about 57 / 84 / 94 (today 69 / 89 / 97). Regular: about 59 / 93 / 96.
+- Elite raids: about 42 / 80 / 88% per raid; elite wins per month about 11 / 18 / 30 (today 16 / 20 / 32).
+- Growth unchanged (buildings day 28 within 3%); the Captain heroic goal for plain players stays near 65%.
+- This stage moves normal raids by more than 2 points on purpose. Before tuning, ask me two things: are these targets right, and should the stronger raids start in week 1 or week 3 (week 1-2 plain casual drops 82% to 75% otherwise)?
 
-Next steps:
-1. Run the two cheap tests that were cut off: elite raids without the odds shown (`UNSKILLED=1 BLIND=1`) and sharper counters (`--set defenseFloor=0.35`) for unskilled, plain and smart play.
-2. Research how other strategy games make knowledge matter (counters, scouting, synergies, trade-offs), then bring me a short list: each idea with how it works here, a sim estimate for unskilled / plain / smart play, and the build cost.
-3. Build nothing until I pick. Raid-strength candidates (time ramp, eliteBase) are in the research file; the candidate "stage 18" was a 2% ramp after day 14 plus eliteBase 95, not built.
-4. Earlier answers still stand: resource piles after day 28 are for expansion 2 (costly new buildings past day 28); nobody going bust on the Exchange is fine; Crystal and Titanium stay out of the Market.
+## Steps
+1. Efficiency check first (DEVELOPING.md): reuse `ordersView`, `raidWhy`, `eliteLook`, the report box in civ-ui.js. Show it in a few lines with the plan.
+2. Rules behind `on(18)`, every number in CFG (`raidSq18`, `orderMatch18`, `orderOther18`, `eliteLossHours`). Elite raids keep today's strength curve.
+3. Sim bots on `claude/hybrid-sim-month1`: pick the standing order from the chart; for hidden elite odds, unskilled picks at random, plain uses the twist rule (jam and fronts: patrol; fast and storm: guns), smart uses a faction-and-twist table.
+4. Tests: `civ-know-test.js` and `ui-know-test.js` (add both to the lists in tests/run.js), hash check that stages 8, 11 to 17 give the same sim output.
+5. Sim at 40 galaxies to tune, one 100-galaxy run at the end; full test run; push both branches; lessons into DEVELOPING.md; a prompt for stage 19.
 
 ## TIME
-- Before any job over 2 minutes: say how long, and ask yourself if a smaller run gives the same answer.
-- Twice as long as expected = probably stuck: look at the output, stop it, find out why.
-- Safety check at 15+ minutes on one task: find a faster way that is still accurate (not perfect). Tell me in one line what is left and how long.
+- Before any job over 2 minutes: say how long. Twice as long = probably stuck: stop and check.
+- Safety check at 15+ minutes on one task: find a faster way that is still accurate. Tell me in one line what is left.
+- Sim speed: 40 galaxies × 28 days take about 7 s for casual:3 on 4 cores. Try 4 runs first.
 
-## Efficiency check (do this first)
-- One task at a time, short output. Read the notes' code map instead of whole files; grep for the function and read only that range.
-- Small sims first: 4 galaxies to see it works (2 s), then 40 galaxies for the answer (about 20 s per group at 28 days, 35 s at 42).
-- "Nothing changed" check: run the sim with `--json` on both civ.js files, `--stage N`, 6 galaxies, md5 both. Seven stages take under 2 minutes.
-- One full test run per change set ("all" takes 6 to 9 minutes), quick tests in between (10 s).
-
-## Lessons from stages 14 to 17 and the research
-- Any "count up until it's free" loop needs an exit. A 4-galaxy sim that suddenly takes minutes is a hang: cut runs and days to find the galaxy.
-- The sim swaps `playerView` for a fast copy, so view-filled fields aren't there for bots: have bots try the call and move on when refused.
-- Measure one change at a time with a copy of civ.js per question, side by side.
-- When Money gets a new use, watch metal too: fewer monument gifts means more metal piles up.
-- Run a new spender's bot before the market's, or the market takes the Money first.
-- Day-based systems settle whole days and catch up on the next visit, so play-and-leave works without timers.
-- Play styles matter more than tuning: compare unskilled, plain and smart bots before deciding a change is too easy or too hard. The plain bot already reads the odds on the raid card.
-- Stop runs when the owner says pause; keep everything pushed so a new chat can pick up.
-- In screen tests, open the Star Colonies window first (`coloniesBtn.click()`), wait for things to appear, and look at one or two screenshots only.
-
-## RULES (unchanged)
+## RULES
+- NO CODE before my yes on the stage 18 details above (targets and week 1 or 3).
 - Push only to `claude/aero-month1` and `claude/hybrid-sim-month1`, only when tests pass. Fetch first, never overwrite.
-- Don't push to or merge into aerochat, aerochat-legacy or claude/aero-ultralight without my yes. Stages 9 and 10 are reserved. Don't start the glassing. Don't delete claude/aero-week-sim.
-- Galaxy 2.0 is NOT built and not part of this. Leave galaxy2 off.
-- The launch is paused: GO-LIVE.md and tools/golive-copy.js only after my yes. My real world.json: only a COPY, and ask first.
-- Every number in CFG, every rule behind `on(stage)`. Stages 8, 11, 12 and 13 must not change. A new stage must not move normal raids by more than 2 points.
-- Result far from the target: stop and tell me. Don't quietly retune. Short replies, plain English, save usage.
+- Don't touch aerochat, aerochat-legacy, claude/aero-ultralight, GO-LIVE.md, tools/golive-copy.js, galaxy2 or my real world.json.
+- Every number in CFG, every rule behind `on(stage)`. Stages 8, 11, 12 and 13 must not change.
+- Play-and-leave must mostly work, a lost fight must explain itself, no daily must-dos.
+- Result far from target: stop and tell me. Short replies, plain English.
 
 ## TESTS and SIM
-- `cd AeroChat && node tools/cloud-setup.js` once, then `NODE_OPTIONS="-r /root/.aerochat-tests/map.js" node tests/run.js quick` (or ui, all, or words from a test name). `node --check` a new screen test first. Ignore redirector.gvt1.com.
-- `node tools/hybrid-sim.js --runs 40 --days 28 --civ <path to civ.js>` with `--players regular:1` or `casual:3` (leave it out for a group), `--stage N`, `--set name=value`, `--json out.json`. Exact check: `--verify --runs 2`.
+- `cd AeroChat && node tools/cloud-setup.js` once, then `NODE_OPTIONS="-r /root/.aerochat-tests/map.js" node tests/run.js quick` (or `all`, 6 to 9 minutes). `node --check` a new screen test first.
+- Sim (from the sim branch checkout): `node tools/hybrid-sim.js --runs 40 --days 28 --civ <path to civ.js> --players casual:3` (or `regular:1`), `--stage N`, `--set name=value`, `--json out.json`; then `node tools/sim-summary.js name=out.json`.
 
-## GOAL (unchanged)
-Strategy, engaging, fun. Long sessions worth it, play-and-leave mostly works, being there clearly beats being away. Casual players may be slightly worse off. No daily must-dos, no content that disappears. A lost fight must explain itself.
+## GOAL
+Strategy, engaging, fun. Someone who doesn't know the mechanics shouldn't win 83%+; the late game should need strategy; growing must still pay. Play-and-leave mostly works, no daily must-dos, a lost fight explains itself.
