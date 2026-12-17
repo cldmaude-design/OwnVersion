@@ -302,6 +302,8 @@
   .req-bar { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
   .req-wait { font-size: 11px; color: #8a5a00; }
   .req-ok { font-size: 10px; color: #1f7a45; margin-left: 6px; }
+  .req-no-tag { font-size: 10px; color: #a33; margin-left: 6px; }
+  #log .line.req-open { border-left: 3px solid #e0a800 !important; }
   .list .count.req-n { margin-left: 3px; background: linear-gradient(#fff4d6, #ffd58a); border-color: #c98a12; color: #5a3a00; }
   .role-chip { display: inline-block; font-size: 9px; font-weight: 700; line-height: 12px; padding: 0 3px; margin-left: 4px; border: 1px solid; vertical-align: 1px; letter-spacing: .5px; }
   .role-chip.rc-mod { color: #1f7a45; background: #e3f7e8; border-color: #7cc596; }
@@ -1229,6 +1231,10 @@
       w.log.querySelectorAll('.line[data-id]').forEach(n => { if (n.dataset.id === d.id && n.dataset.from === lower(d.from)) n.remove(); });
       if (toolsFor && !toolsFor.isConnected) hideTools();
     });
+    on('requpd', d => { // a change request was approved or declined
+      if (d.room !== S.room) return;
+      const n = $('log').querySelector(`.line[data-id="${CSS.escape(d.id)}"]`); if (n) reqDecor(n, { id: d.id, req: d.req });
+    });
     on('reqdone', d => { // a waiting request was approved, denied or withdrawn
       const n = $('log').querySelector(`.line.pending[data-id="${CSS.escape(d.id)}"]`); if (n) n.remove();
     });
@@ -1401,6 +1407,7 @@
     if (m.id) div.dataset.id = m.id;
     if (m.pending) { pendingDecor(div, m); atNames = null; return div; }
     if (m.approved) div.appendChild(el('span', { class: 'req-ok', title: 'Approved by the admin', text: '✓ approved' }));
+    if (m.req) reqDecor(div, m);
     if (m.id && S.me && S.me.admin) div.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '🗑', label: 'Delete message', click: () => adminAct('delmsg', { room: S.room, id: m.id }) }], e.clientX, e.clientY); };
     if (m.id && !m.sys) msgDecor(div, m, null);
     atNames = null;
@@ -1408,6 +1415,18 @@
   }
   // ---------- Requests room: posts wait for the admin ----------
   const reqAct = (id, act) => api('request', { id, act }).then(r => r.ok && r.body && r.body.done && S.me.admin && toast(r.body.done));
+  function reqDecor(div, m) { // Requests room: open / approved / declined, buttons for the admin
+    const old = div.querySelector(':scope > .req-bar'); if (old) old.remove();
+    div.classList.toggle('req-open', m.req === 'open');
+    const bar = el('span', { class: 'req-bar' });
+    if (m.req === 'approved') bar.append(el('span', { class: 'req-ok', text: '✅ Approved' }));
+    else if (m.req === 'declined') bar.append(el('span', { class: 'req-no-tag', text: '❌ Declined' }));
+    else if (S.me && S.me.admin) bar.append(
+      el('button', { class: 'btn tiny green req-yes', text: '✓ Approve', title: 'Approve: they get a DM saying the change is approved', onclick: () => reqAct(m.id, 'approve') }),
+      el('button', { class: 'btn tiny silver req-no', text: '✕ Decline', title: 'Decline: they get a DM saying it was declined', onclick: () => reqAct(m.id, 'deny') }));
+    else bar.append(el('span', { class: 'req-wait', text: '⏳ Waiting for the admin' }));
+    div.appendChild(bar);
+  }
   function pendingDecor(div, m) {
     div.classList.add('pending');
     const bar = el('span', { class: 'req-bar' });

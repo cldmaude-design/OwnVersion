@@ -119,12 +119,12 @@ app.whenReady().then(async () => {
   check(await js(`return /⏳1/.test(document.querySelector('#rooms li[data-room="Requests"]').textContent);`), 'admin sees ⏳1 on Requests');
   await js(`document.querySelector('#rooms li[data-room="Requests"]').click();`);
   await wait(900);
-  check(await js(`const l = document.querySelector('#log .line.pending'); return !!l && /karaoke/.test(l.textContent) && !!l.querySelector('.req-yes');`), 'waiting request shows with Approve / Deny');
+  check(await js(`const l = document.querySelector('#log .line.req-open'); return !!l && /karaoke/.test(l.textContent) && !!l.querySelector('.req-yes');`), 'open request shows with Approve / Decline');
   await shot('5-request');
-  await js(`document.querySelector('#log .line.pending .req-yes').click();`);
+  await js(`document.querySelector('#log .line.req-open .req-yes').click();`);
   await wait(800);
   check(await js(`return !document.querySelector('#log .line.pending') && [...document.querySelectorAll('#log .line')].some(l => /karaoke/.test(l.textContent) && l.querySelector('.req-ok'));`), 'approved: posted with ✓ approved');
-  check(boltEv.includes('event: reqdone') && /approved your request/.test(boltEv), 'Bolt is told it was approved');
+  check(boltEv.includes('event: dm') && /Change approved: \\"[^\\"]*karaoke/.test(boltEv), 'Bolt gets a DM: Change approved');
   await shot('6-approved');
   ev.destroy();
   check(!errors.length, 'no console errors ' + errors.join(' | '));

@@ -26,7 +26,8 @@ const TURN_SECRET = process.env.AEROCHAT_TURN_SECRET || ''; // coturn static-aut
 const TURN_HOST = process.env.AEROCHAT_TURN_HOST || '';
 const GALAXY_ROOM = 'Galaxy News'; // Star Colonies news lives here, not in the chat rooms
 const REQ_ROOM = 'Requests'; // change requests for the admin: members' posts wait for the admin's approval
-const REQ_TOPIC = 'Ask the admin for changes. Your post shows once the admin approves it.';
+const REQ_TOPIC = 'Ask the admin for changes. The admin approves or declines each one and you get a DM.';
+const REQ_TOPIC_OLD = 'Ask the admin for changes. Your post shows once the admin approves it.';
 const DEFAULT_ROOMS = ['Lobby', 'Sky Lounge', 'Gaming', 'Music', GALAXY_ROOM, REQ_ROOM];
 const FONTS = ['Segoe UI', 'Comic Sans MS', 'Georgia', 'Courier New', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Impact'];
 const SIZES = ['s', 'm', 'l', 'xl'];
@@ -184,6 +185,8 @@ function load() {
   } catch { /* first run */ }
   try { removedRooms = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')).removedRooms || []; } catch { /* first run */ }
   removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
+  { const rq = rooms.get(REQ_ROOM); if (rq && rq.topic === REQ_TOPIC_OLD) rq.topic = REQ_TOPIC; // old held-back requests become open posts in the room
+    if (rq && rq.pending && rq.pending.length) { for (const m of rq.pending) { const { pending, ...x } = m; x.req = 'open'; rq.messages.push(x); } rq.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); rq.pending = []; } }
   for (const n of DEFAULT_ROOMS) if (!rooms.has(n) && !removedRooms.includes(n)) rooms.set(n, { name: n, topic: n === REQ_ROOM ? REQ_TOPIC : '', private: false, messages: [] });
   try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dms.json'), 'utf8')))) dms.set(k, v.map(m => m.id ? m : { ...m, id: rand(8) })); } catch { /* first run */ }
@@ -445,7 +448,7 @@ function roomsFor(viewer) {
     name: r.name, topic: r.topic, private: r.private,
     mine: r.owner === viewer.key || undefined, mentions: (viewer.acc.mentions && viewer.acc.mentions[r.name]) || undefined,
     count: online().filter(s => s.room === r.name && visible(s)).length, cap: ROOM_CAP, voice: voiceIn(r.name).length || undefined,
-    pending: r.name === REQ_ROOM && viewer.key === ADMIN && (r.pending || []).length ? r.pending.length : undefined,
+    pending: r.name === REQ_ROOM && viewer.key === ADMIN ? (r.messages.filter(m => m.req === 'open').length || undefined) : undefined,
   }));
 }
 
@@ -495,11 +498,20 @@ function pushMsg(roomName, msg) {
   save('rooms');
   for (const s of online()) if (s.room === roomName) send(s, 'msg', { room: roomName, ...msg });
 }
+const LEAVE_GRACE = Number(process.env.AEROCHAT_LEAVE_GRACE_MS) || 3 * 60 * 1000;
+const leaveWait = new Map(); // 'room|key' -> timer for a delayed 'left' notice
 function leaveRoom(s) {
   const old = s.room;
   if (!old) return;
   s.room = null;
-  if (visible(s)) pushMsg(old, { sys: 'leave', from: s.acc.name, ts: now() });
+  if (visible(s) && old !== REQ_ROOM) { // the 'left' notice waits LEAVE_GRACE: a quick reconnect shows neither left nor entered
+    const k = old + '|' + s.key, name = s.acc.name;
+    clearTimeout(leaveWait.get(k));
+    leaveWait.set(k, setTimeout(() => {
+      leaveWait.delete(k);
+      if (rooms.has(old) && !online().some(x => x.key === s.key && x.room === old)) pushMsg(old, { sys: 'leave', from: name, ts: now() });
+    }, LEAVE_GRACE).unref());
+  }
   const or = rooms.get(old);
   if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0 && !voiceIn(old).length) { rooms.delete(old); save('rooms'); dropMentions(old); } // empty member rooms vanish
 }
@@ -510,7 +522,9 @@ function enterRoom(s, name) {
   const r = rooms.get(name);
   if (s.acc.mentions && s.acc.mentions[name]) { delete s.acc.mentions[name]; save('accounts'); }
   send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages.slice(-MAX_HISTORY), pins: r.pins || [], canPin: !!canPin(s, r), voice: voiceView(name), pending: pendingFor(s, r) });
-  if (visible(s)) pushMsg(name, { sys: 'join', from: s.acc.name, ts: now() });
+  const lk = name + '|' + s.key;
+  if (leaveWait.has(lk)) { clearTimeout(leaveWait.get(lk)); leaveWait.delete(lk); } // back within the grace: no left/entered lines
+  else if (visible(s) && name !== REQ_ROOM && !online().some(x => x !== s && x.key === s.key && x.room === name)) pushMsg(name, { sys: 'join', from: s.acc.name, ts: now() });
   refresh();
 }
 function pickLobby(s) {
@@ -795,10 +809,8 @@ function api(req, res) {
         const text = cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
         if (!text || !s.room) return ok();
         const err = rateOk(); if (err) return fail(res, 429, err);
-        if (s.room === REQ_ROOM && s.key !== ADMIN) { // a request: waits for the admin
+        if (false) { // (old: requests were held back until approved; now they post at once with req:'open')
           const r = rooms.get(REQ_ROOM);
-          r.pending = r.pending || [];
-          if (r.pending.filter(m => lower(m.from) === s.key).length >= 5) return fail(res, 429, 'You have 5 requests waiting. Wait for the admin to look at them.');
           const m = { id: rand(6), from: acc.name, text, style: cleanStyle(body.style), ts: now(), pending: true };
           r.pending.push(m);
           if (r.pending.length > 200) r.pending.splice(0, r.pending.length - 200);
@@ -824,7 +836,16 @@ function api(req, res) {
         const msg = { from: acc.name, text: me ? text.replace(/^\/me\s+/i, '') : text, style: cleanStyle(body.style), me: me || undefined, reply: replyTo(r.messages, body.reply), ts: now() };
         if (men.names.length) msg.mentions = men.names;
         if (men.room && canPingRoom(s, r)) msg.atRoom = true;
+        const isReq = s.room === REQ_ROOM && s.key !== ADMIN && !me;
+        if (isReq) {
+          if (r.messages.filter(m => m.req === 'open' && lower(m.from) === s.key).length >= 5) return fail(res, 429, 'You have 5 requests waiting. Wait for the admin to look at them.');
+          msg.req = 'open';
+        }
         pushMsg(s.room, msg);
+        if (isReq) for (const x of online()) if (x.key === ADMIN) {
+          if (x.room !== REQ_ROOM) send(x, 'toast', { text: `📝 New request from ${acc.name} in ${REQ_ROOM}.` });
+          send(x, 'rooms', { list: roomsFor(x) });
+        }
         if (msg.mentions || msg.atRoom) notifyMentions(r.name, msg);
         return ok();
       }
@@ -953,21 +974,29 @@ function api(req, res) {
       }
       case 'request': { // Requests room: admin approves/denies a waiting post; the author can withdraw their own
         const r = rooms.get(REQ_ROOM), act = String(body.act || ''), id = String(body.id || '');
-        const m = r && (r.pending || []).find(x => x.id === id);
+        const m = r && r.messages.find(x => x.id === id && x.req === 'open');
         if (!m) return fail(res, 404, 'That request is already handled.');
         const author = lower(m.from);
         if (act === 'withdraw') { if (author !== s.key) return fail(res, 403, 'That isn’t your request.'); }
         else if (act !== 'approve' && act !== 'deny') return fail(res, 400, 'Unknown request step.');
         else if (s.key !== ADMIN) return fail(res, 403, 'Only the admin can approve requests.');
-        r.pending = r.pending.filter(x => x !== m);
-        save('rooms');
-        tellPending(r, m, 'reqdone', { act });
-        if (act === 'approve') { const { pending, ...msg } = m; msg.id = rand(6); msg.approved = true; pushMsg(REQ_ROOM, msg); }
-        for (const x of online()) {
-          if (x.key === ADMIN) send(x, 'rooms', { list: roomsFor(x) });
-          if (x.key === author && act !== 'withdraw' && author !== s.key) send(x, 'toast', { text: act === 'approve' ? `✅ The admin approved your request in ${REQ_ROOM}.` : `❌ The admin turned down your request: "${m.text.slice(0, 60)}${m.text.length > 60 ? '…' : ''}"` });
+        if (act === 'withdraw') {
+          r.messages = r.messages.filter(x => x !== m);
+          save('rooms');
+          for (const x of online()) if (x.room === REQ_ROOM) send(x, 'delmsg', { room: REQ_ROOM, id: m.id });
+        } else {
+          m.req = act === 'approve' ? 'approved' : 'declined';
+          save('rooms');
+          for (const x of online()) if (x.room === REQ_ROOM) send(x, 'requpd', { room: REQ_ROOM, id: m.id, req: m.req });
+          const short = m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text;
+          if (author !== s.key && accounts.has(author)) {
+            dmPush(acc, author, { id: rand(8), from: acc.name, text: act === 'approve' ? `✅ Change approved: "${short}"` : `❌ Change declined: "${short}"`, ts: now() });
+            const t = sessionOf(author);
+            if (t) send(t, 'toast', { text: act === 'approve' ? `✅ ${acc.name} approved your change request.` : `❌ ${acc.name} declined your change request.` });
+          }
         }
-        return json(res, 200, { done: act === 'approve' ? 'Approved: it’s posted.' : act === 'deny' ? 'Denied.' : 'Request withdrawn.' });
+        for (const x of online()) if (x.key === ADMIN) send(x, 'rooms', { list: roomsFor(x) });
+        return json(res, 200, { done: act === 'approve' ? 'Approved: they got a DM.' : act === 'deny' ? 'Declined: they got a DM.' : 'Request withdrawn.' });
       }
       case 'imdel': { // delete your own IM: both windows drop the line (the other side only drops lines from the sender)
         const key = lower(body.to), tacc = accounts.get(key), id = String(body.id || '').slice(0, 20);
@@ -990,7 +1019,7 @@ function api(req, res) {
           const wasVisible = visible(s);
           s.status = body.status;
           if (s.status !== 'away') s.autoSent.clear();
-          if (s.room && wasVisible !== visible(s)) pushMsg(s.room, { sys: visible(s) ? 'join' : 'leave', from: acc.name, ts: now() });
+          if (s.room && s.room !== REQ_ROOM && wasVisible !== visible(s)) pushMsg(s.room, { sys: visible(s) ? 'join' : 'leave', from: acc.name, ts: now() });
         }
         if (body.away !== undefined) s.away = cleanML(body.away, 300).trim();
         if (body.mood !== undefined) s.mood = clean(body.mood, 80);
