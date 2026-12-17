@@ -5,7 +5,7 @@
 // Run `git fetch origin` in the repo folder first. Files it replaces are kept in <working copy>/data-backup-before-hybrid/.
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
 const [repo, work] = process.argv.slice(2).filter(a => !a.startsWith('--')), COPY = process.argv.includes('--copy');
-const LIVE = 'origin/aerochat', NEXT = 'origin/claude/aero-ultralight', DIR = 'AeroChat/';
+const LIVE = 'origin/aerochat', NEXT = 'origin/claude/aero-balance-fixes', DIR = 'AeroChat/';
 if (!repo || !work || !fs.existsSync(path.join(work, 'civ.js'))) { console.log('Usage: node golive-copy.js <repo folder> <working copy> [--copy]'); process.exit(2); }
 const git = (...a) => execFileSync('git', ['-C', repo, ...a], { maxBuffer: 1 << 28 });
 const list = (cmd, ...a) => git(cmd, '-z', ...a).toString('utf8').split('\0').filter(Boolean);

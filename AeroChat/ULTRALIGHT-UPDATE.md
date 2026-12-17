@@ -3,6 +3,7 @@
 Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`, with Live's contracts fix (`9245e5a`) merged in. **Set to stage 8: stages 1 to 8 are complete and go live together (owner's decision, 2026-12-16). Not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
+**The balance fixes are on `claude/aero-balance-fixes`, cut from this branch at `b494141`: see "Balance" below.**
 **To go live: follow `GO-LIVE.md`.** Stage 8 (war economy) is described in `NEXT-BUILD-HANDOFF.md`; most of the text below is about stages 1 to 7.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
@@ -10,7 +11,7 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
 - **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 7 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair), 7 in The Hub (galaxy projects).
   All 36 test files pass at stage 8. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
-- **Next:** going live (`GO-LIVE.md`), only after the owner says yes. Live's contracts fix is merged and tested. The Galaxy 2.0 restart is built but off: it needs its own yes.
+- **Next:** going live (`GO-LIVE.md`), only after the owner says yes. Live's contracts fix is merged and tested. The Galaxy 2.0 restart is built but off in the code. The owner said yes to it on 2026-12-16; it is switched on during `GO-LIVE.md`.
 - **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
   update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps (they are in the count, not in the list).
 - **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
@@ -40,10 +41,33 @@ When Hybrid goes live, the live world starts over **once**:
 - **Kept:** colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests. Uncollected goods and ripe crops go to the stockpile first; growing crops are lost.
 - **Details chosen while building:** a coming raid is called off. Ships near a world that disappears from the map wait at home. Nobody restarts with less than a new player has.
   Running contracts keep running, so a seller makes little for the buyer until they rebuild (48 h at most).
+- **Since the balance fixes:** the new-player shield starts again (`p.made`), so no raids for 48 h, and old homes' metal goes up to rich 2 like new homes.
 
 How it runs: `galaxy2()` in `civ.js`, from `load()`, only with `galaxy2: true` **and** stage 7, and never twice on one world (`world.galaxy2`).
 It saves `world-before-galaxy2.json` next to `world.json` first, and does nothing if that fails. **Lowering `CFG.lightStage` does not bring the old world back:**
 to undo it, quit the app and put that file back as `world.json`, with `galaxy2: false`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`.
+
+## Balance (2026-12-17, branch `claude/aero-balance-fixes`)
+Tuned with `tools/hybrid-sim.js` (branch `claude/hybrid-sim`). Every number is in `CFG`.
+| Rule | As built | Dials |
+|---|---|---|
+| Raids | No raids for a new player's first 48 h. Base defense 20. Raid strength grows with size: gentle on small colonies, hard on big ones | `newPlayerShieldHours`, `baseColonyDefense`, `raidPerLevel`, `raidPerLevelSq` |
+| Projects | 2500 points a day per player, Bubbles included. Food and Energy count ×0.25. A gift that is too big is trimmed before paying, Bubbles last (`trimPledge`). The Lantern drive is unchanged | `projectDayPoints`, `projectWeight` |
+| Home metal | A home world's metal is at least rich 2 | `homeMetalRich` |
+| Meals | Colonists eat 0.3 Food an hour ×1, 3, 8 or 15 (Rough, Settled, Thriving, Paradise). Well fed: +15% production | `mealTier`, `mealBonus` |
+| Food limit | Harvests fill a player's food up to 3000 + 1500 per Resource Storage level, all colonies together (`foodCap`, `fitFood`). Only harvests stop there: loot, gifts, trades, refunds and rewards can go over, and nothing owned is taken away | `foodCap`, `foodCapPerStorage` |
+| Nests | Health × (0.4 + 0.1 per active player), at most ×1. Loot and wreck shrink with it | `nestCrew` |
+| Restart | Galaxy 2.0 starts the 48 h shield again and raises old homes' metal | in `galaxy2()` |
+
+What the simulation says (300 galaxies; the simulated players are guesses, so trust comparisons more than exact numbers):
+| | Raids won, 7 / 14 days | Nests destroyed, 7 / 14 days | Building levels, day 14 | Projects done on day |
+|---|---|---|---|---|
+| Group of 6 | 89% / 92% | 76% / 79% | 157 to 191 | 4 / 9 / 18 |
+| One regular player | 88% / 93% | 55% / 59% | 188 | 5 / 13 / not in 28 days |
+| Three casual players | 76% / 80% | 19% / 26% | 156 | 5 / 11 / 22 |
+
+Known and accepted for now: active players run out of things to build after 1 to 2 weeks; three casual players still lose most raids on day 3 (39% won); after the restart, rich players keep their stockpiles
+(also Food far over the limit) and ships, and rebuild much faster. Tests: `civ-balance-test`, `civ-war-test` (nests, meals), `civ-galaxy2-test` (restart), `ui-war-test` (the messages).
 
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.

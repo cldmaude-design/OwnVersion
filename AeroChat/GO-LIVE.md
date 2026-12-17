@@ -1,23 +1,23 @@
 # Going live with Hybrid, stages 1 to 8: steps for the Claude Code agent on the PC
 
-Branch `claude/aero-ultralight`, set to stage 8 (`CFG.lightStage` in `civ.js`). The owner decided on 2026-12-16 that stages 1 to 8 go live together.
+Branch `claude/aero-balance-fixes` (= `claude/aero-ultralight` plus the balance fixes, see "Balance" in `ULTRALIGHT-UPDATE.md`), set to stage 8 (`CFG.lightStage` in `civ.js`). The owner decided on 2026-12-16 that stages 1 to 8 go live together.
 All commands are PowerShell. **Ask the owner before each numbered step and wait for the yes.** Never push to `aerochat` or `aerochat-legacy` without the owner's yes. Don't start stage 9 or 10, or the glassing.
 
-## First: one question for the owner
-**Is the Galaxy 2.0 restart part of this?** Not answered yet. It wipes all buildings and all research once, for everyone, and pays back a quarter of the cost
-(details: "Galaxy 2.0" in `ULTRALIGHT-UPDATE.md`). It is **off**. Without a clear yes it stays off, and everyone keeps what they built.
+## The Galaxy 2.0 restart: yes
+**The owner said yes on 2026-12-16.** It wipes all buildings and all research once, for everyone, and pays back a quarter of the cost
+(details: "Galaxy 2.0" in `ULTRALIGHT-UPDATE.md`). It is still **off** in the code on GitHub: it is switched on in the working copy, at the end of step 1.
 
 ## 1. Copy to the working copy
 `tools/sync.js repo` copies the other way and would undo Hybrid, so don't run it before this step.
 ```powershell
 $repo = 'C:\Users\Fekre\Downloads\OutThereSharedWrecks'; $work = 'C:\Users\Fekre\aero-chat'
 git -C $repo fetch origin
-cmd /c "git -C $repo show origin/claude/aero-ultralight:AeroChat/tools/golive-copy.js > %TEMP%\golive-copy.js"
+cmd /c "git -C $repo show origin/claude/aero-balance-fixes:AeroChat/tools/golive-copy.js > %TEMP%\golive-copy.js"
 node "$env:TEMP\golive-copy.js" $repo $work          # check only
 node "$env:TEMP\golive-copy.js" $repo $work --copy   # after the owner's yes
 ```
 If it says STOP, stop: the PC has work that isn't on GitHub. Show the owner the list. Don't force it.
-Only if the owner said yes to Galaxy 2.0: in `$work\civ.js` change the `galaxy2:` line in `CFG` to `galaxy2: true,`.
+Then switch on Galaxy 2.0: in `$work\civ.js` change the `galaxy2:` line in `CFG` to `galaxy2: true,`.
 
 ## 2. Test on the PC (about 5 minutes)
 ```powershell
@@ -25,8 +25,8 @@ cd C:\Users\Fekre\aero-chat
 Remove-Item Env:AEROCHAT_LIGHT_STAGE, Env:AEROCHAT_GALAXY2 -ErrorAction SilentlyContinue
 node tests/run.js all
 ```
-All 36 files must pass. With Galaxy 2.0 switched on, a test that fails only because of that line is worth a look, not a shrug: say which one and why.
-Look at on screen: `li-13-tutorial.png` (does the tutorial's Back button show its arrow?) and `wa-1-raid.png`, `wa-5-nest.png` (stage 8).
+All 37 files must pass. (Open on 2026-12-17: `civ-light-test` finishes a project with gifts over the new daily limit and fails until the owner decides about that test.) With Galaxy 2.0 switched on, a test that fails only because of that line is worth a look, not a shrug: say which one and why.
+Look at on screen: `li-13-tutorial.png` (does the tutorial's Back button show its arrow?) and `wa-1-raid.png`, `wa-5-nest.png` (stage 8), `wa-3b-foodfull.png`, `wa-3c-projectfull.png` (food limit, daily project limit).
 
 ## 3. Rebuild the installer (about 2 minutes, nothing goes live yet)
 ```powershell
@@ -58,9 +58,10 @@ Start-Process "$env:LOCALAPPDATA\Programs\aerochat\AeroChat.exe"
 - `http://127.0.0.1:8790` and the Funnel URL both open, and signing in works.
 - Star Colonies opens, colonies and resources are there, and the Overview tab shows the 🍲 meals line (that is stage 8).
 - `node tools/sync.js` in the working copy says the installed app is in sync.
-- Watch for a few days: do raids feel fair, can a lone player do something against a nest, do people run out of Food?
+- No raids in the first 48 hours after the restart.
+- Watch for a few days: do raids feel fair, can a lone player do something against a nest, do people run out of Food, or complain about the food limit?
 
-Then, with the owner's yes, bring `aerochat` up to date (merge `claude/aero-ultralight` into it), so GitHub matches what is live.
+Then, with the owner's yes, bring `aerochat` up to date (merge `claude/aero-balance-fixes` into it, or `claude/aero-ultralight` if the fixes were merged there first), so GitHub matches what is live.
 
 ## If something goes wrong
 - **Only stage 8 is trouble:** `lightStage` in `civ.js` from 8 to 7, test, then steps 3 to 5 again. Nobody loses anything, except a nest that was open.

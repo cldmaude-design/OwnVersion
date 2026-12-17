@@ -19,7 +19,7 @@
 | Fairer waves | Holding one Shard Hive wave is a partial loss. Today, equal strength wins 25% there and 50% elsewhere | Losses halved, no building hit, no ship destroyed |
 | Bonuses add up | Garrison Alert and Divert Power add instead of multiplying | 1.8× instead of 1.95× |
 | Raid supplies | Pay for a boost during the warning: Turret ammo or Hull plating | +20% colony defense; ships +15% and half damage. Cost grows with the raid |
-| Meals | Colonists eat Food; a well fed colony makes more and grows faster. Running out only ends the bonus | 0.3 Food per colonist per hour, never the last 50. +5% production, +25% growth |
+| Meals | Colonists eat Food; a well fed colony makes more and grows faster. Running out only ends the bonus | 0.3 Food per colonist per hour, never the last 50. +5% production, +25% growth (changed later: see "Balance" in `ULTRALIGHT-UPDATE.md`) |
 | Raider nests | A raid reveals a nest that everyone can strike together. Ships really fly there, so they can't guard meanwhile | Open 6 h, 1.5× the raid's strength |
 | Salvage | Cargo Ships and Star Cruisers bring Metal and Titanium home from a destroyed nest | Wreck stays 3 h |
 
