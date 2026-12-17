@@ -44,3 +44,20 @@ Sim: 40 galaxies, 28 days, stage 17 today vs prototype (temp copy of civ.js, nev
 - Prototype = a temporary copy of civ.js with `eliteLook` kept on the old 0.0008 curve, run with `--set raidPerLevelSq=0.001,orderMatch=0.8,orderOther=0`. Not committed.
 - Play styles: unskilled `UNSKILLED=1`, plain = default, smart `SMART_PREP=1 SMART_SUPPLY=1 DEF_FIRST=1`. 40 galaxies, 28 days, `--players casual:3` and `regular:1`.
 - Summary of a `--json` file: `node tools/sim-summary.js label=file.json ...` on `claude/hybrid-sim-month1` (raids won days 1-14 / 15-28, elite won, buildings, people, ships, Money, heroic goals).
+
+## Results (built 2026-12-17)
+- Owner's choice: these targets, stronger raids from week 3 (each player's own week 3).
+- CFG: `raidSq18` 0.001, `raidWeek18` 3, `orderMatch18` 0.9, `orderOther18` 0, `eliteTough` 45, `eliteEasy` 75, `eliteLossHours` 18, `reasonGap` 10, `reasonCut` 0.2, `reasonLuck` 60.
+- 100 galaxies, 28 days (unskilled / plain / smart):
+
+| | casual | target | regular | target |
+|---|---|---|---|---|
+| Raids won, days 1-14 | 74.5 / 83.0 / 90.7 | unchanged | 70.6 / 92.1 / 95.9 | |
+| Raids won, days 15-28 | 55.8 / 84.0 / 93.4 | 57 / 84 / 94 | 58.7 / 92.1 / 96.2 | 59 / 93 / 96 |
+| Elite won per raid | 45.5 / 76.3 / 86.8 | 42 / 80 / 88 | 45.9 / 80.9 / 91.4 | |
+| Elite wins per player, month | 10.7 / 15.1 / 27.9 | 11 / 18 / 30 | 10.9 / 19.6 / 34.0 | |
+| Buildings, day 28 | 217 / 208 / 202 | 216 / 205 / 199 | 183 / 190 / 193 | |
+| Captain heroic (h2) | 0 / 63.3 / 93.7 | plain near 65 | | |
+
+- Miss: plain casual elite wins per month are about 15 against 18. Plain bots try about 20 elite raids a month; the odds are on target, the number of tries is not. Loss wait 6 to 24 hours, scout cut-offs and the order bonus didn't move it.
+- Hash check: stages 8, 11 to 17 give the same sim output as before.

@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 17,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 18,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -173,6 +173,16 @@ const CFG = {
   monFirst: 40000, monStep: 1.5, // its first tier needs this many points (metal + money), every next tier this many times more
   monStatue: 40000,         // points given before your colony gets the Monument Flag
   // stage 15: after week 4 a new patrol week every week, for as long as people play. Goals stay open like all goals
+  // stage 18: know your enemy. Normal raids grow stronger from week 3 of your own month, a standing order counts more against the aliens it is made for
+  // and nothing against the rest, elite raids show a scout report instead of each plan's odds, and a lost elite raid pushes your next chance back.
+  raidSq18: 0.001,          // [raidPerLevelSq] normal raids only (elite raids keep raidPerLevelSq)
+  raidWeek18: 3,            // [1] the week of your month in which the stronger raids start
+  orderMatch18: 0.9, orderOther18: 0, // [orderMatch, orderOther] a standing order's colony defense bonus: against the aliens it is made for, and against the others
+  eliteTough: 45, eliteEasy: 75, // the scout's rating, from the best plan's chance to hold: tough below eliteTough, easy from eliteEasy, even between
+  eliteLossHours: 18,       // [0] a lost elite raid pushes your next chance back this long
+  reasonGap: 10,            // a lost fight blames a choice when the right one would have given at least this many more points to hold
+  reasonCut: 0.2,           // or the aliens' profile, when it cut at least this share of your defense
+  reasonLuck: 60,           // bad luck: the chance to hold was at least this
   patrolBubbles: { easy: 30, hard: 60, heroic: 120 },
   // stage 16: the Galaxy Market. Money buys one lot of a resource at a time: [amount, price in Money, lots a day].
   // Prices are set against what a typical player earns (about 16,000 Money a day from day 14, see ULTRALIGHT-UPDATE.md)
@@ -1203,7 +1213,10 @@ function toursAt(planetId) {
 function devOf(col) { return col.buildings.reduce((a, b) => a + b.level, 0); }
 function activeInvasion(planetId) { return world.invasions.find(i => i.planet === planetId && i.status === 'coming'); }
 const raidersOf = (planet, dev) => Object.entries(FACTIONS).filter(([, f]) => dev >= f.minDev && !(on(3) && f.immuneOn || []).includes(planet.type)).map(([k, f]) => [k, f.likes.includes(planet.type) ? 3 : 1]); // who can come here, and how likely
-const raidStrength = (f, dev) => f.base * (1 + CFG.raidPerLevel * dev + CFG.raidPerLevelSq * dev * dev);
+const orderBonus = () => (on(18) ? [CFG.orderMatch18, CFG.orderOther18] : [CFG.orderMatch, CFG.orderOther]); // a standing order: against the aliens it is made for, against the rest
+const raidStrength = (f, dev, sq = CFG.raidPerLevelSq) => f.base * (1 + CFG.raidPerLevel * dev + sq * dev * dev);
+// stage 18: normal raids on this player follow the stronger curve from week raidWeek18 of their own month. Elite raids never use it
+const raidSqOf = key => { const p = world.players[key]; return on(18) && p && now() >= seasonOf(p).t + (CFG.raidWeek18 - 1) * weekMs() ? CFG.raidSq18 : CFG.raidPerLevelSq; };
 // stage 11: raids go easy on a small player and get serious with a big one. It looks at all colonies together, so a new outpost doesn't make anything easier.
 function raidEase(key) {
   if (!on(11)) return 1;
@@ -1223,7 +1236,7 @@ function spawnInvasion(planet, factionKey, meant = planet) {
   const t = now();
   const inv = {
     id: 'i' + (world.nextId++), planet: planet.id, faction: fk, owner: col.owner,
-    strength: Math.round(raidStrength(f, dev) * (0.85 + rand() * 0.3) * raidEase(col.owner)),
+    strength: Math.round(raidStrength(f, dev, raidSqOf(col.owner)) * (0.85 + rand() * 0.3) * raidEase(col.owner)),
     spawn: t, hitAt: t + Math.round((CFG.invasionWarnMin * (1 + (m.warn || 0)) + (m.warnMin || 0) + (petBonus(col.owner, planet.id).warnMin || 0)) * 60000 / CFG.speed), status: 'coming',
   };
   if (roleOf(col)) inv.role = roleOf(col); // the role it had when the alarm went counts for the whole raid
@@ -1283,7 +1296,7 @@ function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and s
     const raw = D.core + D.turret * jam + D.shield + D.tech;
     base = (on(3) ? Math.max(raw * CFG.defenseFloor, Object.values(parts).reduce((a, b) => a + b, 0)) : dv.defense) * (1 + (m['vs_' + inv.faction] || 0));
     const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, v = on(2) && prep === 'divert' ? CFG.prepDivertBonus : 0;
-    const od = !prep && inv.order && ORDERS[inv.order].as === 'divert' ? (ORDERS[inv.order].vs.includes(inv.faction) ? CFG.orderMatch : CFG.orderOther) : 0; // a choice of your own takes its place
+    const od = !prep && inv.order && ORDERS[inv.order].as === 'divert' ? (ORDERS[inv.order].vs.includes(inv.faction) ? orderBonus()[0] : orderBonus()[1]) : 0; // a choice of your own takes its place
     if (on(8)) base *= 1 + a + v + od + (inv.plan || 0) + (sup.ammo ? CFG.ammoDefenseBonus : 0) + (inv.role && ROLES[inv.role].def ? CFG.roleDef : 0) + (pk.parts ? CFG.packPower : 0); // from stage 8 the bonuses add up instead of multiplying
     else { base *= 1 + a; base *= 1 + v; }
   }
@@ -1371,6 +1384,7 @@ function resolveInvasion(inv) {
   }
   const helpers = [...new Set(ds.filter(d => d.key !== inv.owner).map(d => d.key))];
   const report = { ...(why ? why.tell : {}), id: inv.id, ts: inv.hitAt, planet: planet.name, planetId: planet.id, owner: planet.colony.ownerName, faction: inv.faction, strength, parts: dp.parts, alert: !!inv.alert, prep: inv.prep || null, ...(on(8) ? { sup: Object.keys(inv.sup || {}), partial: part, held } : {}), ...(on(13) ? { role: inv.role, foe: roleFoe(inv), packs: Object.keys(inv.packs || {}), drawn: inv.drawn } : {}), waves, hint: hintOf(f), base: dp.base, shipPower: dp.ships, defRoll, alienRoll, won, ships: shipsOut, helpers: helpers.map(k => world.players[k].name) };
+  if (on(18) && !won) report.reason = raidReason(inv, dp, strength, waves, why);
   if (won) {
     const scale = inv.strength / f.base;
     const loot = scaleAmt(f.reward, scale);
@@ -1464,7 +1478,7 @@ function resolveInvasion(inv) {
       logTo(inv.owner, '☠️', `${planet.name} has fallen. The ${f.name} overran the undefended colony (${defRoll} vs ${alienRoll}). Nothing is left but the planet; you can settle it again with a Colony Pod.`, true);
       broadcast(`☠️ ${planet.name} was wiped out by the ${f.name}.`, col.ownerName);
     } else {
-      logTo(inv.owner, f.icon, `${part ? `You held ${held} of ${waves} waves. The rest of the ${f.name} got through at` : `The ${f.name} broke through at`} ${planet.name} (${defRoll} vs ${alienRoll}) and ${parts.join(', ') || 'found little to take'}.${away ? ' You were away, so the damage was limited.' : ''} Rebuild and harden your defenses: turrets, shields, Defenders.`, true);
+      logTo(inv.owner, f.icon, `${part ? `You held ${held} of ${waves} waves. The rest of the ${f.name} got through at` : `The ${f.name} broke through at`} ${planet.name} (${defRoll} vs ${alienRoll}) and ${parts.join(', ') || 'found little to take'}.${away ? ' You were away, so the damage was limited.' : ''}${report.reason ? ` ${report.reason.text}` : ''} Rebuild and harden your defenses: turrets, shields, Defenders.`, true);
       broadcast(`${f.icon} The ${f.name} raided ${planet.name}. They will be back.`, col.ownerName);
     }
   }
@@ -1474,6 +1488,27 @@ function resolveInvasion(inv) {
   if (on(8)) openNest(inv, planet);
 }
 
+// stage 18: the one main reason a raid was lost, in this order: the standing order, the aliens' profile, bad luck, simply outnumbered
+function raidReason(inv, dp, strength, waves, why) {
+  const f = FACTIONS[inv.faction], t = why ? why.tell : {}, c = t.could || {}, chance = t.chance != null ? t.chance : raidOdds(dp.total, strength, waves).win, O = ORDERS;
+  if (!inv.prep && c.order && c.order !== inv.order && c.orderWin - chance >= CFG.reasonGap) {
+    const had = inv.order && O[inv.order] ? `${O[inv.order].icon} ${O[inv.order].name} isn’t made for the ${f.name}.` : 'There was no standing order.';
+    return { kind: 'order', order: c.order, win: c.orderWin, text: `${had} ${O[c.order].icon} ${O[c.order].name} would have given ${c.orderWin}% to hold instead of ${chance}%.` };
+  }
+  const planet = world.planets[inv.planet], pr = on(3) && f.profile || {};
+  if (planet && planet.colony && (pr.ignoreTurret || pr.ignoreGuard)) {
+    const D = derived(planet).def, raw = D.core + D.turret + D.shield + D.tech, full = pr.ignoreTurret ? D.turret : D.shield + D.tech, share = pr.ignoreTurret || pr.ignoreGuard;
+    const cut = Math.min(full * share, raw * (1 - CFG.defenseFloor)), counted = Math.round(full - cut);
+    if (raw > 0 && cut / (dp.total + cut) >= CFG.reasonCut) {
+      const gone = Math.round(100 * cut / full), what = pr.ignoreTurret ? `slipped past ${gone === 50 ? 'half' : gone + '%'} of your turrets` : `went past ${gone === 100 ? 'all' : gone + '%'} of your shields`;
+      return { kind: 'profile', counted, full: Math.round(full), text: `The ${f.name} ${what}: ${counted} of ${Math.round(full)} counted.` };
+    }
+  }
+  if (chance >= CFG.reasonLuck) return { kind: 'luck', win: chance, text: `Bad luck: you had ${chance}% to hold.` };
+  let m = 1; while (m < 5 && raidOdds(dp.total * m, strength, waves).win < 50) m += 0.05;
+  const more = Math.max(1, Math.round(dp.total * (m - 1)));
+  return { kind: 'outnumbered', more, text: `Simply outnumbered: ${strength} against your ${dp.total}. About ${more} more defense would have given you even odds.` };
+}
 // ---------- month 1 (stage 11): ranks, weekly goals, standing orders ----------
 // What a raid report tells: the chance before anybody did anything, the chance when they came, and what would have helped. The same odds as everywhere else.
 function raidWhy(inv, ds) {
@@ -1534,11 +1569,17 @@ function seasonView(key) {
 }
 // For the owner: who is likely to raid this colony, and the chance to hold an average raid with each standing order while you are away
 function ordersView(planet, role = roleOf(planet.colony)) {
-  const col = planet.colony, p = world.players[col.owner], dev = devOf(col), list = raidersOf(planet, dev), sum = list.reduce((a, [, n]) => a + n, 0), ease = raidEase(col.owner);
+  const col = planet.colony, p = world.players[col.owner], dev = devOf(col), list = raidersOf(planet, dev), sum = list.reduce((a, [, n]) => a + n, 0), ease = raidEase(col.owner), sq = raidSqOf(col.owner);
   return { open: hasOrders(p), now: ORDERS[col.order] ? col.order : null, raiders: list.map(([k, n]) => {
-    const inv = { id: 'forecast', planet: planet.id, faction: k, owner: col.owner, strength: Math.round(raidStrength(FACTIONS[k], dev) * ease), role };
+    const inv = { id: 'forecast', planet: planet.id, faction: k, owner: col.owner, strength: Math.round(raidStrength(FACTIONS[k], dev, sq) * ease), role };
     return { faction: k, share: Math.round(100 * n / sum), win: Object.fromEntries([['none', null], ...Object.keys(ORDERS).filter(o => ORDERS[o].as === 'divert').map(o => [o, o])].map(([o, v]) => [o, oddsOf({ ...inv, order: v }).win])) };
   }) };
+}
+// stage 18: the page gets who comes here and the odds under the order of now. Which order is for which aliens is in ORDERS (the counter chart)
+function ordersPage(planet) {
+  const V = ordersView(planet); if (!on(18)) return V;
+  const k = V.now && ORDERS[V.now].as === 'divert' ? V.now : 'none';
+  return { open: V.open, now: V.now, chart: true, raiders: V.raiders.map(x => ({ faction: x.faction, share: x.share, win: { [k]: x.win[k] } })) };
 }
 const ROLE_WEEK = MONTH.weeks.findIndex(w => w.stage === 13);
 const rolesOpen = key => { const p = world.players[key]; return on(13) && !!p && !!p.home && weekOpen(seasonOf(p), ROLE_WEEK); };
@@ -2085,8 +2126,11 @@ function eliteLook(key, offer, planet, ships, sup = {}, level = 1) {
     const win = T.split ? Math.round(raidOdds(...fights[0], 1).win * raidOdds(...fights[1], 1).win / 100) : raidOdds(base + fl, strength, waves).win;
     plans[k] = { base, ships: fl, win, fights };
   }
-  return { strength, waves, plans, power, cost: Object.fromEntries(Object.keys(SUPPLIES).map(k => [k, supplyCost(inv, k)])) };
+  const out = { strength, waves, plans, power, cost: Object.fromEntries(Object.keys(SUPPLIES).map(k => [k, supplyCost(inv, k)])) };
+  if (on(18)) out.rating = scoutOf(Math.max(...Object.values(plans).map(x => x.win)));
+  return out;
 }
+const scoutOf = best => (best < CFG.eliteTough ? 'tough' : best >= CFG.eliteEasy ? 'easy' : 'even'); // stage 18: one word instead of each plan's odds
 const eliteTwo = p => !!(p.ranks && p.ranks.captain);
 const underRaid = p => p.colonies.some(id => activeInvasion(id));
 function eliteAsk(key, body) { // reads and checks what the player put together: { error } or { offer, planet, ships, sup, level, look }
@@ -2113,7 +2157,7 @@ function eliteView(key) {
   const E = eliteOf(key), p = world.players[key]; if (!E) return undefined;
   const r = E.run;
   return { list: E.list, next: E.list.length < CFG.eliteMax ? E.t + CFG.eliteHours * H / CFG.speed : null, two: eliteTwo(p), raid: underRaid(p),
-    run: r ? { id: r.id, faction: r.faction, twist: r.twist, planet: r.planet, plan: r.plan, level: r.level, win: r.win, strength: r.strength, hitAt: r.hitAt, ships: r.ships.length } : null };
+    run: r ? { id: r.id, faction: r.faction, twist: r.twist, planet: r.planet, plan: r.plan, level: r.level, ...(on(18) ? { rating: r.rating } : { win: r.win }), strength: r.strength, hitAt: r.hitAt, ships: r.ships.length } : null };
 }
 function resolveElite(key) {
   const p = world.players[key], r = p.elite.run, f = FACTIONS[r.faction], m = mods(p), pl = world.planets[r.planet], T = TWISTS[r.twist];
@@ -2128,7 +2172,7 @@ function resolveElite(key) {
     ships.push({ owner: p.name, name: s.name, cls: s.cls, dmg, hp: Math.floor(s.hp), maxHp: max, destroyed: false });
   }
   const report = { elite: true, id: r.id, ts: r.hitAt, planet: pl ? pl.name : '?', planetId: r.planet, owner: p.name, faction: r.faction, twist: r.twist, plan: r.plan, level: r.level, strength: r.strength, base: r.base, shipPower: r.shipPower,
-    defRoll, alienRoll, won, held, waves: r.fights.length, chance: r.win, plans: r.could, sup: Object.keys(r.sup), ships, helpers: [] };
+    defRoll, alienRoll, won, held, waves: r.fights.length, chance: r.win, plans: r.could, sup: Object.keys(r.sup), ships, helpers: [], ...(r.rating ? { rating: r.rating } : {}) };
   if (won) {
     const loot = scaleAmt(f.reward, CFG.eliteLoot * r.strength / f.base); gain(p.res, loot); award(key, CFG.eliteBubbles * r.level);
     report.loot = loot; report.bubbles = CFG.eliteBubbles * r.level;
@@ -2138,10 +2182,21 @@ function resolveElite(key) {
     if (on(13) && r.level === 2) p.deeds.elite2 = (p.deeds.elite2 || 0) + 1;
     logTo(key, '🛡️', `Elite raid won! ${pl ? pl.name : 'Your colony'} held against the ${f.name} (${T.name}). Got ${amtText(loot)} and 🫧 ${report.bubbles} Bubbles.`, true);
     if (r.level === 2) broadcast(`🛡️ ${p.name} went looking for trouble and beat a level II elite raid of the ${f.name}.`, p.name);
+  } else if (on(18)) {
+    if (CFG.eliteLossHours) { p.elite.t += CFG.eliteLossHours * H / CFG.speed; report.delay = CFG.eliteLossHours; }
+    report.reason = eliteReason(r);
+    logTo(key, f.icon, `The elite raid of the ${f.name} got through (${T.name}). ${report.reason.text}${report.delay ? ` Your next chance comes ${report.delay} hours later.` : ''}`, true);
   } else logTo(key, f.icon, `The elite raid of the ${f.name} got through (${T.name}). Nothing was stolen and nobody died. The battle report says what would have worked better.`, true);
   addReport(key, report);
   if (won) rankUp(key);
   notify(key, 'civ', { kind: 'battle', report });
+}
+// stage 18: the one main reason an elite raid was lost
+function eliteReason(r) {
+  const top = Object.keys(r.could).sort((a, b) => r.could[b] - r.could[a])[0], P = ELITE_PLANS[top];
+  if (top !== r.plan && r.could[top] - r.win >= CFG.reasonGap) return { kind: 'plan', plan: top, win: r.could[top], text: `The wrong plan for this twist: ${P.icon} ${P.name} would have given ${r.could[top]}% to hold instead of ${r.win}%.` };
+  if (r.win >= CFG.reasonLuck) return { kind: 'luck', text: `Bad luck: you had ${r.win}% to hold.` };
+  return { kind: 'outnumbered', text: `Too strong for this setup: ${r.win}% to hold with the best plan. Stronger ships, another colony or supplies would have helped.` };
 }
 function resolveDue(t = now()) {
   let changed = false;
@@ -2407,7 +2462,7 @@ function colonyView(planet, viewerKey) {
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
   if (own) {
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
-    if (on(11)) v.orders = holding(planet, () => ordersView(planet));
+    if (on(11)) v.orders = holding(planet, () => ordersPage(planet));
     if (on(13)) v.role = { open: rolesOpen(col.owner), id: col.role && col.role.id || null, on: !!roleOf(col), from: col.role && col.role.id ? col.role.from : null, look: col.look || null, next: roleNext(world.players[col.owner], col), looks: !!world.players[col.owner].ranks && !!world.players[col.owner].ranks.commander, packs: packsOf(world.players[col.owner]), packAt: roleOf(col) && ROLES[col.role.id].pack ? col.role.pack + CFG.packHours * H / CFG.speed : null };
     v.buf = col.buf;
     v.yields = Object.fromEntries(Object.keys(CROPS).map(k => [k, { yield: cropYield(planet, k), ms: growMs(planet, k), locked: cropLocked(planet, k) }]));
@@ -2510,7 +2565,7 @@ const ok = (key, planet, extra = {}) => ({ me: playerView(key), colony: planet ?
 // The rule book as the page gets it: whatever belongs to a later stage is left out, so nothing on screen talks about it.
 const paintLive = k => { const c = COSMETICS['paint:' + k]; return !c || !c.stage || on(c.stage); };
 function staticView() {
-  const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage, off: CFG.stagesOff, order: CFG.orderMatch, orderOther: CFG.orderOther } } };
+  const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage, off: CFG.stagesOff, order: orderBonus()[0], orderOther: orderBonus()[1] } } };
   const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
   if (!on(2)) S.PREPS = {};
   if (on(8)) {
@@ -2526,7 +2581,7 @@ function staticView() {
   if (on(11)) { S.ORDERS = ORDERS; S.RANKS = RANKS.map(({ id, name, icon }) => ({ id, name, icon })); }
   for (const k of ['COSMETICS', 'THEMES']) S[k] = Object.fromEntries(Object.entries(S[k]).filter(([, v]) => !v.stage || on(v.stage)));
   S.PAINTS = Object.fromEntries(Object.entries(PAINTS).filter(([k]) => paintLive(k))); // a paint without its shop item would look free to everybody
-  if (on(12)) Object.assign(S, { TWISTS, ELITE_PLANS, ELITE: { hours: CFG.eliteHours, max: CFG.eliteMax, mins: CFG.eliteMins, ships: CFG.eliteShips, two: CFG.eliteTwo, hurt: CFG.eliteHurt, bubbles: CFG.eliteBubbles } });
+  if (on(12)) Object.assign(S, { TWISTS, ELITE_PLANS, ELITE: { hours: CFG.eliteHours, max: CFG.eliteMax, mins: CFG.eliteMins, ships: CFG.eliteShips, two: CFG.eliteTwo, hurt: CFG.eliteHurt, bubbles: CFG.eliteBubbles, ...(on(18) ? { scout: [CFG.eliteTough, CFG.eliteEasy], loss: CFG.eliteLossHours } : {}) } });
   if (on(13)) Object.assign(S, { ROLES, PACKS, ROLE: { settle: CFG.roleSettleHours, hours: CFG.roleHours, commander: CFG.roleHoursCommander, foe: CFG.roleFoe, packHours: CFG.packHours, packMax: CFG.packMax, packKeep: CFG.packKeep, below: CFG.packBelow } });
   if (on(17)) S.EXCH = { kinds: BIZ_KINDS, cost: CFG.bizCost, perColony: CFG.bizPerColony, max: CFG.bizMax, take: CFG.bizTake, start: CFG.bizStart, move: CFG.bizMove, raidWin: CFG.bizRaidWin, raidLoss: CFG.bizRaidLoss, sell: CFG.bizSell, sellBoom: CFG.bizSellBoom, cap: CFG.bizCap, tiers: CFG.bizTiers, tierOff: CFG.bizTierOff, tierNames: BIZ_TIER, dividend: CFG.bizDividend, dividendDays: CFG.bizDividendDays, boom: CFG.bizBoom, bust: CFG.bizBust, status: CFG.bizStatus, broke: CFG.bizBroke, rescue: CFG.bizRescue, rescueDays: CFG.bizRescueDays, rescuePrice: CFG.bizRescuePrice, rescueBonus: CFG.bizRescueBonus, rescueLock: CFG.bizRescueLock, selfDays: CFG.bizSelfDays, selfPrice: CFG.bizSelfPrice, talks: CFG.bizTalks, savvyTiers: CFG.bizSavvyTiers, truth: CFG.bizTruth, roundCost: CFG.bizRoundCost, round: CFG.bizRound, paper: CFG.bizPaper, warEvery: CFG.bizWarEvery, warDays: CFG.bizWarDays, warChest: CFG.bizWarChest, warWin: CFG.bizWarWin, warLose: CFG.bizWarLose, rally: CFG.bizRally };
   if (on(16)) S.MARKET = { items: CFG.market, days: CFG.marketDays, sell: CFG.marketSell };
@@ -2758,6 +2813,7 @@ function api(key, name, body) {
       if (!on(12)) return err('Unknown request.');
       const a = eliteAsk(key, body); if (a.error) return err(a.error, a.code);
       const pw = eliteLook(key, a.offer, a.planet, me.ships.filter(s => SHIPS[s.cls].combat && !s.mission && s.hp > 0 && me.colonies.includes(s.at))).power;
+      if (on(18)) return { look: { strength: a.look.strength, waves: a.look.waves, cost: a.look.cost, power: pw, rating: a.look.rating } }; // the scout's word, not the odds
       return { look: { strength: a.look.strength, waves: a.look.waves, cost: a.look.cost, power: pw, plans: Object.fromEntries(Object.entries(a.look.plans).map(([k, { fights, ...v }]) => [k, v])) } };
     }
     case 'elitestart': {
@@ -2773,10 +2829,10 @@ function api(key, name, body) {
       const L = a.look, w = L.plans[plan], hitAt = t0 + Math.round(CFG.eliteMins * 60000 / CFG.speed);
       E.list.splice(E.list.indexOf(a.offer), 1);
       E.run = { id: a.offer.id, faction: a.offer.faction, twist: a.offer.twist, planet: a.planet.id, plan, level: a.level, sup: a.sup, ships: a.ships.map(s => s.id), start: t0, hitAt, strength: L.strength, base: w.base, shipPower: w.ships, win: w.win, fights: w.fights,
-        could: Object.fromEntries(Object.entries(L.plans).map(([k, v]) => [k, v.win])) };
+        could: Object.fromEntries(Object.entries(L.plans).map(([k, v]) => [k, v.win])), ...(L.rating ? { rating: L.rating } : {}) };
       for (const s of a.ships) s.mission = { type: 'elite', from: s.at, to: a.planet.id, depart: t0, arrive: t0, arrived: true, leave: hitAt, back: hitAt };
       save();
-      return ok(key, null, { win: w.win, hitAt });
+      return ok(key, null, on(18) ? { hitAt } : { win: w.win, hitAt });
     }
     case 'farmup': {
       [planet, e] = ownColony(key, body.planet); if (e) return e;

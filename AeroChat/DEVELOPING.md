@@ -119,6 +119,14 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A CFG number that feeds two systems (raidPerLevelSq: normal and elite raids) moves both. Check goals tied to the second one (Captain heroic fell 65% to 38%).
 - 40 galaxies × 28 days × 6 play styles take under a minute on 4 cores; a variant civ.js per question in /tmp, never committed.
 
+### Stage 18
+- Hidden odds only matter with a cost for a wrong guess: the 18-hour wait after a lost elite raid is what made the scout report change anything.
+- How many elite raids the bots try is set by bot behaviour (when they start one), not by the odds. Plain bots try about 20 a month, so plain elite wins stayed near 15 against a target of 18; changing the loss wait, the scout cut-offs or the order bonus didn't move it.
+- The defense floor caps any profile cut (a Gloom Swarm counts at least `defenseFloor` of your turrets), so a "slipped past half your turrets" line must use the real share, not a fixed "half".
+- `--set` in the sim takes plain numbers only: split a pair like the scout cut-offs into two CFG numbers (`eliteTough`, `eliteEasy`).
+- A rule that starts in week 3 for each player: compare `now()` with `seasonOf(p).t + (week - 1) * weekMs()`; it is per player, so new players get their two easy weeks too.
+- A screen test can't read hidden odds from the raid: the run keeps `win` for the fight, only the views drop it. Test the view and the screen, not the raw record.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

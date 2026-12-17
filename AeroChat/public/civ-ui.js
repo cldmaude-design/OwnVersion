@@ -427,7 +427,7 @@ window.AeroCiv = function (A) {
   .cv-orders { margin-top: 8px; } .cv-orders .cv-prep { margin-top: 4px; } .cv-orders table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
   .cv-orders th, .cv-orders td { text-align: center; padding: 2px 3px; border-bottom: 1px solid rgba(0,60,120,.15); } .cv-orders th:first-child, .cv-orders td:first-child { text-align: left; }
   .cv-orders td svg, .cv-orders td img { vertical-align: middle; margin-right: 4px; } .cv-orders td.best { font-weight: 700; color: #2f7d14; } .cv-orders .on { background: #eaffdf; }
-  .cv-why { color: #3d6584; } .cv-tough { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 6px; color: #fff; background: #b3301a; }
+  .cv-why { color: #3d6584; } .cv-reason { font-weight: 700; color: #8a3b12; margin: 2px 0; } .cv-scout { border: 2px solid #1b2033; padding: 4px 6px; margin: 6px 0; background: #eef3f8; box-shadow: 2px 2px 0 #1b2033; } .cv-scout.easy { background: #e6f6dc; } .cv-scout.tough { background: #fbe3dc; } .cv-chart td { vertical-align: top; } .cv-chart .cv-hint { font-size: 11px; } .cv-tough { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 6px; color: #fff; background: #b3301a; }
   .cv-away { width: min(540px, calc(100vw - 20px)); } .cv-away .foot { padding: 8px 12px; text-align: right; background: rgba(255,255,255,.95); }
   .cv-alertok { font-size: 12px; font-weight: 700; color: #2f7d14; }
   .cv-plot.wilted { filter: saturate(.45); }
@@ -2275,7 +2275,14 @@ window.AeroCiv = function (A) {
       return box;
     }
     const fights = Object.keys(V.raiders[0].win), pct = x => `${Math.round(x * 100)}%`;
-    box.append(el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: 'It starts by itself with every raid warning. When you’re there you can still choose something else.' }),
+    if (V.chart) { // stage 18: which order is for which aliens, and the odds only under the order you have now
+      const k = fights[0], avg = Math.round(V.raiders.reduce((a, x) => a + x.share * x.win[k], 0) / Math.max(1, V.raiders.reduce((a, x) => a + x.share, 0)));
+      const forOf = f => Object.values(ST.ORDERS).filter(o => o.as === 'divert' && o.vs.includes(f)).map(o => `${o.icon} ${o.name}`).join(' or ');
+      box.append(el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: 'It starts by itself with every raid warning. When you’re there you can still choose something else.' }),
+        el('table', { class: 'cv-chart' }, el('tr', {}, el('th', { text: 'Likely raiders' }), el('th', { text: 'What they do' }), el('th', { text: 'The order for them' }), el('th', { title: 'Your chance to hold an average raid of theirs while you’re away, with the order you have now', text: 'Now' })),
+          V.raiders.map(x => el('tr', {}, el('td', {}, alienSVG(x.faction, 20), `${ST.FACTIONS[x.faction].name} · ${x.share}%`), el('td', { class: 'cv-hint', text: ST.FACTIONS[x.faction].counterHint || '' }), el('td', { text: forOf(x.faction) || '-' }), el('td', { text: `${x.win[k]}%` })))),
+        el('div', { class: 'cv-why cv-ordnow', style: { fontSize: '11px' }, text: `With ${V.now && ST.ORDERS[V.now] ? `${ST.ORDERS[V.now].icon} ${ST.ORDERS[V.now].name}` : 'no order'} you have about ${avg}% to hold an average raid while you’re away. An order counts +${pct(LT().order)} against the aliens it is made for${LT().orderOther ? `, +${pct(LT().orderOther)} against others` : ' and nothing against the others'}.` }));
+    } else box.append(el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: 'It starts by itself with every raid warning. When you’re there you can still choose something else.' }),
       el('table', {}, el('tr', {}, el('th', { text: 'Likely raiders' }), fights.map(k => el('th', { class: (V.now || 'none') === k ? 'on' : '', title: k === 'none' ? 'No order' : ST.ORDERS[k].name, text: k === 'none' ? 'No order' : ST.ORDERS[k].icon }))),
         V.raiders.map(x => { const top = Math.max(...Object.values(x.win)); return el('tr', {}, el('td', {}, alienSVG(x.faction, 20), `${ST.FACTIONS[x.faction].name} · ${x.share}%`), fights.map(k => el('td', { class: ((V.now || 'none') === k ? 'on ' : '') + (x.win[k] === top && top > x.win.none ? 'best' : ''), text: `${x.win[k]}%` }))); })),
       el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'Left: how likely each kind is to come here. Right: your chance to hold an average raid of theirs while you’re away, with each order.' }));
@@ -2283,7 +2290,7 @@ window.AeroCiv = function (A) {
       const on = V.now === k, avg = V.raiders[0].win[k] == null ? null : Math.round(V.raiders.reduce((a, x) => a + x.share * x.win[k], 0) / V.raiders.reduce((a, x) => a + x.share, 0));
       box.appendChild(el('button', { class: 'cv-prep' + (on ? ' chosen' : ''), title: on ? 'This is the order now' : 'Make this the standing order', onclick: () => { roleOpen = null; if (!on) act('order', { order: k }); } },
         el('b', { text: `${on ? '✓ ' : ''}${o.icon} ${o.name}${avg == null ? '' : ` · about ${avg}% to hold`}` }),
-        `${o.desc} ${o.vs.length ? `+${pct(LT().order)} defense against ${o.vs.map(f => ST.FACTIONS[f].name).join(' and ')}, +${pct(LT().orderOther)} against others. ` : ''}`, el('small', { text: ST.PREPS[o.as].cost })));
+        `${o.desc} ${o.vs.length ? `+${pct(LT().order)} defense against ${o.vs.map(f => ST.FACTIONS[f].name).join(' and ')}, ${LT().orderOther ? `+${pct(LT().orderOther)} against others` : 'nothing against others'}. ` : ''}`, el('small', { text: ST.PREPS[o.as].cost })));
     }
     if (V.now) box.appendChild(el('button', { class: 'btn tiny silver', style: { marginTop: '4px' }, text: 'No standing order', onclick: () => act('order', { order: '' }) }));
     if (c.invasion) box.appendChild(el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'A change counts from the next raid. For the one on its way, use the raid card.' }));
@@ -2308,10 +2315,11 @@ window.AeroCiv = function (A) {
       el('div', { class: 'art' }, alienSVG(rp.faction, 40)),
       el('div', { class: 'grow' },
         el('b', { text: rp.won ? `💥 Elite raid won at ${rp.planet}` : `💥 Elite raid lost at ${rp.planet}` }), rp.level === 2 ? el('span', { class: 'cv-tough', text: 'Level II' }) : null,
+        rp.reason ? el('div', { class: 'cv-reason', text: `👉 Main reason: ${rp.reason.text}` }) : null,
         el('div', {}, `${f.name} with a twist: `, el('b', { text: `${T.icon} ${T.name}. ` }), T.desc),
         el('div', { text: rp.twist === 'fronts' ? `Strength ${rp.strength}, half on each side. Colony ${rp.base}, ships ${rp.shipPower}. You held ${rp.held} of 2 sides.` : `Strength ${rp.strength}, rolled ${rp.alienRoll}. Colony ${rp.base} + ships ${rp.shipPower}, rolled ${rp.defRoll}.${rp.waves > 1 ? ` You held ${rp.held} of ${rp.waves} waves.` : ''}` }),
-        el('div', { class: 'cv-why cv-chance' }, `Your plan: ${P[rp.plan].icon} ${P[rp.plan].name}, ${rp.chance}% to hold.${rp.won ? '' : ` ${why}`}`),
-        rp.won ? el('div', { style: { color: '#2f7d14' }, text: `Rewards: ${amtList(rp.loot || {})}  🫧 ${rp.bubbles || 0}` }) : el('div', { style: { color: '#3d6584' }, text: 'Nothing was stolen, nobody died and no building was hit.' }),
+        el('div', { class: 'cv-why cv-chance' }, `Your plan: ${P[rp.plan].icon} ${P[rp.plan].name}, ${rp.chance}% to hold.${rp.won || rp.reason ? '' : ` ${why}`}${rp.rating ? ` The scout said: ${rp.rating}. Every plan: ${Object.entries(rp.plans).map(([k, v]) => `${P[k].icon} ${P[k].name} ${v}%`).join(', ')}.` : ''}`),
+        rp.won ? el('div', { style: { color: '#2f7d14' }, text: `Rewards: ${amtList(rp.loot || {})}  🫧 ${rp.bubbles || 0}` }) : el('div', { style: { color: '#3d6584' }, text: `Nothing was stolen, nobody died and no building was hit.${rp.delay ? ` Your next chance came ${rp.delay} hours later.` : ''}` }),
         rp.ships.length ? el('div', { text: hurt ? `Ships: ${rp.ships.map(s => `${s.name} −${s.dmg}❤`).join(', ')}` : 'Your ships came home without a scratch.' }) : null,
         el('small', { text: new Date(rp.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })));
   }
@@ -2322,6 +2330,7 @@ window.AeroCiv = function (A) {
       el('div', { class: 'art' }, alienSVG(rp.faction, 40)),
       el('div', { class: 'grow' },
         el('b', { text: `${rp.won ? '🛡️ Held' : rp.wiped ? '☠️ Colony lost' : rp.partial ? `🛡️ Held ${rp.held} of ${rp.waves} waves` : '💥 Raided'} at ${rp.planet}${rp.helped ? ` (helping ${rp.owner})` : ''}` }), rp.tough ? el('span', { class: 'cv-tough', title: 'You won a raid that looked lost', text: '🔥 Tough win' }) : null,
+        rp.reason && !rp.helped ? el('div', { class: 'cv-reason', text: `👉 Main reason: ${rp.reason.text}` }) : null,
         el('div', { text: `${f.name}: strength ${rp.strength}, rolled ${rp.alienRoll}. Defense ${rp.base} + ships ${rp.shipPower}, rolled ${rp.defRoll}.` }),
         rp.alert || rp.prep || (rp.sup || []).length ? el('div', { text: [rp.alert ? 'Garrison Alert' : '', rp.prep && ST.PREPS[rp.prep] ? ST.PREPS[rp.prep].name : '', ...(rp.sup || []).map(k => ((ST.SUPPLIES || {})[k] || {}).name)].filter(Boolean).join(' · ') }) : null,
         raidWhy(rp),
@@ -2441,13 +2450,14 @@ window.AeroCiv = function (A) {
   function hubElite(body) {
     const V = me.elite, E = ST.ELITE, T = ST.TWISTS, hours = `${E.hours} hours`;
     const sec = el('div', { class: 'cv-sec cv-elite' }, el('h4', { text: '💥 Elite raids' }),
-      el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: `Hard raids that only come when you start them. Each has a twist, and you see your real chance before you say yes. A lost one costs you the chance, the supplies you paid for and at most ${Math.round(E.hurt * 100)}% health per ship. Nothing is stolen, nobody dies, and no ship or building is lost.` }));
+      el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: E.scout ? `Hard raids that only come when you start them. Each has a twist, and a scout tells you how it looks: easy, even or tough. Which battle plan fits is up to you: the aliens and the twist are your clues, and the report after the fight shows what every plan would have given. A lost one costs you the chance, the supplies you paid for, at most ${Math.round(E.hurt * 100)}% health per ship, and your next chance comes ${E.loss} hours later. Nothing is stolen, nobody dies, and no ship or building is lost.`
+        : `Hard raids that only come when you start them. Each has a twist, and you see your real chance before you say yes. A lost one costs you the chance, the supplies you paid for and at most ${Math.round(E.hurt * 100)}% health per ship. Nothing is stolen, nobody dies, and no ship or building is lost.` }));
     const next = el('div', { class: 'cv-why', style: { fontSize: '12px', margin: '0 0 6px' } }), upd = () => { next.textContent = V.next ? `You have ${V.list.length} of ${E.max} chances. The next one comes in ${V.next > now() ? fmtDur(V.next - now()) : 'a moment'}. They wait for you, so use them one by one or all in one evening.` : `Your ${E.max} chances are waiting. There is room for a new one when you use one (one every ${hours}).`; }; upd(); live.push(upd);
     sec.appendChild(next);
     if (V.run) {
       const r = V.run, f = ST.FACTIONS[r.faction], cd = el('b'), tick = () => { cd.textContent = r.hitAt > now() ? fmtDur(r.hitAt - now()) : 'any second now…'; if (r.hitAt <= now() - 1500 && !tick.asked && current === 'hub') { tick.asked = true; openHub(); } }; tick(); live.push(tick);
       sec.appendChild(el('div', { class: 'cv-inv cv-erun' }, el('div', { class: 'art' }, alienSVG(r.faction, 52)), el('div', { class: 'grow' }, el('div', { class: 'h' }, `${f.name}${r.level === 2 ? ', level II' : ''}: contact in `, cd),
-        el('div', { style: { fontSize: '12px' }, text: `${T[r.twist].icon} ${T[r.twist].name} at ${planetName(r.planet)}. Plan: ${ST.ELITE_PLANS[r.plan].name}. ${r.ships} ship${r.ships === 1 ? '' : 's'}. ${r.win}% to hold.` }),
+        el('div', { style: { fontSize: '12px' }, text: `${T[r.twist].icon} ${T[r.twist].name} at ${planetName(r.planet)}. Plan: ${ST.ELITE_PLANS[r.plan].name}. ${r.ships} ship${r.ships === 1 ? '' : 's'}. ${r.win != null ? `${r.win}% to hold.` : `The scout said: ${r.rating || 'even'}.`}` }),
         el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'It is all set. You can do something else, or even leave: the report will wait for you.' }))));
     } else if (V.raid) sec.appendChild(el('div', { class: 'cv-warn', text: '🚨 Normal raiders are on their way to you. Deal with them first, then you can start an elite raid.' }));
     if (plot && !V.list.some(o => o.id === plot.offer)) plot = null;
@@ -2473,7 +2483,8 @@ window.AeroCiv = function (A) {
     const r = await api('civ.elitelook', ask4());
     if (plot !== P || P.ask !== ask || !box.isConnected) return;
     if (!r.ok) { box.replaceChildren(el('div', { class: 'cv-warn', text: 'That didn’t work. Close this and try again.' })); return; }
-    const L = r.body.look, keep = box.querySelector('.cv-pick'), sy = keep ? keep.scrollTop : 0, again = f => () => { f(); plotBox(box); }, best = Math.max(...Object.values(L.plans).map(p => p.win));
+    const L = r.body.look, keep = box.querySelector('.cv-pick'), sy = keep ? keep.scrollTop : 0, again = f => () => { f(); plotBox(box); }, best = L.plans ? Math.max(...Object.values(L.plans).map(p => p.win)) : null;
+    const O = me.elite.list.find(o => o.id === P.offer) || {}, SC = { easy: 'Looks easy', even: 'Looks even', tough: 'Looks tough' };
     const pick = el('div', { class: 'cv-pick' }, free.length ? [...free].sort((a, b) => (L.power[b.id] || 0) - (L.power[a.id] || 0)).map(s => el('label', {}, el('input', { type: 'checkbox', value: s.id, checked: P.ships.has(s.id), disabled: !P.ships.has(s.id) && P.ships.size >= E.ships, onchange: again(() => { if (P.ships.has(s.id)) P.ships.delete(s.id); else P.ships.add(s.id); }) }), shipSVG(s.cls, s.paint, 30), `${s.name} · fights at ${L.power[s.id] || 0} here · ❤ ${s.hp}/${s.stats.maxHp}`)) : el('span', { text: 'No fighting ship is free (Defender, Interceptor or Star Cruiser).' }));
     const cost = {}; for (const k of P.sup) for (const [x, n] of Object.entries(L.cost[k])) cost[x] = (cost[x] || 0) + n;
     box.replaceChildren(...[
@@ -2483,12 +2494,15 @@ window.AeroCiv = function (A) {
       el('h5', {}, `🚀 Ships (${P.ships.size} of ${E.ships} at most) `, free.length > 1 ? el('button', { class: 'btn tiny', text: `Strongest ${Math.min(free.length, E.ships)}`, onclick: again(() => { P.ships = new Set([...free].sort((a, b) => (L.power[b.id] || 0) - (L.power[a.id] || 0)).slice(0, E.ships).map(s => s.id)); }) }) : null), pick,
       el('h5', { text: '📦 Supplies' }),
       ...Object.entries(ST.SUPPLIES).map(([k, u]) => el('label', { style: { display: 'block' } }, el('input', { type: 'checkbox', class: 'cv-esup', value: k, checked: P.sup.has(k), disabled: k === 'plating' && !P.ships.size, onchange: again(() => { if (P.sup.has(k)) P.sup.delete(k); else P.sup.add(k); }) }), ` ${u.icon} ${u.name} · ${amtList(L.cost[k])}: ${u.desc}`)),
+      L.rating ? el('div', { class: 'cv-scout ' + L.rating }, el('b', { text: `🔭 Scout report: ${SC[L.rating]}` }),
+        el('div', { style: { fontSize: '12px' }, text: `${ST.FACTIONS[O.faction] ? `${ST.FACTIONS[O.faction].name}: ${ST.FACTIONS[O.faction].counterHint || ''} ` : ''}${ST.TWISTS[O.twist] ? `${ST.TWISTS[O.twist].icon} ${ST.TWISTS[O.twist].name}: ${ST.TWISTS[O.twist].desc}` : ''}` }),
+        el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'How it looks with the right plan, these ships, supplies and colony. Which plan is the right one, the scout doesn’t say.' })) : null,
       el('h5', { text: '📜 Battle plan: choose one to start' }),
-      ...Object.entries(ST.ELITE_PLANS).map(([k, p]) => { const x = L.plans[k]; return el('button', { class: 'cv-prep cv-ego', disabled: !canPay(cost), onclick: async () => {
+      ...Object.entries(ST.ELITE_PLANS).map(([k, p]) => { const x = L.plans && L.plans[k]; return el('button', { class: 'cv-prep cv-ego', disabled: !canPay(cost), onclick: async () => {
         const go = await api('civ.elitestart', { ...ask4(), plan: k }); if (!go.ok) return openHub();
         plot = null; setMe(go.body.me); ding([440, 660, 880]); toast(`💥 They are coming! Contact in ${E.mins} minutes.`, { ms: 5000 }); drawHub();
-      } }, el('b', {}, `${p.icon} ${p.name}  `, el('i', { class: x.win >= 70 ? 'good' : x.win < 35 ? 'bad' : '', text: `${x.win}% to hold` })), `${p.desc} Colony ${x.base}, ships ${x.ships}.`); }),
-      canPay(cost) ? best < 35 ? el('div', { class: 'cv-warn', text: 'This looks lost. Try other ships, another colony or supplies, or keep this chance for later. It won’t go away.' }) : null : el('div', { class: 'cv-warn', text: 'You can’t pay for these supplies.' })].filter(Boolean));
+      } }, x ? [el('b', {}, `${p.icon} ${p.name}  `, el('i', { class: x.win >= 70 ? 'good' : x.win < 35 ? 'bad' : '', text: `${x.win}% to hold` })), `${p.desc} Colony ${x.base}, ships ${x.ships}.`] : [el('b', { text: `${p.icon} ${p.name}` }), ` ${p.desc}`]); }),
+      canPay(cost) ? (L.rating ? L.rating === 'tough' : best < 35) ? el('div', { class: 'cv-warn', text: `This looks ${L.rating ? 'tough' : 'lost'}. Try other ships, another colony or supplies, or keep this chance for later. It won’t go away.${L.rating && E.loss ? ` A lost one pushes your next chance back ${E.loss} hours.` : ''}` }) : null : el('div', { class: 'cv-warn', text: 'You can’t pay for these supplies.' })].filter(Boolean));
     const p2 = box.querySelector('.cv-pick'); if (p2) p2.scrollTop = sy;
   }
   function eventCard() {
