@@ -2005,7 +2005,7 @@ function staticView() {
   for (const k of ['COSMETICS', 'THEMES']) S[k] = Object.fromEntries(Object.entries(S[k]).filter(([, v]) => !v.stage || on(v.stage)));
   S.PAINTS = Object.fromEntries(Object.entries(PAINTS).filter(([k]) => paintLive(k))); // a paint without its shop item would look free to everybody
   if (on(12)) Object.assign(S, { TWISTS, ELITE_PLANS, ELITE: { hours: CFG.eliteHours, max: CFG.eliteMax, mins: CFG.eliteMins, ships: CFG.eliteShips, two: CFG.eliteTwo, hurt: CFG.eliteHurt, bubbles: CFG.eliteBubbles } });
-  if (on(13)) Object.assign(S, { ROLES, PACKS, ROLE: { settle: CFG.roleSettleHours, hours: CFG.roleHours, foe: CFG.roleFoe, packHours: CFG.packHours, packMax: CFG.packMax, packKeep: CFG.packKeep, below: CFG.packBelow } });
+  if (on(13)) Object.assign(S, { ROLES, PACKS, ROLE: { settle: CFG.roleSettleHours, hours: CFG.roleHours, commander: CFG.roleHoursCommander, foe: CFG.roleFoe, packHours: CFG.packHours, packMax: CFG.packMax, packKeep: CFG.packKeep, below: CFG.packBelow } });
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }

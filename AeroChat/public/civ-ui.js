@@ -189,6 +189,8 @@ window.AeroCiv = function (A) {
   /* phase 5-6 */
   .cv-scene.candy { background: linear-gradient(#ff9ed2 0%, #ffc4e6 40%, #a8e4ff 80%); }
   .cv-scene.dawn { background: linear-gradient(#2a2158 0%, #7a3a78 35%, #e8684a 65%, #ffc46a 88%); }
+  .cv-look { position: absolute; z-index: 1; pointer-events: none; transform: translate(-50%, -100%); } .cv-look img { display: block; width: 80px; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
+  .cv-scene.forge { background: linear-gradient(#3a1430 0%, #b23c3c 40%, #e8703a 65%, #ffe08a 90%); }
   .cv-scene.ion { background: linear-gradient(#0b1030 0%, #1d2a66 40%, #4b3fa8 70%, #7fd0ff 92%); }
   .cv-scene.sakura { background: linear-gradient(#ffd1e3 0%, #fff0f5 50%, #d6f0ff 85%); }
   .cv-scene.galaxy { background: radial-gradient(ellipse at 30% 20%, #b56dff 0%, transparent 45%), radial-gradient(ellipse at 75% 35%, #ff6fb5 0%, transparent 40%), linear-gradient(#170a3d 0%, #3b1a7a 55%, #5b3fc4 85%); }
@@ -974,7 +976,7 @@ window.AeroCiv = function (A) {
     if (!r.ok) return;
     setMe(r.body.me);
     if (!colony || colony.planet.id !== id) colTab = 'overview';
-    colony = r.body.colony;
+    colony = r.body.colony; if (current !== 'colony') roleOpen = null; // its numbers are old by now
     drawColony();
   }
   async function act(type, data = {}, { sound = true } = {}) {
@@ -1156,6 +1158,7 @@ window.AeroCiv = function (A) {
     }
     for (const g of c.tourists || []) for (let i = 0; i < Math.min(g.n, 6); i++) { const n = el('div', { class: 'cv-colonist cv-tourist', title: `Tourist from ${g.owner}’s colony`, style: { animationDuration: 2 + Math.random() * 2 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), el('span', { class: 'cam', text: '📸' }), i ? null : el('span', { class: 'who', text: `🧳 ${g.owner}’s tourists` })); sc.appendChild(n); const cf = .12 + Math.random() * .5; placed.push([n, cf, 75 + Math.random() * 50]); spots.cols.push({ f: cf, n }); }
     if (c.flag && ST.COSMETICS['flag:' + c.flag]) { const fl = el('div', { class: 'cv-flag' }, el('div', { class: 'pole' }), (PX() ? el('div', { class: 'cloth pxcloth' }, pxImg('px-fl-' + c.flag, 32)) : el('div', { class: 'cloth', text: ST.COSMETICS['flag:' + c.flag].icon }))); sc.appendChild(fl); placed.push([fl, .36, 118]); }
+    if (c.look) for (const [f, drop] of [[.05, 100], [.95, 100]]) { const n = el('div', { class: 'cv-look', 'data-look': c.look }, el('img', { src: `/art/px-look-${c.look}.png`, alt: '' })); sc.appendChild(n); placed.push([n, f, drop]); } // stage 13
     const tier = ST.CFG.tiers[d.tier];
     // the ground is a huge circle centred under the open part of the screen (left of the panel)
     sc.relayout = () => {
@@ -1441,14 +1444,14 @@ window.AeroCiv = function (A) {
 
   // ---------- Stage 4: colony scene life (visual only) ----------
   const BLD_PHOTO = { dome: 'a84', farm: 'a96', mine: 'a79', solar: 'a19', storage: 'a36', spaceport: 'a27', oxygen: 'a44', water: 'a58', lab: 'a108', turret: 'a76', park: 'a105', climate: 'a5', shield: 'a6', flowers: 'a99', fountain: 'a57', statue: 'a21' };
-  const THEME_PHOTO = { day: ['a61', 'saturate(1.15)', '50% 0%'], sunset: ['a5', 'sepia(.45) hue-rotate(-40deg) saturate(1.9)', '50% 20%'], aurora: ['a28', 'hue-rotate(-50deg) saturate(1.4) brightness(.85)', '40% 30%'], starry: ['a28', 'brightness(.55) saturate(1.2)', '60% 20%'], dawn: ['a5', 'sepia(.6) hue-rotate(-50deg) saturate(2.2) brightness(.9)', '50% 20%'], ion: ['a28', 'hue-rotate(20deg) saturate(1.6) brightness(.7)', '40% 30%'] };
+  const THEME_PHOTO = { day: ['a61', 'saturate(1.15)', '50% 0%'], sunset: ['a5', 'sepia(.45) hue-rotate(-40deg) saturate(1.9)', '50% 20%'], aurora: ['a28', 'hue-rotate(-50deg) saturate(1.4) brightness(.85)', '40% 30%'], starry: ['a28', 'brightness(.55) saturate(1.2)', '60% 20%'], dawn: ['a5', 'sepia(.6) hue-rotate(-50deg) saturate(2.2) brightness(.9)', '50% 20%'], ion: ['a28', 'hue-rotate(20deg) saturate(1.6) brightness(.7)', '40% 30%'], forge: ['a5', 'sepia(.7) hue-rotate(-30deg) saturate(2.4)', '50% 20%'] };
   // surface strips for the ground (bottom of the photo: grass, water, sand)
   const GROUND_PHOTO = { lush: ['a61', 'saturate(1.25)'], ocean: ['a58', 'saturate(1.2)'], desert: ['a61', 'sepia(.8) saturate(1.8) hue-rotate(-14deg)'] };
   function colonyFx(sc, ground, c) {
     const P = c.planet, th = THEME_PHOTO[c.theme || 'day'] || THEME_PHOTO.day, gp = GROUND_PHOTO[P.type] || PLANET_PHOTO[P.type] || PLANET_PHOTO.lush;
     const IMG = AeroScene.IMG, px = PX();
     if (px) {
-      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy', 'dawn', 'ion'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
+      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy', 'dawn', 'ion', 'forge'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
       ground.classList.add('pxg'); ground.style.background = `url(/art/px-gr-${PX_PLANETS.includes(P.type) ? P.type : 'lush'}.png) 0 0 / 192px 192px`;
     }
     // photo sky behind everything, photo surface on the big round ground (it pans slowly: the planet turns)
@@ -2035,6 +2038,7 @@ window.AeroCiv = function (A) {
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `${winning ? 'You have the edge, but battles carry risk. Damaged ships can still be lost if the line breaks.' : (own ? 'They outgun you. If they break through they take supplies, kill colonists and wreck buildings' + (inv.wipeRisk ? ', and an undefended outpost can be wiped out' : '') + '. Build turrets, station fighting ships here, or call for help.' : 'This colony is outgunned. Send ships to hold the line.')}${inv.helpers.length ? ' Helping: ' + inv.helpers.join(', ') + '.' : ''}` }),
         inv.odds ? oddsLine(inv) : null,
         inv.ease && inv.ease !== 1 ? el('div', { class: 'cv-why cv-ease', style: { fontSize: '12px' }, text: `${easeText(inv.ease)} (${inv.ease < 1 ? '−' : '+'}${Math.round(Math.abs(inv.ease - 1) * 100)}% strength).` }) : null,
+        inv.role && ST.ROLES ? el('div', { class: 'cv-why cv-rolewhy', style: { fontSize: '12px' }, text: `${roleName(inv.role)}: ${inv.foe ? `these aliens hit it ${pct1(ST.ROLE.foe)} harder (counted above).` : 'these aliens are no special danger to it.'}${inv.drawn ? ` Your fortress drew them away from ${inv.drawn}.` : ''}` }) : null,
         f.counterHint ? el('div', { class: 'cv-hint', text: f.counterHint }) : null,
         inv.alert ? el('div', { class: 'cv-alertok', text: `✓ Garrison Alert: +${Math.round(LT().alert * 100)}% colony defense because you’re here` }) : null,
         inv.plan && !onMap ? riskLine(inv) : null,
@@ -2062,6 +2066,13 @@ window.AeroCiv = function (A) {
       const x = inv.plan.sup[k], none = k === 'plating' && !inv.plan.ships;
       if (x.has) box.appendChild(el('div', { class: 'cv-prep chosen sup' }, el('b', { text: `${u.icon} ${u.name}` }), u.desc));
       else box.appendChild(el('button', { class: 'cv-prep sup', disabled: none || !canPay(x.cost), title: none ? 'No fighting ships here' : 'Once per raid', onclick: () => act('supply', { supply: k }) }, el('b', { text: `${u.icon} ${u.name} · ${amtList(x.cost)}` }), u.desc + ' ', none ? el('small', { text: 'No fighting ships here.' }) : toHold(x.win)));
+    }
+  }
+  function packBox(box, inv) { // stage 13: Rations and Spare Parts, one of each per raid
+    for (const [k, u] of Object.entries(ST.PACKS)) {
+      const x = inv.plan.packs[k], none = k === 'rations' && !inv.plan.ships;
+      if (x.has) box.appendChild(el('div', { class: 'cv-prep chosen pack' }, el('b', { text: `${u.icon} ${u.name}` }), u.desc));
+      else if (x.n) box.appendChild(el('button', { class: 'cv-prep pack', disabled: none, title: 'Once per raid', onclick: () => act('pack', { pack: k }) }, el('b', { text: `${u.icon} ${u.name} · you have ${x.n}` }), u.desc + ' ', none ? el('small', { text: 'No fighting ships here.' }) : toHold(x.win)));
     }
   }
   function nestCard() { // a raid gave away their nest: strike it together, then salvage the wreck
@@ -2098,6 +2109,7 @@ window.AeroCiv = function (A) {
     else if (inv.order) { const o = ST.ORDERS[inv.order]; box.appendChild(el('div', { class: 'cv-prep chosen cv-running' }, el('b', { text: `📋 Standing order running: ${o.icon} ${o.name}` }), `${o.desc} `, el('small', { text: 'You can replace it: a choice below takes its place.' }))); }
     if (!inv.prep) for (const [k, p] of Object.entries(ST.PREPS)) box.appendChild(el('button', { class: 'cv-prep', title: 'One choice per raid', onclick: () => act('prep', { prep: k }) }, el('b', { text: `${p.icon} ${p.name}` }), p.desc + ' ', inv.plan ? toHold(inv.plan.preps[k]) : null, el('small', { text: p.cost })));
     if (inv.plan) supplyBox(box, inv);
+    if (inv.plan && inv.plan.packs) packBox(box, inv);
     if (colony && colony.shieldReady) box.appendChild(el('button', { class: 'btn tiny', disabled: bubbles() < LT().shieldBubbles, title: 'Cancels this raid. Once per colony per day.', text: `🫧 Emergency Shield · ${LT().shieldBubbles} Bubbles`, onclick: async () => {
       const y = await A.ask({ title: 'Emergency Shield', label: `Spend ${LT().shieldBubbles} Bubbles to turn this raid away? Type YES to confirm.`, ok: 'Raise the shield' });
       if (y && /^yes$/i.test(y.trim())) { const b = await act('bubbleshield'); setBubbles(b); }
@@ -2112,12 +2124,52 @@ window.AeroCiv = function (A) {
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
     if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
     if (c.own && me.protectedUntil > now()) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e6f6ff' }, text: `🛡️ New-arrival protection: no raids for ${fmtDur(me.protectedUntil - now())}. Use it to build defenses.` }));
+    if (c.own && c.role) sec.appendChild(roleBox(c));
     if (c.own && c.orders) sec.appendChild(ordersBox(c));
     const tr = Object.entries(c.trophies || {}).filter(([, n]) => n > 0);
     if (tr.length) sec.appendChild(el('div', { style: { fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' } }, '🏆 Trophies: ', tr.map(([f, n]) => el('span', { title: `${ST.FACTIONS[f].name} ×${n}` }, alienSVG(f, 24), n > 1 ? `×${n}` : ''))));
     return sec;
   }
   // What this colony does when raiders come and you are not there (stage 11)
+  // ---------- colony roles (stage 13): what it is now, and on request what every role would give, cost and change ----------
+  const roleName = id => id ? `${ST.ROLES[id].icon} ${ST.ROLES[id].name}` : '🏳️ All-round', foes = id => ST.ROLES[id].foes.map(f => ST.FACTIONS[f].name).join(' and ');
+  let roleOpen = null; // the colony whose choices are open: { planet, look }
+  function roleBox(c) {
+    const R = c.role, K = ST.ROLE, id = R.id, P = id && ST.ROLES[id], box = el('div', { class: 'cv-orders cv-role' }, el('b', { text: `Colony role: ${R.open ? roleName(id) : '🔒 locked'}` }));
+    if (!R.open) { box.appendChild(el('div', { class: 'cv-prep', style: { cursor: 'default', background: '#eef3f8' } }, el('b', { text: '🔒 Opens in week 3' }), 'Make a colony a farm, a factory or a fortress: better at one job, but some aliens hit it harder. ', el('button', { class: 'btn tiny', style: { marginTop: '4px' }, text: '🎖️ See the Month tab', onclick: () => openHub('month') }))); return box; }
+    const small = t => el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: t });
+    if (!id) box.appendChild(small('Good at everything, weak against nobody. A role makes it better at one job and worse at others.'));
+    else if (!R.on) { const left = el('b'), upd = () => { left.textContent = R.from > now() ? fmtDur(R.from - now()) : 'a moment'; }; upd(); live.push(upd); box.appendChild(el('div', { class: 'cv-why', style: { fontSize: '12px' } }, 'All-round until the change is done: ', left)); }
+    else box.append(small(`✅ ${P.gives}`), small(`➖ ${P.costs}`), small(`⚠️ ${foes(id)} hit ${pct1(K.foe)} harder here.`));
+    if (P && P.pack) { const k = ST.PACKS[P.pack]; box.appendChild(small(`${k.icon} ${k.name}: ${R.packs[P.pack]} of ${K.packMax}. ${R.packs[P.pack] >= K.packMax ? 'The store is full.' : `One every ${K.packHours} hours for ${amtList(k.cost)}, while you have at least ${amtList(Object.fromEntries(Object.entries(k.cost).map(([r, n]) => [r, n * K.packKeep])))}.`}`)); }
+    const open = roleOpen && roleOpen.planet === c.planet.id, list = el('div', { class: 'cv-rolelist' });
+    box.appendChild(el('button', { class: 'btn small' + (open ? ' silver' : ''), text: open ? 'Close' : id ? '🏳️ Change the role' : '🏳️ Choose a role', onclick: async () => {
+      if (open) { roleOpen = null; drawColony(); return; }
+      const r = await api('civ.rolelook', { planet: c.planet.id }); if (!r.ok) return toast((r.body && r.body.error) || 'That didn’t work. Try again.');
+      roleOpen = { planet: c.planet.id, look: r.body.look }; drawColony();
+    } }));
+    if (open) { roleCards(list, c, roleOpen.look); box.appendChild(list); }
+    if (R.looks) box.appendChild(el('label', { class: 'cv-why', style: { display: 'block', fontSize: '12px', marginTop: '4px' } }, '🌟 Look: ', el('select', { class: 'cv-looksel', onchange: e => act('look', { look: e.target.value }) }, el('option', { value: '', text: 'That of its own role', selected: !R.look }), Object.entries(ST.ROLES).map(([k, x]) => el('option', { value: k, text: x.name, selected: R.look === k })))));
+    return box;
+  }
+  const pct1 = x => `${Math.round(x * 100)}%`;
+  function roleCards(box, c, L) {
+    const R = c.role, ids = ['none', ...Object.keys(ST.ROLES)], nowId = R.id || 'none', wait = R.next.at > now(), cost = R.next.cost, free = !Object.keys(cost).length;
+    box.append(...[el('table', {}, el('tr', {}, el('th', { text: 'Likely raiders' }), ids.map(k => el('th', { class: k === nowId ? 'on' : '', title: k === 'none' ? 'All-round' : ST.ROLES[k].name, text: k === 'none' ? '🏳️' : ST.ROLES[k].icon }))),
+      L.raiders.map(x => el('tr', {}, el('td', {}, alienSVG(x.faction, 20), `${ST.FACTIONS[x.faction].name} · ${x.share}%`), ids.map(k => el('td', { class: (k === nowId ? 'on' : '') + (k !== 'none' && ST.ROLES[k].foes.includes(x.faction) ? ' weak' : ''), style: k !== 'none' && ST.ROLES[k].foes.includes(x.faction) ? { color: '#b3261e', fontWeight: 700 } : {}, text: x.win[k] + '%' }))))),
+      el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: `Your chance to hold an average raid while you’re away${L.order === 'none' ? ' with no fighting order' : `, with the standing order ${ST.ORDERS[L.order].name}`}. Red: aliens that hit this role harder. Packs come on top.` }),
+      el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: free ? 'The first role of a colony is free and starts at once.' : `A change costs ${amtList(cost)} and takes ${ST.ROLE.settle} hours, and the colony is all-round until then. Going back to all-round is free.` }),
+      free ? el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: `After that you can change it every ${R.looks ? ST.ROLE.commander : ST.ROLE.hours} hours. A later change costs metal and minerals.` }) : null,
+      wait ? el('div', { class: 'cv-warn', text: `The next role can be chosen in ${fmtDur(R.next.at - now())}.` }) : null,
+      c.invasion ? el('div', { class: 'cv-warn', text: 'Raiders are on their way: no changes until the raid is over.' }) : null].filter(Boolean));
+    for (const k of ids) {
+      const x = ST.ROLES[k], on = k === nowId, p = x && x.pack && ST.PACKS[x.pack];
+      box.appendChild(el('button', { class: 'cv-prep' + (on ? ' chosen' : ''), 'data-role': k, disabled: !on && (!!c.invasion || (k !== 'none' && (wait || !canPay(cost)))), onclick: async () => { if (on) return; roleOpen = null; const b = await act('role', { role: k === 'none' ? '' : k }); if (b) ding([523, 660, 784]); } },
+        el('b', { text: `${on ? '✓ ' : ''}${roleName(k === 'none' ? null : k)} · about ${L.avg[k]}% to hold` }),
+        x ? `${x.gives} ` : 'Nothing added, nothing taken. ', x ? el('small', { text: `${x.costs} ${foes(k)} hit ${pct1(ST.ROLE.foe)} harder here.` }) : null, p ? el('small', { text: `${p.icon} ${p.name}: ${p.desc} For any of your colonies. Your standing order uses one when you’re away and the chance is below ${ST.ROLE.below}%.` }) : null));
+    }
+    box.appendChild(el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'Roles and packs don’t count in elite raids.' }));
+  }
   function ordersBox(c) {
     const V = c.orders, box = el('div', { class: 'cv-orders' }, el('b', { text: '📋 Standing order' }));
     if (!V.open) {
@@ -2133,7 +2185,7 @@ window.AeroCiv = function (A) {
       el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'Left: how likely each kind is to come here. Right: your chance to hold an average raid of theirs while you’re away, with each order.' }));
     for (const [k, o] of Object.entries(ST.ORDERS)) {
       const on = V.now === k, avg = V.raiders[0].win[k] == null ? null : Math.round(V.raiders.reduce((a, x) => a + x.share * x.win[k], 0) / V.raiders.reduce((a, x) => a + x.share, 0));
-      box.appendChild(el('button', { class: 'cv-prep' + (on ? ' chosen' : ''), title: on ? 'This is the order now' : 'Make this the standing order', onclick: () => { if (!on) act('order', { order: k }); } },
+      box.appendChild(el('button', { class: 'cv-prep' + (on ? ' chosen' : ''), title: on ? 'This is the order now' : 'Make this the standing order', onclick: () => { roleOpen = null; if (!on) act('order', { order: k }); } },
         el('b', { text: `${on ? '✓ ' : ''}${o.icon} ${o.name}${avg == null ? '' : ` · about ${avg}% to hold`}` }),
         `${o.desc} ${o.vs.length ? `+${pct(LT().order)} defense against ${o.vs.map(f => ST.FACTIONS[f].name).join(' and ')}, +${pct(LT().orderOther)} against others. ` : ''}`, el('small', { text: ST.PREPS[o.as].cost })));
     }
@@ -2149,7 +2201,7 @@ window.AeroCiv = function (A) {
       if (better(k.thereWin)) out.push(`being there with Divert power and Turret ammo (${k.thereWin}%)`);
     }
     return el('div', { class: 'cv-why cv-chance' },
-      el('div', { text: `Chance to hold: ${rp.open}% at the alarm, ${rp.chance}% when they came.${rp.order && O[rp.order] ? ` Standing order: ${O[rp.order].icon} ${O[rp.order].name}.` : ''}${rp.ease ? ` ${easeText(rp.ease)}.` : ''}` }),
+      el('div', { text: `Chance to hold: ${rp.open}% at the alarm, ${rp.chance}% when they came.${rp.order && O[rp.order] ? ` Standing order: ${O[rp.order].icon} ${O[rp.order].name}.` : ''}${rp.ease ? ` ${easeText(rp.ease)}.` : ''}${rp.role && ST.ROLES ? ` Colony role: ${roleName(rp.role)}${rp.foe ? `, and these aliens hit it ${pct1(ST.ROLE.foe)} harder` : ''}.` : ''}${(rp.packs || []).length && ST.PACKS ? ` Used: ${rp.packs.map(k => ST.PACKS[k].name).join(' and ')}.` : ''}${rp.drawn ? ` Your fortress drew them away from ${rp.drawn}.` : ''}` }),
       rp.won ? null : el('div', { class: 'cv-could' }, el('b', { text: 'What would have helped: ' }), (out.join(', or ') || (rp.chance >= 50 ? 'not much. The odds were on your side, this was bad luck' : 'more turrets, shields or ships')) + '.'));
   }
   // an elite raid: what the twist did, which plan you had, and what the other plans would have given
@@ -2826,6 +2878,7 @@ window.AeroCiv = function (A) {
       { stage: 11, el: () => hubTabBtn('Month'), t: 'This month 🎖️', text: 'Click Month.', wait: () => current === 'hub' && hubTab === 'month' },
       { stage: 11, el: () => q('.cv-month'), t: 'Ranks and goals', text: 'Earn ranks from Rookie to Hero, and keep them forever. Every week brings three goals: easy, hard and heroic. They stay open until you claim them, so missing a day costs you nothing.' },
       { stage: 12, el: () => hubTabBtn('Elite') || q('.cv-month'), t: 'Elite raids 💥', text: 'From week 2 on you can start hard raids yourself, in the Elite tab. Each has a twist, like jammed turrets, so there is no one best defense. You see your real chance before you say yes, and losing costs little. You get a new chance every 12 hours and can save up to 4.' },
+      { stage: 13, el: () => q('.cv-month'), t: 'Colony roles 🏭', text: 'From week 3 on a colony can become a farm, a factory or a fortress. You choose it in the colony’s Overview, under Defense. Each role is better at one job and worse at others, and some aliens hit it harder. An all-round colony stays a good choice too.' },
       { el: () => hubTabBtn('Trade'), t: 'Trading', text: 'Click Trade.', wait: () => current === 'hub' && hubTab === 'trade' },
       { el: () => q('.cv-hub .cv-sec'), t: 'Swap with friends 🤝', text: 'Offer resources to everyone or one friend, or send a gift. What you offer is held safely until someone accepts.' },
       { el: () => hubTabBtn('Shop'), t: 'The shop', text: 'Click Shop.', wait: () => current === 'hub' && hubTab === 'shop' },

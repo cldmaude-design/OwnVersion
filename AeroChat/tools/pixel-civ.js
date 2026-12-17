@@ -139,6 +139,7 @@ const FLAGS = {
   rookie(cv, ox, oy) { cv.map(['..r..', '.rrr.', 'rr.rr', 'r.y.r', '.yyy.'], { r: '#d8344c', y: '#ffcf3f' }, ox, oy - 1); },
   scout(cv, ox, oy) { cv.map(['.bbb.', 'b.r.b', 'b.w.b', '.bbb.'], { b: '#1f5f9e', r: '#e9573a', w: '#8fb4d8' }, ox, oy); },
   storm(cv, ox, oy) { cv.map(['..yy', '.yy.', 'yyyy', '.yy.', 'yy..'], { y: '#6a3ce0' }, ox, oy - 1); },
+  guild(cv, ox, oy) { cv.map(['.rrr.', 'rwwwr', 'rwgwr', 'rwwwr', '.rrr.'], { r: '#d8344c', w: '#ffe9c0', g: '#e39a2d' }, ox, oy - 1); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
 
@@ -204,7 +205,18 @@ const SKY = {
   dawn(cv) { gradient(cv, 0, 144, ['#231b52', '#4a2a6c', '#8a3c74', '#d85a52', '#ff9a4a', '#ffd27a']); for (let k = 0; k < 40; k++) cv.set(Math.floor(rnd() * 256), Math.floor(rnd() * 44), '#ffe9c8', 150); const P = { w: '#ffb27a', m: '#e0705e', d: '#8f3f70' }; cloud(cv, 58, 70, 8, P); cloud(cv, 196, 58, 9, P); cloud(cv, 128, 92, 6, P); },
   ion(cv) { gradient(cv, 0, 144, ['#0b1030', '#141d4c', '#1d2a66', '#352f8a', '#4b3fa8', '#5f7fd0']); stars(cv, 60, 60); const P = { w: '#5a63b8', m: '#39408c', d: '#232a66' }; cloud(cv, 60, 34, 11, P); cloud(cv, 170, 26, 12, P); cloud(cv, 228, 44, 8, P);
     for (const [x0, y0, n] of [[64, 46, 9], [176, 40, 11], [224, 54, 6]]) { let x = x0; for (let k = 0; k < n; k++) { const nx = x + Math.round((rnd() - .5) * 14); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#7fd0ff', 2); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#ffffff'); if (k === 4) cv.line(nx, y0 + 35, nx + 14, y0 + 52, '#a9e4ff'); x = nx; } } },
+  forge(cv) { gradient(cv, 0, 144, ['#3a1430', '#6e2440', '#b23c3c', '#e8703a', '#ffab4f', '#ffe08a']); const P = { w: '#e08a5a', m: '#a8504a', d: '#6a2c40' }; cloud(cv, 56, 30, 11, P); cloud(cv, 164, 22, 12, P); cloud(cv, 226, 42, 8, P); for (let k = 0; k < 70; k++) cv.set(Math.floor(rnd() * 256), Math.floor(30 + rnd() * 110), k % 3 ? '#ffd34d' : '#fff3b0'); },
 };
+// what a colony's role looks like (stage 13): stands at both ends of the colony
+const tone = (o, hi, b, sh) => ({ o, hi, b, sh }), LOOKS = {
+  farm(cv) { const red = tone('#5e1a1a', '#ff9a7a', '#d8483a', '#a02c2c'), tin = tone('#3f5470', '#ffffff', '#c9d5e4', '#93a5bd'); shade(cv, mask(32, 40, m => { m.disc(9, 10, 6); m.rect(3, 10, 13, 29); }), tin); for (const y of [17, 25, 33]) cv.rect(4, y, 11, 1, '#93a5bd');
+    shade(cv, mask(32, 40, m => { for (let k = 0; k < 8; k++) m.rect(23 - k, 16 + k, 1 + 2 * k, 1); m.rect(15, 24, 16, 15); }), red); cv.rect(20, 30, 6, 8, '#fff3e0'); cv.line(20, 30, 25, 37, '#a02c2c'); cv.line(25, 30, 20, 37, '#a02c2c'); cv.rect(21, 21, 4, 3, '#ffe08a'); },
+  factory(cv) { const brick = tone('#4f2c10', '#f0b080', '#c9713a', '#8f4a22'), st = tone('#2f3e55', '#e0e8f2', '#93a5bd', '#5f7390'); shade(cv, mask(32, 40, m => { m.rect(4, 8, 6, 31); m.rect(13, 13, 6, 26); }), brick); cv.rect(5, 11, 4, 2, '#ffe9c0'); cv.rect(14, 16, 4, 2, '#ffe9c0');
+    shade(cv, mask(32, 40, m => { m.rect(1, 25, 30, 14); for (const x of [1, 11, 21]) for (let k = 0; k < 6; k++) m.rect(x, 19 + k, 2 + k * 1.6, 1); }), st); for (const x of [4, 12, 20]) cv.rect(x, 29, 5, 4, '#ffd34d'); cv.disc(7, 4, 2.4, '#eef3f8'); cv.disc(11, 2, 1.8, '#eef3f8'); cv.disc(17, 9, 1.8, '#eef3f8'); },
+  fortress(cv) { const st = tone('#2f3e55', '#f2f6fb', '#a9b8cc', '#70839f'); shade(cv, mask(32, 40, m => { m.rect(5, 14, 22, 25); for (const x of [3, 10, 17, 24]) m.rect(x, 9, 5, 7); m.rect(3, 14, 26, 4); }), st); cv.rect(13, 28, 6, 11, '#3a2a1c'); cv.disc(15.5, 28, 2.6, '#3a2a1c'); for (const x of [9, 21]) cv.rect(x, 21, 2, 5, '#2f3e55');
+    for (const [x, y] of [[8, 33], [22, 31], [12, 20], [18, 22]]) cv.rect(x, y, 4, 1, '#70839f'); cv.rect(15, 0, 1, 10, '#3f5470'); cv.rect(16, 1, 7, 4, '#d8344c'); },
+};
+const look = k => { const cv = new C(32, 40); LOOKS[k](cv); save(cv, 'px-look-' + k); };
 
 // ================= grounds (64x64 tiles) for the colony's big round planet =================
 const GROUND = {
@@ -275,6 +287,7 @@ for (const [k, fn] of Object.entries(BLD)) { const cv = new C(28, 28); shadow(cv
 for (const [k, fn] of Object.entries(CROP)) { const cv = new C(12, 12); fn(cv); save(cv, 'px-c-' + k); }
 Object.entries(SKY).forEach(([k, fn], i) => { setSeed(70 + i); const cv = new C(256, 144); fn(cv); save(cv, 'px-sky-' + k); });
 for (const t of Object.keys(GROUND)) groundTile(t);
+for (const k of Object.keys(LOOKS)) look(k);
 space(); for (const k of Object.keys(HAB)) habitat(k); moon(); sun(false); sun(true); for (const k of Object.keys(DECO)) deco(k);
 
 // contact sheet (tools/civ-sheet.png): everything at 3x on a light background, for checking by eye
