@@ -106,7 +106,7 @@ Raids won in the simulation (100 to 300 galaxies; guessed players, so trust comp
 Building levels, research and projects on day 14 are the same. `lateRaid` 0.5 was tried first: casual players fell to 72%, so the owner chose 0.25. Tests: `civ-month-test`, `ui-month-test`, `civ-stage-test`.
 
 ## Month 1, stage 12: week 2, "Elite raids" (2026-12-17, branch `claude/aero-month1`)
-Status: built. The quick rule tests and the new screen test pass. The FULL test run was not finished yet.
+Status: done. The full test run passed on 2026-12-17: 41 of 41 test files in 8 minutes, none needed a second try.
 | Rule | As built | Dials and names |
 |---|---|---|
 | Chances | 2 when week 2 opens, then one every 12 hours, up to 4 saved. They never go away | `eliteStart`, `eliteHours`, `eliteMax`, `eliteOf`, `p.elite` |
