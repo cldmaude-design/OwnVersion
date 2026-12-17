@@ -1420,7 +1420,7 @@ function hubView(key) {
   const p = world.players[key], today = dayKey();
   const opened = !!p.daily && p.daily.day === today;
   return {
-    project: on(7) ? projectView(key) : undefined,
+    project: on(7) ? { ...projectView(key), leftToday: pledgeLeft(p) } : undefined,
     daily: { opened, streak: opened ? p.daily.streak : nextStreak(p), reward: dailyReward(opened ? p.daily.streak + 1 : nextStreak(p)) },
     quests: QUESTS.map(q => ({ id: q.id, icon: q.icon, name: q.name, reward: q.reward, bubbles: q.bubbles || 0, done: !!q.test(p), claimed: p.quests.includes(q.id) })),
     trades: tradesFor(key), contracts: contractsFor(key), event: eventView(key), lastEvent: world.lastEvent || null, nextEventAt: world.nextEventAt || null,
@@ -1570,11 +1570,11 @@ function playerView(key) {
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
     g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
-    invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined,
+    invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined, foodCap: on(8) ? foodCap(p) : undefined,
   };
 }
 const STATIC = {
-  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, tour: CFG.tour, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense, light: { alert: CFG.alertDefenseBonus, overflowKeep: CFG.overflowKeep, offlineHours: CFG.offlineHours, wiltYield: CFG.wiltYield, shieldBubbles: CFG.shieldBubbles, repairBubblesPerHp: CFG.repairBubblesPerHp, bubblePoints: CFG.bubblePoints, mealBonus: CFG.mealBonus, mealGrowth: CFG.mealGrowth, mealReserve: CFG.mealReserve } },
+  CFG: { tiers: CFG.tiers, maxLevel: CFG.maxLevel, costGrowth: CFG.costGrowth, timeGrowth: CFG.timeGrowth, builders: CFG.builders, speed: CFG.speed, tour: CFG.tour, demolishRefund: CFG.demolishRefund, exploreRange: CFG.exploreRange, travelBaseMin: CFG.travelBaseMin, travelUnit: CFG.travelUnit, repairCostPerHp: CFG.repairCostPerHp, repairMoneyPerHp: CFG.repairMoneyPerHp, rushPerMin: CFG.rushPerMin, rushMin: CFG.rushMin, shipUpgradeGrowth: CFG.shipUpgradeGrowth, turretDefense: CFG.turretDefense, light: { alert: CFG.alertDefenseBonus, overflowKeep: CFG.overflowKeep, offlineHours: CFG.offlineHours, wiltYield: CFG.wiltYield, shieldBubbles: CFG.shieldBubbles, repairBubblesPerHp: CFG.repairBubblesPerHp, bubblePoints: CFG.bubblePoints, mealBonus: CFG.mealBonus, mealGrowth: CFG.mealGrowth, mealReserve: CFG.mealReserve, foodCapPerStorage: CFG.foodCapPerStorage, projectDayPoints: CFG.projectDayPoints, projectWeight: CFG.projectWeight, shieldHours: CFG.newPlayerShieldHours } },
   RES, PTYPES, MINE, RICH, BUILD, CROPS, FARM_UP, THEMES, BRANCHES, TIER_COST, TECH, SHIPS, PAINTS, FACTIONS, PREPS,
   COSMETICS, EVENTS, EV_POINTS, TUTORIAL, PRES: { parts: PRES_PARTS, prices: CFG.presPrices }, giftsPerDay: CFG.giftsPerDay, maxTrades: CFG.maxTrades, tradeHours: CFG.tradeHours,
   contract: { graceMin: CFG.contractGraceMin, minShare: CFG.contractMinShare, maxShare: CFG.contractMaxShare, maxTotal: CFG.contractMaxTotal, minHours: CFG.contractMinHours, maxHours: CFG.contractMaxHours },
@@ -1599,7 +1599,10 @@ function staticView() {
   const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage } } };
   const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
   if (!on(2)) S.PREPS = {};
-  if (on(8)) S.SUPPLIES = SUPPLIES;
+  if (on(8)) {
+    S.SUPPLIES = SUPPLIES;
+    S.BUILD = { ...BUILD, storage: { ...BUILD.storage, desc: BUILD.storage.desc + ` Each level also makes room for ${CFG.foodCapPerStorage} more Food from your harvests.` } };
+  }
   S.FACTIONS = each(FACTIONS, f => { const { profile, counters, buildDef, immuneOn, counterHint, ...old } = f; return on(3) ? { ...f, counterHint: hintOf(f) } : old; });
   if (!on(4)) {
     S.CROPS = each(CROPS, ({ window, ...c }) => c);

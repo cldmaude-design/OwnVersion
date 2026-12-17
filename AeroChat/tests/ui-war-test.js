@@ -87,9 +87,27 @@ app.whenReady().then(async () => {
   for (const [a, b] of [[1024, 700], [900, 700]]) { await size(a, b); await clean(`raid card at ${a}x${b}`); } await size(1280, 800);
 
   // ---------- meals ----------
-  check(/Well fed: \+5% production, and colonists move in 25% faster\. They eat [\d.]+ Food an hour/.test(await text('.cv-meals')), 'meals: ' + (await text('.cv-meals')));
+  check(/Well fed: \+15% production, and colonists move in 25% faster\. They eat [\d.]+ Food an hour/.test(await text('.cv-meals')), 'meals: ' + (await text('.cv-meals')));
   const food = pn.res.food; pn.res.food = 20; await colonyTab('Overview'); check(/No meals right now.*Nobody starves/.test(await text('.cv-meals')), 'no food: it says so kindly'); pn.res.food = food;
   await js(`document.querySelector('.cv-meals').scrollIntoView({ block: 'center' });`); await shot('3-meals');
+
+  // ---------- the food limit ----------
+  const said = re => js(`return [...document.querySelectorAll('#toasts .toast')].some(t => ${re}.test(t.textContent));`), ripe = () => { home.colony.plots = [0, 1, 2].map(() => ({ crop: 'wheat', planted: Date.now() - 3 * H, ready: Date.now() - 1000 })); };
+  const cap = civ.api('nova', 'Nova', { type: 'civ.state' }).me.foodCap; check(cap === 12000, 'two colonies with level 3 storage: room for 12000 Food (' + cap + ')');
+  ripe(); await colonyTab('Farm'); check(/Food store: \d+ of 12\.0k\. .*Resource Storage/.test(await text('.cv-foodcap')), 'the Farm tab shows the food store: ' + (await text('.cv-foodcap')));
+  const f8 = pn.res.food; pn.res.food = cap - 10; await colonyTab('Farm'); await clear(); await clicks('Harvest all', '.cv-side .btn', 'Harvest all', 600);
+  check(pn.res.food <= cap && pn.res.food > cap - 1 && await said('/food store is full, so \\d+ Food didn’t fit/'), 'a full store says what did not fit');
+  check(/food store is full/.test(await text('.cv-foodcap.cv-warn')), 'the Farm tab warns: ' + (await text('.cv-foodcap'))); check(/full/.test(await text('.cv-res .cv-chip.full')), 'the resource bar marks it: ' + (await text('.cv-res .cv-chip.full')));
+  await clean('a full food store'); await shot('3b-foodfull'); pn.res.food = f8; home.colony.plots = []; await clear();
+
+  // ---------- the daily project limit ----------
+  await clicks('Hub', '.cv-nav .btn', 'Hub', 1200); await click('.cv-hub .tabs .tab', 'Today');
+  check(/You can give 2500 more points today/.test(await text('.cv-proj .cv-daily')), 'the project card shows today’s limit: ' + (await text('.cv-proj .cv-daily')));
+  check(await js(`const l = [...document.querySelectorAll('.cv-proj label')].find(x => /Food/.test(x.title || x.dataset.tip || '')); return !!l && /×0\.25/.test(l.textContent);`), 'Food counts ×0.25 there');
+  const m8 = pn.res.metal; pn.res.metal = 4000; await click('.cv-hub .tabs .tab', 'Today'); await js(`const i = [...document.querySelectorAll('.cv-proj label')].find(x => /Metal/.test(x.title || x.dataset.tip || '')).querySelector('input'); i.max = 99999; i.value = 3000;`);
+  await clicks('Give too much', '.cv-proj .btn', 'Give to the project'); check(pn.res.metal === 1500 && await said('/fit in today’s limit.*You kept the rest/'), 'a trimmed gift says so');
+  check(/You’ve given all 2500 points for today/.test(await text('.cv-proj .cv-warn')) && !(await js(`return !!document.querySelector('.cv-proj input');`)) && !/null|undefined|NaN/.test(await text('.cv-proj')), 'a used-up day says so and hides the form: ' + (await text('.cv-proj')));
+  await js(`document.querySelector('.cv-proj').scrollIntoView({ block: 'center' });`); await shot('3c-projectfull'); delete pn.pledged; pn.res.metal = m8; await clear(); await colonyTab('Overview');
 
   // ---------- report, nest ----------
   let k = 0; const rolls = [1, 0, 0, 1]; civ._setRand(() => (k < 4 ? rolls[k++] : 0.5)); inv.strength = civ._defense(inv).total; inv.hitAt = Date.now() - 1; civ.tick(); civ._setRand(null);

@@ -26,6 +26,7 @@ window.AeroCiv = function (A) {
   .cv-res > * { pointer-events: auto; } /* the bar's empty box must not swallow clicks on the tabs under it */
   .cv-chip { background: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.95); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; color: var(--aqua-deep); box-shadow: 0 2px 8px rgba(0,30,80,.25); white-space: nowrap; }
   .cv-chip.dim { opacity: .55; }
+  .cv-chip.full { background: #fff3d6; border-color: #ffc861; color: #7a4b00; }
   .cv-cost { display: inline-flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
   .cv-cost span { font-size: 11px; background: rgba(25,167,224,.12); border-radius: 6px; padding: 0 4px; white-space: nowrap; }
   .cv-cost span.short { background: rgba(233,87,58,.16); color: #b3301a; }
@@ -536,7 +537,9 @@ window.AeroCiv = function (A) {
       el('div', { class: 'body' },
         el('p', { text: 'Star Colonies got a big update, with smarter raids, fresh crops and research choices. To keep it fair, everyone starts building again together.' }),
         el('b', { text: 'What changed for you' }),
-        el('ul', {}, li(`Your ${many(g.buildings, 'building is', 'buildings are')} gone, and your ${many(g.tech, 'research is', 'researches are')} reset.`), li('Worlds without a colony are undiscovered again. Anyone can find them first.')),
+        el('ul', {}, li(`Your ${many(g.buildings, 'building is', 'buildings are')} gone, and your ${many(g.tech, 'research is', 'researches are')} reset.`), li('Worlds without a colony are undiscovered again. Anyone can find them first.'),
+          ...(me.protectedUntil > now() ? [li(`Raiders leave you alone for the first ${LT().shieldHours} hours. Use them to rebuild.`)] : []),
+          ...(me.foodCap != null ? [li('Harvests now stop when your food store is full. Resource Storage makes it bigger, and Food you already have stays yours.')] : [])),
         el('b', { text: 'What you keep' }),
         el('ul', {}, li('Your colonies, resources, ships, Bubbles, trophies and looks.')),
         el('div', { class: 'cv-g2back' }, el('b', { text: 'Your refund: a quarter of what it all cost' }), el('div', { text: amtList(all) || 'Nothing to pay back.' }),
@@ -574,12 +577,16 @@ window.AeroCiv = function (A) {
     });
   }
   const barWatch = new ResizeObserver(() => fitUnderBar());
+  const foodFull = () => me.foodCap != null && (me.res.food || 0) >= me.foodCap - .5; // harvests add no more food
+  // after a harvest: what did not fit, so a full store is never a surprise
+  const sayFull = r => { if (r.foodLost) toast(`🥕 Your food store is full, so ${fmtN(r.foodLost)} Food didn’t fit. Build or upgrade Resource Storage to make room.`, { ms: 6000 }); };
   function resBar(root) {
     const bar = el('div', { class: 'cv-res' });
     for (const k of Object.keys(ST.RES)) {
       const v = me.res[k] || 0;
       if (ST.RES[k].rare && v <= 0) continue;
-      bar.appendChild(el('span', { class: 'cv-chip' + (v ? '' : ' dim'), title: `${ST.RES[k].icon} ${ST.RES[k].name}: ${RES_TIP[k] || ''}`, text: `${ST.RES[k].icon} ${fmtN(v)}` }));
+      const full = k === 'food' && foodFull();
+      bar.appendChild(el('span', { class: 'cv-chip' + (v ? '' : ' dim') + (full ? ' full' : ''), title: `${ST.RES[k].icon} ${ST.RES[k].name}: ${RES_TIP[k] || ''}`, text: `${ST.RES[k].icon} ${fmtN(v)}${full ? ' · full' : ''}` }));
     }
     root.appendChild(bar);
     requestAnimationFrame(fitUnderBar);
@@ -1530,7 +1537,7 @@ window.AeroCiv = function (A) {
       el('b', { text: 'Jobs' }), el('span', { text: `${d.crew} needed · buildings at ${Math.round(d.crewEff * 100)}%` }),
       el('b', { text: 'Power' }), el('span', { text: `${d.supply} made / ${d.demand} used${d.powerEff < 1 ? ` · buildings at ${Math.round(d.powerEff * 100)}%` : ''}` }),
       el('b', { text: 'Spots' }), el('span', { text: `${d.slotsUsed} / ${d.slots} buildings` })));
-    if (c.own && d.eats != null) pp.appendChild(el('div', { class: 'cv-meals', style: { fontSize: '12px', margin: '4px 0' }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. They eat ${d.eats} Food an hour.` : `🍲 No meals right now. With more than ${LT().mealReserve} Food in your stockpile they eat ${d.eats} an hour and make ${Math.round(LT().mealBonus * 100)}% more. Nobody starves without it.` }));
+    if (c.own && d.eats != null) pp.appendChild(el('div', { class: 'cv-meals', style: { fontSize: '12px', margin: '4px 0' }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. They eat ${d.eats} Food an hour${d.tier ? ` (more than in a ${ST.CFG.tiers[0].name} colony: ${ST.CFG.tiers[d.tier].name} colonists like to dine well)` : ''}.` : `🍲 No meals right now. With more than ${LT().mealReserve} Food in your stockpile they eat ${d.eats} an hour and make ${Math.round(LT().mealBonus * 100)}% more. Nobody starves without it.` }));
     if (c.own && d.powerEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '⚡ Not enough power! Build or upgrade an Energy Generator.' }));
     if (c.own && d.crewEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '👾 Not enough colonists for every job. More move in over time, faster when habitability is high.' }));
     body.appendChild(pp);
@@ -1661,7 +1668,7 @@ window.AeroCiv = function (A) {
   }
 
   function farm(body, c) {
-    const d = c.derived;
+    const d = c.derived, gotText = (r, x, y) => { const g = Object.fromEntries(Object.entries(r.got).filter(([, v]) => v > 0)); if (Object.keys(g).length) floatText('+' + amtList(g), x, y); };
     if (!c.plots.length) {
       body.append(el('p', { text: 'You need a Farming Station to grow crops.' }), el('button', { class: 'btn small green', text: '🔨 Go to Build', onclick: () => { colTab = 'build'; drawColony(); } }));
       return;
@@ -1674,9 +1681,12 @@ window.AeroCiv = function (A) {
       el('button', { class: 'btn small green', disabled: !ready, text: `🧺 Harvest all (${ready})`, onclick: async e => {
         const x = e.clientX, y = e.clientY;
         const r = await act('harvest', { plot: 'all' }, { sound: false });
-        if (r) { floatText('+' + amtList(r.got), x - 40, y - 20); ding([784, 988, 1175, 1568]); if (r.replanted) toast(`🔁 Replanted ${r.replanted} plot${r.replanted === 1 ? '' : 's'}.`); }
+        if (r) { gotText(r, x - 40, y - 20); ding([784, 988, 1175, 1568]); sayFull(r); if (r.replanted) toast(`🔁 Replanted ${r.replanted} plot${r.replanted === 1 ? '' : 's'}.`); }
       } }),
       el('button', { class: 'btn small', disabled: !empty, text: `🌱 Plant all empty (${empty})`, onclick: () => act('plant', { plot: 'all', crop: chosen }) }), seedSel));
+    if (me.foodCap != null) body.appendChild(el('div', { class: foodFull() ? 'cv-warn cv-foodcap' : 'cv-foodcap', style: foodFull() ? {} : { fontSize: '12px', margin: '4px 0 6px' }, text: foodFull()
+      ? `🥕 Your food store is full (${fmtN(me.res.food)} of ${fmtN(me.foodCap)}). Harvests still bring everything else, but no more Food. Spend some, or build Resource Storage: +${fmtN(LT().foodCapPerStorage)} room per level.`
+      : `🥕 Food store: ${fmtN(me.res.food)} of ${fmtN(me.foodCap)}. Harvests fill it up to there. Each Resource Storage level adds room for ${fmtN(LT().foodCapPerStorage)}.` }));
     const plots = el('div', { class: 'cv-plots' });
     c.plots.forEach((p, i) => {
       if (!p.crop) {
@@ -1699,7 +1709,7 @@ window.AeroCiv = function (A) {
         if (p.ready > now()) return toast(`${cr.name} needs ${fmtDur(p.ready - now())} more.`);
         const x = e.clientX, y = e.clientY;
         const r = await act('harvest', { plot: i }, { sound: false });
-        if (r) { floatText('+' + amtList(r.got), x - 30, y - 20); ding([784, 1175]); }
+        if (r) { gotText(r, x - 30, y - 20); ding([784, 1175]); sayFull(r); }
       };
       upd(); live.push(upd);
       plots.appendChild(tile);
@@ -2013,7 +2023,7 @@ window.AeroCiv = function (A) {
       el('div', { class: 'h' }, alienSVG(n.faction, 44), el('div', { class: 'grow' }, el('h4', { text: n.dead ? `Wreck of the ${n.name} nest` : `${n.name} nest found!` }), el('div', { style: { fontSize: '12px' } }, `At ${n.where}. ${n.dead ? 'Drifts apart in ' : 'They move on in '}`, left))));
     if (n.dead) card.appendChild(el('p', { style: { fontSize: '12px', margin: '4px 0' }, text: `Left to salvage: ${amtList(Object.fromEntries(Object.entries(n.wreck).filter(([, v]) => v > 0))) || 'nothing'}. First come, first served.` }));
     else card.append(
-      el('p', { style: { fontSize: '12px', margin: '4px 0' }, text: `Destroy it together and share the loot by damage done. Everyone who helped gets Bubbles and a few hours of peace. Ships really fly there, so they can’t guard your colony meanwhile, and they come home damaged.${n.best.length ? ` ${n.best.map(k => ST.SHIPS[k].name + 's').join(' and ')} hit hardest.` : ''}` }),
+      el('p', { style: { fontSize: '12px', margin: '4px 0' }, text: `Destroy it together and share the loot by damage done. Everyone who helped gets Bubbles and a few hours of peace. The fewer players around, the weaker the nest. Ships really fly there, so they can’t guard your colony meanwhile, and they come home damaged.${n.best.length ? ` ${n.best.map(k => ST.SHIPS[k].name + 's').join(' and ')} hit hardest.` : ''}` }),
       el('div', { class: 'cv-vs' }, el('span', { text: '💥' }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: Math.min(100, n.dmg / n.hp * 100) + '%' } })), el('span', { text: `${fmtN(n.dmg)} / ${fmtN(n.hp)}` })),
       el('div', { style: { fontSize: '11px', color: '#3d6584', margin: '2px 0 6px' }, text: `${n.helpers} helper${n.helpers === 1 ? '' : 's'} so far · your damage: ${fmtN(n.mine)}` }));
     if (n.dead && !Object.values(n.wreck).some(v => v > 0)) return card;
@@ -2179,18 +2189,23 @@ window.AeroCiv = function (A) {
       el('div', { class: 'h' }, el('span', { class: 'big', text: j.icon }), el('div', { class: 'grow' }, el('h4', { text: j.name }), el('div', { style: { fontSize: '12px' }, text: `Galaxy project · stage ${j.stage} of ${j.stages}. When it’s done: ${j.desc}` }))),
       el('div', { class: 'cv-vs', style: { margin: '6px 0 2px' } }, el('span', { text: '🏗️' }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: Math.min(100, j.given / j.goal * 100) + '%' } })), el('span', { text: `${fmtN(j.given)} / ${fmtN(j.goal)}` })),
       el('div', { style: { fontSize: '11px', color: '#3d6584', margin: '2px 0 6px' }, text: `${j.helpers} helper${j.helpers === 1 ? '' : 's'} this stage · your share: ${fmtN(j.mine)} · everyone who helps gets 🫧 15 per stage` }),
-      driveForm({ label: '🏗️ Give to the project', act: 'pledge', bub: true, done: b => { setBubbles(b); ding([523, 784, 1047]); toast(`🏗️ Thank you! +${fmtN(b.points)} points.`); } }));
+      P.leftToday == null ? '' : el('div', { class: P.leftToday >= 1 ? 'cv-daily' : 'cv-warn cv-daily', style: P.leftToday >= 1 ? { fontSize: '12px', margin: '0 0 6px' } : {}, text: P.leftToday >= 1
+        ? `📅 You can give ${Math.floor(P.leftToday)} more points today (${LT().projectDayPoints} a day).`
+        : `📅 You’ve given all ${LT().projectDayPoints} points for today. Thank you! Come back tomorrow for more.` }),
+      P.leftToday != null && P.leftToday < 1 ? '' : driveForm({ label: '🏗️ Give to the project', act: 'pledge', bub: true, weight: LT().projectWeight, done: b => { setBubbles(b); ding([523, 784, 1047]);
+        const gave = [amtList(b.gave || {}), b.gaveBubbles ? `🫧 ${b.gaveBubbles}` : ''].filter(Boolean).join(' ');
+        toast(`🏗️ Thank you! +${fmtN(b.points)} points.` + (b.trimmed ? ` That’s all that fit in today’s limit, so only ${gave} was used. You kept the rest.` : ''), { ms: b.trimmed ? 7000 : undefined }); } }));
     if (P.done.length) card.append(el('div', { style: { fontSize: '12px' }, text: 'Finished: ' + P.done.map(x => `${x.icon} ${x.name}`).join(', ') }));
     return card;
   }
   function driveForm(o = null) {
     const keys = Object.keys(ST.EV_POINTS).filter(k => (me.res[k] || 0) >= 1);
-    const inputs = {};
+    const inputs = {}, pts = k => ST.EV_POINTS[k] * ((o && o.weight && o.weight[k]) ?? 1); // food and energy count less in a project
     const box = el('div', { class: 'cv-give' });
     for (const k of keys) {
       const inp = el('input', { type: 'number', min: 0, max: Math.floor(me.res[k]), placeholder: '0' });
       inputs[k] = inp;
-      box.appendChild(el('label', { title: `${R(k).name}: ${ST.EV_POINTS[k]} point${ST.EV_POINTS[k] > 1 ? 's' : ''} each` }, `${R(k).icon} `, inp, el('small', { text: `×${ST.EV_POINTS[k]}` })));
+      box.appendChild(el('label', { title: `${R(k).name}: ${pts(k)} point${pts(k) === 1 ? '' : 's'} each` }, `${R(k).icon} `, inp, el('small', { text: `×${pts(k)}` })));
     }
     const bubIn = o && o.bub && bubbles() > 0 ? el('input', { type: 'number', min: 0, max: bubbles(), placeholder: '0' }) : null;
     if (bubIn) box.appendChild(el('label', { title: `Bubbles: ${LT().bubblePoints} points each` }, '🫧 ', bubIn, el('small', { text: `×${LT().bubblePoints}` })));
@@ -2474,7 +2489,7 @@ window.AeroCiv = function (A) {
   // Tutorial (opened from the 📖 Tutorial button) and hover tips
   // =====================================================================
   const RES_TIP = {
-    get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` Colonists eat a little every hour, but never your last ${LT().mealReserve}.` : ''); },
+    get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` Colonists eat a little every hour, but never your last ${LT().mealReserve}. The nicer the colony, the more they eat. Harvests fill your food store up to ${me.foodCap}; each Resource Storage level makes room for ${LT().foodCapPerStorage} more. Food you already have is never taken away.` : ''); },
     energy: 'Made by Energy Generators. Most buildings, research and ships need some.',
     metal: 'Dug by mines. The main building material for buildings and ships.',
     minerals: 'Dug by mines. Used for buildings, upgrades and research.',
@@ -2595,8 +2610,8 @@ window.AeroCiv = function (A) {
       { stage: 5, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Industry') || q('.cv-fac'), t: 'Industry has a price ⛏️', text: 'Mines and the Spaceport lower habitability by 1 point per level. Colonies from before this rule have 3 days before it starts. Domes, farms and gardens make up for it, and the Clean Extraction research removes it.' },
       { stage: 6, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Your pet') || q('.cv-scene .cv-pet') || q('.cv-fac'), t: 'Your pet helps out 🐾', text: 'Your pet lives in one colony and makes it nicer. As it grows up, crops there give more too, and a happy grown-up pet spots raiders earlier. A sick pet can’t help. Got a second colony? Press “Move your pet here” on its Overview tab.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
-      { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', text: 'Colonists eat a little Food from your stockpile every hour. A well fed colony makes 5% more of everything and grows 25% faster. They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus.' },
-      { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided. You get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
+      { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', text: 'Colonists eat a little Food from your stockpile every hour. A well fed colony makes 15% more of everything and grows 25% faster. The nicer the colony, the more they eat. They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus. Your food store has a limit too: harvests stop filling it when it’s full, and Resource Storage makes it bigger.' },
+      { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided, but never in your first 48 hours. After that you get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
       { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', text: 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what. Away for 12 hours or more? Then losses are halved and no buildings are hit.' },
       { stage: 3, el: () => q('.cv-inv .cv-hint') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your enemy 👾', text: 'Every kind of raider has its own strengths and weak spots, so one kind of defense won’t stop them all. When a raid is coming, its card has a tip about that kind. For example, shields work best against the Gloom Swarm, and turrets against the Shard Hive.' },
       { stage: 8, el: () => q('.cv-odds') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your odds 🎲', text: 'A raid’s card shows your chance to hold, the most you can lose, and how each choice changes your chance. Turret ammo and Hull plating are extra boosts you pay for with resources. You can use each once per raid, on top of your one preparation.' },
@@ -2622,8 +2637,8 @@ window.AeroCiv = function (A) {
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
       { go: () => { if (hubTab !== 'today') { hubTab = 'today'; drawHub(); } }, el: () => q('.cv-crate'), t: 'Daily crate 📦', text: 'Open a free supply crate every day. Keep your streak going for bigger crates.' },
       { el: () => q('.cv-event:not(.cv-proj):not(.cv-nest)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Galaxy events 🌟', text: 'Every few hours something happens. Some events give everyone a bonus, and some ask the whole galaxy to team up.' },
-      { stage: 8, el: () => q('.cv-nest') || q('.cv-event:not(.cv-proj):not(.cv-nest)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Raider nests 👾', text: 'After a raid, the raiders’ nest is in the open for 6 hours and shows up here. Send fighting ships to destroy it together and share the loot. They can’t guard your colony while they’re away! A destroyed nest leaves a wreck for 3 hours: Cargo Ships and Star Cruisers can bring home Metal and Titanium.' },
-      { stage: 7, el: () => q('.cv-proj'), t: 'Galaxy projects 🏗️', text: 'Everyone builds these together, one at a time. Give resources or Bubbles: the small number next to each shows how many points one is worth. When a stage is finished, everyone who helped gets 15 Bubbles. When the whole project is done, every player gets its bonus for good!' },
+      { stage: 8, el: () => q('.cv-nest') || q('.cv-event:not(.cv-proj):not(.cv-nest)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Raider nests 👾', text: 'After a raid, the raiders’ nest is in the open for 6 hours and shows up here. Send fighting ships to destroy it together and share the loot. They can’t guard your colony while they’re away! With few players around a nest is weaker, so you can try it alone. A destroyed nest leaves a wreck for 3 hours: Cargo Ships and Star Cruisers can bring home Metal and Titanium.' },
+      { stage: 7, el: () => q('.cv-proj'), t: 'Galaxy projects 🏗️', text: 'Everyone builds these together, one at a time. Give resources or Bubbles: the small number next to each shows how many points one is worth. Food and Energy count for a quarter here. You can give up to 2500 points a day, so there is always something left for your friends to do. When a stage is finished, everyone who helped gets 15 Bubbles. When the whole project is done, every player gets its bonus for good!' },
       { el: () => secOf('.cv-hub .cv-sec h4', 'Captain'), t: 'Captain’s Guide 🧭', text: 'Goals to try next. Finish one and claim its reward here.' },
       { el: () => hubTabBtn('Trade'), t: 'Trading', text: 'Click Trade.', wait: () => current === 'hub' && hubTab === 'trade' },
       { el: () => q('.cv-hub .cv-sec'), t: 'Swap with friends 🤝', text: 'Offer resources to everyone or one friend, or send a gift. What you offer is held safely until someone accepts.' },
