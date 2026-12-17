@@ -119,8 +119,11 @@ const RULES = { // rule: [its stage, is it on?]
   'the chance to hold in the report': [11, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.N('state'); return g.pn.reports[0].open >= 0 && !!g.pn.reports[0].could; }],
   'the report of what you missed': [11, g => { reset(g, BASE); delete g.pn.away; const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.pn.seen = clock - 5 * H; return !!g.N('state').me.away; }],
   'rank and goal items in the rule book': [11, g => { const b = g.N('state', { static: true }).static; return !!(b.COSMETICS['flag:rookie'] && b.THEMES.dawn && b.ORDERS && b.RANKS); }],
+  'slow top levels': [15, g => { reset(g, [['dome', 4], ['solar', 5]]); Object.assign(g.pn.res, { food: 9999, metal: 9999 }); g.N('upgrade', { planet: g.home.id, building: 'b1' }); const b = g.home.colony.buildings[0]; return b.done - b.started > 5 * H; }],
+  'slow top research': [15, g => g.N('state', { static: true }).static.TIER_COST[5].mins > 1000],
+  'surveys in the rule book': [15, g => !!g.N('state', { static: true }).static.CFG.survey],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 15]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }
@@ -128,8 +131,10 @@ for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11]) {
 
 { // 9 and 10 are reserved: stage 11 must not switch them on
   const g = go(11), st = g.W.light.start, L = g.N('state', { static: true }).static.CFG.light;
-  check('stage 11 leaves 9 and 10 off: no clock for them, and the page knows', st[8] && st[11] && !st[9] && !st[10] && !st[12] && L.stage === 11 && L.off.join() === '9,10', JSON.stringify([st, L]));
+  check('stage 11 leaves 9 and 10 off: no clock for them, and the page knows', st[8] && st[11] && !st[9] && !st[10] && !st[12] && L.stage === 11 && L.off.join() === '9,10,12,13,14', JSON.stringify([st, L]));
   const before = Object.entries(RULES).filter(([, [, f]]) => f(go(8))).map(([n]) => n).join();
+  const b11 = Object.entries(RULES).filter(([, [, f]]) => f(go(11))).map(([n]) => n).join();
+  for (const s of [12, 13, 14]) { const h = go(s), list = Object.entries(RULES).filter(([, [, f]]) => f(go(s))).map(([n]) => n).join(); check(`lightStage ${s} plays like stage 11 until it is built`, list === b11 && !h.W.light.start[s]); }
   for (const s of [9, 10]) { const h = go(s), list = Object.entries(RULES).filter(([, [, f]]) => f(go(s))).map(([n]) => n).join(); check(`lightStage ${s} plays like stage 8`, list === before && !h.W.light.start[9] && !h.W.light.start[10]); }
 }
 

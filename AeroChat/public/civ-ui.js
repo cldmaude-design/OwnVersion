@@ -787,7 +787,7 @@ window.AeroCiv = function (A) {
       for (const s of ships) {
         const from = mapPlanets.get(s.at), d = distP(from, p);
         const spd = s.stats.spd * (kind === 'explore' ? 1 + ((me.mods || {}).exploreSpeed || 0) : 1);
-        const eta = travelMs(d, spd);
+        const sv = kind === 'explore' ? ST.CFG.survey : null, eta = travelMs(d, spd) + (sv ? Math.round(Math.max(0, d - sv.from) * sv.per / (1 + ((me.mods || {}).exploreSpeed || 0)) * 60000 / ST.CFG.speed) : 0); // like surveyMs in civ.js
         const late = inv && now() + eta > inv.hitAt;
         const far = kind === 'explore' && !(me.mods || {}).deepSpace && d > ST.CFG.exploreRange;
         const cb = el('input', { type: kind === 'defend' ? 'checkbox' : 'radio', name: 'pick', value: s.id, disabled: late || far });
@@ -795,6 +795,7 @@ window.AeroCiv = function (A) {
         picks.push(cb);
         box.appendChild(el('label', { style: late || far ? { opacity: .55 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · ${fmtDur(eta)}${late ? ' (too slow!)' : far ? ' (too far)' : ''}`));
       }
+      if (kind === 'explore' && ST.CFG.survey) box.appendChild(el('div', { class: 'cv-survey', style: { fontSize: '12px', color: '#3d6584' }, text: `Far planets take longer to survey. You can explore ${ST.CFG.survey.max} at once.` }));
       const label = { explore: '🔭 Explore!', colonize: '🏳️ Send Colony Pod', defend: '🛡️ Send help', station: '⚓ Move here', guard: '🛡️ Fly here', tour: '🛳️ Bon voyage!' }[kind];
       box.appendChild(el('button', { class: 'btn small green', text: label, onclick: () => {
         const chosen = picks.filter(x => x.checked && !x.disabled).map(x => x.value);
@@ -1671,7 +1672,7 @@ window.AeroCiv = function (A) {
       const acts = el('div', { class: 'acts' });
       if (!def.decor && b.level < ST.CFG.maxLevel) {
         const cost = scaleCost(def.cost, b.level + 1);
-        acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(buildMs(b.kind, b.level + 1))}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
+        acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(b.againMs || buildMs(b.kind, b.level + 1))}`, title: b.againMs ? 'Raiders knocked this down. You built it before, so it goes back up quickly.' : '', onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
       } else if (!def.decor) acts.append(el('span', { style: { fontSize: '11px', color: '#2f7d14', fontWeight: 700 }, text: 'Max level ✨' }));
       acts.append(el('button', { class: 'btn tiny silver', text: 'Remove', title: `Get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost`, onclick: async () => {
         const yes = await A.ask({ title: 'Remove building', label: `Remove your ${def.name}? You get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost. Type YES to confirm.`, ok: 'Remove' });
@@ -2718,6 +2719,7 @@ window.AeroCiv = function (A) {
     { id: 'research', icon: '🧪', name: 'Research', desc: 'Unlock upgrades on the tech tree.', steps: [
       { go: toCiv, el: () => navBtn('Research'), t: 'Research', text: 'Click Research.', wait: () => current === 'research' },
       { el: () => q('.cv-tree'), place: 'center', t: 'The tech tree', text: 'Six branches of upgrades that last forever. Green ones are done, glowing ones are ready, and 🔒 ones need earlier research first.' },
+      { stage: 15, el: () => q('.cv-tree'), place: 'center', t: 'The long climb ⛰️', text: 'The first days go fast. From research tier 4 and building level 4 on, things take hours, so start something big before you leave. If raiders knock a building down a level, you get that level back at the old, quick speed.' },
       { stage: 5, el: () => q('.cv-or'), t: 'One or the other 🔀', text: 'At the bottom of each branch, two upgrades are joined by “or”. You can only have one of them: researching one closes the other for good. Click both to compare them before you choose.' },
       { el: () => q('.cv-tech.avail') || q('.cv-tech.busy'), t: 'Take a look', text: 'Click a glowing one to see what it does.', wait: () => !!q('.cv-tcard') },
       { el: () => q('.cv-tcard'), t: 'Start researching', text: 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' },

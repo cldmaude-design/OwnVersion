@@ -84,9 +84,10 @@ const CFG = {
   raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
-  // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 11,
-  stagesOff: [9, 10],       // never on, whatever lightStage says
+  // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders. 15 is The long climb (a slower late game); it doesn't need 12 to 14.
+  // See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 15,
+  stagesOff: [9, 10, 12, 13, 14], // never on, whatever lightStage says. Take 12, 13 and 14 out when they are built
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
   absentCooldownHours: 48,  // a colony whose owner is away (mercyHours) is raided at most this often, and never loses buildings
@@ -132,6 +133,11 @@ const CFG = {
   toughOdds: 60,            // a tough win: the chance to hold was this or lower when the alarm went
   awayReportHours: 1,       // away at least this long: raids you missed are told in one report
   weekDays: 7,              // how long a week of the month lasts
+  // stage 15, The long climb: the first days stay quick, the top takes weeks
+  lateBuild: [1, 1, 1, 4, 35, 60],  // [all 1] × the build time, by the level being built
+  lateTech: [1, 1, 1, 3, 8, 12],    // [all 1] × the research time, by tier
+  surveyFrom: 200, surveyPer: 1.2,  // [0] an exploring ship also surveys: this many minutes for every map unit beyond surveyFrom
+  surveysAtOnce: 2,                 // [Infinity] exploring trips one player can have out
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -478,7 +484,7 @@ function load() {
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
   const month = since(11);
-  for (let i = 1; i <= 14; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 15; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
   if (on(11)) {
     for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
@@ -606,7 +612,8 @@ const levelOf = b => b.level; // working level (an upgrade in progress keeps the
 function tierFor(hab) { let t = 0; CFG.tiers.forEach((x, i) => { if (hab >= x.min) t = i; }); return t; }
 const maxFarm = col => Math.max(0, ...col.buildings.filter(b => b.kind === 'farm').map(levelOf));
 const mineLevel = (res, m) => Math.max(1, MINE[res].level + (m.mineReq || 0));
-const buildMs = (kind, level, m = {}) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) / CFG.speed);
+// top = the highest level this building had before raiders damaged it: what you built once goes back up at the old speed
+const buildMs = (kind, level, m = {}, top = 0) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) * (on(15) && level > top ? CFG.lateBuild[level] : 1) / CFG.speed);
 const builders = m => CFG.builders + (m.builders || 0);
 const rushCost = (b, t = now()) => Math.max(CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * CFG.rushPerMin));
 // owner's ships sitting at this planet (not flying, not broken)
@@ -847,6 +854,7 @@ function shipStats(s, m) {
   st.power = round((st.atk + st.def * 0.5 + st.shd * 0.5) * (c.alien || 1) * (1 + (m.alienAtk || 0)), 1);
   return st;
 }
+const surveyMs = (d, m = {}) => (on(15) ? Math.round(Math.max(0, d - CFG.surveyFrom) * CFG.surveyPer / (1 + (m.exploreSpeed || 0)) * 60000 / CFG.speed) : 0); // Ion Thrusters help here too
 const travelMs = (d, spd) => Math.round((CFG.travelBaseMin + d / (Math.max(1, spd) * CFG.travelUnit)) * 60000 / CFG.speed);
 function shipPos(s) {
   const at = world.planets[s.at];
@@ -1214,6 +1222,7 @@ function resolveInvasion(inv) {
         const d = pool.filter(b => BUILD[b.kind].defense || BUILD[b.kind].guard);
         const from = d.length && rand() < 0.5 ? d : pool;
         const b = from[Math.floor(rand() * from.length)] || pool[0];
+        if (on(15)) b.top = Math.max(b.top || 0, b.level);
         b.level -= 1;
         damaged.push({ name: BUILD[b.kind].name, icon: BUILD[b.kind].icon, level: b.level });
         if (b.level <= 0) col.buildings.splice(col.buildings.indexOf(b), 1);
@@ -1621,7 +1630,7 @@ function colonyView(planet, viewerKey) {
   const inv = activeInvasion(planet.id);
   const v = {
     planet: planetView(planet, viewerKey), own, owner: col.ownerName, ownerKey: col.owner, founded: col.founded, theme: col.theme || 'day',
-    pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null })),
+    pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null, ...(own && on(15) && b.top > b.level ? { againMs: buildMs(b.kind, b.level + 1, modsOf(col.owner), b.top) } : {}) })),
     plots: col.plots.map(p => { const w = wiltAt(planet, p); return { crop: p.crop, planted: p.planted, ready: p.ready, wilt: w === Infinity ? null : w }; }), farmUp: col.farmUp, derived: d, t: col.t,
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? { ...invasionView(inv), ...(own && on(8) ? { plan: raidPlan(inv) } : {}) } : null,
@@ -1742,11 +1751,16 @@ function staticView() {
   }
   if (on(11)) { S.ORDERS = ORDERS; S.RANKS = RANKS.map(({ id, name, icon }) => ({ id, name, icon })); }
   else for (const k of ['COSMETICS', 'THEMES']) S[k] = Object.fromEntries(Object.entries(S[k]).filter(([, v]) => !v.stage));
+  if (on(15)) {
+    S.TIER_COST = TIER_COST.map((c, t) => c && { ...c, mins: tierMins(t) });
+    S.CFG.survey = { from: CFG.surveyFrom, per: CFG.surveyPer, max: CFG.surveysAtOnce };
+  }
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
 const techCost = id => TIER_COST[TECH[id].t].cost;
-const techMs = id => Math.round(TIER_COST[TECH[id].t].mins * 60000 / CFG.speed);
+const tierMins = t => TIER_COST[t].mins * (on(15) ? CFG.lateTech[t] : 1);
+const techMs = id => Math.round(tierMins(TECH[id].t) * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / CFG.speed); }
 const shipUpgradeCost = s => scaleAmt(SHIPS[s.cls].cost, 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));
 
@@ -1851,7 +1865,7 @@ function api(key, name, body) {
       const cost = scaleCost(d.cost, b.level + 1);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
-      b.started = now(); b.done = b.started + buildMs(b.kind, b.level + 1, m);
+      b.started = now(); b.done = b.started + buildMs(b.kind, b.level + 1, m, b.top);
       save();
       return ok(key, planet);
     }
@@ -2127,6 +2141,7 @@ function api(key, name, body) {
         if (target.explored) return err('That planet has already been explored.');
         if (!m.deepSpace && d > CFG.exploreRange) return err('Too far for now. Research Deep-Space Charts, or explore from a closer colony.');
         if (Object.values(world.players).some(p => p.ships.some(s => s.mission && s.mission.type === 'explore' && s.mission.to === target.id && !s.mission.arrived) && p === me)) return err('One of your ships is already on its way there.');
+        if (on(15) && me.ships.filter(s => s.mission && s.mission.type === 'explore' && !s.mission.arrived).length >= CFG.surveysAtOnce) return err(`You can explore ${CFG.surveysAtOnce} planets at once. Wait until a ship gets there.`);
         spd *= 1 + (m.exploreSpeed || 0);
       } else if (kind === 'colonize') {
         if (!c.colonize) return err('You need a Colony Pod to found a colony.');
@@ -2144,7 +2159,7 @@ function api(key, name, body) {
         if (!from || !from.colony || from.colony.owner !== key) return err('Tourists board at one of your own colonies.');
         settle(from);
       } else return err('Unknown mission.');
-      const go = travelMs(d, spd), t0 = now();
+      const fly = travelMs(d, spd), go = fly + (kind === 'explore' ? surveyMs(d, m) : 0), t0 = now(); // the way back is only the flight
       if (kind === 'tour') {
         const n = Math.min(CFG.tour.seats, Math.floor(from.colony.pop - CFG.tour.keepHome));
         if (n < 1) return err(`${from.name} needs more than ${CFG.tour.keepHome} colonists before anyone can go on holiday.`);
@@ -2155,7 +2170,7 @@ function api(key, name, body) {
         save();
         return ok(key, null, { eta: go, tourists: n });
       }
-      ship.mission = { type: kind, from: ship.at, to: target.id, depart: t0, arrive: t0 + go, leave: t0 + go, back: kind === 'station' ? null : (kind === 'colonize' ? t0 + 2 * go : t0 + 2 * go) };
+      ship.mission = { type: kind, from: ship.at, to: target.id, depart: t0, arrive: t0 + go, leave: t0 + go, back: kind === 'station' ? null : t0 + go + fly };
       if (kind === 'colonize') ship.mission.back = t0 + 2 * go; // only used if it can't land
       save();
       return ok(key, null, { eta: go });

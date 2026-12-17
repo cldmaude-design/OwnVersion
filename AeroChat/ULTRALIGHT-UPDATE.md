@@ -105,6 +105,28 @@ Raids won in the simulation (100 to 300 galaxies; guessed players, so trust comp
 
 Building levels, research and projects on day 14 are the same. `lateRaid` 0.5 was tried first: casual players fell to 72%, so the owner chose 0.25. Tests: `civ-month-test`, `ui-month-test`, `civ-stage-test`.
 
+## Stage 15, The long climb (2026-12-17, branch `claude/aero-pacing`)
+Why: a very active player had everything in about 5 days. Goal (proposed, owner to confirm): about 3 weeks, with the first two days still quick.
+`CFG.lightStage` is 15 there. It doesn't need stages 12 to 14: those sit in `CFG.stagesOff`, so **whoever builds stage 12 takes 12 out of that list**. With `AEROCHAT_LIGHT_STAGE=11` the game plays like `claude/aero-month1`.
+| Rule | As built | Dials and names |
+|---|---|---|
+| Building levels | Levels 1 and 2 as before. Level 3 takes 4×, level 4 35×, level 5 60× as long (a level 5 dome: 21 hours, 16 with Advanced Construction). Costs are the same | `lateBuild`, `buildMs` |
+| What raiders break | A level you had before goes back up at the old speed | `b.top`, `againMs` |
+| Research | Tiers 1 and 2 as before. Tier 3: 2 h, tier 4: 12 h, tier 5: 36 h | `lateTech`, `tierMins` |
+| Exploring | Within 200 map units as before. Beyond that a ship also surveys: 1.2 minutes per unit, less with Ion Thrusters. The way back is only the flight. Two trips at once per player | `surveyFrom`, `surveyPer`, `surveysAtOnce`, `surveyMs` |
+
+What the simulation says (guessed players; 60 galaxies before, 12 to 24 after):
+| | Before | Stage 15 |
+|---|---|---|
+| Lone grinder: research done / map done / buildings level off | day 5 / 5 / 5 | day 18 / 18 / about 18 |
+| Lone regular: the same | day 7 to 10 / 10 to 14 / 7 to 10 | day 21 / 21 / about 21 |
+| Group of 6: map done | day 3 to 4 | day 5 to 7 |
+| Grinder's building levels on day 2 | 79 | 56 |
+| Raids won over 28 days | not measured | 94 to 96% alone, 87% three casual players |
+
+Known: a group still finds the last planet within a week, because the map has only about 40. Only stage 9 (endless signals) fixes that. Stages 9 and 10 conflict with this branch in `civ.js`, `civ-ui.js` and the tests, and stage 10 has other meal numbers
+(1 Food an hour and +10%, against 0.3 and +15% here) and its own `ORDERS`: the owner has to choose before they are merged. Tests: `civ-climb-test`, `ui-climb-test`, `civ-stage-test`.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
