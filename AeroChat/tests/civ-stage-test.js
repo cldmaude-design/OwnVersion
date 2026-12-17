@@ -122,9 +122,12 @@ const RULES = { // rule: [its stage, is it on?]
   'elite raids': [12, g => { const at = g.pn.season; if (at) at.t = clock - 8 * 24 * H; else g.pn.season = { t: clock - 8 * 24 * H, w: {}, got: {} }; delete g.pn.elite; return !!g.N('state').me.elite; }],
   'Captain and week 2 goals': [12, g => { const s = g.N('hub').hub.season; return !!s && s.ranks[1].open && s.weeks[1].goals.length === 3; }],
   'harvest and collect everywhere': [12, g => { reset(g, BASE); return !g.N('gather').error; }],
+  'colony roles': [13, g => { reset(g, BASE); g.N('hub'); if (g.pn.season) g.pn.season.t = clock - 15 * 24 * H; delete g.home.colony.role; const r = g.N('role', { planet: g.home.id, role: 'farm' }); delete g.home.colony.role; return !r.error; }],
+  'a role at work': [13, g => { reset(g, BASE); const a = civ._derive(g.home).rates.energy; g.home.colony.role = { id: 'fortress', t: clock, from: clock, on: true, pack: clock }; const b = civ._derive(g.home).rates.energy; delete g.home.colony.role; return b < a; }],
+  'packs, Commander and the new sky': [13, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ROLES || b.PACKS || b.COSMETICS['sky:forge'] || b.THEMES.forge || (s && s.ranks[2].open)); }],
   'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }
