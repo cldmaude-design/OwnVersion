@@ -551,6 +551,7 @@ window.AeroCiv = function (A) {
     if (!n) return done();
     const sum = key => { const o = {}; for (const x of list) for (const [k, v] of Object.entries(x[key] || {})) o[k] = (o[k] || 0) + v; return amtList(o); };
     const got = sum('loot'), lost = sum('lost'), killed = list.reduce((t, x) => t + (x.killed || 0), 0);
+    hideTip(); // the help bubble of the button you just clicked would lie on top
     document.body.appendChild(el('div', { class: 'win cv-tutmenu cv-away' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `🌙 While you were away · ${fmtDur(a.to - a.from)}` }), el('button', { class: 'xbtn', text: '✕', onclick: done })),
       el('div', { class: 'body' },
         el('p', { style: { margin: '0 0 8px', fontSize: '13px' } }, el('b', { text: `${n} raid${n === 1 ? '' : 's'}: ${won} held, ${n - won} lost.` }), got ? ` You won ${got}.` : '', lost ? ` They took ${lost}.` : '', killed ? ` ${killed} colonist${killed === 1 ? '' : 's'} died.` : ''),
@@ -584,7 +585,7 @@ window.AeroCiv = function (A) {
   }
   function nav(active) {
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
-    return el('span', { class: 'cv-nav' },
+    const bar = el('span', { class: 'cv-nav' },
       b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); }),
       b('map', '🗺 Star Map', () => openMap()),
       b('colony', '🏡 Colony', () => openColony()),
@@ -593,8 +594,8 @@ window.AeroCiv = function (A) {
       b('logi', '📦 Logistics', () => openLogistics()),
       b('hub', '🌟 Hub', () => openHub()),
       b('pres', '🎩 President', () => openPres()));
-    // a little siren when one of your colonies is under threat
-    setTimeout(() => {
+    // a little siren when one of your colonies is under threat. It sat behind the return and never ran before stage 11
+    if (lit(11)) setTimeout(() => {
       if (!me) return;
       me.invasions = me.invasions || [];
       const mineUnder = me.invasions.some(i => i.ownerKey === (S.me && S.me.name.toLowerCase()));
@@ -605,6 +606,7 @@ window.AeroCiv = function (A) {
         if (x.textContent.includes('Hub') && (me.dailyReady || me.questsReady || me.seasonReady || me.event)) x.appendChild(el('span', { class: 'badge', text: me.event ? me.event.icon : '🎁' }));
       });
     });
+    return bar;
   }
   const barWatch = new ResizeObserver(() => fitUnderBar());
   const foodFull = () => me.foodCap != null && (me.res.food || 0) >= me.foodCap - .5; // harvests add no more food
@@ -2113,7 +2115,7 @@ window.AeroCiv = function (A) {
     const fights = Object.keys(V.raiders[0].win), pct = x => `${Math.round(x * 100)}%`;
     box.append(el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: 'It starts by itself with every raid warning. When you’re there you can still choose something else.' }),
       el('table', {}, el('tr', {}, el('th', { text: 'Likely raiders' }), fights.map(k => el('th', { class: (V.now || 'none') === k ? 'on' : '', title: k === 'none' ? 'No order' : ST.ORDERS[k].name, text: k === 'none' ? 'No order' : ST.ORDERS[k].icon }))),
-        V.raiders.map(x => { const top = Math.max(...Object.values(x.win)); return el('tr', {}, el('td', {}, alienSVG(x.faction, 20), `${ST.FACTIONS[x.faction].name} · ${x.share}%`), fights.map(k => el('td', { class: ((V.now || 'none') === k ? 'on ' : '') + (x.win[k] === top && k !== 'none' ? 'best' : ''), text: `${x.win[k]}%` }))); })),
+        V.raiders.map(x => { const top = Math.max(...Object.values(x.win)); return el('tr', {}, el('td', {}, alienSVG(x.faction, 20), `${ST.FACTIONS[x.faction].name} · ${x.share}%`), fights.map(k => el('td', { class: ((V.now || 'none') === k ? 'on ' : '') + (x.win[k] === top && top > x.win.none ? 'best' : ''), text: `${x.win[k]}%` }))); })),
       el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'Left: how likely each kind is to come here. Right: your chance to hold an average raid of theirs while you’re away, with each order.' }));
     for (const [k, o] of Object.entries(ST.ORDERS)) {
       const on = V.now === k, avg = V.raiders[0].win[k] == null ? null : Math.round(V.raiders.reduce((a, x) => a + x.share * x.win[k], 0) / V.raiders.reduce((a, x) => a + x.share, 0));

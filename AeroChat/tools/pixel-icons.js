@@ -113,7 +113,7 @@ const ICON_MAP = {
   '💧': 'drop', '🎯': 'target', '🛡': 'shield', '🏮': 'lantern', '🔮': 'crystalball', '🤖': 'robot', '🌿': 'leaf', '⭐': 'star', '🌾': 'wheat',
   '🌸': 'blossom', '🍄': 'mushroom', '🔁': 'repeat', '🔭': 'telescope', '🔧': 'wrench', '🚀': 'rocket', '🗺': 'map', '🕳': 'hole', '🏗': 'crane',
   '🌍': 'globe', '💥': 'boom', '🧺': 'basket', '🌟': 'glowstar', '🏳': 'whiteflag', '🟢': 'greendot', '🚨': 'siren', '☠': 'skull', '🌌': 'galaxy',
-  '🥇': 'medal', '💖': 'sparkheart', '🛸': 'ufo', '🤝': 'handshake', '🎁': 'gift', '🛍': 'bags', '📖': 'book', '🪐': 'planet', '🏡': 'homegarden',
+  '🥇': 'medal', '🎖': 'medal', '💖': 'sparkheart', '🛸': 'ufo', '🤝': 'handshake', '🎁': 'gift', '🛍': 'bags', '📖': 'book', '🪐': 'planet', '🏡': 'homegarden',
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
   '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
 };
