@@ -127,7 +127,7 @@ const CFG = {
   wreckMetal: 4, wreckTitanium: 0.1, // per point of nest health
   // month 1, stage 11
   softRaid: 0.5, softLevels: 50, // [1] raids on a small player start at this share of their strength and grow to all of it at this many building levels (all colonies)
-  lateRaid: 0.5, lateFrom: 60, lateFull: 160, // [0] raids on a big player are up to this much stronger: from lateFrom levels, all of it at lateFull
+  lateRaid: 0.25, lateFrom: 60, lateFull: 160, // [0] raids on a big player are up to this much stronger: from lateFrom levels, all of it at lateFull
   orderMatch: 0.5, orderOther: 0.15, // a standing order's colony defense bonus: against the aliens it is made for, and against the others
   toughOdds: 60,            // a tough win: the chance to hold was this or lower when the alarm went
   awayReportHours: 1,       // away at least this long: raids you missed are told in one report
