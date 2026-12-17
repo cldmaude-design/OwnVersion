@@ -310,6 +310,22 @@ const CFG = {
   // stage 26, The long climb (claude/aero-pacing): the first days stay quick, the top levels take days. Raid damage is repaired at the old speed
   lateBuild: [1, 1, 1, 4, 35, 60], // [all 1] × the build time, by the level being built
   labSpeed: 0.015, labSpeedMax: 0.6, // [0] every Research Lab level, in all colonies, speeds up research by this much, up to this much
+  // expeditions (stage 9)
+  signals: 3,               // [0] signals on the Star Map at once
+  signalHours: [18, 30],    // how long one can be heard
+  expShips: 3,              // ships each captain can bring
+  expCrew: 3,               // captains on one expedition
+  expWaitHours: 12,         // how long ships wait for their captain's choice before they take the safe one
+  expEven: 0.75,            // the chance when the ships have exactly what a choice asks for…
+  expMin: 0.05, expMax: 0.95, // …and its limits
+  expLevel: [1, 1.8, 3],    // × the reward, for 1, 2 and 3 stars
+  expStars: [50, 35, 15],   // how common they are
+  expBubbles: 5,            // per star, for a choice that worked
+  expRare: 0.15,            // chance of a rare extra (plus the Discovery Matrix)
+  expHurt: [0.25, 0.2],     // health lost when a fight or a load goes wrong: a + up to b. Never destroyed
+  expLostMin: 90,           // how much later ships come home when they get lost
+  expDetect: 0.1,           // Rare Planet Detection: added to every chance
+  recapHours: 3,            // [Infinity] away this long: a welcome-back card
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
   // social
@@ -667,6 +683,33 @@ const RANKS = [
   { id: 'hero', name: 'Hero', icon: '👑', stage: 14, needs: [{ of: 'ark', need: 1, text: 'Help bring down a Hive Ark: at least a quarter of one player’s share of it.' }, { of: 'arkday', need: 3, text: 'Strike the Ark with ships that counter its aliens, on 3 different days.' }], item: 'paint:hero', gives: 'your name in gold on the monument' },
 ];
 // the whole galaxy builds these together, in order. perks use the same keys as research (see mods()).
+// Expeditions: what can be out there. Every choice leans on one thing the ships are good at (SKILLS), and its reward is for one star.
+const SKILLS = {
+  fight: { name: 'Firepower', icon: '💥', need: [20, 60, 130], bad: 'hurt', tip: 'Interceptors and Star Cruisers have the most.' },
+  haul: { name: 'Cargo space', icon: '📦', need: [200, 500, 1000], bad: 'hurt', tip: 'Cargo Ships have the most.' },
+  scout: { name: 'Scouting', icon: '🔭', need: [16, 32, 50], bad: 'lost', tip: 'Fast ships are good at it, and Explorers count double.' },
+};
+const SAFE = { id: 'safe', name: 'Play it safe', desc: 'Scan it from a distance and fly home.', loot: { science: 20, money: 15 } };
+const SIGNALS = {
+  wreck: { name: 'Drifting Freighter', icon: '🚢', desc: 'A freighter with its lights off. Nobody answers the radio.', options: [
+    { id: 'hold', skill: 'haul', name: 'Empty the cargo hold', desc: 'Load up everything that isn’t bolted down.', loot: { metal: 140, minerals: 80, titanium: 5 } },
+    { id: 'bridge', skill: 'scout', name: 'Search the bridge', desc: 'Find the way in and copy the star charts.', loot: { science: 60, quantum: 2 } }] },
+  distress: { name: 'Distress Call', icon: '🆘', desc: 'A small colony ship calls for help. Raiders are circling it.', options: [
+    { id: 'drive', skill: 'fight', name: 'Drive off the raiders', desc: 'Fight your way through to them.', loot: { money: 70, alientech: 1, metal: 60 } },
+    { id: 'rescue', skill: 'haul', name: 'Take everyone aboard', desc: 'Squeeze them all in and run for it.', loot: { money: 60, food: 150, science: 20 } }] },
+  vault: { name: 'Sealed Vault', icon: '🔐', desc: 'An old metal door in the side of an asteroid. It hums.', options: [
+    { id: 'pick', skill: 'scout', name: 'Find the hidden switch', desc: 'Look closely. Somebody built this to be opened.', loot: { crystal: 15, quantum: 2 } },
+    { id: 'blast', skill: 'fight', name: 'Blast the door', desc: 'Loud, quick, and not very subtle.', loot: { titanium: 10, metal: 120 } }] },
+  nebula: { name: 'Singing Nebula', icon: '🌫️', desc: 'A glowing cloud that plays the same four notes, over and over.', options: [
+    { id: 'song', skill: 'scout', name: 'Follow the song', desc: 'Fly in and find out who is singing.', loot: { science: 80, quantum: 1 } },
+    { id: 'gas', skill: 'haul', name: 'Scoop up the gas', desc: 'Fill every tank you have.', loot: { energy: 180, crystal: 10 } }] },
+  camp: { name: 'Raider Camp', icon: '🏴', desc: 'A few raider ships, half asleep around a supply dump.', options: [
+    { id: 'ambush', skill: 'fight', name: 'Ambush them', desc: 'Hit them before they wake up.', loot: { alientech: 2, titanium: 6 } },
+    { id: 'sneak', skill: 'scout', name: 'Sneak in and copy their maps', desc: 'In and out, without a sound.', loot: { science: 60, alientech: 1 } }] },
+  comet: { name: 'Ice Comet', icon: '☄️', desc: 'A huge comet, with something bright at its core.', options: [
+    { id: 'ice', skill: 'haul', name: 'Haul the ice', desc: 'Cut it into blocks and fill the holds.', loot: { minerals: 160, food: 80, crystal: 6 } },
+    { id: 'core', skill: 'scout', name: 'Find the bright core', desc: 'Weave through the tail to the middle.', loot: { quantum: 2, energy: 80 } }] },
+};
 const PROJECTS = [
   { id: 'beacons', name: 'Galactic Beacon Network', icon: '📡', stages: 3, goal: 3000, perks: { warnMin: 15 }, desc: 'Raid warnings come 15 minutes sooner for everyone.' },
   { id: 'relay', name: 'Deep-Space Relay', icon: '🛰️', stages: 4, goal: 5000, perks: { shipSpeed: 0.2 }, desc: 'Every ship in the galaxy flies 20% faster.' },
@@ -791,7 +834,7 @@ function load() {
   prepare();
   if (!world.light || !world.light.start) world.light = { start: {} };
   const month = since(11);
-  for (let i = 1; i <= 25; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 26; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (on(11)) {
     for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
     if (!month) addNews('🎖️ Month 1 has begun! Earn ranks, take on weekly goals and leave standing orders behind. See the Month tab in the Hub.');
@@ -1227,7 +1270,7 @@ function shipPos(s) {
   const at = world.planets[s.at];
   const ms = s.mission, t = now();
   if (!ms) return at ? { x: at.x, y: at.y } : null;
-  const a = world.planets[ms.from] || at, b = world.planets[ms.to];
+  const a = world.planets[ms.from] || at, b = ms.xy || world.planets[ms.to]; // a signal has no planet
   if (!a || !b) return null;
   const lerp = (p, q, f) => ({ x: Math.round(p.x + (q.x - p.x) * f), y: Math.round(p.y + (q.y - p.y) * f) });
   const there = ms.there || ms.arrive; // stage 25: a ship that surveys or prepares a landing waits at the planet
@@ -1281,6 +1324,7 @@ function settlePlayer(key, t = now()) {
     healShip(s, p, t);
     const ms = s.mission;
     if (!ms) continue;
+    if (ms.type === 'exp' && !ms.back && !expOf(ms.exp)) homeward(s, t); // the expedition is gone (or stage 9 was switched off): nobody stays stranded
     if (!ms.arrived && ms.arrive <= t) { ms.arrived = true; arrive(p, key, s, ms); }
     if (s.mission && s.mission.back && s.mission.back <= t) { if (s.mission.type === 'tour') tourReturn(p, key, s, s.mission, t); s.mission = null; s.hpT = t; }
   }
@@ -1324,6 +1368,7 @@ function arrive(p, key, s, ms) {
   if (ms.type === 'tour') { tourArrive(p, key, s, ms, target); return; }
   if (ms.type === 'nest') { nestArrive(p, key, s, ms); return; }
   if (ms.type === 'salvage') { salvageArrive(p, key, s, ms); return; }
+  if (ms.type === 'exp') { expArrive(p, key, s, ms); return; }
   // defend: nothing happens until the battle
 }
 // ---------- tourism (stage D) ----------
@@ -2732,6 +2777,130 @@ function dealsView(key) { // the takeover picker, the cost of a new business, of
     offersOut: Object.values(E.offers || {}).filter(o => o.from === key).map(o => ({ id: o.id, biz: o.biz, name: bn(o.biz), owner: nm((E.biz[o.biz] || {}).owner), money: o.money, ends: o.at + CFG.bizOfferDays * 24 * H })),
     bw: Object.entries(E.bw || {}).filter(([id]) => E.biz[id]).map(([id, w]) => ({ biz: id, name: bn(id), by: nm(w.by), owner: nm(E.biz[id].owner), a: w.a, o: w.o, end: w.end, side: w.by === key ? 'a' : E.biz[id].owner === key ? 'o' : null })) };
 }
+
+// ---------- expeditions (stage 9) ----------
+// Signals are for everyone, and each captain can go to each one once, so nobody has to race a friend.
+// world.signals = [{ id, kind, lvl, x, y, end, by: { key: 1 } }]. world.expeditions = [{ id, sig, kind, lvl, x, y, lead, crew: { key: 1 }, arrive, here }].
+// The ships of an expedition carry mission { type: 'exp', exp, xy }. They have no way back (back: null) until the lead chooses.
+const expOf = id => (on(9) && (world.expeditions || []).find(x => x.id === id)) || null;
+const expShips = (x, k) => (world.players[k] ? world.players[k].ships.filter(s => s.mission && s.mission.type === 'exp' && s.mission.exp === x.id) : []);
+function homeward(s, t, extra = 0) { // turn round: the way back is as long as the way so far
+  const ms = s.mission, out = Math.max(0, Math.min(t, ms.arrive) - ms.depart);
+  ms.arrived = true; ms.arrive = Math.min(ms.arrive, t); ms.leave = t; ms.back = t + out + extra;
+}
+function skillsOf(s, m) {
+  const a = shipStats(s, m), fit = 0.5 + 0.5 * clamp(s.hp / a.maxHp, 0, 1);
+  return { fight: round(a.power * fit, 1), haul: Math.round(a.cargo * fit), scout: round(a.spd * (SHIPS[s.cls].explore ? 2 : 1) * fit, 1) };
+}
+const expChance = (o, lvl, have, m) => (!o.skill ? 1 : clamp(CFG.expEven * have / SKILLS[o.skill].need[lvl - 1] + (m.detect ? CFG.expDetect : 0), CFG.expMin, CFG.expMax));
+const expLoot = (o, lvl, m) => scaleAmt(o.loot, CFG.expLevel[lvl - 1] * (1 + (m.exploreLoot || 0)));
+const expOptions = kind => [...SIGNALS[kind].options, SAFE];
+const expFly = (s, m, xy) => travelMs(dist(world.planets[s.at], xy), shipStats(s, m).spd * (1 + (m.exploreSpeed || 0)));
+function addSignal(t = now()) {
+  const xs = world.systems.map(s => s.x), ys = world.systems.map(s => s.y), x0 = Math.min(...xs), y0 = Math.min(...ys), all = [...world.systems, ...Object.values(world.planets)];
+  let best = null; // an open spot between the systems: the roomiest of a few tries
+  for (let i = 0; i < 40; i++) {
+    const q = { x: Math.round(x0 + rand() * (Math.max(...xs) - x0)), y: Math.round(y0 + rand() * (Math.max(...ys) - y0)) };
+    q.room = Math.min(...all.map(p => dist(p, q)), ...world.signals.map(p => dist(p, q) / 2));
+    if (!best || q.room > best.room) best = q;
+  }
+  const kinds = Object.keys(SIGNALS).filter(k => !world.signals.some(s => s.kind === k)), kind = kinds[Math.floor(rand() * kinds.length)] || 'wreck';
+  const easy = world.signals.some(s => s.lvl === 1 && s.end > t); // always one that a beginner can do
+  const lvl = easy ? pickW(CFG.expStars.map((w, i) => [i + 1, w])) : 1, [a, b] = CFG.signalHours;
+  world.nextSig = (world.nextSig || 0) + 1;
+  world.signals.push({ id: 'g' + world.nextSig, kind, lvl, x: best.x, y: best.y, end: t + Math.round((a + rand() * (b - a)) * H / CFG.speed), by: {} });
+  if (lvl === 3) broadcast(`🛰️ A strong signal: ${SIGNALS[kind].icon} ${SIGNALS[kind].name} ★★★. Captains may want to team up for this one.`);
+}
+function expTick(t = now()) { // signals come and go, and a captain who stays away gets the safe choice. True if anything changed
+  if (!on(9)) return false;
+  world.signals = world.signals || []; world.expeditions = world.expeditions || [];
+  let changed = false;
+  for (const x of [...world.expeditions]) if (x.arrive + CFG.expWaitHours * H / CFG.speed <= t) { settlePlayer(x.lead, t); expDecide(x, SAFE, t, true); changed = true; }
+  const n = world.signals.length;
+  world.signals = world.signals.filter(g => g.end > t || world.expeditions.some(x => x.sig === g.id)); // a visited one is remembered until everybody is done there
+  if (n !== world.signals.length) changed = true;
+  if (activePlayers(t).length) while (world.signals.filter(g => g.end > t).length < CFG.signals) { addSignal(t); changed = true; }
+  if (changed) for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'exp' });
+  return changed;
+}
+const expName = x => `${SIGNALS[x.kind].name} ${'★'.repeat(x.lvl)}`;
+function expArrive(p, key, s, ms) {
+  const x = expOf(ms.exp); if (!x) return;
+  if (key === x.lead) {
+    if (x.here) return; // the first ship speaks for all of them: they fly together
+    x.here = true;
+    logTo(key, SIGNALS[x.kind].icon, `Your expedition reached the ${expName(x)}. Open the 🌟 Hub and choose what to do.`, true);
+  } else if (expShips(x, key).every(q => q.mission.arrive <= ms.arrive)) logTo(x.lead, '🤝', `${p.name} arrived at the ${expName(x)} to help you.`, true);
+  for (const k of Object.keys(x.crew)) notify(k, 'civ', { kind: 'exp' });
+}
+// what the ships that are there (or that fly with the lead) add up to
+function expHave(x, t = now()) {
+  const sum = { fight: 0, haul: 0, scout: 0 };
+  for (const k of Object.keys(x.crew)) for (const s of expShips(x, k)) if (s.mission.arrive <= Math.max(t, x.arrive)) for (const [q, v] of Object.entries(skillsOf(s, mods(world.players[k])))) sum[q] += v;
+  return sum;
+}
+function expDecide(x, o, t = now(), auto = false) {
+  const have = expHave(x, t), chance = expChance(o, x.lvl, have[o.skill], mods(world.players[x.lead])), won = !o.skill || rand() < chance, bad = !won && SKILLS[o.skill].bad;
+  const names = Object.keys(x.crew).map(k => world.players[k].name);
+  for (const k of Object.keys(x.crew)) { // everybody gets a full share: helping costs nobody anything
+    const p = world.players[k], m = mods(p), got = won ? expLoot(o, x.lvl, m) : scaleAmt(expLoot(SAFE, x.lvl, m), 0.5), bub = won && o.skill ? CFG.expBubbles * x.lvl : 0, hurt = [];
+    let rare = false;
+    if (won && o.skill && rand() < CFG.expRare + (m.exploreRare || 0)) { const r = rand() < 0.5 ? 'alientech' : 'quantum'; got[r] = (got[r] || 0) + x.lvl; rare = true; }
+    for (const s of expShips(x, k)) {
+      const there = s.mission.arrive <= t;
+      if (bad === 'hurt' && there) { const a = shipStats(s, m); s.hp = Math.max(1, Math.round(s.hp - a.maxHp * (CFG.expHurt[0] + rand() * CFG.expHurt[1]))); s.hpT = t; hurt.push(s.name); }
+      homeward(s, t, bad === 'lost' && there ? CFG.expLostMin * 60000 / CFG.speed : 0);
+    }
+    gain(p.res, got); if (bub) award(k, bub);
+    const r = { ts: t, kind: x.kind, lvl: x.lvl, choice: o.name, safe: !o.skill, won, auto, got, bub, rare, hurt, lost: bad === 'lost', crew: names.filter(n => n !== p.name) };
+    p.trips = [r, ...(p.trips || [])].slice(0, 5);
+    if (o.skill && won) st(p).expeditions = (st(p).expeditions || 0) + 1;
+    logTo(k, SIGNALS[x.kind].icon, `${expName(x)}: ${!o.skill ? `${auto ? 'nobody chose in time, so your ships played it safe' : 'you played it safe'}. You got ${amtText(got)}.`
+      : won ? `“${o.name}” worked! You got ${amtText(got)}${bub ? ` and 🫧 ${bub} Bubbles` : ''}.${rare ? ' A rare find!' : ''}`
+      : `“${o.name}” went wrong. ${bad === 'lost' ? `Your ships got lost and come home ${CFG.expLostMin} minutes later` : 'Your ships are damaged'}, with ${amtText(got)}.`}`, true);
+  }
+  if (won && x.lvl === 3 && o.skill) broadcast(`${SIGNALS[x.kind].icon} ${names.join(', ')} came home from the ${expName(x)} with full holds.`);
+  world.expeditions.splice(world.expeditions.indexOf(x), 1);
+  for (const k of Object.keys(x.crew)) notify(k, 'civ', { kind: 'exp' });
+  return world.players[x.lead].trips[0];
+}
+function expView(x, key) {
+  const t = now(), have = expHave(x, t), me = world.players[key], lm = mods(world.players[x.lead]);
+  return { id: x.id, sig: x.sig, kind: x.kind, lvl: x.lvl, x: x.x, y: x.y, lead: world.players[x.lead].name, mine: x.lead === key, bonus: lm.detect ? CFG.expDetect : 0, arrive: x.arrive, here: !!x.here, until: x.arrive + Math.round(CFG.expWaitHours * H / CFG.speed),
+    crew: Object.keys(x.crew).map(k => ({ name: world.players[k].name, ships: expShips(x, k).map(s => s.name), arrive: Math.max(...expShips(x, k).map(s => s.mission.arrive)) })), have,
+    options: expOptions(x.kind).map(o => ({ id: o.id, chance: Math.round(expChance(o, x.lvl, have[o.skill], lm) * 100), loot: expLoot(o, x.lvl, mods(me)) })) };
+}
+// the signals as one captain sees them: who is there, and who of their own could go
+function signalsView(key) {
+  const me = world.players[key], m = mods(me), t = now();
+  return (world.signals || []).filter(g => g.end > t).map(g => ({ id: g.id, kind: g.kind, lvl: g.lvl, x: g.x, y: g.y, end: g.end, been: !!g.by[key],
+    loot: Object.fromEntries(expOptions(g.kind).map(o => [o.id, expLoot(o, g.lvl, m)])), bonus: m.detect ? CFG.expDetect : 0,
+    join: (world.expeditions || []).filter(x => x.sig === g.id && !x.crew[key] && Object.keys(x.crew).length < CFG.expCrew).map(x => ({ ...expView(x, key) })),
+    ships: g.by[key] ? [] : me.ships.filter(s => canExp(s) && !s.mission && s.hp > 0).map(s => ({ id: s.id, eta: expFly(s, m, g), ...skillsOf(s, m) })) }));
+}
+const canExp = s => !SHIPS[s.cls].colonize && !SHIPS[s.cls].tour;
+// ---------- the welcome-back card (stage 9) ----------
+// After a few hours away: what came in, what was raided, what finished. p.lastRes is the stockpile after their last move.
+function recap(key, from, t = now()) {
+  const p = world.players[key];
+  if (!p.home || t - from < CFG.recapHours * H) return;
+  const old = p.recap, start = old ? old.from : from, change = { ...(old ? old.change : {}) }; // not seen yet: the two absences become one
+  if (p.lastRes) for (const k of RES_KEYS) { const d = Math.round((p.res[k] || 0) - (p.lastRes[k] || 0)); if (d) change[k] = (change[k] || 0) + d; }
+  p.recap = { from: start, to: t, change };
+}
+function recapView(key) {
+  const p = world.players[key], r = p.recap, t = now(); if (!r) return null;
+  const wait = {}, crops = { ripe: 0, wilted: 0 };
+  for (const id of p.colonies) {
+    const pl = world.planets[id], col = pl && pl.colony; if (!col) continue;
+    for (const [k, v] of Object.entries(col.buf)) if (v >= 1) wait[k] = (wait[k] || 0) + Math.floor(v);
+    for (const x of col.plots) if (x.crop && x.ready <= t) crops[t > wiltAt(pl, x) ? 'wilted' : 'ripe']++;
+  }
+  const raids = p.reports.filter(x => x.ts > r.from && x.ts <= r.to).map(x => ({ name: FACTIONS[x.faction] ? FACTIONS[x.faction].name : 'raiders', faction: x.faction, planet: x.planet, won: !!x.won, helped: !!x.helped }));
+  return { ...r, wait, crops, raids, coming: world.invasions.filter(i => i.owner === key && i.status === 'coming').length,
+    done: p.log.filter(e => e.ts > r.from && e.ts <= r.to && /^(Research finished|Your new )|( finished on | reached level )/.test(e.text)).map(e => ({ icon: e.icon, text: e.text.replace(/^(Research finished: [^!]+)!.*$/, '$1.') })).slice(0, 8),
+    trips: (p.trips || []).filter(x => x.ts > r.from && x.ts <= r.to), choose: (world.expeditions || []).filter(x => x.lead === key && x.here).length };
+}
 function addReport(key, r) {
   const p = world.players[key];
   p.reports.unshift(r);
@@ -3005,7 +3174,7 @@ function eventView(key) {
   const ev = activeEvent();
   if (!ev) return null;
   const E = EVENTS[ev.kind];
-  return { id: ev.id, kind: ev.kind, name: E.name, icon: E.icon, desc: E.desc, coop: !!E.coop, start: ev.start, end: ev.end, goal: ev.goal, progress: Math.floor(ev.progress), mine: Math.floor(ev.contrib[key] || 0), helpers: Object.keys(ev.contrib).length, attacked: ev.attacked };
+  return { id: ev.id, kind: ev.kind, name: E.name, icon: E.icon, desc: on(9) && ev.kind === 'meteor' ? 'Explorers and expeditions bring back 60% more, and rare finds are likelier.' : E.desc, coop: !!E.coop, start: ev.start, end: ev.end, goal: ev.goal, progress: Math.floor(ev.progress), mine: Math.floor(ev.contrib[key] || 0), helpers: Object.keys(ev.contrib).length, attacked: ev.attacked };
 }
 function tradeView(tr, key) { return { id: tr.id, fromName: tr.fromName, toName: tr.toName || null, give: tr.give, want: tr.want, note: tr.note, made: tr.made, expires: tr.expires, mine: tr.from === key, forMe: tr.to === key }; }
 function contractView(c, key) { return { id: c.id, buyerName: c.buyerName, sellerName: c.sellerName || null, toName: c.toName || null, pay: c.pay, res: c.res, share: c.share, hours: c.hours, status: c.status, made: c.made, expires: c.expires, start: c.start || null, taxFrom: c.taxFrom || null, end: c.end || null, got: Math.floor(c.got || 0), cancelReq: !!c.cancelReq, cancelled: !!c.cancelled, mine: c.buyer === key, selling: c.seller === key, forMe: c.status === 'open' && c.to === key }; }
@@ -3199,6 +3368,7 @@ function playerView(key) {
     ...(on(24) ? { alien: { have: p.alien || {}, all: alienSum(p), cost: alienCost(p) }, deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
     ...(on(26) ? { labFast: round(labFast(p), 3), labHaste: round((mods(p).haste || 0) + labFast(p), 3) } : {}), // how much faster research goes: from labs, and in all
     ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
+    ...(on(9) ? { signals: signalsView(key), trips: p.trips || [], exps: (world.expeditions || []).filter(x => x.crew[key]).map(x => expView(x, key)), recap: recapView(key) } : {}),
   };
 }
 const STATIC = {
@@ -3232,6 +3402,10 @@ function staticView() {
     S.SUPPLIES = SUPPLIES;
     if (on(19)) S.GUARDS = { ...GUARDS, bonus: CFG.guardsBonus, money: CFG.guardsMoney, below: CFG.guardsBelow, perDay: CFG.guardsPerDay, calm: CFG.lossShieldHours };
     S.BUILD = { ...BUILD, storage: { ...BUILD.storage, desc: BUILD.storage.desc + ` Each level also makes room for ${CFG.foodCapPerStorage} more Food from your harvests.` } };
+  }
+  if (on(9)) {
+    S.SIGNALS = each(SIGNALS, g => ({ ...g, options: [...g.options, SAFE].map(({ loot, ...o }) => o) })); S.SKILLS = SKILLS;
+    S.EXP = { ships: CFG.expShips, crew: CFG.expCrew, waitHours: CFG.expWaitHours, even: CFG.expEven, min: CFG.expMin, max: CFG.expMax, bubbles: CFG.expBubbles, lostMin: CFG.expLostMin };
   }
   S.FACTIONS = each(FACTIONS, f => { const { profile, counters, buildDef, immuneOn, counterHint, ...old } = f; return on(3) ? { ...f, counterHint: hintOf(f) } : old; });
   if (!on(4)) {
@@ -3286,6 +3460,7 @@ function staticView() {
   if (on(26)) S.BUILD = { ...S.BUILD, lab: { ...S.BUILD.lab, desc: S.BUILD.lab.desc + ` Every level, in any colony, also makes your research ${Math.round(1000 * CFG.labSpeed) / 10}% faster (up to ${pc(CFG.labSpeedMax)}).` } };
   if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { cost: on(26) ? { ...x.cost, science: CFG.techScience25[t] } : x.cost, mins: tierMins(t) });
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
+  if (on(9)) { S.TECH = { ...S.TECH }; for (const [id, x] of Object.entries({ scanners: 'They also bring back more from expeditions.', thrusters: 'Expeditions are faster too.', discovery: 'Rare finds on expeditions too.', detect: `Every risky choice on your expeditions is ${CFG.expDetect * 100}% likelier to work.`, survey: 'Expeditions bring back more too.' })) if (S.TECH[id]) S.TECH[id] = { ...S.TECH[id], desc: S.TECH[id].desc + ' ' + x }; } // exploring never runs out now
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
@@ -3302,6 +3477,11 @@ const shipUpgradeCost = s => {
 };
 
 function api(key, name, body) {
+  const r = play(key, name, body), p = on(9) && world && world.players[key];
+  if (p) p.lastRes = { ...p.res }; // for the welcome-back card
+  return r;
+}
+function play(key, name, body) {
   if (!world) return err('The galaxy is still loading.', 503);
   const t = String(body.type).slice(4);
   const me = player(key, name);
@@ -3309,6 +3489,7 @@ function api(key, name, body) {
   if (on(17) && exTick(now())) save();
   if (on(2) && resolveDue()) save(); // before me.seen moves: a raid that landed while you were away is an away raid
   if (on(4) && now() - (me.seen || 0) > H) for (const id of me.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id]);
+  const last = me.seen || now();
   if (on(11) && me.home && me.seen && now() - me.seen >= CFG.awayReportHours * H) { // raids you missed: one report, kept until you have read it
     const ids = me.reports.filter(r => !r.helped && r.ts > me.seen).map(r => r.id);
     if (ids.length) me.away = { from: me.away ? me.away.from : me.seen, to: now(), ids: [...ids, ...(me.away ? me.away.ids : [])].slice(0, CFG.reportsMax) };
@@ -3317,6 +3498,7 @@ function api(key, name, body) {
   if (!on(2) && resolveDue()) save();
   if (on(2)) for (const inv of world.invasions) if (inv.owner === key && inv.status === 'coming' && !inv.alert) { inv.alert = true; save(); } // Garrison Alert: you're here for it
   settlePlayer(key);
+  if (on(9)) { if (expTick()) save(); recap(key, last); }
   let planet, e, ship;
   switch (t) {
     case 'state':
@@ -3324,7 +3506,7 @@ function api(key, name, body) {
     case 'map': {
       return {
         systems: world.systems, planets: Object.values(world.planets).map(p => planetView(p, key)), me: playerView(key),
-        traffic: Object.entries(world.players).flatMap(([k, p]) => p.ships.filter(s => s.mission && s.mission.type !== 'event' && s.mission.type !== 'elite' && s.mission.type !== 'ark' && world.planets[s.mission.from] && world.planets[s.mission.to]).map(s => { const ms = s.mission, f = world.planets[ms.from], to = world.planets[ms.to]; return { id: s.id, cls: s.cls, name: s.name, owner: p.name, mine: k === key, paint: s.paint, type: ms.type, pos: shipPos(s), from: { x: f.x, y: f.y }, to: { x: to.x, y: to.y }, depart: ms.depart, arrive: ms.arrive, leave: ms.leave, back: ms.back, there: ms.there }; })),
+        traffic: Object.entries(world.players).flatMap(([k, p]) => p.ships.filter(s => s.mission && s.mission.type !== 'event' && s.mission.type !== 'elite' && s.mission.type !== 'ark' && world.planets[s.mission.from] && (s.mission.xy || world.planets[s.mission.to])).map(s => { const ms = s.mission, f = world.planets[ms.from], to = ms.xy || world.planets[ms.to]; return { id: s.id, cls: s.cls, name: s.name, owner: p.name, mine: k === key, paint: s.paint, type: ms.type, pos: shipPos(s), from: { x: f.x, y: f.y }, to: { x: to.x, y: to.y }, depart: ms.depart, arrive: ms.arrive, leave: ms.leave, back: ms.back, there: ms.there }; })),
       };
     }
     case 'found': {
@@ -4036,6 +4218,66 @@ function api(key, name, body) {
       save();
       return ok(key, null, { flying: go.length, eta: Math.max(...go.map(x => x[1])), hub: hubView(key) });
     }
+    case 'expsend': { // start an expedition to a signal, or join a friend's
+      if (!on(9)) return err('Unknown request.');
+      const t0 = now(), g = world.signals.find(q => q.id === String(body.signal || '') && q.end > t0), m = mods(me), go = [];
+      if (!me.home) return err('Found your colony first.');
+      if (!g) return err('That signal is gone.');
+      if (g.by[key]) return err('You already went there. Each captain can visit a signal once.');
+      const x = body.join ? world.expeditions.find(q => q.id === String(body.join) && q.sig === g.id) : null;
+      if (body.join && !x) return err('That expedition is already over.');
+      if (x && Object.keys(x.crew).length >= CFG.expCrew) return err('That expedition is full.');
+      const ids = new Set(Array.isArray(body.ships) ? body.ships.map(String).slice(0, 20) : []);
+      if (!ids.size) return err('Pick at least one ship.');
+      if (ids.size > CFG.expShips) return err(`You can bring up to ${CFG.expShips} ships.`);
+      for (const id of ids) {
+        const [s, bad] = ownShip(me, id); if (bad) return bad;
+        if (!canExp(s)) return err(`${s.name} isn’t built for expeditions.`);
+        if (s.mission) return err(`${s.name} is busy.`);
+        if (s.hp <= 0) return err(`${s.name} needs repairs first.`);
+        go.push(s);
+      }
+      const eta = Math.max(...go.map(s => expFly(s, m, g))); // they fly together, as fast as the slowest
+      if (x ? t0 + eta > x.arrive + CFG.expWaitHours * H / CFG.speed : t0 + eta > g.end) return err('Your ships can’t get there in time.');
+      let mine = x;
+      if (!x) {
+        world.nextExp = (world.nextExp || 0) + 1;
+        mine = { id: 'x' + world.nextExp, sig: g.id, kind: g.kind, lvl: g.lvl, x: g.x, y: g.y, lead: key, crew: {}, arrive: t0 + eta, here: false };
+        world.expeditions.push(mine);
+      }
+      g.by[key] = 1; mine.crew[key] = 1;
+      for (const s of go) s.mission = { type: 'exp', exp: mine.id, xy: { x: g.x, y: g.y }, from: s.at, to: null, depart: t0, arrive: t0 + eta, leave: t0 + eta, back: null };
+      if (x) logTo(x.lead, '🤝', `${me.name} is joining your expedition to the ${expName(x)}, and gets there in ${Math.ceil(eta / 60000)} min.`, true);
+      for (const k of activePlayers()) if (k !== key) notify(k, 'civ', { kind: 'exp' });
+      save();
+      return ok(key, null, { eta, flying: go.length });
+    }
+    case 'expchoose': {
+      if (!on(9)) return err('Unknown request.');
+      const x = expOf(String(body.exp || ''));
+      if (!x || !x.crew[key]) return err('That expedition is already over.');
+      if (x.lead !== key) return err(`${world.players[x.lead].name} leads this expedition, and chooses what to do.`);
+      if (!x.here) return err('Your ships aren’t there yet.');
+      const o = expOptions(x.kind).find(q => q.id === String(body.choice || ''));
+      if (!o) return err('Pick one of the choices.');
+      for (const k of Object.keys(x.crew)) if (k !== key) settlePlayer(k);
+      const result = expDecide(x, o);
+      save();
+      return ok(key, null, { result });
+    }
+    case 'expleave': { // a helper can call their ships home. The lead can always play it safe instead
+      if (!on(9)) return err('Unknown request.');
+      const x = expOf(String(body.exp || ''));
+      if (!x || !x.crew[key]) return err('That expedition is already over.');
+      if (x.lead === key) return err('You lead this one. Choose “Play it safe” to go home.');
+      for (const s of expShips(x, key)) homeward(s, now());
+      delete x.crew[key];
+      logTo(x.lead, '↩️', `${me.name} called their ships home from the ${expName(x)}.`);
+      notify(x.lead, 'civ', { kind: 'exp' });
+      save();
+      return ok(key, null);
+    }
+    case 'recapok': if (!on(9)) return err('Unknown request.'); me.recap = null; save(); return ok(key, null);
     case 'galaxy2': { // Galaxy 2.0: the admin's button. Checked here, not just hidden on the page
       if (!isAdmin(key)) return err('Only the admin can start Galaxy 2.0.', 403);
       if (body.confirm !== 'RESET' || body.seed !== world.seed) return err('Galaxy 2.0 did not start: open the window and confirm again.'); // a second click, or one from an old screen, can't reset the new galaxy
@@ -4534,6 +4776,7 @@ function tick() {
     }
   }
   world.contracts = world.contracts.filter(c => c.status !== 'done' || (!c.cancelled && !(c.seen && c.seen[c.buyer] && c.seen[c.seller]) && t - c.end < 24 * H)); // ended: kept until both sides saw it (a day at most); cancelled: gone
+  if (expTick(t)) changed = true;
   if (world.nest && world.nest.end <= t) { // the nest moved on, or the wreck drifted apart
     const n = world.nest; world.nest = null; changed = true;
     if (!n.dead) for (const k of Object.keys(n.by)) if (world.players[k]) logTo(k, '👾', `The ${FACTIONS[n.faction].name} moved their nest before it fell. Next time, bring more ships.`);
@@ -4569,4 +4812,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };
+module.exports = { _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal };
