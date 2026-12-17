@@ -135,6 +135,8 @@ const FLAGS = {
   moon(cv, ox, oy) { cv.map(['.yy', 'yy', 'yy', '.yy'], { y: '#fff3b0' }, ox + 1, oy); },
   paw(cv, ox, oy) { cv.map(['k.k', '', '.kk', 'kkkk'], { k: '#6e3c18' }, ox, oy); },
   lantern(cv, ox, oy) { cv.map(['.oo', 'oyyo', 'oyyo', '.oo'], { o: '#d84a1c', y: '#ffd34d' }, ox, oy); },
+  rookie(cv, ox, oy) { cv.map(['..r..', '.rrr.', 'rr.rr', 'r.y.r', '.yyy.'], { r: '#d8344c', y: '#ffcf3f' }, ox, oy - 1); },
+  scout(cv, ox, oy) { cv.map(['.bbb.', 'b.r.b', 'b.w.b', '.bbb.'], { b: '#1f5f9e', r: '#e9573a', w: '#8fb4d8' }, ox, oy); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
 
@@ -196,6 +198,8 @@ const SKY = {
   candy(cv) { gradient(cv, 0, 144, ['#ff9ad8', '#ffb8e0', '#ffd6ee', '#d6e8ff', '#b8dcff']); for (let y = 0; y < 144; y++) for (let x = 0; x < 256; x++) if (((x + y * 1.5 + 30 * Math.sin(y / 20)) % 64) < 6 && bay(x, y) > .4) cv.set(x, y, '#ffffff', 90); const P = { w: '#ffffff', m: '#ffe0f4', d: '#f0b8e0' }; cloud(cv, 50, 36, 9, P); cloud(cv, 180, 28, 8, { w: '#ffffff', m: '#e0f0ff', d: '#b8d0f0' }); cloud(cv, 120, 70, 6, P); },
   sakura(cv) { gradient(cv, 0, 144, ['#8fc8f8', '#b0d8fa', '#d4e8fc', '#fce4ee', '#ffd6e6']); cloud(cv, 70, 30, 8); cloud(cv, 200, 50, 7); for (let k = 0; k < 60; k++) { const x = Math.floor(rnd() * 256), y = Math.floor(rnd() * 144); cv.rect(x, y, 2, 1, '#ff9ac2'); cv.set(x + 1, y + 1, '#ffc8dc'); } },
   galaxy(cv) { gradient(cv, 0, 144, ['#120a3a', '#1e0f5a', '#2a1470', '#3a1a80']); nebula(cv, 21, ['#a050e0', '#ff8ad8']); nebula(cv, 22, ['#3060e0', '#7fe0ff']); stars(cv, 180, 144); },
+  // last in the list, so the other skies keep their dice
+  dawn(cv) { gradient(cv, 0, 144, ['#231b52', '#4a2a6c', '#8a3c74', '#d85a52', '#ff9a4a', '#ffd27a']); for (let k = 0; k < 40; k++) cv.set(Math.floor(rnd() * 256), Math.floor(rnd() * 44), '#ffe9c8', 150); const P = { w: '#ffb27a', m: '#e0705e', d: '#8f3f70' }; cloud(cv, 58, 70, 8, P); cloud(cv, 196, 58, 9, P); cloud(cv, 128, 92, 6, P); },
 };
 
 // ================= grounds (64x64 tiles) for the colony's big round planet =================

@@ -1686,7 +1686,7 @@ function planetView(p, viewerKey) {
   if (p.colony) {
     settle(p);
     const d = derive(p);
-    Object.assign(v, { owner: p.colony.ownerName, ownerKey: p.colony.owner, mine: p.colony.owner === viewerKey, flag: p.colony.flag || null, hab: d.habTotal, tier: d.tier, pop: Math.floor(p.colony.pop), dev: devOf(p.colony) });
+    Object.assign(v, { owner: p.colony.ownerName, ownerKey: p.colony.owner, rank: rankOf(world.players[p.colony.owner]), mine: p.colony.owner === viewerKey, flag: p.colony.flag || null, hab: d.habTotal, tier: d.tier, pop: Math.floor(p.colony.pop), dev: devOf(p.colony) });
   }
   const inv = activeInvasion(p.id);
   if (inv) v.invasion = { id: inv.id, faction: inv.faction, hitAt: inv.hitAt };

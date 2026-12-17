@@ -63,6 +63,11 @@ Do this before any code of the stage is written, and show the result in a few li
 - Work: what cost the most time or usage in the last stage, and how is it avoided in this one?
 Small safe wins go in first, as their own commit, with before and after numbers. Anything that changes how the game plays needs a yes.
 
+## How a stage runs (Joey's rule, always)
+- One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
+- One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
+- Pick the cheapest way to get the answer: small sims first (100 galaxies settle most questions), short output, no second look at files already read.
+
 ## Cost habits
 - Batch edits into one python/heredoc step per file group; don't re-read files you just wrote.
 - grep for the exact function first (`grep -n "function name" file`), read only that range.

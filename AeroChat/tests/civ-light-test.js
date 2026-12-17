@@ -159,6 +159,7 @@ purse.nova = 5; check('repair refused without Bubbles', !!N('shiprepair', { ship
 purse.nova = 500; r = N('shiprepair', { ship: 's1', pay: 'bubbles' }); check('repair with Bubbles', !r.error && pn.ships[0].hp > 100 && purse.nova < 500 && purse.nova === r.bubbles);
 
 // ----- galaxy project -----
+const dayPoints = CFG.projectDayPoints; CFG.projectDayPoints = Infinity; // one player finishes a whole project here; the daily limit has its own test (civ-balance-test)
 for (const bad of [{ give: { metal: -5 } }, { give: { money: 50 } }, { give: {} }, { bubbles: -3 }, { bubbles: 1e9 }, { give: { metal: 99999 } }]) { pn.res.money = 999; pn.res.metal = 10; check('bad pledge refused ' + JSON.stringify(bad), !!N('pledge', bad).error); }
 pn.res.metal = 1e5; const goal = N('hub').hub.project.now.goal, w0 = purse.nova;
 r = N('pledge', { give: { metal: goal + 100 } });
@@ -168,6 +169,7 @@ check('the project completes and everyone gets its perk', N('hub').hub.project.d
 reset(home, base); inv = civ._spawn(home.id, 'blob'); check('raid warning is 15 minutes longer', Math.round((inv.hitAt - inv.spawn) / MIN) === 60);
 W.project.i = 2; W.project.stage = 5; W.project.given = 0; W.project.goal = 10; const mc = N('state').me.maxColonies; N('pledge', { bubbles: 1 });
 check('last project: +1 colony for everyone, then no more pledges', N('state').me.maxColonies === mc + 1 && Q('state').me.maxColonies >= 3 && !!N('pledge', { give: { metal: 5 } }).error && N('hub').hub.project.now === null);
+CFG.projectDayPoints = dayPoints;
 
 civ.flush(true);
 const back = JSON.parse(fs.readFileSync(path.join(DATA, 'world.json'), 'utf8'));
