@@ -82,6 +82,7 @@ const IC = {
   siren(cv) { sh(cv, P.red, m => { m.disc(8, 8, 5); m.rect(3, 8, 10, 5); for (let y = 0; y < 3; y++) m.rect(0, y, 16, 1, 0); }); cv.set(6, 6, '#ffffff'); cv.set(6, 7, '#ffc6b8'); sh(cv, P.grey, m => m.rect(1, 13, 14, 3)); for (const [x0, y0, x1, y1] of [[1, 4, 2, 5], [14, 4, 13, 5], [8, 0, 8, 1]]) cv.line(x0, y0, x1, y1, '#ffcf3f'); },
   skull(cv) { sh(cv, P.white, m => { m.disc(8, 6.5, 6); m.rect(4, 10, 8, 4); }); cv.rect(4, 6, 3, 3, NAVY); cv.rect(9, 6, 3, 3, NAVY); cv.set(8, 9, NAVY); cv.set(7, 10, NAVY); for (const x of [5, 7, 9, 11]) cv.set(x, 13, '#4a6a92'); },
   robot(cv) { cv.line(8, 0, 8, 2, '#3f5470'); cv.set(8, 0, '#f0604a'); sh(cv, P.steel, m => { m.rect(2, 3, 12, 10); m.rect(0, 6, 2, 4); m.rect(14, 6, 2, 4); }); sh(cv, P.aqua, m => { m.rect(4, 6, 3, 3); m.rect(9, 6, 3, 3); }); cv.rect(5, 11, 6, 1, '#2f3e55'); for (const x of [6, 8, 10]) cv.set(x, 11, '#c9d5e4'); },
+  museum(cv) { sh(cv, P.white, m => { for (let y = 0; y < 5; y++) m.rect(8 - y * 2 + (y ? 0 : 0) - 1, 1 + y, y * 4 + 2 > 16 ? 16 : y * 4 + 2, 1); m.rect(1, 13, 14, 2); for (const x of [2, 7, 12]) m.rect(x, 6, 2, 7); }); cv.rect(1, 5, 14, 1, '#e3a224'); cv.rect(7, 3, 2, 1, '#e3a224'); },
   // ---- flags, awards, gifts ----
   whiteflag(cv) { cv.rect(2, 1, 2, 15, '#8a5226'); sh(cv, P.white, m => { for (let x = 4; x < 15; x++) { const o = Math.round(Math.sin(x / 2.2) * 1); m.rect(x, 2 + o, 1, 8); } }); },
   redflag(cv) { cv.rect(2, 1, 2, 15, '#3f5470'); sh(cv, P.red, m => poly(m, [[4, 1], [15, 4], [4, 9]])); },
@@ -115,7 +116,7 @@ const ICON_MAP = {
   '🌍': 'globe', '💥': 'boom', '🧺': 'basket', '🌟': 'glowstar', '🏳': 'whiteflag', '🟢': 'greendot', '🚨': 'siren', '☠': 'skull', '🌌': 'galaxy',
   '🥇': 'medal', '💖': 'sparkheart', '🛸': 'ufo', '🤝': 'handshake', '🎁': 'gift', '🛍': 'bags', '📖': 'book', '🪐': 'planet', '🏡': 'homegarden',
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
-  '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
+  '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin', '🏛': 'museum',
 };
 IC.lock = cv => ICONS.lock(cv);
 

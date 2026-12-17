@@ -1,8 +1,8 @@
 # Stages 8 to 10: the next build after Hybrid
 
-**Stage 8 is built (the owner authorized it on 2026-12-16), and is now part of `claude/aero-ultralight`. It goes live together with stages 1 to 7 (`GO-LIVE.md`). Not installed, not live yet. Stage 10 is not to be started.**
+**Stage 8 is built (the owner authorized it on 2026-12-16), and is now part of `claude/aero-ultralight`. It goes live together with stages 1 to 7 (`GO-LIVE.md`). Not installed, not live yet. Stages 9 and 10 are built on their own branches.**
 
-**You are on `claude/aero-stage9`: Hybrid (stages 1 to 8) at `b494141` plus stage 9, set to stage 9. `claude/aero-ultralight` stays at stage 8, and `GO-LIVE.md` is about that branch. Merging, installing and going live each need the owner's yes.**
+**You are on `claude/aero-stage10`: Hybrid (stages 1 to 8) at `b494141`, plus stage 9 (`claude/aero-stage9`, `d2e4f43`), plus stage 10, set to stage 10. `claude/aero-ultralight` stays at stage 8, and `GO-LIVE.md` is about that branch. Merging, installing and going live each need the owner's yes.**
 
 ## The plan (owner's decision, 2026-12-16)
 1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). All seven are done on the branch, not live yet.
@@ -12,7 +12,7 @@
 |---|---|---|
 | 8 War economy | Ties resources and combat together (below) | **Built and tested**, goes live with 1 to 7 |
 | 9 Expeditions | Exploring that never runs out, and a welcome-back card (below) | **Built** on `claude/aero-stage9` only. Not merged, not live |
-| 10 Supply orders and discovery museum | Helping friends, and a shared collection (plan at the end) | **Planned, not built.** Start only when the owner says so |
+| 10 Supply orders and discovery museum | Helping friends, and a shared collection (plan at the end) | **Built** on `claude/aero-stage10` only. Not merged, not live |
 
 ## Stage 8 as built
 | Idea | Rule | First numbers, to be tuned |
@@ -58,14 +58,22 @@ Why: a new world has 36 planets to find, each only once. After that Explorers, t
 - **Tests:** `civ-exp-test` (rules; the chances on the card against 2,000 real ones each), `ui-exp-test` (screens, port 8824), and the stage 9 lines in `civ-stage-test`.
 - **Not done:** balancing after real play. Look at: do three signals a day feel like enough, does anyone team up for ★★★, are 95% chances too easy for a big fleet. Next: stage 10, below.
 
-## Stage 10: the plan (from the stage 9 chat, 2026-12-16; nothing is built)
-Why: the 15 goals are one-time, and expeditions bring home only resources, nothing to collect.
+## Stage 10 as built (the owner said yes to the suggested answers on 2026-12-16, and asked for the food part the same evening)
+Why: the 15 goals are one-time, expeditions brought home nothing to collect, and Food was nearly worthless (two corn plots make over 300 an hour, 30 colonists ate 9).
 
-| Idea | How it plays |
-|---|---|
-| Supply orders | Colonists ask for a mix of goods. Fill the order yourself, or a friend helps and both get paid |
-| Discovery museum | Finds from expeditions fill collections that the whole galaxy shares. A finished set gives everyone a small bonus or a decoration |
+| Idea | Rule | First numbers, to be tuned (all in `CFG`) |
+|---|---|---|
+| Supply orders | Colonists ask for 2 or 3 goods the captain already makes, never rare ones. The first order of the day wants Food. Paid per part, so a half-filled one costs nothing | 2 a day, 24 h, about 2.5 h of production (30 to 300 per good). 4 points = 1 Money, plus 25%; Food counts 1.5 |
+| Helping | A friend can bring any missing part and gets the pay for it; the owner gets a thank-you. 5 Bubbles per full order, shared by who filled it | Thank-you 25%, 3 friends' orders a day |
+| Museum | 6 sets of 4, one per kind of signal, shared by everyone. One find per expedition, only from a risky choice that works, missing ones first | 40 / 70 / 100% for ★ / ★★ / ★★★. Set already full: 10 Bubbles |
+| Set bonuses | For everyone, for good: storage, building time, mines, ships, colony defense, harvests. All six: Museum Flag and Museum Night sky, also for who joins later | 4 to 5% each |
+| Meals | Colonists eat more, and it is worth more. Still never the last 50, and nobody starves | 1 Food an hour each (was 0.3), +10% production (was 5%) |
+| Feast | Button on the Overview: Food for extra production in one colony | 8 Food per colonist (at least 80), +15% for 8 h |
+| Six crops | Carrots, Corn, Wheat, Crystal Flowers, Glow Mushrooms, Nebula Melons, each with its job on the card. Moonberries, Kelp and Starfruit are no longer sold; growing ones can be harvested, and the Auto-Replanter switches to Carrots or Corn (`CROP_OLD`) | |
 
-- **Still open, ask the owner:** how many orders a day and what they pay, what the collections are, and whether a set gives a bonus or only looks.
-- Build it on its own branch, cut from `claude/aero-stage9` (the museum needs expeditions), behind `on(10)` / `lit(10)`.
-- Extra idea, not part of the plan yet: colonists who want different crops, because meals cost almost nothing now.
+- **Rules** (`civ.js`): `SETS`, `addFind`, `museumGift`, `museumCount`, `ORDERS`, `orderTick`, `newOrder`, `orderFill`, `orderView`, `ordersView`, `case 'orderfill'`, `feasting`, `feastCost`, `case 'feast'`, `mealEats`, `mealPlus`, `CROP_OLD`, `CROP_JOB`. `settle` splits the time at the end of a feast.
+- **Saved:** `world.museum`, `world.nextOrder`, `p.orders`, `p.orderHelp`, `colony.feast`. Galaxy 2.0 leaves the museum alone.
+- **Screens** (`civ-ui.js`): `ordersCard`, `orderBox` (Hub, Today), `hubMuseum` (its own Hub tab), `.cv-sigfind` (planning), `.cv-foundit` (result), `feastBox` (Overview). Tutorial: orders and museum in The Hub, meals and feasts in Survival.
+- **Art:** `px-sky-museum`, `px-fl-museum`, `px-ic-museum`, from `tools/pixel-civ.js` and `tools/pixel-icons.js`. `tools/sync.js` doesn't copy PNGs: check that they arrive on the PC.
+- **Tests:** `civ-orders-test` (rules), `ui-orders-test` (screens, port 8825), and the stage 10 lines in `civ-stage-test`. `civ-test` now plants Wheat instead of Moonberries.
+- **Not done:** balancing after real play. Look at: is order Money too much next to Trade Markets, do friends help each other, is Food now short for big colonies, how fast the museum fills. Left out on purpose: colonists who want different crops.

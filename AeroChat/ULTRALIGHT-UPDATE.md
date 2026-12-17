@@ -1,6 +1,6 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-**You are on `claude/aero-stage9`: Hybrid plus stage 9 (expeditions), see `NEXT-BUILD-HANDOFF.md`. The text below describes Hybrid itself.**
+**You are on `claude/aero-stage10`: Hybrid plus stage 9 (expeditions) and stage 10 (supply orders, museum, food), see `NEXT-BUILD-HANDOFF.md`. The text below describes Hybrid itself.**
 
 Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`, with Live's contracts fix (`9245e5a`) merged in. **Set to stage 8: stages 1 to 8 are complete and go live together (owner's decision, 2026-12-16). Not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
@@ -48,7 +48,7 @@ It saves `world-before-galaxy2.json` next to `world.json` first, and does nothin
 to undo it, quit the app and put that file back as `world.json`, with `galaxy2: false`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`.
 
 ## After stage 7
-Stage 8 goes live together with 1 to 7. Stage 9 is built on `claude/aero-stage9` only. Stage 10 (supply orders, discovery museum) is planned there, not built.
+Stage 8 goes live together with 1 to 7. Stage 9 is built on `claude/aero-stage9` only. Stage 10 (supply orders, discovery museum, food) is built on `claude/aero-stage10` only.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
 
 ## The stage switch

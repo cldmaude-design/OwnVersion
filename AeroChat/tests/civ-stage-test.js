@@ -109,9 +109,14 @@ const RULES = { // rule: [its stage, is it on?]
   'signals and expeditions': [9, g => { reset(g, BASE); g.W.signals = []; g.W.expeditions = []; const m = g.N('state').me; g.pn.ships = [{ id: 's1', cls: 'explorer', name: 'E', lvl: 1, hp: 10, hpT: clock, at: g.home.id, owner: 'nova', mission: null, paint: 'aqua' }]; return !!m.signals && m.signals.length === 3 && !g.N('expsend', { signal: m.signals[0].id, ships: ['s1'] }).error; }],
   'expeditions in the rule book': [9, g => { const S = g.N('state', { static: true }).static; return !!S.SIGNALS && !!S.EXP && /expeditions/.test(S.TECH.scanners.desc); }],
   'the welcome-back card': [9, g => { reset(g, BASE); g.pn.seen = clock - 5 * H; return !!g.N('state').me.recap && !g.N('recapok').error; }],
+  'supply orders': [10, g => { reset(g, BASE); const q = g.N('hub').hub.orders; return !!q && q.mine.length === 2 && !g.N('orderfill', { order: q.mine[0].id }).error; }],
+  'the museum': [10, g => { const h = g.N('hub').hub, S = g.N('state', { static: true }).static; return !!h.museum && !!S.SETS && !!S.COSMETICS['flag:museum'] && !!S.THEMES.museum; }],
+  'museum perks': [10, g => { const a = civ._derive(g.home).defense; g.W.museum = { finds: {}, done: { camp: 1 } }; const b = civ._derive(g.home).defense; g.W.museum = { finds: {}, done: {} }; return b > a; }],
+  'feasts': [10, g => { reset(g, BASE); g.pn.res.food = 5000; return !g.N('feast', { planet: g.home.id }).error; }],
+  'six crops': [10, g => { const S = g.N('state', { static: true }).static; return Object.values(S.CROPS).filter(c => !c.old).length === 6; }],
   'project perks': [7, g => { g.W.perks = { colonies: 1 }; const a = g.N('state').me.maxColonies; g.W.perks = {}; return a > g.N('state').me.maxColonies; }],
 };
-for (let s = 1; s <= 9; s++) {
+for (let s = 1; s <= 10; s++) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

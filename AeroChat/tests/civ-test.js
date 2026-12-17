@@ -108,7 +108,7 @@ async function user(name) {
   r = await A.api('civ.plant', { planet: home, plot: 0, crop: 'corn' });
   check('locked seed refused', r.status === 400 && /level 2/.test(r.body.error), r.body.error);
   r = await A.api('civ.plant', { planet: home, plot: 0, crop: 'kelp' });
-  check('ocean-only crop refused on lush', r.status === 400 && /Ocean/.test(r.body.error));
+  check('ocean-only crop refused on lush', r.status === 400 && /Ocean|sells/.test(r.body.error));
   r = await A.api('civ.plant', { planet: home, plot: 'all', crop: 'carrot' });
   check('plant all', r.body.planted === 2 && r.body.colony.plots.every(p => p.crop === 'carrot'));
   r = await A.api('civ.harvest', { planet: home, plot: 'all' });
@@ -138,11 +138,11 @@ async function user(name) {
   farmB.done = Date.now() - 1;
   r = await A.api('civ.colony', { planet: home });
   check('farm level 4 → 8 plots', r.body.colony.plots.length === 8, r.body.colony.plots.length);
-  r = await A.api('civ.plant', { planet: home, plot: 'all', crop: 'moonberry' });
+  r = await A.api('civ.plant', { planet: home, plot: 'all', crop: 'wheat' });
   P.colony.plots.forEach(p => { if (p.crop) p.ready = Date.now() - 1; });
   r = await A.api('civ.harvest', { planet: home, plot: 'all' });
-  check('auto-replanter replants', r.body.replanted === 8 && r.body.colony.plots.every(p => p.crop === 'moonberry' && p.ready > Date.now()));
-  check('moonberries give science', r.body.got.science > 0);
+  check('auto-replanter replants', r.body.replanted === 8 && r.body.colony.plots.every(p => p.crop === 'wheat' && p.ready > Date.now()));
+  check('wheat gives minerals too', r.body.got.minerals > 0);
 
   // ---- mining ----
   const mineB = P.colony.buildings.find(b => b.kind === 'mine');

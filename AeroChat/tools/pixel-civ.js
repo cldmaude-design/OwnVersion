@@ -135,6 +135,7 @@ const FLAGS = {
   moon(cv, ox, oy) { cv.map(['.yy', 'yy', 'yy', '.yy'], { y: '#fff3b0' }, ox + 1, oy); },
   paw(cv, ox, oy) { cv.map(['k.k', '', '.kk', 'kkkk'], { k: '#6e3c18' }, ox, oy); },
   lantern(cv, ox, oy) { cv.map(['.oo', 'oyyo', 'oyyo', '.oo'], { o: '#d84a1c', y: '#ffd34d' }, ox, oy); },
+  museum(cv, ox, oy) { cv.map(['...g', '.ggggg', 'g.g.g.g', 'g.g.g.g', 'ggggggg'], { g: '#b07a1c' }, ox - 1, oy); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
 
@@ -196,6 +197,8 @@ const SKY = {
   candy(cv) { gradient(cv, 0, 144, ['#ff9ad8', '#ffb8e0', '#ffd6ee', '#d6e8ff', '#b8dcff']); for (let y = 0; y < 144; y++) for (let x = 0; x < 256; x++) if (((x + y * 1.5 + 30 * Math.sin(y / 20)) % 64) < 6 && bay(x, y) > .4) cv.set(x, y, '#ffffff', 90); const P = { w: '#ffffff', m: '#ffe0f4', d: '#f0b8e0' }; cloud(cv, 50, 36, 9, P); cloud(cv, 180, 28, 8, { w: '#ffffff', m: '#e0f0ff', d: '#b8d0f0' }); cloud(cv, 120, 70, 6, P); },
   sakura(cv) { gradient(cv, 0, 144, ['#8fc8f8', '#b0d8fa', '#d4e8fc', '#fce4ee', '#ffd6e6']); cloud(cv, 70, 30, 8); cloud(cv, 200, 50, 7); for (let k = 0; k < 60; k++) { const x = Math.floor(rnd() * 256), y = Math.floor(rnd() * 144); cv.rect(x, y, 2, 1, '#ff9ac2'); cv.set(x + 1, y + 1, '#ffc8dc'); } },
   galaxy(cv) { gradient(cv, 0, 144, ['#120a3a', '#1e0f5a', '#2a1470', '#3a1a80']); nebula(cv, 21, ['#a050e0', '#ff8ad8']); nebula(cv, 22, ['#3060e0', '#7fe0ff']); stars(cv, 180, 144); },
+  museum(cv) { gradient(cv, 0, 144, ['#0b1238', '#1a2260', '#3a2f80', '#7a4a8a', '#d88a6a', '#ffd08a']); stars(cv, 150, 96); // constellations in gold, like a map on a museum ceiling
+    for (const C0 of [[[24, 30], [44, 18], [66, 28], [60, 48], [38, 52], [24, 30]], [[104, 20], [124, 34], [146, 26], [166, 40]], [[196, 56], [206, 34], [226, 24], [240, 42], [222, 54]]]) { C0.forEach(([x, y], i) => { if (i) cv.line(C0[i - 1][0], C0[i - 1][1], x, y, '#a08850'); }); for (const [x, y] of C0) { cv.rect(x - 1, y - 1, 3, 3, '#ffe27a'); cv.set(x, y, '#ffffff'); } } },
 };
 
 // ================= grounds (64x64 tiles) for the colony's big round planet =================

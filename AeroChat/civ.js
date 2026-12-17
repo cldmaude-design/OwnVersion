@@ -81,8 +81,8 @@ const CFG = {
   raidStealCap: [100, 4],   // stolen per resource: up to a + b × strength
   raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
-  // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy, 9 expeditions. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 9,
+  // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy, 9 expeditions, 10 supply orders, museum and food. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 10,
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
   absentCooldownHours: 48,  // a colony whose owner is away (mercyHours) is raided at most this often, and never loses buildings
@@ -132,6 +132,20 @@ const CFG = {
   expLostMin: 90,           // how much later ships come home when they get lost
   expDetect: 0.1,           // Rare Planet Detection: added to every chance
   recapHours: 3,            // [Infinity] away this long: a welcome-back card
+  // supply orders, museum and food (stage 10)
+  ordersPerDay: 2,          // [0] new orders per captain per day, and how many can be open at once
+  orderHours: 24,
+  orderRateHours: 2.5,      // how much they ask for: about this many hours of what you make…
+  orderAmount: [30, 300],   // …within these limits, per good
+  orderWorth: { food: 1.5, energy: 1, metal: 1, minerals: 1, science: 2 }, // Food pays best. Only these goods are ever asked for
+  orderMoney: 0.3125,       // Money per point of worth: 4 points are 1 Money, plus 25%
+  orderThanks: 0.25,        // what the owner gets for a part that a friend filled, as a share of the friend's pay
+  orderBubbles: 5,          // for a full order, shared by who filled it
+  orderHelps: 3,            // friends' orders one captain can help with per day
+  findChance: [0.4, 0.7, 1], // [0, 0, 0] a risky choice that worked brings home a find for the museum: 1, 2 and 3 stars
+  findBubbles: 10,          // instead of a find, once that set is full
+  mealPerColonist10: 1, mealBonus10: 0.1, // meals from stage 10 on: they eat more, and it is worth more
+  feastPerColonist: 8, feastMin: 80, feastHours: 8, feastBonus: 0.15, // a feast: Food for extra production
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -239,6 +253,10 @@ const CROPS = {
 const CROP_WINDOW = { carrot: 2, moonberry: 3, kelp: 4, starfruit: 4, corn: 4, wheat: 5, crystalflower: 6, mushroom: 6, melon: 6 };
 for (const k of Object.keys(CROPS)) CROPS[k].window = CROP_WINDOW[k] || 6;
 
+// Stage 10 keeps six crops, each with its own job. The other three can still be harvested; the Auto-Replanter plants the next best thing.
+const CROP_OLD = { moonberry: 'carrot', kelp: 'corn', starfruit: 'corn' };
+const CROP_JOB = { carrot: 'Quick and free', corn: 'A good meal in an hour', wheat: 'The most Food for a long trip', crystalflower: 'For Crystal', mushroom: 'For Quantum Fragments', melon: 'For Alien Tech, and lots of Food' };
+
 // Farm upgrades for a colony (one-time purchases).
 const FARM_UP = {
   tools: { name: 'Better Tools', icon: '🧤', cost: { metal: 120, minerals: 60 }, need: {}, yield: 0.2, desc: '+20% harvests.' },
@@ -248,7 +266,7 @@ const FARM_UP = {
 };
 
 const THEMES = { day: { name: 'Sunny Day', tier: 0 }, sunset: { name: 'Sunset', tier: 1 }, aurora: { name: 'Aurora', tier: 2 }, starry: { name: 'Starry Night', tier: 3 },
-  candy: { name: 'Cotton Candy', tier: 0, shop: 'sky:candy' }, sakura: { name: 'Petal Breeze', tier: 0, shop: 'sky:sakura' }, galaxy: { name: 'Galaxy', tier: 0, shop: 'sky:galaxy' } };
+  candy: { name: 'Cotton Candy', tier: 0, shop: 'sky:candy' }, sakura: { name: 'Petal Breeze', tier: 0, shop: 'sky:sakura' }, galaxy: { name: 'Galaxy', tier: 0, shop: 'sky:galaxy' }, museum: { name: 'Museum Night', tier: 0, shop: 'sky:museum' } };
 
 // ---------- research ----------
 const BRANCHES = {
@@ -365,6 +383,37 @@ const SIGNALS = {
     { id: 'ice', skill: 'haul', name: 'Haul the ice', desc: 'Cut it into blocks and fill the holds.', loot: { minerals: 160, food: 80, crystal: 6 } },
     { id: 'core', skill: 'scout', name: 'Find the bright core', desc: 'Weave through the tail to the middle.', loot: { quantum: 2, energy: 80 } }] },
 };
+// The museum: one set per kind of signal, shared by the whole galaxy. A full set gives everyone its perk for good (same keys as research, see mods()).
+const SETS = {
+  wreck: { name: 'Lost Cargo', icon: '🧳', perk: { storage: 0.05 }, desc: 'Colonies hold 5% more.', finds: [
+    { id: 'mug', icon: '☕', name: 'The Captain’s Mug', desc: 'Still warm. Nobody wants to talk about that.' }, { id: 'bell', icon: '🔔', name: 'A Ship’s Bell', desc: 'It rings by itself whenever somebody comes home.' },
+    { id: 'parcel', icon: '🎁', name: 'An Undelivered Parcel', desc: 'The address is a planet that isn’t on any map.' }, { id: 'compass', icon: '🧭', name: 'A Brass Compass', desc: 'It doesn’t point north. It points at lunch.' }] },
+  distress: { name: 'Letters Home', icon: '💌', perk: { buildTime: -0.05 }, desc: 'Construction is 5% faster.', finds: [
+    { id: 'postcard', icon: '📮', name: 'A Postcard Never Sent', desc: '“The view is lovely. Please send snacks.”' }, { id: 'photo', icon: '📷', name: 'A Family Photo', desc: 'Eleven people and a very proud robot.' },
+    { id: 'drawing', icon: '🎨', name: 'A Child’s Drawing', desc: 'A house, a sun, and a spaceship as big as both.' }, { id: 'diary', icon: '📖', name: 'The Pilot’s Diary', desc: 'Mostly about the weather. There is no weather in space.' }] },
+  vault: { name: 'Old Machines', icon: '⚙️', perk: { mineRate: 0.04 }, desc: 'Mines dig 4% faster.', finds: [
+    { id: 'clock', icon: '🕰️', name: 'A Clock with 17 Hours', desc: 'Right twice a day, somewhere.' }, { id: 'robot', icon: '🤖', name: 'A Sleeping Robot', desc: 'It snores in binary.' },
+    { id: 'key', icon: '🗝️', name: 'A Key to Nothing', desc: 'It fits every lock, and opens none of them.' }, { id: 'lamp', icon: '💡', name: 'The Lamp That Stayed On', desc: 'Ten thousand years, and the same bulb.' }] },
+  nebula: { name: 'Songs of Space', icon: '🎶', perk: { shipSpeed: 0.05 }, desc: 'Every ship flies 5% faster.', finds: [
+    { id: 'shell', icon: '🐚', name: 'A Humming Shell', desc: 'Hold it to your ear and you hear a star.' }, { id: 'record', icon: '💿', name: 'A Golden Record', desc: 'Side B is just whales. Everyone prefers side B.' },
+    { id: 'fork', icon: '🎼', name: 'A Giant’s Tuning Fork', desc: 'One tap, and the whole museum is in tune.' }, { id: 'jar', icon: '🫙', name: 'An Echo in a Jar', desc: 'Please don’t open it. It repeats everything.' }] },
+  camp: { name: 'Raider Trophies', icon: '🏴', perk: { colonyDef: 0.05 }, desc: 'Every colony defends 5% better.', finds: [
+    { id: 'hat', icon: '🎩', name: 'The Raider Boss’s Hat', desc: 'Two sizes too big. Don’t tell him.' }, { id: 'map', icon: '🗺️', name: 'A Very Wrong Map', desc: 'It explains why they kept raiding that asteroid.' },
+    { id: 'dice', icon: '🎲', name: 'Loaded Dice', desc: 'They always roll a six, and look guilty about it.' }, { id: 'spoon', icon: '🥄', name: 'The Spoon of Surrender', desc: 'Raiders wave a spoon when they give up. Who knew?' }] },
+  comet: { name: 'Frozen Life', icon: '🧊', perk: { cropYield: 0.05 }, desc: 'Every harvest is 5% bigger.', finds: [
+    { id: 'seed', icon: '🌱', name: 'A Seed from Before', desc: 'It sprouted on the way home.' }, { id: 'fern', icon: '🌿', name: 'A Snow Fern', desc: 'Water it with ice cubes.' },
+    { id: 'bug', icon: '🐞', name: 'A Beetle in Ice', desc: 'It winked. Three people saw it.' }, { id: 'egg', icon: '🥚', name: 'A Mysterious Egg', desc: 'The museum keeps it warm, just in case.' }] },
+};
+const FINDS = Object.values(SETS).reduce((n, g) => n + g.finds.length, 0);
+// What colonists ask for. Each reason has the goods that go with it, so that any two goods fit at least one reason.
+const ORDERS = [
+  { icon: '🎂', text: 'We’re throwing a birthday party. Half the colony is coming!', goods: ['food', 'energy', 'minerals'] },
+  { icon: '🍲', text: 'The community kitchen needs a bigger pot, and something to put in it.', goods: ['food', 'energy', 'metal'] },
+  { icon: '🌼', text: 'We’d like to plant a garden that glows in the dark.', goods: ['food', 'minerals', 'science'] },
+  { icon: '🏫', text: 'The school wants to build its own little rocket.', goods: ['science', 'metal', 'energy', 'food'] },
+  { icon: '🔭', text: 'We’re building a telescope, so the kids can wave at other colonies.', goods: ['science', 'minerals', 'metal'] },
+  { icon: '🔧', text: 'The roof leaks. In space, that’s a bigger problem than it sounds.', goods: ['metal', 'minerals', 'energy'] },
+];
 const PROJECTS = [
   { id: 'beacons', name: 'Galactic Beacon Network', icon: '📡', stages: 3, goal: 3000, perks: { warnMin: 15 }, desc: 'Raid warnings come 15 minutes sooner for everyone.' },
   { id: 'relay', name: 'Deep-Space Relay', icon: '🛰️', stages: 4, goal: 5000, perks: { shipSpeed: 0.2 }, desc: 'Every ship in the galaxy flies 20% faster.' },
@@ -475,7 +524,7 @@ function load() {
   if (world.event && world.event.status === 'on' && !EVENTS[world.event.kind]) world.event = null;
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
-  for (let i = 1; i <= 9; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 10; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
 }
 // ---------- Galaxy 2.0 ----------
@@ -574,6 +623,7 @@ function logTo(key, icon, text, alert = false) {
 // What a player's research adds up to.
 function mods(p) {
   const m = on(7) ? { ...(world.perks || {}) } : {}; // finished galaxy projects
+  if (on(10) && world.museum) for (const g of Object.keys(world.museum.done)) for (const [k, v] of Object.entries(SETS[g].perk)) m[k] = (m[k] || 0) + v; // full museum sets
   for (const id of (p && p.tech) || []) for (const [k, v] of Object.entries((TECH[id] || {}).eff || {})) m[k] = (m[k] || 0) + v;
   const ev = activeEvent();
   if (ev && EVENTS[ev.kind].eff) for (const [k, v] of Object.entries(EVENTS[ev.kind].eff)) m[k] = (m[k] || 0) + v;
@@ -613,6 +663,9 @@ function petBonus(key, planetId) {
 }
 const prepOn = planet => { const inv = activeInvasion(planet.id); return inv && inv.prep; };
 // Colonists eat from the owner's stockpile while the owner is around; a well fed colony makes more and grows faster.
+const mealEats = () => (on(10) && CFG.mealPerColonist ? CFG.mealPerColonist10 : CFG.mealPerColonist), mealPlus = () => (on(10) ? CFG.mealBonus10 : CFG.mealBonus);
+const feasting = col => on(10) && (col.feast || 0) > col.t; // as of the moment the colony is worked out to
+const feastCost = col => ({ food: Math.max(CFG.feastMin, Math.round(col.pop * CFG.feastPerColonist)) });
 const fedNow = col => { const o = world.players[col.owner]; return !!(on(8) && CFG.mealPerColonist && o && (o.res.food || 0) > CFG.mealReserve && now() < (o.seen || 0) + CFG.offlineHours * H); };
 function derive(planet, fed = fedNow(planet.colony)) {
   const col = planet.colony, T = PTYPES[planet.type], m = modsOf(col.owner);
@@ -662,7 +715,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   if (pop > 0) rates.money = (rates.money || 0) + pop * CFG.taxPerColonist * bonus; // colonist taxes
   if (prep === 'divert') for (const r of [...planet.deposits.map(x => x.res), 'science']) delete rates[r];
   if (prep === 'evacuate') for (const k of Object.keys(rates)) delete rates[k];
-  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (fed ? 1 + CFG.mealBonus : 1), 2);
+  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (1 + (fed ? mealPlus() : 0) + (feasting(col) ? CFG.feastBonus : 0)), 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
   const cd = 1 + (m.colonyDef || 0);
@@ -670,7 +723,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   const defense = Math.round(def.core + def.turret + def.shield + def.tech);
   return {
     supply: round(supply, 1), demand, powerEff: round(powerEff, 3), crew, crewEff: round(crewEff, 3), housing, plots, hab, habTotal, tier, rates, caps,
-    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * CFG.mealPerColonist, 1) } : {}), builders: builders(m), cargoN, minerN,
+    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * mealEats(), 1) } : {}), builders: builders(m), cargoN, minerN,
   };
 }
 
@@ -680,7 +733,8 @@ function settle(planet, t = now()) {
   if (!col) return;
   for (let guard = 0; guard < 200 && col.t < t; guard++) {
     const next = col.buildings.filter(b => b.done && b.done > col.t && b.done <= t).sort((a, b) => a.done - b.done)[0];
-    const end = next ? next.done : t;
+    let end = next ? next.done : t;
+    if (feasting(col) && col.feast < end) { end = col.feast; advance(planet, end - col.t); col.t = end; continue; } // the party is over: the rest at the normal rate
     advance(planet, end - col.t);
     col.t = end;
     if (next) finish(planet, next);
@@ -699,11 +753,11 @@ function advance(planet, ms) {
   const hereFor = owner ? clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - from) / ms, 0, 1) : 0; // the share of this stretch that it counts for
   let fedFor = 0; // the share of this stretch that they had a meal
   if (meals && owner) {
-    const here = clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - Math.max(t0, since(8))) / ms, 0, 1), need = col.pop * CFG.mealPerColonist * hrs * here;
+    const here = clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - Math.max(t0, since(8))) / ms, 0, 1), need = col.pop * mealEats() * hrs * here;
     const eaten = Math.min(need, Math.max(0, (owner.res.food || 0) - CFG.mealReserve));
     if (eaten > 0) { owner.res.food = round(owner.res.food - eaten, 3); fedFor = here * eaten / need; }
   }
-  const mealK = meals ? (1 + CFG.mealBonus * fedFor) / (1 + CFG.mealBonus) : 1;
+  const party = feasting(col) ? CFG.feastBonus : 0, mealK = meals ? (1 + mealPlus() * fedFor + party) / (1 + mealPlus() + party) : 1;
   for (const [k, rate] of Object.entries(d.rates)) {
     const v = rate * mealK;
     let made = v * hrs;
@@ -749,10 +803,11 @@ function wiltAt(planet, p) {
 }
 // takes one ripe plot into `got` (and replants it); the caller has checked that it's ripe
 function reap(planet, owner, p, t, got) {
-  const crop = p.crop, col = planet.colony, f = t > wiltAt(planet, p) ? CFG.wiltYield : 1;
+  let crop = p.crop; const col = planet.colony, f = t > wiltAt(planet, p) ? CFG.wiltYield : 1;
   gain(got, f === 1 ? cropYield(planet, crop) : scaleAmt(cropYield(planet, crop), f));
   p.crop = null; p.planted = 0; p.ready = 0;
   const combined = Object.fromEntries(RES_KEYS.map(k => [k, (owner.res[k] || 0) + (got[k] || 0)]));
+  if (on(10) && CROP_OLD[crop]) crop = cropLocked(planet, CROP_OLD[crop]) ? 'carrot' : CROP_OLD[crop];
   if (!col.farmUp.includes('replant') || cropLocked(planet, crop) || !canPay(combined, CROPS[crop].seed)) return false;
   pay(got, CROPS[crop].seed); // seeds come out of the harvest
   p.crop = crop; p.planted = t; p.ready = t + growMs(planet, crop);
@@ -788,6 +843,7 @@ function growMs(planet, crop) {
 }
 function cropLocked(planet, crop) {
   const c = CROPS[crop], col = planet.colony;
+  if (on(10) && CROP_OLD[crop]) return 'Nobody sells these seeds any more.';
   if (c.only && !c.only.includes(planet.type)) return `Only grows on ${c.only.map(t => PTYPES[t].name).join(' or ')} planets.`;
   if (c.unlock.tech && !world.players[col.owner].tech.includes(c.unlock.tech)) return `Needs the ${TECH[c.unlock.tech].name} research.`;
   if (c.unlock.farm && maxFarm(col) < c.unlock.farm) return `Needs a level ${c.unlock.farm} Farming Station.`;
@@ -1334,8 +1390,9 @@ function expHave(x, t = now()) {
 function expDecide(x, o, t = now(), auto = false) {
   const have = expHave(x, t), chance = expChance(o, x.lvl, have[o.skill], mods(world.players[x.lead])), won = !o.skill || rand() < chance, bad = !won && SKILLS[o.skill].bad;
   const names = Object.keys(x.crew).map(k => world.players[k].name);
+  const find = on(10) && won && o.skill ? addFind(x, names, t) : null;
   for (const k of Object.keys(x.crew)) { // everybody gets a full share: helping costs nobody anything
-    const p = world.players[k], m = mods(p), got = won ? expLoot(o, x.lvl, m) : scaleAmt(expLoot(SAFE, x.lvl, m), 0.5), bub = won && o.skill ? CFG.expBubbles * x.lvl : 0, hurt = [];
+    const p = world.players[k], m = mods(p), got = won ? expLoot(o, x.lvl, m) : scaleAmt(expLoot(SAFE, x.lvl, m), 0.5), bub = (won && o.skill ? CFG.expBubbles * x.lvl : 0) + (find && find.full ? CFG.findBubbles : 0), hurt = [];
     let rare = false;
     if (won && o.skill && rand() < CFG.expRare + (m.exploreRare || 0)) { const r = rand() < 0.5 ? 'alientech' : 'quantum'; got[r] = (got[r] || 0) + x.lvl; rare = true; }
     for (const s of expShips(x, k)) {
@@ -1344,17 +1401,113 @@ function expDecide(x, o, t = now(), auto = false) {
       homeward(s, t, bad === 'lost' && there ? CFG.expLostMin * 60000 / CFG.speed : 0);
     }
     gain(p.res, got); if (bub) award(k, bub);
-    const r = { ts: t, kind: x.kind, lvl: x.lvl, choice: o.name, safe: !o.skill, won, auto, got, bub, rare, hurt, lost: bad === 'lost', crew: names.filter(n => n !== p.name) };
+    const r = { ts: t, kind: x.kind, lvl: x.lvl, choice: o.name, safe: !o.skill, won, auto, got, bub, rare, hurt, lost: bad === 'lost', crew: names.filter(n => n !== p.name), ...(find ? { find } : {}) };
     p.trips = [r, ...(p.trips || [])].slice(0, 5);
     if (o.skill && won) st(p).expeditions = (st(p).expeditions || 0) + 1;
     logTo(k, SIGNALS[x.kind].icon, `${expName(x)}: ${!o.skill ? `${auto ? 'nobody chose in time, so your ships played it safe' : 'you played it safe'}. You got ${amtText(got)}.`
-      : won ? `“${o.name}” worked! You got ${amtText(got)}${bub ? ` and 🫧 ${bub} Bubbles` : ''}.${rare ? ' A rare find!' : ''}`
+      : won ? `“${o.name}” worked! You got ${amtText(got)}${bub ? ` and 🫧 ${bub} Bubbles` : ''}.${rare ? ' A rare find!' : ''}${find && find.id ? ` For the museum: ${find.icon} ${find.name}!` : ''}`
       : `“${o.name}” went wrong. ${bad === 'lost' ? `Your ships got lost and come home ${CFG.expLostMin} minutes later` : 'Your ships are damaged'}, with ${amtText(got)}.`}`, true);
   }
   if (won && x.lvl === 3 && o.skill) broadcast(`${SIGNALS[x.kind].icon} ${names.join(', ')} came home from the ${expName(x)} with full holds.`);
   world.expeditions.splice(world.expeditions.indexOf(x), 1);
   for (const k of Object.keys(x.crew)) notify(k, 'civ', { kind: 'exp' });
   return world.players[x.lead].trips[0];
+}
+// ---------- the discovery museum (stage 10) ----------
+// world.museum = { finds: { id: { by: [names], ts } }, done: { kind: ts } }. One find per expedition, for everyone who was on it. Missing ones come first.
+function museum() { return (world.museum = world.museum || { finds: {}, done: {} }); }
+function addFind(x, names, t) {
+  if (rand() >= CFG.findChance[x.lvl - 1]) return null;
+  const M = museum(), G = SETS[x.kind], open = G.finds.filter(f => !M.finds[f.id]);
+  if (!open.length) return { full: true };
+  const f = open[Math.min(open.length - 1, Math.floor(rand() * open.length))], n = G.finds.length - open.length + 1;
+  if (open.length === 1) settleAll(t); // what was made so far was made without the perk
+  M.finds[f.id] = { by: names, ts: t };
+  broadcast(`🏛️ ${names.join(', ')} found ${f.icon} ${f.name} for the museum. ${G.name}: ${n} of ${G.finds.length}.`);
+  if (open.length === 1) {
+    M.done[x.kind] = t;
+    const all = Object.keys(SETS).every(k => M.done[k]);
+    broadcast(all ? '🏛️ The museum is complete! Everyone gets the Museum Flag and the Museum Night sky.' : `🏛️ The ${G.name} collection is complete! For everyone, for good: ${G.desc}`);
+    for (const [k, p] of Object.entries(world.players)) if (p.home) {
+      logTo(k, '🏛️', `The museum finished its ${G.name} collection. ${G.desc}`, true);
+      if (museumGift(p)) logTo(k, '🏛️', 'The museum is complete! You got the Museum Flag and the Museum Night sky. Use them from your colony’s Overview.', true);
+    }
+  }
+  for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'museum' });
+  return { id: f.id, icon: f.icon, name: f.name, set: G.name };
+}
+const MUSEUM_GIFTS = ['flag:museum', 'sky:museum'];
+function museumGift(p) { // also for who joins later
+  if (!world.museum || !Object.keys(SETS).every(k => world.museum.done[k])) return false;
+  const add = MUSEUM_GIFTS.filter(id => !p.cosmetics.includes(id)); p.cosmetics.push(...add);
+  return add.length > 0;
+}
+const cosOf = p => (on(10) ? p.cosmetics : p.cosmetics.filter(id => !MUSEUM_GIFTS.includes(id)));
+const museumCount = () => Object.fromEntries(Object.entries(SETS).map(([k, g]) => [k, g.finds.filter(f => museum().finds[f.id]).length]));
+// ---------- supply orders (stage 10) ----------
+// p.orders = { day, given, list: [{ id, who, from, icon, text, need, got, by: { key: worth }, paid: { key: money }, end }] }. p.orderHelp = { day, ids }.
+// Goods are paid for as they come in, so a half-filled order that runs out costs nobody anything.
+const orderWorth = amt => Object.entries(amt).reduce((a, [k, v]) => a + v * CFG.orderWorth[k], 0);
+const orderLeft = o => Object.fromEntries(Object.entries(o.need).map(([k, v]) => [k, v - (o.got[k] || 0)]).filter(([, v]) => v > 0));
+function orderTick(key, t = now()) { // new ones turn up when the captain is here. True if anything changed
+  const p = world.players[key]; if (!p.home) return false;
+  const q = p.orders = p.orders || { day: '', given: 0, list: [] }, n = q.list.length, today = dayKey(t);
+  q.list = q.list.filter(o => o.end > t);
+  let changed = n !== q.list.length;
+  if (q.day !== today) { q.day = today; q.given = 0; changed = true; }
+  while (q.given < CFG.ordersPerDay && q.list.length < CFG.ordersPerDay) { q.list.push(newOrder(p, t, q.given === 0)); q.given++; changed = true; }
+  return changed;
+}
+function newOrder(p, t, meal) {
+  const make = {}, homes = p.colonies.map(id => world.planets[id]).filter(pl => pl && pl.colony);
+  for (const pl of homes) { const d = derive(pl); make.food = (make.food || 0) + d.plots * 12; for (const [k, v] of Object.entries(d.rates)) if (CFG.orderWorth[k]) make[k] = (make[k] || 0) + v; }
+  let can = Object.keys(CFG.orderWorth).filter(k => make[k] > 0);
+  for (const k of ['food', 'metal', 'minerals']) if (can.length < 2 && !can.includes(k)) can.push(k); // a brand-new colony starts with these
+  if (meal && !can.includes('food')) meal = false; // the first order of the day always wants Food, if you can grow it
+  const fits = ORDERS.filter(r => r.goods.filter(k => can.includes(k)).length >= 2 && (!meal || r.goods.includes('food'))), why = fits[Math.floor(rand() * fits.length)];
+  let goods = why.goods.filter(k => can.includes(k));
+  while (goods.length > (rand() < 0.5 ? 2 : 3)) { const drop = goods.filter(k => !meal || k !== 'food'); const d = drop[Math.floor(rand() * drop.length)]; goods = goods.filter(k => k !== d); }
+  const [a, b] = CFG.orderAmount, need = Object.fromEntries(goods.map(k => [k, clamp(Math.round((make[k] || 0) * CFG.orderRateHours * (0.75 + rand() * 0.5) / 5) * 5, a, b)]));
+  const pl = homes[Math.floor(rand() * homes.length)], people = citizensOf(pl);
+  world.nextOrder = (world.nextOrder || 0) + 1;
+  return { id: 'o' + world.nextOrder, who: people[Math.floor(rand() * people.length)].name, from: pl.name, icon: why.icon, text: why.text, need, got: {}, by: {}, paid: {}, end: t + Math.round(CFG.orderHours * H / CFG.speed) };
+}
+const helpsLeft = p => Math.max(0, CFG.orderHelps - (p.orderHelp && p.orderHelp.day === dayKey() ? p.orderHelp.ids.length : 0));
+function orderView(o, key, owner) {
+  const me = world.players[key];
+  return { id: o.id, who: o.who, from: o.from, icon: o.icon, text: o.text, need: o.need, got: o.got, end: o.end, owner: owner === key ? null : world.players[owner].name, money: Math.round(orderWorth(orderLeft(o)) * CFG.orderMoney),
+    helpers: Object.keys(o.by).filter(k => k !== owner && world.players[k]).map(k => world.players[k].name), can: owner === key || helpsLeft(me) > 0 || me.orderHelp.ids.includes(o.id) };
+}
+function ordersView(key) {
+  const t = now(), open = k => ((world.players[k].orders || {}).list || []).filter(o => o.end > t).map(o => orderView(o, key, k));
+  return { mine: open(key), friends: activePlayers(t).filter(k => k !== key).flatMap(open), helps: helpsLeft(world.players[key]) };
+}
+function orderFill(key, owner, o, give) {
+  const me = world.players[key], p = world.players[owner], worth = orderWorth(give), t = now(), full = orderWorth(o.need);
+  const due = (k, w, f) => { const was = o.paid[k] || 0, m = Math.round(w * CFG.orderMoney * f); o.paid[k] = m; return m - was; }; // rounded over the whole order, so small gifts don't pay more
+  pay(me.res, give);
+  for (const [k, v] of Object.entries(give)) o.got[k] = (o.got[k] || 0) + v;
+  o.by[key] = (o.by[key] || 0) + worth;
+  const money = due(key, o.by[key], 1); let thanks = 0;
+  gain(me.res, { money });
+  if (key !== owner) {
+    const helped = Object.entries(o.by).filter(([k]) => k !== owner).reduce((a, [, v]) => a + v, 0);
+    thanks = due('#thanks', helped, CFG.orderThanks); gain(p.res, { money: thanks });
+    const today = dayKey(); if (!me.orderHelp || me.orderHelp.day !== today) me.orderHelp = { day: today, ids: [] };
+    if (!me.orderHelp.ids.includes(o.id)) me.orderHelp.ids.push(o.id);
+    logTo(owner, '🧺', `${me.name} brought ${amtText(give)} for ${o.who}’s order.${thanks ? ` ${o.who} gave you 🪙 ${thanks} as a thank-you.` : ''}`, true);
+  }
+  const done = !Object.keys(orderLeft(o)).length; let bub = 0;
+  if (done) {
+    for (const [k, w] of Object.entries(o.by)) if (world.players[k]) {
+      const n = Math.max(1, Math.round(CFG.orderBubbles * w / full)); award(k, n); if (k === key) bub = n;
+      st(world.players[k]).orders = (st(world.players[k]).orders || 0) + 1;
+    }
+    p.orders.list.splice(p.orders.list.indexOf(o), 1);
+    logTo(owner, o.icon, `${o.who} on ${o.from} has everything they asked for. Thank you!`);
+  }
+  if (key !== owner) notify(owner, 'civ', { kind: 'orders' });
+  return { money, bubbles: bub, done, who: o.who };
 }
 function expView(x, key) {
   const t = now(), have = expHave(x, t), me = world.players[key], lm = mods(world.players[x.lead]);
@@ -1425,6 +1578,8 @@ const COSMETICS = {
   'flag:paw': { kind: 'flag', name: 'Paw Flag', icon: '🐾', price: 60, desc: 'A flag for your colony and your map tag.' },
   // earned in co-op events, not sold
   'flag:lantern': { kind: 'flag', name: 'Star Lantern Flag', icon: '🏮', desc: 'Earned by helping light the Great Star Lantern.' },
+  'flag:museum': { kind: 'flag', name: 'Museum Flag', icon: '🏛️', desc: 'For everyone, once the museum is complete.' },
+  'sky:museum': { kind: 'sky', name: 'Museum Night Sky', icon: '🏛️', desc: 'For everyone, once the museum is complete.' },
   'hat:helmet': { kind: 'hat', name: 'Mothership Buster Helmets', icon: '⛑️', desc: 'Earned by helping bring down the Harrower Mothership.' },
 };
 const EVENTS = {
@@ -1563,10 +1718,11 @@ function hubView(key) {
   const opened = !!p.daily && p.daily.day === today;
   return {
     project: on(7) ? projectView(key) : undefined,
+    ...(on(10) ? { orders: ordersView(key), museum: museum() } : {}),
     daily: { opened, streak: opened ? p.daily.streak : nextStreak(p), reward: dailyReward(opened ? p.daily.streak + 1 : nextStreak(p)) },
     quests: QUESTS.map(q => ({ id: q.id, icon: q.icon, name: q.name, reward: q.reward, bubbles: q.bubbles || 0, done: !!q.test(p), claimed: p.quests.includes(q.id) })),
     trades: tradesFor(key), contracts: contractsFor(key), event: eventView(key), lastEvent: world.lastEvent || null, nextEventAt: world.nextEventAt || null,
-    leaders: leaders(), news: world.news || [], cosmetics: p.cosmetics,
+    leaders: leaders(), news: world.news || [], cosmetics: cosOf(p),
     players: Object.entries(world.players).filter(([k, x]) => k !== key && x.home).map(([, x]) => x.name).sort(),
   };
 }
@@ -1631,6 +1787,7 @@ function colonyView(planet, viewerKey) {
   };
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
   if (own) {
+    if (on(10)) v.feast = { until: feasting(col) ? col.feast : 0, cost: feastCost(col), hours: CFG.feastHours, bonus: CFG.feastBonus };
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
     v.buf = col.buf;
     v.yields = Object.fromEntries(Object.keys(CROPS).map(k => [k, { yield: cropYield(planet, k), ms: growMs(planet, k), locked: cropLocked(planet, k) }]));
@@ -1697,10 +1854,10 @@ function playerView(key) {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
     ships: p.ships.map(s => shipView(s, m)), reports: p.reports, trophies: p.trophies, mods: m,
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
-    g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
+    g2: p.g2, cosmetics: cosOf(p), tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined,
-    ...(on(9) ? { signals: signalsView(key), trips: p.trips || [], exps: (world.expeditions || []).filter(x => x.crew[key]).map(x => expView(x, key)), recap: recapView(key) } : {}),
+    ...(on(9) ? { signals: signalsView(key), trips: p.trips || [], exps: (world.expeditions || []).filter(x => x.crew[key]).map(x => expView(x, key)), recap: recapView(key) } : {}), ...(on(10) ? { museum: museumCount() } : {}),
   };
 }
 const STATIC = {
@@ -1733,6 +1890,16 @@ function staticView() {
   if (on(9)) {
     S.SIGNALS = each(SIGNALS, g => ({ ...g, options: [...g.options, SAFE].map(({ loot, ...o }) => o) })); S.SKILLS = SKILLS;
     S.EXP = { ships: CFG.expShips, crew: CFG.expCrew, waitHours: CFG.expWaitHours, even: CFG.expEven, min: CFG.expMin, max: CFG.expMax, bubbles: CFG.expBubbles, lostMin: CFG.expLostMin };
+  }
+  if (on(10)) {
+    S.SETS = each(SETS, ({ perk, ...g }) => g); S.FINDS = { chance: CFG.findChance, bubbles: CFG.findBubbles };
+    S.ORDER = { helps: CFG.orderHelps, bubbles: CFG.orderBubbles, perDay: CFG.ordersPerDay, worth: CFG.orderWorth, money: CFG.orderMoney };
+    S.CROPS = each(CROPS, c => ({ ...c })); for (const k of Object.keys(CROPS)) if (CROP_OLD[k]) S.CROPS[k].old = true; else S.CROPS[k].job = CROP_JOB[k];
+    S.PTYPES = { ...PTYPES, ocean: { ...PTYPES.ocean, bonus: 'Corn loves it here, Water Purifiers count double' } };
+    S.CFG.light = { ...S.CFG.light, mealBonus: CFG.mealBonus10 };
+  } else {
+    S.COSMETICS = Object.fromEntries(Object.entries(COSMETICS).filter(([k]) => !MUSEUM_GIFTS.includes(k)));
+    const { museum: _, ...skies } = THEMES; S.THEMES = skies;
   }
   S.FACTIONS = each(FACTIONS, f => { const { profile, counters, buildDef, immuneOn, counterHint, ...old } = f; return on(3) ? { ...f, counterHint: hintOf(f) } : old; });
   if (!on(4)) {
@@ -1770,6 +1937,7 @@ function play(key, name, body) {
   if (on(2)) for (const inv of world.invasions) if (inv.owner === key && inv.status === 'coming' && !inv.alert) { inv.alert = true; save(); } // Garrison Alert: you're here for it
   settlePlayer(key);
   if (on(9)) { if (expTick()) save(); recap(key, last); }
+  if (on(10)) { museumGift(me); if (orderTick(key)) save(); }
   let planet, e, ship;
   switch (t) {
     case 'state':
@@ -2298,6 +2466,34 @@ function play(key, name, body) {
       save();
       return ok(key, null);
     }
+    case 'orderfill': { // bring goods for a supply order, your own or a friend's. Without `give`: everything you have that it still needs
+      if (!on(10)) return err('Unknown request.');
+      if (!me.home) return err('Found your colony first.');
+      const id = String(body.order || ''), owner = Object.keys(world.players).find(k => ((world.players[k].orders || {}).list || []).some(o => o.id === id && o.end > now()));
+      if (!owner) return err('That order is already done.');
+      const o = world.players[owner].orders.list.find(q => q.id === id), left = orderLeft(o), want = body.give == null ? left : cleanAmt(body.give);
+      if (owner !== key && !helpsLeft(me) && !me.orderHelp.ids.includes(id)) return err(`You can help with ${CFG.orderHelps} orders a day. Come back tomorrow!`);
+      if (!want || Object.keys(want).some(k => !has(o.need, k))) return err('They didn’t ask for that.');
+      const give = {};
+      for (const [k, v] of Object.entries(want)) { const n = Math.min(v, left[k] || 0, Math.floor(me.res[k] || 0)); if (n > 0) give[k] = n; }
+      if (!Object.keys(give).length) return err('You don’t have anything they still need.');
+      const r = orderFill(key, owner, o, give);
+      save();
+      return ok(key, null, { ...r, gave: give, hub: hubView(key) });
+    }
+    case 'feast': { // Food for a while of extra production
+      if (!on(10)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const col = planet.colony; settle(planet);
+      if (feasting(col)) return err('The party is still going!');
+      if (col.pop < 1) return err('Nobody lives here yet.');
+      const cost = feastCost(col);
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      pay(me.res, cost); col.feast = now() + Math.round(CFG.feastHours * H / CFG.speed);
+      logTo(key, '🎉', `${planet.name} is having a feast! Everything is made ${Math.round(CFG.feastBonus * 100)}% faster for ${CFG.feastHours} hours.`);
+      save();
+      return ok(key, planet);
+    }
     case 'recapok': if (!on(9)) return err('Unknown request.'); me.recap = null; save(); return ok(key, null);
     case 'migrate': { // Galaxy 2.0: the one-time button. Hands over the refund, then it is gone
       if (!me.g2) return err('You already moved to Galaxy 2.0.');
@@ -2810,4 +3006,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _signal: addSignal };
+module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _signal: addSignal, _sets: SETS };
