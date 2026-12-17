@@ -14,6 +14,9 @@
 //   UNSKILLED=1 no preparations, no help, random build order;  SMART_PREP=1 always answers the raid card, elite raids always picky;
 //   SMART_SUPPLY=1 buys ammo whenever it helps;  DEF_FIRST=1 half again as many turrets and shields;  SMALL=N stops building a colony at N levels;
 //   BLIND=1 careless elite raids pick a random plan without looking at the odds
+//   From stage 18 nobody sees the odds of each elite plan, only the scout's rating: unskilled bots pick the plan at random, plain bots use the
+//   twist rule (TWIST_RULE), smart bots (SMART_PREP) a faction-and-twist table (KNOWN, the best plan on average in 1,900 stage 17 elite raids).
+//   Standing orders come from the counter chart: the order made for the largest share of likely raiders.
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
@@ -80,7 +83,7 @@ function cropYield(planet, crop) {
 function cropYield0(planet, crop) {`);
     swap('function logTo(key, icon, text, alert = false) {', 'function logTo() {}\nfunction logTo0(key, icon, text, alert = false) {');
   }
-  src += '\nmodule.exports._x = { roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], liveArk: typeof liveArk === "function" ? liveArk : null, arkWhen: typeof arkWhen === "function" ? arkWhen : null, arkReady: typeof arkReady === "function" ? arkReady : null, devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
+  src += '\nmodule.exports._x = { roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, ORDERS: typeof ORDERS === "object" ? ORDERS : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], liveArk: typeof liveArk === "function" ? liveArk : null, arkWhen: typeof arkWhen === "function" ? arkWhen : null, arkReady: typeof arkReady === "function" ? arkReady : null, devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
   const SIM = { t: T0, random: Math.random, roll: null };
   const fakeFs = { readFileSync: () => { if (!worldJson) throw new Error('none'); return worldJson; }, existsSync: () => false, writeFileSync() {}, writeFile() {}, renameSync() {}, rename() {} };
   const mod = { exports: {} };
@@ -173,13 +176,18 @@ function makeBots(G, opt, seed, bubbles, S) {
     for (const id of p.colonies) {
       const pl = W.planets[id]; if (!pl || !pl.colony || b.r() > b.k.prep) continue;
       const v = X.ordersView(pl); let best = null, top = -1; // the order that holds most of the raids to be expected here
-      for (const o in v.raiders[0].win) if (o !== 'none') { let sum = 0; for (const x of v.raiders) sum += x.share * x.win[o]; if (sum > top) { top = sum; best = o; } }
+      if (CFG.lightStage >= 18) { for (const o in X.ORDERS) if (X.ORDERS[o].as === 'divert') { let sum = 0; for (const x of v.raiders) if (X.ORDERS[o].vs.includes(x.faction)) sum += x.share; if (sum > top) { top = sum; best = o; } } } // stage 18: from the counter chart
+      else for (const o in v.raiders[0].win) if (o !== 'none') { let sum = 0; for (const x of v.raiders) sum += x.share * x.win[o]; if (sum > top) { top = sum; best = o; } }
       if (best !== pl.colony.order) call(b, 'order', { planet: id, order: best });
     }
   }
   // Elite raids (stage 12 and later), only ever started by hand. Everybody sees the chance to hold of every plan. Players who prepare well (as often as they handle
   // a raid card well) are half the time picky: the best of all their chances, or wait if nothing reaches 60%. Else they take the oldest chance ('solid')
   // with the best colony, plan, ships and supplies they have for it, from 50%. Careless ones: oldest chance, home, first ships, no supplies, from 35%.
+  const TWIST_RULE = { jam: 'patrol', fronts: 'patrol', fast: 'guns', storm: 'guns' };
+  const KNOWN = { blob: { fast: 'patrol', fronts: 'guns', jam: 'patrol', storm: 'dig' }, crystal: { fast: 'guns', fronts: 'patrol', jam: 'dig', storm: 'guns' }, gremlin: { fast: 'guns', fronts: 'guns', jam: 'patrol', storm: 'dig' },
+    mushroom: { fast: 'guns', fronts: 'patrol', jam: 'patrol', storm: 'guns' }, robot: { fast: 'guns', fronts: 'patrol', jam: 'dig', storm: 'guns' } };
+  const SCOUT = { tough: 0, even: 1, easy: 2 };
   function elite(b, p) {
     const V = X.eliteView && CFG.lightStage >= 12 && !opt.noelite ? X.eliteView(b.key) : null;
     if (!V || V.run || V.raid || !V.list.length) return;
@@ -187,6 +195,20 @@ function makeBots(G, opt, seed, bubbles, S) {
     const look = (o, pl, ships, sup, level) => X.holding(pl, () => X.eliteLook(b.key, o, pl, ships, sup, level));
     const start = (o, pl, ships, sup, level, plan, how) => { const r = call(b, 'elitestart', { offer: o.id, planet: pl.id, ships: ships.map(s => s.id), sup: Object.keys(sup), level, plan }); if (r) { S.eliteHow[b.key + ':' + o.id] = how; S.eliteWait.push(V.list.length); } };
     const top = L => Object.keys(L.plans).sort((a, z) => L.plans[z].win - L.plans[a].win)[0];
+    if (CFG.lightStage >= 18) { // stage 18: the scout's word, and the plan from what the bot knows
+      const planOf = o => process.env.UNSKILLED || process.env.BLIND ? Object.keys(L0)[Math.floor(b.r() * 3)] : process.env.SMART_PREP ? KNOWN[o.faction][o.twist] : TWIST_RULE[o.twist], L0 = { guns: 1, patrol: 1, dig: 1 };
+      if (b.r() > b.k.prep) { const o = V.list[0], pl = W.planets[p.home], ships = all.slice(0, CFG.eliteShips), L = look(o, pl, ships, {}, 1); if (process.env.UNSKILLED || process.env.BLIND || L.rating !== 'tough') start(o, pl, ships, {}, 1, planOf(o), 'careless'); return; }
+      const how = process.env.SMART_PREP || hash(V.list[0].id + b.key) % 2 ? 'picky' : 'solid';
+      let best = null;
+      for (const o of how === 'picky' ? V.list : V.list.slice(0, 1)) for (const pl of cols) for (const level of V.two ? [2, 1] : [1]) {
+        const pw = look(o, pl, all, {}, 1).power, ships = [...all].sort((a, z) => pw[z.id] - pw[a.id]).slice(0, CFG.eliteShips), sup = {};
+        const cost = X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'ammo'); if (can(p, scale(cost, 2))) { sup.ammo = 1; if (ships.length) sup.plating = 1; }
+        const L = look(o, pl, ships, sup, level), v = SCOUT[L.rating] * 10 + (level === 2 && L.rating === 'easy' ? 5 : 0);
+        if (!best || v > best.v) best = { v, rating: L.rating, o, pl, ships, sup, level, plan: planOf(o) };
+      }
+      if (best && best.rating !== 'tough') start(best.o, best.pl, best.ships, best.sup, best.level, best.plan, how);
+      return;
+    }
     if (b.r() > b.k.prep) { const pl = W.planets[p.home], ships = all.slice(0, CFG.eliteShips), L = look(V.list[0], pl, ships, {}, 1), ks = Object.keys(L.plans), k = process.env.BLIND ? ks[Math.floor(b.r() * ks.length)] : top(L); if (process.env.BLIND || L.plans[k].win >= 35) start(V.list[0], pl, ships, {}, 1, k, 'careless'); return; }
     const how = process.env.SMART_PREP || hash(V.list[0].id + b.key) % 2 ? 'picky' : 'solid';
     let best = null;
