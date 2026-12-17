@@ -413,7 +413,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     });
     return k;
   };
-  const daily = [], snap = d => daily.push(B.bots.map(b => { const p = W.players[b.key]; if (!p || !p.home) return null; const done = p.season ? { rank: Object.keys(p.ranks || {}).length, tough: (p.deeds || {}).tough || 0, goals: Object.keys(p.season.got).filter(k => k.startsWith('m1:1:')).map(k => k.split(':').pop()), goals2: Object.keys(p.season.got).filter(k => k.startsWith('m1:2:')).map(k => k.split(':').pop()), hero: !!(p.ranks || {}).hero, goals4: Object.keys(p.season.got).filter(k => k.startsWith('m1:4:')).map(k => k.split(':').pop()), orders: p.colonies.map(id => W.planets[id] && W.planets[id].colony && W.planets[id].colony.order).filter(Boolean) } : {}; let dev = 0, pop = 0, best = 0; for (const id of p.colonies) { const pl = W.planets[id]; if (!pl || !pl.colony) continue; dev += X.devOf(pl.colony); pop += pl.colony.pop; best = Math.max(best, X.derive(pl).habTotal); } return { dev, pop: Math.round(pop), hab: best, colonies: p.colonies.length, tech: p.tech.length, ships: p.ships.length, food: Math.round(p.res.food || 0), metal: Math.round(p.res.metal || 0), money: Math.round(p.res.money || 0), science: Math.round(p.res.science || 0), bubbles: bubbles[b.key] || 0, ...done }; }));
+  const daily = [], snap = d => daily.push(B.bots.map(b => { const p = W.players[b.key]; if (!p || !p.home) return null; const done = p.season ? { rank: Object.keys(p.ranks || {}).length, tough: (p.deeds || {}).tough || 0, goals: Object.keys(p.season.got).filter(k => k.startsWith('m1:1:')).map(k => k.split(':').pop()), goals2: Object.keys(p.season.got).filter(k => k.startsWith('m1:2:')).map(k => k.split(':').pop()), hero: !!(p.ranks || {}).hero, goals4: Object.keys(p.season.got).filter(k => k.startsWith('m1:4:')).map(k => k.split(':').pop()), patrol: Object.keys(p.season.got).filter(k => +k.split(':')[1] > 4).length, orders: p.colonies.map(id => W.planets[id] && W.planets[id].colony && W.planets[id].colony.order).filter(Boolean) } : {}; let dev = 0, pop = 0, best = 0; for (const id of p.colonies) { const pl = W.planets[id]; if (!pl || !pl.colony) continue; dev += X.devOf(pl.colony); pop += pl.colony.pop; best = Math.max(best, X.derive(pl).habTotal); } return { dev, pop: Math.round(pop), hab: best, colonies: p.colonies.length, tech: p.tech.length, ships: p.ships.length, food: Math.round(p.res.food || 0), metal: Math.round(p.res.metal || 0), money: Math.round(p.res.money || 0), science: Math.round(p.res.science || 0), bubbles: bubbles[b.key] || 0, ...done }; }));
   let day = 1;
   for (;;) {
     let a = Infinity, who = null; for (const b of B.bots) { const n = B.next(b); if (n < a) { a = n; who = b; } }
@@ -488,6 +488,12 @@ function report(R, opt, ms) {
     const hr = [['player', 'day', 'Hero', 'week 4 easy', 'hard', 'heroic']];
     for (const k of kinds) for (const d of [25, 28].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)); hr.push([k, d, pct(x.filter(v => v.hero).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => (v.goals4 || []).includes(g)).length, x.length))]); }
     table(hr);
+  }
+  if (opt.days > 28 && R.some(r => r.daily.some(d => d.some(v => v && v.patrol)))) { // stage 15: patrol weeks after the month
+    console.log('\nPatrol weeks (stage 15): goals claimed after week 4 (3 a week are on offer)');
+    const pr = [['player', 'day', 'patrol goals', 'per week open']];
+    for (const k of kinds) for (const d of [35, 42, 49, 56].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)), m = mean(x.map(v => v.patrol || 0)); pr.push([k, d, f1(m), f1(m / ((d - 28) / 7))]); }
+    table(pr);
   }
   if (R.some(r => r.daily.some(d => d.some(v => v && v.goals)))) { // month 1
     console.log('\nMonth 1 (share of players who have it)');
