@@ -1,14 +1,14 @@
 # Stages 8 to 10: the next build after Hybrid
 
-**Stage 8 is built (the owner authorized it on 2026-12-16), on `claude/aero-stage8` only. Not merged into Hybrid, not installed, not live: each of those needs the owner's yes. Stages 9 and 10 are not to be started.**
+**Stage 8 is built (the owner authorized it on 2026-12-16), and is now part of `claude/aero-ultralight`. It goes live together with stages 1 to 7 (`GO-LIVE.md`). Not installed, not live yet. Stages 9 and 10 are not to be started.**
 
 ## The plan (owner's decision, 2026-12-16)
 1. **Stages 1 to 7 are the Hybrid build.** All seven get completed, then go live once (`ULTRALIGHT-UPDATE.md`). All seven are done on the branch, not live yet.
-2. **Stages 8 to 10 are the next build.** The owner had stage 8 built early; whether it goes live together with 1 to 7 or after them is still the owner's decision.
+2. **Stages 8 to 10 are the next build.** The owner had stage 8 built early, to go live together with 1 to 7.
 
 | Stage | What | Status |
 |---|---|---|
-| 8 War economy | Ties resources and combat together (below) | **Built and tested**, waiting for the owner's go-live decision |
+| 8 War economy | Ties resources and combat together (below) | **Built and tested**, goes live with 1 to 7 |
 | 9 | To be announced by the owner | Don't guess or plan it |
 | 10 | To be announced by the owner | Don't guess or plan it |
 
@@ -24,7 +24,7 @@
 | Salvage | Cargo Ships and Star Cruisers bring Metal and Titanium home from a destroyed nest | Wreck stays 3 h |
 
 ## Where the work is
-- Branch `claude/aero-stage8` = Hybrid at `f45020e` plus stage 8, set to stage 8 (`CFG.lightStage`). Hybrid itself (`claude/aero-ultralight`) stays at stage 7.
+- In `claude/aero-ultralight`, set to stage 8 (`CFG.lightStage`). Stages 1 to 7 alone: commit `f45020e`. `claude/aero-stage8` was the building branch and is no longer needed.
 - Everything is behind `on(8)` / `lit(8)`: with `lightStage: 7` it plays like Hybrid. All 36 test files pass at stage 8. `server.js` is untouched.
 - **Rules** (`civ.js`): `raidOdds`, `raidPlan`, `SUPPLIES`, `case 'supply'`, `fedNow`, `advance` (meals), `openNest`, `nestArrive`, `clearNest`, `salvageArrive`, `nestView`, `case 'nestsend'`.
 - **Screens** (`civ-ui.js`): `oddsLine`, `riskLine`, `supplyBox` (raid card), `nestCard` (Hub, Today), `.cv-meals` (Overview), the nest on the Star Map. Tutorial: meals and odds in Survival, nests in The Hub.
