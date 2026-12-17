@@ -104,6 +104,8 @@ const CFG = {
   pet: { baby: { hab: 2 }, child: { hab: 2, crop: 0.05 }, teen: { hab: 3, crop: 0.1 }, scruffy: { hab: 3, crop: 0.1 }, cheery: { hab: 4, crop: 0.15, warnMin: 10 }, radiant: { hab: 5, crop: 0.2, warnMin: 20 } },
   petMoveHours: 3,          // how often the pet can change colony
   bubblePoints: 10,         // galaxy project points per Bubble
+  projectDayPoints: 2500,   // [Infinity] project points one player can give per day, Bubbles included
+  projectWeight: { food: 0.25, energy: 0.25 }, // [{}] these count for less in a project (the Lantern drive keeps EV_POINTS)
   ammoDefenseBonus: 0.2,    // raid supplies: Turret ammo, added to the other colony defense bonuses
   platingPower: 0.15,       // Hull plating: ships here fight this much better…
   platingDamage: 0.5,       // …and take this share of the damage
@@ -1426,6 +1428,19 @@ function project() {
   if (!world.project) world.project = { i: 0, stage: 1, given: 0, goal: projectGoal(0), by: {} };
   return world.project;
 }
+const projectPts = k => EV_POINTS[k] * (CFG.projectWeight[k] ?? 1); // what one of these is worth to a project
+const pledgedToday = p => p.pledged && p.pledged.day === dayKey() ? p.pledged.n : 0;
+const pledgeLeft = p => Math.max(0, CFG.projectDayPoints - pledgedToday(p));
+// Cuts a gift down to what still counts today, before anything is paid: common things go in first, rare ones and Bubbles last.
+function trimPledge(give, bub, left) {
+  const out = { give: {}, bub: 0, pts: 0 };
+  for (const k of Object.keys(EV_POINTS)) {
+    const n = Math.min(give[k] || 0, Math.floor((left - out.pts) / projectPts(k)));
+    if (n > 0) { out.give[k] = n; out.pts += n * projectPts(k); }
+  }
+  out.bub = Math.min(bub, Math.floor((left - out.pts) / CFG.bubblePoints)); out.pts += out.bub * CFG.bubblePoints;
+  return out;
+}
 const projectGoal = i => PROJECTS[i] ? Math.round(PROJECTS[i].goal * (0.5 + 0.5 * Math.max(1, activePlayers().length))) : 0; // fixed when a stage starts
 function projectView(key) {
   const j = project(), P = PROJECTS[j.i];
@@ -2103,13 +2118,17 @@ function api(key, name, body) {
       for (const k of Object.keys(give)) if (!EV_POINTS[k]) return err(`The project can’t use ${RES[k].name}.`);
       if (!Object.keys(give).length && !bub) return err('Pick something to give.');
       if (!canPay(me.res, give)) return err(`You need ${shortBy(me.res, give)} more.`);
+      const room = pledgeLeft(me), g = trimPledge(give, bub, room);
+      if (room < 1) return err(`You’ve given all ${CFG.projectDayPoints} project points you can today. Thank you! The builders will be ready for more tomorrow.`);
+      if (!g.pts) return err(`Only ${Math.floor(room)} more project points fit today, and one of those is worth more than that. Try something smaller, or come back tomorrow.`);
       let left;
-      if (bub) { left = spend(key, bub); if (left === false) return err(`You need 🫧 ${bub} Bubbles for that.`); }
-      pay(me.res, give);
-      const pts = Object.entries(give).reduce((a, [k, v]) => a + v * EV_POINTS[k], 0) + bub * CFG.bubblePoints;
-      pledgePoints(key, pts);
+      if (g.bub) { left = spend(key, g.bub); if (left === false) return err(`You need 🫧 ${g.bub} Bubbles for that.`); }
+      pay(me.res, g.give);
+      me.pledged = { day: dayKey(), n: pledgedToday(me) + g.pts };
+      pledgePoints(key, g.pts);
       save();
-      return ok(key, null, { points: pts, hub: hubView(key), ...(bub ? { bubbles: left } : {}) });
+      const trimmed = g.bub < bub || Object.keys(give).some(k => (g.give[k] || 0) < give[k]);
+      return ok(key, null, { points: g.pts, gave: g.give, gaveBubbles: g.bub, trimmed, leftToday: pledgeLeft(me), hub: hubView(key), ...(g.bub ? { bubbles: left } : {}) });
     }
 
     // ----- social -----
