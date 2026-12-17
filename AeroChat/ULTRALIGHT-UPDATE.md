@@ -11,7 +11,7 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
 - **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 7 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair), 7 in The Hub (galaxy projects).
   All 36 test files pass at stage 8. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
-- **Next:** going live (`GO-LIVE.md`), only after the owner says yes. Live's contracts fix is merged and tested. The Galaxy 2.0 restart is built but off in the code. The owner said yes to it on 2026-12-16; it is switched on during `GO-LIVE.md`.
+- **Next:** going live (`GO-LIVE.md`), only after the owner says yes. Live's contracts fix is merged and tested. Galaxy 2.0 changed on 2026-12-17: now a full reset that only the admin can start, with no refund. That version is not built yet (see "Galaxy 2.0" below).
 - **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
   update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps (they are in the count, not in the list).
 - **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
@@ -33,19 +33,30 @@ Step by step, with the exact commands: `GO-LIVE.md`. The owner's yes before each
 
 **If something goes wrong once live:** lower `CFG.lightStage` in `civ.js`, `node tests/run.js all`, install. Later stages switch off again.
 
-## Galaxy 2.0: the restart at go-live (owner's decision, 2026-12-16)
-When Hybrid goes live, the live world starts over **once**:
-- All buildings and all research go, running ones too. A quarter of their cost comes back (`CFG.galaxy2Refund`), for every level and every research.
-- Planets without a colony are undiscovered again.
-- Each player gets a one-time **🌌 Migrate** button in the top bar. Its window explains the restart and pays the refund (`civ.migrate`), then the button is gone.
-- **Kept:** colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests. Uncollected goods and ripe crops go to the stockpile first; growing crops are lost.
-- **Details chosen while building:** a coming raid is called off. Ships near a world that disappears from the map wait at home. Nobody restarts with less than a new player has.
-  Running contracts keep running, so a seller makes little for the buyer until they rebuild (48 h at most).
-- **Since the balance fixes:** the new-player shield starts again (`p.made`), so no raids for 48 h, and old homes' metal goes up to rich 2 like new homes.
+## Galaxy 2.0: a full reset, started by the admin (owner's decision, 2026-12-17)
+**This replaces the decision of 2026-12-16 (buildings and research only, a quarter refunded, a Migrate button for everyone). The code still does the old version: NOT BUILT YET. Don't set `galaxy2: true` until it is changed, because that would run the old restart.**
 
-How it runs: `galaxy2()` in `civ.js`, from `load()`, only with `galaxy2: true` **and** stage 7, and never twice on one world (`world.galaxy2`).
-It saves `world-before-galaxy2.json` next to `world.json` first, and does nothing if that fails. **Lowering `CFG.lightStage` does not bring the old world back:**
-to undo it, quit the app and put that file back as `world.json`, with `galaxy2: false`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`.
+What the owner wants:
+- **Everything in Star Colonies starts from scratch, for every player:** colonies, buildings, research, stockpiles, ships, farm upgrades, the map, contracts, projects, quests, trophies, looks, ranks and goals. Everyone begins like a brand-new player.
+- **Nothing is refunded**, and nobody gets anything to make up for it.
+- **Only the admin sees the button.** Other players never see it.
+
+How this note reads it (check with the owner in the plan, before any code):
+- The admin's click starts the reset for everybody. It no longer runs by itself when the app starts.
+- AeroChat itself is untouched: accounts, friends, messages, rooms.
+- **Ask: do Bubbles reset too?** They are saved with the AeroChat account (`eco` in `server.js`), not in the Star Colonies world, so wiping the world leaves them.
+
+What has to change:
+| Where | Now | To do |
+|---|---|---|
+| `galaxy2()` in `civ.js` | Runs from `load()`, keeps most things, works out refunds | Runs only on the admin's request and starts a new empty world. Remove the refund (`CFG.galaxy2Refund`, `p.g2`) and the top-up (`extra`) |
+| `case 'migrate'` in `civ.js` | Any player collects a refund | Admin only, **checked on the server** (`s.key === ADMIN` in `server.js`), not just a hidden button |
+| `openMigrate()` and `.cv-migrate` in `civ-ui.js` | Shown to every player with a refund | Shown to the admin only. The window says that everything goes for everyone, and asks a second time |
+| Everyone else | Their own Migrate window | A news line, and the normal start for a new player |
+| `civ-galaxy2-test`, `ui-galaxy2-test` | Test the old rules | Rewrite: the world is empty, no refund, a player who isn't the admin is refused and sees no button, it can't run twice by accident |
+
+Keep as it is: `world-before-galaxy2.json` is saved next to `world.json` first, and the reset doesn't run if that fails. With a full reset it is the only way back:
+quit the app and put that file back as `world.json`. New players get the 48 h shield and metal rich 2 at home anyway.
 
 ## Balance (2026-12-17, branch `claude/aero-balance-fixes`)
 Tuned with `tools/hybrid-sim.js` (branch `claude/hybrid-sim`). Every number is in `CFG`.
@@ -57,7 +68,7 @@ Tuned with `tools/hybrid-sim.js` (branch `claude/hybrid-sim`). Every number is i
 | Meals | Colonists eat 0.3 Food an hour ×1, 3, 8 or 15 (Rough, Settled, Thriving, Paradise). Well fed: +15% production | `mealTier`, `mealBonus` |
 | Food limit | Harvests fill a player's food up to 3000 + 1500 per Resource Storage level, all colonies together (`foodCap`, `fitFood`). Only harvests stop there: loot, gifts, trades, refunds and rewards can go over, and nothing owned is taken away | `foodCap`, `foodCapPerStorage` |
 | Nests | Health × (0.4 + 0.1 per active player), at most ×1. Loot and wreck shrink with it | `nestCrew` |
-| Restart | Galaxy 2.0 starts the 48 h shield again and raises old homes' metal | in `galaxy2()` |
+| Restart | Old version of Galaxy 2.0: starts the 48 h shield again and raises old homes' metal. The full reset gives both anyway | in `galaxy2()` |
 
 What the simulation says (300 galaxies; the simulated players are guesses, so trust comparisons more than exact numbers):
 | | Raids won, 7 / 14 days | Nests destroyed, 7 / 14 days | Building levels, day 14 | Projects done on day |
@@ -66,7 +77,7 @@ What the simulation says (300 galaxies; the simulated players are guesses, so tr
 | One regular player | 88% / 93% | 55% / 59% | 188 | 5 / 13 / not in 28 days |
 | Three casual players | 76% / 80% | 19% / 26% | 156 | 5 / 11 / 22 |
 
-Known and accepted for now: active players run out of things to build after 1 to 2 weeks; three casual players still lose most raids on day 3 (39% won); after the restart, rich players keep their stockpiles
+Known and accepted for now: active players run out of things to build after 1 to 2 weeks; three casual players still lose most raids on day 3 (39% won); after the old restart, rich players kept their stockpiles (the full reset of 2026-12-17 ends that)
 (also Food far over the limit) and ships, and rebuild much faster. Tests: `civ-balance-test`, `civ-war-test` (nests, meals), `civ-galaxy2-test` (restart), `ui-war-test` (the messages).
 
 ## Month 1, stage 11: week 1, "First watch" (2026-12-17, branch `claude/aero-month1`)
