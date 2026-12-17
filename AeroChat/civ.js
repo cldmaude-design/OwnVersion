@@ -119,6 +119,7 @@ const CFG = {
   mealGrowth: 0.25,         // and how much faster colonists move in. Running out only ends the bonus
   nestHours: 6,             // [0] how long a raider nest stays in the open after a raid
   nestHealth: 1.5,          // × the strength of the raid that gave it away
+  nestCrew: [0.4, 0.1],     // [[1, 0]] a nest's health for few players: × (a + b × active players), at most 1
   nestLoot: 1.5,            // × the reward of a won raid, shared by damage
   wreckHours: 3,            // how long the wreck of a nest can be salvaged
   wreckMetal: 4, wreckTitanium: 0.1, // per point of nest health
@@ -1197,7 +1198,7 @@ function openNest(inv, from) {
   if (!free) return;
   const f = FACTIONS[inv.faction];
   world.nextNest = (world.nextNest || 0) + 1;
-  world.nest = { id: 'n' + world.nextNest, faction: inv.faction, planet: free.id, hp: Math.max(20, Math.round(inv.strength * CFG.nestHealth)), dmg: 0, by: {}, end: t + CFG.nestHours * H / CFG.speed, dead: false, wreck: null };
+  world.nest = { id: 'n' + world.nextNest, faction: inv.faction, planet: free.id, hp: Math.max(20, Math.round(inv.strength * CFG.nestHealth * Math.min(1, CFG.nestCrew[0] + CFG.nestCrew[1] * activePlayers(t).length))), dmg: 0, by: {}, end: t + CFG.nestHours * H / CFG.speed, dead: false, wreck: null };
   broadcast(`${f.icon} The trail of the ${f.name} leads to their nest. Strike it together from the 🌟 Hub in the next ${CFG.nestHours} hours.`);
   for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest', open: f.name, hours: CFG.nestHours });
 }

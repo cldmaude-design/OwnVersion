@@ -74,7 +74,12 @@ check('no raid: nothing to supply', (reset(), !!N('supply', { planet: home.id, s
 // ---------- nests ----------
 const nestNow = () => { const i = civ._spawn(home.id, 'gremlin'); i.strength = 40; told.length = 0; land(i); return W.nest; };
 reset(); let n = nestNow();
-check('a raid gives away a nest, 1.5 times as strong, for 6 hours', n && n.hp === 60 && n.end === clock + 6 * H && !W.planets[n.planet].colony, n);
+check('a raid gives away a nest, 1.5 times as strong (60% of that for two players), for 6 hours', n && n.hp === 36 && n.end === clock + 6 * H && !W.planets[n.planet].colony, n);
+{ // the fewer players around, the weaker the nest
+  const count = k => { reset(); pp.seen = clock - (k === 1 ? 4 * 24 : 0) * H; const more = []; for (let i = 2; i < k; i++) { more.push('x' + i); W.players['x' + i] = { name: 'X' + i, home: 'none', seen: clock, colonies: [], ships: [], res: {}, tech: [], log: [], reports: [] }; }
+    const hp = nestNow().hp; for (const m of more) delete W.players[m]; return hp; };
+  const hps = [1, 2, 4, 6, 9].map(count); check('nest health: 50% alone, 60% for two, 80% for four, full from six on', hps.join() === '30,36,48,60,60', hps);
+  reset(); n = nestNow(); }
 check('everyone hears about it', ['nova', 'pip'].every(k => told.some(([x, d]) => x === k && d.kind === 'nest' && d.open === F.gremlin.name)));
 { const id = n.id; const i = civ._spawn(pp.home, 'blob'); i.hitAt = clock - 1; Q('state'); check('one nest at a time', W.nest.id === id); }
 const base = W.planets[n.planet], near = home.id;
@@ -91,10 +96,10 @@ clock = pp.ships[0].mission.arrive + 1; civ.tick();
 check('destroyed: damage adds up to its health', n.dead && Math.round(n.by.nova + n.by.pip) === n.hp && n.by.pip === 5, n.by);
 check('loot is shared by damage, both get Bubbles', pn.res.metal - food0.n > pp.res.metal - food0.p && purse.nova === b0.nova + CFG.helperBubbles && purse.pip === b0.pip + CFG.helperBubbles, [pn.res.metal - food0.n, pp.res.metal - food0.p]);
 check('helpers get their hours of peace', home.colony.lastInv > clock - MIN);
-check('the wreck stays 3 hours', Math.abs(n.end - clock - 3 * H) < 1000 && n.wreck.metal === 240 && n.wreck.titanium === 6, n.wreck);
+check('the wreck stays 3 hours', Math.abs(n.end - clock - 3 * H) < 1000 && n.wreck.metal === 144 && n.wreck.titanium === 4, n.wreck);
 check('no second strike on a wreck', (clock = Math.max(clock, pn.ships[0].mission ? pn.ships[0].mission.back + 1 : clock), civ.tick(), !!N('nestsend', { ships: ['d1'] }).error));
 const ti = pn.res.titanium, me0 = pn.res.metal; r = N('nestsend', { ships: ['c1'] }); check('a Cargo Ship can go for the wreck', !r.error, r.error || '');
-clock = pn.ships[1].mission.arrive + 1; civ.tick(); check('salvage: titanium first, then metal, up to its hold', pn.res.titanium - ti === 6 && pn.res.metal - me0 === 240 && !n.wreck.metal && !n.wreck.titanium, [pn.res.titanium - ti, pn.res.metal - me0]);
+clock = pn.ships[1].mission.arrive + 1; civ.tick(); check('salvage: titanium first, then metal, up to its hold', pn.res.titanium - ti === 4 && pn.res.metal - me0 === 144 && !n.wreck.metal && !n.wreck.titanium, [pn.res.titanium - ti, pn.res.metal - me0]);
 pp.ships = [ship('c9', 'cargo', pp.home, { hp: 50 })]; check('an empty wreck takes no more ships', !!Q('nestsend', { ships: ['c9'] }).error);
 clock = n.end + 1; civ.tick(); check('then it drifts apart', W.nest === null && !N('state').me.nest);
 reset(); n = nestNow(); clock = n.end - MIN; pn.seen = clock; pn.ships = [ship('d1', 'defender', near, { hp: 148 })]; check('too far to make it: refused', /in time/.test(N('nestsend', { ships: ['d1'] }).error || ''));
