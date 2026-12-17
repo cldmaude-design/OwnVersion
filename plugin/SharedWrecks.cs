@@ -185,7 +185,19 @@ public class SharedWrecksPlugin : BaseUnityPlugin
 
     // ---- Cemetery helpers (the game's list is private; swap it to reuse its XML code) ----
 
-    static IList GetList(CemeteryManager cm) { return (IList)ListField.GetValue(cm); }
+    internal static IList GetList(CemeteryManager cm) { return (IList)ListField.GetValue(cm); }
+    static readonly MethodInfo SaveCem = AccessTools.Method(typeof(CemeteryManager), "SaveCemetery");
+
+    // Your own Cemetery keeps only your last run: drop every local wreck except 'keep' and save.
+    internal static void KeepOnlyLocal(CemeteryManager cm, object keep)
+    {
+        IList list = GetList(cm);
+        if (list == null || list.Count <= 1 || keep == null) return;
+        int before = list.Count;
+        for (int i = list.Count - 1; i >= 0; i--) if (!ReferenceEquals(list[i], keep)) list.RemoveAt(i);
+        SaveCem.Invoke(cm, null);
+        Log.LogInfo("Kept only your last run's wreck (star " + ((CemeteryManager.UserDerivingSpaceShipInfo)keep).starIndex + "), removed " + (before - list.Count) + " older.");
+    }
 
     internal static string EncodeOne(CemeteryManager cm, object entry)
     {
@@ -334,8 +346,24 @@ static class Patch_AddShipToCemetery
             if (entry == null || ReferenceEquals(entry, __state)) return; // not recorded (too early, filtered...)
             string xml = SharedWrecksPlugin.EncodeOne(__instance, entry);
             SharedWrecksPlugin.I.QueueUpload(__1, xml);
+            SharedWrecksPlugin.KeepOnlyLocal(__instance, entry);
         }
         catch (Exception e) { SharedWrecksPlugin.Log.LogError("Upload hook failed: " + e); }
+    }
+}
+
+// When the game loads its Cemetery, trim older runs left from before (the list is in the order they were added).
+[HarmonyPatch(typeof(CemeteryManager), "LoadCemetery")]
+static class Patch_LoadCemetery
+{
+    static void Postfix(CemeteryManager __instance)
+    {
+        try
+        {
+            IList list = SharedWrecksPlugin.GetList(__instance);
+            if (list != null && list.Count > 1) SharedWrecksPlugin.KeepOnlyLocal(__instance, list[list.Count - 1]);
+        }
+        catch (Exception e) { SharedWrecksPlugin.Log.LogError("Cemetery trim failed: " + e); }
     }
 }
 

@@ -95,7 +95,7 @@ plugin/    SharedWrecks.cs (source), SharedWrecks.dll (prebuilt), build.ps1
 - `node server/server.js` listens on port 8787, on **127.0.0.1 and the Tailscale address only**, never on
   Wi-Fi/LAN. Set `HOSTS=0.0.0.0` (and `PORT`, `WRECKS_FILE`) to change that, for example on a VPS.
 - Endpoints: `GET /health`, `GET /wrecks` (JSON), `GET /wrecks.txt` (format the game reads), `POST /wrecks`.
-- It keeps only the newest wreck: a new upload replaces the old one, so each player sees one shared wreck (the last one someone else left) plus their own Cemetery wrecks. Set WRECKS_KEEP=n to keep more. To delete one, stop the server, edit `server/wrecks.json`, and start it again.
+- It keeps one wreck per player: a new upload replaces that player's older one, so everyone sees each other pilot's last run. The mod also trims your own local Cemetery to your last run. WRECKS_KEEP=n caps the number of players kept (default 50). To delete one, stop the server, edit `server/wrecks.json`, and start it again.
 - There's no login. Anyone who can reach the server can upload, which is why it stays on Tailscale.
 
 ### Config (`...\OutThereOmega\BepInEx\config\outthere.sharedwrecks.cfg`)

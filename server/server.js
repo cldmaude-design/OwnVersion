@@ -9,15 +9,21 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 8787;
 const FILE = process.env.WRECKS_FILE || path.join(__dirname, 'wrecks.json');
-// Only the newest wrecks are kept: with 1, a new upload replaces the old one (each player then sees one shared wreck,
-// the last one someone else left, plus their own local Cemetery wrecks). WRECKS_KEEP raises it.
-const MAX_WRECKS = Math.max(1, Number(process.env.WRECKS_KEEP) || 1);
+// One wreck per player: a new upload replaces that player's older one, so everyone sees each other pilot's last run.
+// (Players are told apart by playerId, which each install makes once.) MAX_WRECKS caps how many players are kept.
+const MAX_WRECKS = Math.max(1, Number(process.env.WRECKS_KEEP) || 50);
+const who = (x) => x.playerId || x.player;
 const MAX_XML = 64 * 1024;        // one wreck's XML
 const ID_RE = /^[0-9a-fA-F-]{36}$/;
 
 let wrecks = [];
 try { wrecks = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { /* first run */ }
-if (wrecks.length > MAX_WRECKS) { wrecks.splice(0, wrecks.length - MAX_WRECKS); save(); }
+{
+  const n = wrecks.length;
+  wrecks = wrecks.filter((x, i) => !wrecks.slice(i + 1).some((y) => who(y) === who(x))); // newest per player
+  if (wrecks.length > MAX_WRECKS) wrecks.splice(0, wrecks.length - MAX_WRECKS);
+  if (wrecks.length !== n) save();
+}
 
 function save() {
   fs.writeFileSync(FILE + '.tmp', JSON.stringify(wrecks));
@@ -84,6 +90,7 @@ const server = http.createServer((req, res) => {
         xml: w.xml,
         time: Date.now(),
       };
+      wrecks = wrecks.filter((x) => who(x) !== who(rec));
       wrecks.push(rec);
       if (wrecks.length > MAX_WRECKS) wrecks.splice(0, wrecks.length - MAX_WRECKS);
       save();
