@@ -2604,7 +2604,7 @@ window.AeroCiv = function (A) {
   function hubExchange(body) {
     const X = hub.exchange, K = ST.EXCH; if (!X || !K) return;
     const top = el('div', { class: 'cv-sec cv-exch' }, el('h4', { text: '🎩 Galaxy Exchange' }),
-      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Every business gets its own ticker; a colony with 2 or more gets a colony ticker that follows them all. Prices move once a day (next in ${fmtDur(X.next - now())}). Buy shares with Money, sell them back at ${Math.round(K.sell * 100)}% (${Math.round(K.sellBoom * 100)}% in a Booming colony). Shares pay ${K.dividend * 100}% of their worth every ${K.dividendDays} days. Nothing here touches fleets or defenses.` }));
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Every business gets its own ticker; a planet with 2 or more gets a planet ticker that follows them all. Prices move once a day (next in ${fmtDur(X.next - now())}). Buy shares with Money, sell them back at ${Math.round(K.sell * 100)}% (${Math.round(K.sellBoom * 100)}% in a Booming colony). Shares pay ${K.dividend * 100}% of their worth every ${K.dividendDays} days. Nothing here touches fleets or defenses.` }));
     body.appendChild(top);
     if (X.war) { // ---- the price war
       const w = X.war, box = el('div', { class: 'cv-sec cv-war' }, el('h4', { text: `⚔️ Price war: ${w.an} vs ${w.bn} · ${w.left} contest${w.left === 1 ? '' : 's'} left` }),
@@ -2635,7 +2635,7 @@ window.AeroCiv = function (A) {
     for (const c of X.cols.filter(c => c.tick)) {
       const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
       tb.appendChild(el('div', { class: 'cv-tick col', 'data-col': c.planet },
-        el('div', { class: 'nm' }, el('b', { text: `🪐 ${c.name}` }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' colony ticker · no dividend' }), el('span', { class: 'cv-tag ' + c.status.toLowerCase(), text: c.status }), c.war ? el('span', { class: 'cv-tag', text: '⚔️ war' }) : null),
+        el('div', { class: 'nm' }, el('b', { text: `🪐 ${c.name}` }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' planet ticker · no dividend' }), el('span', { class: 'cv-tag ' + c.status.toLowerCase(), text: c.status }), c.war ? el('span', { class: 'cv-tag', text: '⚔️ war' }) : null),
         el('div', { class: 'px' }, el('b', { text: c.index.toFixed(1) }), el('span', { class: c.ch >= 0 ? 'up' : 'down', text: ` ${pctTxt(c.ch)}` })),
         el('div', { class: 'own' }, el('small', { text: `You hold ${fmtN(c.held)} · all your shares here 🪙 ${fmtN(c.worth)} of ${fmtN(K.cap)}` })),
         el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => hubAct('extrade', { col: c.planet, n: +q.value || 1 }) }),
@@ -2669,7 +2669,7 @@ window.AeroCiv = function (A) {
     const feed = el('div', { class: 'cv-sec cv-feed' }, el('h4', { text: '📮 Exchange news' }));
     for (const f of X.feed) feed.appendChild(el('div', { class: 'cv-news ' + f.cls, text: `Day ${f.d}: ${f.text}` }));
     if (!X.feed.length) feed.appendChild(el('small', { text: 'Nothing yet.' }));
-    if (!X.war && X.warNext) feed.appendChild(el('small', { text: `The next price war can start in ${fmtDur(X.warNext - now())}, between the two biggest colony tickers.` }));
+    if (!X.war && X.warNext) feed.appendChild(el('small', { text: `The next price war can start in ${fmtDur(X.warNext - now())}, between the two biggest planet tickers.` }));
     body.appendChild(feed);
   }
   function rallyGame() { // optional: 15 seconds of arrows. The better you hit them, the more your side's odds go up (at most ST.EXCH.rally)

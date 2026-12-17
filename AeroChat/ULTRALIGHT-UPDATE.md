@@ -237,7 +237,7 @@ Status: done. A light port of the Whiterun Exchange mini game (`whiterun-referen
 
 | Rule | As built | Dials and names |
 |---|---|---|
-| Tickers | A business gets 4 letters from its name; a colony with 2 or more gets a colony ticker = 100 × today's prices / starting prices | `uniqTick`, `colIndex`, `bizPerColony` 3, `bizMax` 4 |
+| Tickers | A business gets 4 letters from its name; a planet with 2 or more gets a planet ticker (the colony's) = 100 × today's prices / starting prices | `uniqTick`, `colIndex`, `bizPerColony` 3, `bizMax` 4 |
 | Daily move | Once a day, at most 3% either way, between 20 and 500. Raids your colony wins add 1%, lost ones take 4% | `bizMove`, `bizRaidWin`, `bizRaidLoss`, `exSettle` |
 | Booms, busts | 5% a day: +3% for 3 days. 4%: −5% for 2 days. Colony status Slumping under 88, Booming over 125 | `bizBoom`, `bizBust`, `bizStatus` |
 | Bankrupt | Under 35 it goes bust: no trading, no takings. Rescue, or it pulls through by itself after 10 days at 50 | `bizBroke`, `bizRescue*`, `bizSelf*` |

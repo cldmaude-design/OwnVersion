@@ -1876,14 +1876,14 @@ function bizStart(key, planetId, name, kind) {
   pay(p.res, CFG.bizCost);
   const id = 'z' + (++E.n), b = E.biz[id] = { id, owner: key, planet: planetId, name, kind, tick: uniqTick(name, Object.values(E.biz).map(x => x.tick)), price: CFG.bizStart, p0: CFG.bizStart, hist: [CFG.bizStart], next: (rand() * 2 - 1) * CFG.bizMove, mood: null, broke: null, made: E.day };
   exNews(`🎩 New on the Exchange: ${b.name} (${b.tick}), a ${BIZ_KINDS[kind].name} on ${pl.name}, at ${b.price}.`, 'good');
-  if (bizIn(planetId).length === 2) { const L = bizIn(planetId); pl.colony.exTick = uniqTick(pl.name, Object.values(world.planets).map(x => x.colony && x.colony.exTick).filter(Boolean)); exNews(`🎩 ${pl.name} now has its own colony ticker, ${pl.colony.exTick}, which follows ${L.map(z => z.name).join(' and ')}.`, 'good'); }
+  if (bizIn(planetId).length === 2) { const L = bizIn(planetId); pl.colony.exTick = uniqTick(pl.name, Object.values(world.planets).map(x => x.colony && x.colony.exTick).filter(Boolean)); exNews(`🎩 ${pl.name} now has its own planet ticker, ${pl.colony.exTick}, which follows ${L.map(z => z.name).join(' and ')}.`, 'good'); }
   logTo(key, '🎩', `You opened ${b.name} on ${pl.name}. It pays you about ${amtText({ money: CFG.bizTake })} a day at its starting price.`);
   return null;
 }
 function exTrade(key, body) {
   const p = world.players[key], X = exMe(p), E = exch(), n = Math.max(1, Math.min(100000, Math.floor(Number(body.n) || 1))), sell = !!body.sell;
   const b = body.biz ? E.biz[String(body.biz)] : null, col = body.col ? world.planets[String(body.col)] : null;
-  if (!b && !(col && col.colony && colIndex(col.id) !== null)) return 'Pick a business or a colony ticker.';
+  if (!b && !(col && col.colony && colIndex(col.id) !== null)) return 'Pick a business or a planet ticker.';
   const id = b ? b.planet : col.id, price = b ? b.price : colIndex(id), have = b ? X.held[b.id] || 0 : X.cs[id] || 0;
   if (b && b.broke) return `${b.name} is bust: no trading until it is rescued.`;
   if (sell) {
