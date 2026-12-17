@@ -58,12 +58,13 @@ function planet(type) {
 }
 
 // ================= ships (32x22, facing right), one file per class and paint =================
-const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', crimson: '#d8344c' };
+const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', crimson: '#d8344c', hero: '#7a3cff' };
 const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffd34d', '#5fe0a8', '#4fc3f7', '#b39bff'];
 function paintPal(paint) {
   if (paint === 'rainbow') return x => pal(RAINBOW[Math.floor(x / 3) % 6]);
   if (paint === 'gold') return () => PAL.gold;
   if (paint === 'crimson') return () => ({ o: '#4a0a18', b: '#d8344c', hi: '#ffcf3f', sh: '#931a34' }); // gold trim: the highlights
+  if (paint === 'hero') return () => ({ o: '#2a0e5e', b: '#7a3cff', hi: '#ffcf3f', sh: '#4f20b0' }); // violet with gold trim
   if (paint === 'galaxy') return () => ({ o: '#1d0f5a', b: '#5a3ce0', hi: '#ff9ed2', sh: '#38209a' });
   if (paint === 'snow') return () => PAL.white;
   const P = pal(PAINTS[paint]); return () => P;
@@ -139,6 +140,8 @@ const FLAGS = {
   rookie(cv, ox, oy) { cv.map(['..r..', '.rrr.', 'rr.rr', 'r.y.r', '.yyy.'], { r: '#d8344c', y: '#ffcf3f' }, ox, oy - 1); },
   scout(cv, ox, oy) { cv.map(['.bbb.', 'b.r.b', 'b.w.b', '.bbb.'], { b: '#1f5f9e', r: '#e9573a', w: '#8fb4d8' }, ox, oy); },
   storm(cv, ox, oy) { cv.map(['..yy', '.yy.', 'yyyy', '.yy.', 'yy..'], { y: '#6a3ce0' }, ox, oy - 1); },
+  ark(cv, ox, oy) { cv.map(['y...y', '.y.y.', '..y..', '.y.y.', 'y...y'], { y: '#7a3cff' }, ox, oy - 1); },
+  monument(cv, ox, oy) { cv.map(['..y..', '.yyy.', '.y.y.', '.y.y.', 'yyyyy'], { y: '#c8961c' }, ox, oy - 1); },
   guild(cv, ox, oy) { cv.map(['.rrr.', 'rwwwr', 'rwgwr', 'rwwwr', '.rrr.'], { r: '#d8344c', w: '#ffe9c0', g: '#e39a2d' }, ox, oy - 1); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
@@ -206,6 +209,7 @@ const SKY = {
   ion(cv) { gradient(cv, 0, 144, ['#0b1030', '#141d4c', '#1d2a66', '#352f8a', '#4b3fa8', '#5f7fd0']); stars(cv, 60, 60); const P = { w: '#5a63b8', m: '#39408c', d: '#232a66' }; cloud(cv, 60, 34, 11, P); cloud(cv, 170, 26, 12, P); cloud(cv, 228, 44, 8, P);
     for (const [x0, y0, n] of [[64, 46, 9], [176, 40, 11], [224, 54, 6]]) { let x = x0; for (let k = 0; k < n; k++) { const nx = x + Math.round((rnd() - .5) * 14); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#7fd0ff', 2); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#ffffff'); if (k === 4) cv.line(nx, y0 + 35, nx + 14, y0 + 52, '#a9e4ff'); x = nx; } } },
   forge(cv) { gradient(cv, 0, 144, ['#3a1430', '#6e2440', '#b23c3c', '#e8703a', '#ffab4f', '#ffe08a']); const P = { w: '#e08a5a', m: '#a8504a', d: '#6a2c40' }; cloud(cv, 56, 30, 11, P); cloud(cv, 164, 22, 12, P); cloud(cv, 226, 42, 8, P); for (let k = 0; k < 70; k++) cv.set(Math.floor(rnd() * 256), Math.floor(30 + rnd() * 110), k % 3 ? '#ffd34d' : '#fff3b0'); },
+  starfall(cv) { gradient(cv, 0, 144, ['#0a0520', '#1b0f4a', '#3a1f7a', '#6a3cbf', '#b98cff', '#f0dcff']); for (let k = 0; k < 90; k++) cv.set(Math.floor(rnd() * 256), Math.floor(rnd() * 110), k % 4 ? '#ffffff' : '#ffd34d'); for (let k = 0; k < 6; k++) { const x = Math.floor(30 + rnd() * 200), y = Math.floor(10 + rnd() * 60); for (let d = 0; d < 12; d++) cv.set(x - d, y + (d >> 1), d < 2 ? '#ffffff' : '#c8b4ff', 255 - d * 18); } },
 };
 // what a colony's role looks like (stage 13): stands at both ends of the colony
 const tone = (o, hi, b, sh) => ({ o, hi, b, sh }), LOOKS = {

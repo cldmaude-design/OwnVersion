@@ -191,6 +191,7 @@ window.AeroCiv = function (A) {
   .cv-scene.dawn { background: linear-gradient(#2a2158 0%, #7a3a78 35%, #e8684a 65%, #ffc46a 88%); }
   .cv-look { position: absolute; z-index: 1; pointer-events: none; transform: translate(-50%, -100%); } .cv-look img { display: block; width: 80px; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
   .cv-scene.forge { background: linear-gradient(#3a1430 0%, #b23c3c 40%, #e8703a 65%, #ffe08a 90%); }
+  .cv-scene.starfall { background: linear-gradient(#0a0520 0%, #3a1f7a 45%, #6a3cbf 70%, #f0dcff 95%); }
   .cv-scene.ion { background: linear-gradient(#0b1030 0%, #1d2a66 40%, #4b3fa8 70%, #7fd0ff 92%); }
   .cv-scene.sakura { background: linear-gradient(#ffd1e3 0%, #fff0f5 50%, #d6f0ff 85%); }
   .cv-scene.galaxy { background: radial-gradient(ellipse at 30% 20%, #b56dff 0%, transparent 45%), radial-gradient(ellipse at 75% 35%, #ff6fb5 0%, transparent 40%), linear-gradient(#170a3d 0%, #3b1a7a 55%, #5b3fc4 85%); }
@@ -395,6 +396,11 @@ window.AeroCiv = function (A) {
   .cv-odds { font-size: 12px; margin: 4px 0; } .cv-odds b { font-size: 14px; } .cv-odds.good b { color: #2f7d14; } .cv-odds.mid b { color: #8a5a00; } .cv-odds.bad b { color: #b3301a; }
   .cv-prep i { font-style: normal; font-weight: 700; color: #1f5f9e; } .cv-prep:disabled { opacity: .6; cursor: default; background: #fff; }
   .cv-nest { border: 2px solid #ff9f80; background: linear-gradient(#fff8f4, #ffe9df); }
+  .cv-ark { padding: 10px; border-radius: 14px; border: 2px solid #7a3cff; background: linear-gradient(#f4efff, #e2d6ff); }
+  .cv-ark .h { display: flex; gap: 10px; align-items: center; } .cv-ark .h .grow { flex: 1; } .cv-ark .big { font-size: 36px; } .cv-ark h4 { margin: 0; color: #4b2f9e; font-size: 15px; }
+  .cv-signal { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #1b1440; color: #d8ccff; font-size: 12px; }
+  .cv-monument { border: 2px solid #d8b23c; background: linear-gradient(#fffbea, #fff1c2); }
+  .cv-pl .cv-arkmark { font-size: 20px; }
   /* month 1: ranks, weekly goals, standing orders, the away report */
   .cv-rank { cursor: help; } .cv-ranks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
   .cv-ranks > div { text-align: center; padding: 6px 4px; border: 2px solid #8e9fb5; background: #eef3f8; color: #5c7086; font-size: 11px; }
@@ -732,7 +738,8 @@ window.AeroCiv = function (A) {
     for (const p of planets) {
       const n = el('div', { class: 'cv-pl' + (p.mine ? ' mine' : '') + (p.invasion ? ' invaded' : '') + (!p.explored && p.type ? ' detected' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, title: p.explored ? p.name : p.type ? `Unexplored ${ST.PTYPES[p.type].name} planet` : 'Unexplored planet' },
         planetArt(!p.explored && p.type ? { ...p, explored: true } : p, Math.round(32 * p.size), { face: p.explored }),
-        p.invasion ? el('div', { class: 'alien' }, alienSVG(p.invasion.faction, 26)) : me.nest && me.nest.planet === p.id ? el('div', { class: 'alien nest', style: me.nest.dead ? { filter: 'grayscale(1)', opacity: .7 } : {} }, alienSVG(me.nest.faction, 26)) : null,
+        p.invasion ? el('div', { class: 'alien' }, alienSVG(p.invasion.faction, 26)) : me.nest && me.nest.planet === p.id ? el('div', { class: 'alien nest', style: me.nest.dead ? { filter: 'grayscale(1)', opacity: .7 } : {} }, alienSVG(me.nest.faction, 26))
+          : me.ark && !me.ark.dead && me.ark.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: 'The Hive Ark' }, '⚔️') : me.monument && me.monument.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: `Monument, tier ${me.monument.tier}` }, '🏛️') : null,
         p.owner ? el('span', { class: 'tag', text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.owner) }, rankTag(p.rank)) : null);
       n.onpointerdown = e => e.stopPropagation();
       n.onclick = e => { e.stopPropagation(); select(p); };
@@ -884,7 +891,7 @@ window.AeroCiv = function (A) {
     const side = el('div', { class: 'ph-side' });
     root.appendChild(side);
     if (card) side.appendChild(card);
-    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Striking', tour: 'Touring', nest: 'Striking', salvage: 'Salvaging', elite: 'Elite raid' };
+    const ST_NAME = { explore: 'Exploring', colonize: 'Settling', station: 'Moving', defend: 'Defending', event: 'Striking', tour: 'Touring', nest: 'Striking', ark: 'Striking', salvage: 'Salvaging', elite: 'Elite raid' };
     const ships = (me.ships || []).slice(0, 6);
     side.appendChild(el('div', { class: 'ph-scard' }, el('div', { class: 'ct', text: 'Fleet' }),
       ships.length ? ships.map(s => el('div', { class: 'frow', title: shipStatus(s) }, shipSVG(s.cls, s.paint, 24), el('b', { text: s.name }),
@@ -1444,14 +1451,14 @@ window.AeroCiv = function (A) {
 
   // ---------- Stage 4: colony scene life (visual only) ----------
   const BLD_PHOTO = { dome: 'a84', farm: 'a96', mine: 'a79', solar: 'a19', storage: 'a36', spaceport: 'a27', oxygen: 'a44', water: 'a58', lab: 'a108', turret: 'a76', park: 'a105', climate: 'a5', shield: 'a6', flowers: 'a99', fountain: 'a57', statue: 'a21' };
-  const THEME_PHOTO = { day: ['a61', 'saturate(1.15)', '50% 0%'], sunset: ['a5', 'sepia(.45) hue-rotate(-40deg) saturate(1.9)', '50% 20%'], aurora: ['a28', 'hue-rotate(-50deg) saturate(1.4) brightness(.85)', '40% 30%'], starry: ['a28', 'brightness(.55) saturate(1.2)', '60% 20%'], dawn: ['a5', 'sepia(.6) hue-rotate(-50deg) saturate(2.2) brightness(.9)', '50% 20%'], ion: ['a28', 'hue-rotate(20deg) saturate(1.6) brightness(.7)', '40% 30%'], forge: ['a5', 'sepia(.7) hue-rotate(-30deg) saturate(2.4)', '50% 20%'] };
+  const THEME_PHOTO = { day: ['a61', 'saturate(1.15)', '50% 0%'], sunset: ['a5', 'sepia(.45) hue-rotate(-40deg) saturate(1.9)', '50% 20%'], aurora: ['a28', 'hue-rotate(-50deg) saturate(1.4) brightness(.85)', '40% 30%'], starry: ['a28', 'brightness(.55) saturate(1.2)', '60% 20%'], dawn: ['a5', 'sepia(.6) hue-rotate(-50deg) saturate(2.2) brightness(.9)', '50% 20%'], ion: ['a28', 'hue-rotate(20deg) saturate(1.6) brightness(.7)', '40% 30%'], forge: ['a5', 'sepia(.7) hue-rotate(-30deg) saturate(2.4)', '50% 20%'], starfall: ['a28', 'hue-rotate(40deg) saturate(1.5) brightness(.6)', '50% 20%'] };
   // surface strips for the ground (bottom of the photo: grass, water, sand)
   const GROUND_PHOTO = { lush: ['a61', 'saturate(1.25)'], ocean: ['a58', 'saturate(1.2)'], desert: ['a61', 'sepia(.8) saturate(1.8) hue-rotate(-14deg)'] };
   function colonyFx(sc, ground, c) {
     const P = c.planet, th = THEME_PHOTO[c.theme || 'day'] || THEME_PHOTO.day, gp = GROUND_PHOTO[P.type] || PLANET_PHOTO[P.type] || PLANET_PHOTO.lush;
     const IMG = AeroScene.IMG, px = PX();
     if (px) {
-      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy', 'dawn', 'ion', 'forge'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
+      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy', 'dawn', 'ion', 'forge', 'starfall'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
       ground.classList.add('pxg'); ground.style.background = `url(/art/px-gr-${PX_PLANETS.includes(P.type) ? P.type : 'lush'}.png) 0 0 / 192px 192px`;
     }
     // photo sky behind everything, photo surface on the big round ground (it pans slowly: the planet turns)
@@ -1873,6 +1880,7 @@ window.AeroCiv = function (A) {
     if (!m) return s.hp <= 0 ? '🔧 Needs repairs' : `⚓ Docked at ${planetName(s.at)}`;
     const verb = { explore: 'Exploring', colonize: 'Flying to settle', station: 'Moving to', defend: 'Flying to defend', tour: `Taking ${m.tourists} tourists to` }[m.type] || 'Flying to';
     if (m.type === 'event') return `🛸 Striking the mothership · back in ${fmtDur(Math.max(0, m.back - t))}`;
+    if (m.type === 'ark') return `⚔️ Striking the Hive Ark · home in ${fmtDur(Math.max(0, m.back - t))}`;
     if ((m.type === 'nest' || m.type === 'salvage') && t < m.arrive) return `${m.type === 'nest' ? '💥 Flying to the raider nest' : '📦 Flying to the wreck'} · arrives in ${fmtDur(m.arrive - t)}`;
     if (t < m.arrive) return `🚀 ${verb} ${planetName(m.to)} · arrives in ${fmtDur(m.arrive - t)}`;
     if (m.type === 'tour' && t < m.leave) return `📸 ${m.tourists} tourists on holiday at ${planetName(m.to)} · home in ${fmtDur(m.back - t)}`;
@@ -2103,6 +2111,79 @@ window.AeroCiv = function (A) {
     card.appendChild(box);
     return card;
   }
+  // ---------- the Hive Ark and the monument (stage 14) ----------
+  const shipsOf = ks => ks.map(k => ST.SHIPS[k].name + 's').join(' and ');
+  function arkCard() { // one boss for the whole galaxy: 3 shields, one a day. Strikes, supplies and repairs all count
+    const a = me.ark, K = ST.ARK; if (!a || !K) return null;
+    const card = el('div', { class: 'cv-sec cv-ark' });
+    if (a.dead) {
+      const left = el('b'), upd = () => { left.textContent = a.next > now() ? fmtDur(a.next - now()) : 'any moment now'; }; upd(); live.push(upd);
+      card.append(el('div', { class: 'h' }, el('div', { class: 'big', text: '💥' }), el('div', { class: 'grow' }, el('h4', { text: 'The Hive Ark is down!' }), el('div', { style: { fontSize: '12px' } }, `It fell at ${a.where}. The next Ark comes in `, left, '.'))),
+        el('p', { style: { fontSize: '12px', margin: '4px 0' }, text: `${a.helpers} player${a.helpers === 1 ? '' : 's'} helped. Your part: ${fmtN(a.mine)} points.` }));
+      if (me.signal) card.appendChild(el('div', { class: 'cv-signal', text: '📡 Something in the wreck is still sending: a signal from past the edge of the galaxy. Nobody knows what it means yet.' }));
+      return card;
+    }
+    const F = ST.FACTIONS[a.faction] || {};
+    card.append(el('div', { class: 'h' }, a.faction ? alienSVG(a.faction, 44) : el('div', { class: 'big', text: '⚔️' }),
+      el('div', { class: 'grow' }, el('h4', { text: `⚔️ The Hive Ark · shield ${a.shield} of ${a.shields}` }), el('div', { style: { fontSize: '12px' }, text: `At ${a.where}. ${a.up ? 'The next shield is going up.' : `This shield is led by the ${a.name || F.name}.`}` }))));
+    card.appendChild(el('p', { style: { fontSize: '12px', margin: '4px 0' }, text: `The whole galaxy hits the same shield, one shield a day. Its health follows the fighting ships of everyone who played in the last ${K.activeDays} days, so it is about as hard alone as with ten players. Fighting, supplies and repairs all count.` }));
+    if (a.up) {
+      const left = el('b'), upd = () => { left.textContent = a.up > now() ? fmtDur(a.up - now()) : 'any moment now'; }; upd(); live.push(upd);
+      card.appendChild(el('p', { style: { fontSize: '12px' } }, `Shield ${a.shield} is down! Shield ${a.shield + 1} goes up in `, left, '. Rest your ships until then.'));
+      return card;
+    }
+    card.append(el('div', { class: 'cv-vs' }, el('span', { text: '🛡️' }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: Math.min(100, a.dmg / a.hp * 100) + '%' } })), el('span', { text: `${fmtN(a.dmg)} / ${fmtN(a.hp)}` })),
+      el('div', { style: { fontSize: '11px', color: '#3d6584', margin: '2px 0 6px' }, text: `${a.players} active player${a.players === 1 ? '' : 's'} · ${a.helpers} helping · your points: ${fmtN(a.mine)}` }));
+    // strikes
+    const box = el('div', { class: 'cv-pick cv-arkstrike' });
+    box.appendChild(el('div', { style: { fontSize: '12px' }, text: `💥 Strike: fighting ships hit the Ark and are home in ${K.awayMin} minutes, ${Math.round(K.hurt[0] * 100)}% to ${Math.round((K.hurt[0] + K.hurt[1]) * 100)}% damaged. Each ship can strike once every ${K.strikeHours} hours. ${a.best.length ? `${shipsOf(a.best)} hit this shield ×${K.counter}.` : ''}` }));
+    const pick = el('div');
+    box.appendChild(pick);
+    if (!a.ready) pick.appendChild(el('span', { style: { fontSize: '12px', color: '#3d6584' }, text: me.ships.some(s => ST.SHIPS[s.cls].combat) ? 'No fighting ship is ready to strike right now.' : 'No fighting ship yet. Build one in the 🛸 Hangar!' }));
+    else pick.appendChild(el('button', { class: 'btn small green', text: `🎯 Pick ships (${a.ready} ready)`, onclick: async () => {
+      const r = await api('civ.arklook', {}); if (!r.ok) return;
+      pick.textContent = '';
+      const picks = [];
+      for (const x of r.body.ships) {
+        const s = me.ships.find(y => y.id === x.id), wait = x.busy || x.ready > now(); if (!s) continue;
+        const cb = el('input', { type: 'checkbox', value: s.id, disabled: wait, checked: !wait }); picks.push(cb);
+        pick.appendChild(el('label', { style: wait ? { opacity: .55 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · ${x.busy ? 'busy' : x.ready > now() ? `ready in ${fmtDur(x.ready - now())}` : `hits for about ${fmtN(x.hit)}`}${x.counter ? ' ×' + K.counter : ''}`));
+      }
+      pick.appendChild(el('button', { class: 'btn small green', text: '💥 Strike the Ark', onclick: () => {
+        const ships = picks.filter(c => c.checked && !c.disabled).map(c => c.value);
+        if (!ships.length) return toast('Pick a ship first.');
+        hubAct('arkstrike', { ships }, b => { ding([880, 660, 990]); toast(`💥 ${fmtN(b.dealt)} points${b.counter ? ' (the right ships!)' : ''}. Home in ${K.awayMin} minutes.`); });
+      } }));
+    } }));
+    card.appendChild(box);
+    // supplies and repairs
+    const sup = el('div', { class: 'cv-preps cv-arksup' });
+    const row = (kind, letter, icon, label, res, effect) => {
+      const n = a.packs[kind] || 0, used = a.sent[letter] || 0, full = used >= K.packMax, P = ST.PACKS[kind];
+      sup.appendChild(el('div', { class: 'cv-prep' + (full ? ' chosen' : '') }, el('b', { text: `${icon} ${label} · ${used} / ${K.packMax} for this shield` }),
+        `Worth ${fmtN(a.pack)} points (${K.packShips} of your average fighting ships), and ${effect} `,
+        full ? null : el('span', {}, el('button', { class: 'btn tiny', disabled: !n, text: `Send ${P.icon} ${P.name} (you have ${n})`, onclick: () => hubAct('arksend', { kind }, () => toast(`${P.icon} Sent: ${fmtN(a.pack)} points.`)) }), ' ',
+          el('button', { class: 'btn tiny', disabled: !canPay(res), text: `Pay ${amtList(res)}`, onclick: () => hubAct('arksend', { kind, pay: 'res' }, () => toast(`${icon} Sent: ${fmtN(a.pack)} points.`)) }))));
+    };
+    row('rations', 'u', '🥫', 'Supplies', { food: K.food }, `your next strike hits +${Math.round(K.packPower * 100)}%.`);
+    row('parts', 'r', '🔧', 'Repairs', { metal: K.metal }, 'the ships of your next strike come home unhurt.');
+    card.appendChild(sup);
+    if (a.fed || a.fix) card.appendChild(el('div', { style: { fontSize: '12px' }, text: `Waiting for your next strike: ${[a.fed ? `${a.fed} suppl${a.fed === 1 ? 'y' : 'ies'}` : '', a.fix ? `${a.fix} repair${a.fix === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')}.` }));
+    const auto = el('input', { type: 'checkbox', checked: a.auto, onchange: () => hubAct('arkauto', { on: auto.checked }) });
+    card.appendChild(el('label', { class: 'cv-arkauto', style: { fontSize: '12px', display: 'block', margin: '4px 0' } }, auto, ` Send spare Rations and Spare Parts by themselves (keeps ${K.keep} of each for raids).`));
+    card.appendChild(el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: `When the last shield falls, everyone who helped gets 🫧 ${K.bubbles[0]} to ${K.bubbles[1]} Bubbles by their share and the Ark Buster Flag. A share of at least ${Math.round(K.heroShare * 100)}% of a fair split counts toward the Hero rank. The next Ark comes ${K.nextDays} days later.` }));
+    return card;
+  }
+  function monumentCard() { // where the first Ark fell: gifts of metal and money make it grow. It gives looks and names, no power
+    const M = me.monument, K = ST.ARK; if (!M || !K) return null;
+    const card = el('div', { class: 'cv-sec cv-monument' }, el('h4', { text: `🏛️ The monument at ${M.where} · tier ${M.tier}` }),
+      el('div', { class: 'cv-vs' }, el('span', { text: '🏛️' }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: Math.min(100, M.pts / M.goal * 100) + '%' } })), el('span', { text: `${fmtN(M.pts)} / ${fmtN(M.goal)} to tier ${M.tier + 1}` })),
+      el('p', { style: { fontSize: '12px', margin: '4px 0' }, text: `A gift is ${amtList(M.chunk)}. It only makes the monument grow and puts your name on it: no power, no resources back. Give ${fmtN(M.statue)} in all for the Monument Flag. You gave ${fmtN(M.mine)}.` }));
+    if (M.heroes.length) card.appendChild(el('div', { class: 'cv-heroes', style: { fontSize: '12px' }, text: `👑 Heroes: ${M.heroes.join(', ')}` }));
+    if (M.top.length) card.appendChild(el('div', { style: { fontSize: '12px' }, text: `Top givers: ${M.top.map(x => `${x.name} ${fmtN(x.pts)}`).join(' · ')}` }));
+    card.appendChild(el('button', { class: 'btn small', disabled: !canPay(M.chunk), text: `🏛️ Give ${amtList(M.chunk)}`, onclick: () => hubAct('monument', {}, () => { ding([523, 784]); toast('🏛️ Thank you! Your name is on the monument.'); }) }));
+    return card;
+  }
   function prepBox(inv) { // one choice per raid, with its price spelled out
     const box = el('div', { class: 'cv-preps' });
     if (inv.prep) { const p = ST.PREPS[inv.prep]; box.appendChild(el('div', { class: 'cv-prep chosen' }, el('b', { text: `${p.icon} ${p.name}` }), p.desc)); }
@@ -2300,6 +2381,7 @@ window.AeroCiv = function (A) {
         el('div', { style: { fontSize: '11px', color: '#3d6584' }, text: 'Open one every day for a bigger crate. Day 7 includes Quantum Cores.' })),
       dy.opened ? null : el('button', { class: 'btn green', text: '📦 Open', onclick: () => hubAct('daily', {}, b => { ding([523, 659, 784, 1047]); toast(`📦 Day ${b.streak}! You got ${amtList(b.got)}`, { ms: 5000 }); }) })));
     const nest = nestCard(); if (nest) body.appendChild(nest);
+    if (lit(14)) { const a = arkCard(); if (a) body.appendChild(a); const m = monumentCard(); if (m) body.appendChild(m); }
     body.appendChild(eventCard());
     body.appendChild(projectCard());
     if ((me.tut || []).length < CHAPTERS.length) body.appendChild(el('div', { class: 'cv-row', style: { marginBottom: '12px' } }, el('div', { class: 'ic', text: '📖' }), el('div', { class: 'grow' }, el('b', { text: 'New here, or forgot something?' }), el('div', { style: { color: '#3d6584' }, text: `The tutorial walks you through everything, with a small reward per chapter. ${(me.tut || []).length} / ${CHAPTERS.length} done.` })), el('div', { class: 'acts' }, el('button', { class: 'btn tiny green', text: '📖 Tutorial', onclick: () => openTutMenu() }))));
@@ -3053,7 +3135,7 @@ window.AeroCiv = function (A) {
       if (me) me.event = dt.event;
     } else if (dt.kind === 'event' && me) me.event = null;
     if (dt.kind === 'nest' && dt.open) { const t = `👾 The ${dt.open} gave away their nest! Strike it from the 🌟 Hub in the next ${dt.hours} hours.`; toast(t, { ms: 8000 }); desktop(t); }
-    if (['event', 'eventprogress', 'trades', 'nest'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
+    if (['event', 'eventprogress', 'trades', 'nest', 'ark'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
       clearTimeout(onEvent.h);
       onEvent.h = setTimeout(() => openHub(), 500);
     }

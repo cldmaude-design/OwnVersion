@@ -100,6 +100,11 @@ const IC = {
   factory(cv) { sh(cv, P.brown, m => { m.rect(2, 2, 3, 9); m.rect(6, 4, 3, 7); }); sh(cv, P.steel, m => m.rect(0, 8, 16, 8)); for (const x of [2, 7, 12]) cv.rect(x, 11, 2, 2, '#ffcf3f'); cv.set(4, 0, '#93a5bd'); cv.set(5, 1, '#93a5bd'); },
   castle(cv) { sh(cv, P.steel, m => { m.rect(1, 5, 14, 11); for (const x of [0, 6, 12]) m.rect(x, 2, 4, 5); }); cv.rect(6, 10, 4, 6, '#3f2a16'); cv.rect(3, 9, 1, 3, '#3f5470'); cv.rect(12, 9, 1, 3, '#3f5470'); },
   can(cv) { sh(cv, P.steel, m => m.rect(3, 1, 10, 14)); cv.rect(4, 5, 8, 6, '#e9573a'); cv.rect(6, 7, 4, 2, '#fff3e0'); },
+  swords(cv) { for (const [x0, x1] of [[2, 13], [13, 2]]) { cv.line(x0, 2, x1, 13, '#3f5470', 2); cv.line(x0, 2, x1, 13, '#d4dbe6'); } cv.rect(3, 11, 3, 3, '#b8743a'); cv.rect(10, 11, 3, 3, '#b8743a'); cv.line(2, 10, 6, 14, '#ffcf3f'); cv.line(13, 10, 9, 14, '#ffcf3f'); },
+  temple(cv) { sh(cv, P.stone, m => { poly(m, [[1, 5], [8, 1], [15, 5]]); m.rect(1, 5, 14, 2); m.rect(1, 13, 14, 3); for (const x of [2, 6, 9, 13]) m.rect(x, 7, 2, 6); }); },
+  dish(cv) { sh(cv, P.steel, m => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 6, y - 6) < 6 && x + y < 13) m.put(x, y); }); cv.line(5, 9, 10, 15, '#3f5470', 2); cv.rect(7, 14, 7, 2, '#3f5470'); cv.set(11, 3, '#ff4d4d'); ring(cv, 11, 3, 3, '#9a7ef4', 4.8, 6.6); },
+  kingcrown(cv) { sh(cv, P.gold, m => { m.rect(2, 8, 12, 6); poly(m, [[2, 8], [2, 2], [5, 6], [8, 1], [11, 6], [14, 2], [14, 8]]); }); cv.set(8, 10, '#ff4d6a'); cv.set(4, 11, '#5fb0f0'); cv.set(11, 11, '#5fb0f0'); },
+  shootstar(cv) { for (let d = 0; d < 9; d++) cv.line(2 + d, 13 - d, 3 + d, 13 - d, d < 4 ? '#c8b4ff' : '#9a7ef4'); sh(cv, P.gold, m => starMask(m, 11, 5, 2, 4.5)); },
   // ---- arrows + marks ----
   up(cv) { sh(cv, P.green, m => { poly(m, [[8, 0], [15, 8], [11, 8], [11, 15], [5, 15], [5, 8], [1, 8]]); }); },
   play(cv) { sh(cv, P.blue, m => poly(m, [[3, 1], [14, 8], [3, 15]])); },
@@ -120,7 +125,7 @@ const ICON_MAP = {
   '🥇': 'medal', '🎖': 'medal', '💖': 'sparkheart', '🛸': 'ufo', '🤝': 'handshake', '🎁': 'gift', '🛍': 'bags', '📖': 'book', '🪐': 'planet', '🏡': 'homegarden',
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
   '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
-  '🏭': 'factory', '🏰': 'castle', '🥫': 'can',
+  '🏭': 'factory', '🏰': 'castle', '🥫': 'can', '⚔': 'swords', '🏛': 'temple', '📡': 'dish', '👑': 'kingcrown', '🌠': 'shootstar',
 };
 IC.lock = cv => ICONS.lock(cv);
 

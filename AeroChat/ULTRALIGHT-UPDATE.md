@@ -153,6 +153,37 @@ Days 8 to 14 and building levels are the same (casual day 21: 186.3 and 186.4). 
 To watch: fortress everywhere wins the most raids, and its price (25% less production) is small for a rich player. If everybody picks it, try `roleDef` 0.2 first.
 Stages 8 and 11 play exactly as at `d1e6f41` and `db199a8` (sim, 4 galaxies, 14 days). Tests: `civ-role-test`, `ui-role-test` (port 8827), `civ-stage-test`. Sim: `--days 21 --role farm|factory|fortress|none`.
 
+## Month 1, stage 14: week 4, "The Hive Ark" (2026-12-17, branch `claude/aero-month1`)
+Status: done. The full test run passed on 2026-12-17: 45/45 test files passed in 400s. A boss for the whole galaxy, over several days. Nothing in it is hidden: the card shows every give and cost.
+| Rule | As built | Dials and names |
+|---|---|---|
+| When | When the first player's week 4 opens, on a random free planet. After it falls, the next one comes 3 days later | `ARK_WEEK`, `arkOpensAt`, `arkNextDays` |
+| Shields | 3, one a day: the next goes up 24 hours after the last went up (or at once if that is past). Each is led by other aliens | `arkShields`, `arkShieldHours`, `raiseShield`, `shieldDown` |
+| Health | 2.5 × the strike power of the fighting ships of everyone seen in the last 2 days, at least 200. So it is as hard alone as with ten, and it shrinks when players drop out | `arkHealth`, `arkActiveDays`, `arkFloor`, `arkActive` |
+| Strikes | Any fighting ships at home. Home in 90 minutes, 15% to 30% damaged, again after 8 hours. The right ships for the shield's aliens hit ×1.5 | `arkStrike`, `arkAwayMin`, `arkHurt`, `arkStrikeHours`, `ARK_COUNTERS`, `arkCounter` |
+| Supplies | A Rations pack (stage 13) or 1,000 food. Worth 2 average fighting ships, and the next strike hits +15%. 3 per shield | `arkSend`, `arkPackShips`, `arkFood`, `arkPackMax`, `packPower` |
+| Repairs | A Spare Parts pack or 2,000 metal. Worth the same, and the next strike's ships come home unhurt. 3 per shield | `arkMetal` |
+| By themselves | A tick box sends spare packs when made or when a shield goes up, keeping 1 of each for raids | `arkAuto`, `arkAutoKeep` |
+| The fall | Everyone who helped: 50 to 300 Bubbles by their share (150 for an average share) and the Ark Buster Flag. 25% of a fair share counts toward Hero. The mystery signal (once, no promises). The monument appears where the first Ark fell | `arkFall`, `arkBubbles`, `arkHeroShare`, `world.signal` |
+| Monument | Gifts of 10,000 metal and 10,000 money. Tiers at 40,000 × 1.5 each. Only looks and names: Monument Flag after 40,000 given, Heroes listed | `monumentGive`, `monChunk`, `monFirst`, `monStep`, `monStatue` |
+| Hero | One Ark with a fair share, and right-ship strikes on 3 different days. Gives Hero's Violet paint and your name in gold on the monument | `RANKS`, `deeds.ark`, `deeds.arkday` |
+| Goals | Easy "Into the breach": 3 hits of any kind. Hard "Right ships for the job": 3 shields hit with the right ships. Heroic "All hands": a strike, supplies and repairs on the same day, on 2 days | `MONTH`, `arkhits`, `arkshields`, `allhands` |
+| Normal and elite raids | Go on as before. Ark ships are home in 90 minutes, so colonies stay guarded | |
+
+On screen (`civ-ui.js`): `arkCard` and `monumentCard` in Hub Today, `.cv-arkmark` on the Star Map, mission text `ark`. Requests: `arklook` (changes nothing), `arkstrike`, `arksend`, `arkauto`, `monument`. Looks: `flag:ark`, `flag:monument`, `sky:starfall`, `paint:hero`.
+
+Playing alone: the health follows your own fleet, so one player brings it down in about 4 days. Roles: a farm or factory makes the packs; a fortress has nothing extra here.
+
+Sim, days 22 to 28 (100 galaxies; the Ark's time from 40):
+| | Raids won before | After | Ark down after | Hero by day 28 |
+|---|---|---|---|---|
+| Three casual players | 90.5% | 89.1% | 4.2 days | 94% |
+| One regular player | 96.3% | 96.9% | 3.0 days | 100% |
+| Group of 6 | 96.4% | 95.9% | 2.9 days | 100% |
+
+Days 8 to 14 are the same. Monument tier 4 to 8 by day 28 (metal and money finally have a use). Shields 1 to 3 go up on days 22, 23 and 24, so the quickest possible Ark is about 2 days.
+Stages 8, 11, 12 and 13 play exactly as at `bdfd89e` (sim, 6 galaxies, 21 days). `--verify` passes at 28 days. Tests: `civ-ark-test`, `ui-ark-test` (port 8828), `civ-stage-test`. Sim: `--days 28 --from 22`.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.

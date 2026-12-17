@@ -89,6 +89,14 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A new paint needs its colour in three places (PAINTS in civ.js, public/art.js, tools/pixel-civ.js) and a COSMETICS entry with a stage. Without that entry everybody gets it for free.
 - Start the full test run last and alone. It takes about 8 minutes.
 
+### Stage 14
+- A boss whose health follows the active fleets: give it a floor, and set a huge health in tests, or one strike breaks the shield and the screen moves on.
+- The sim's `wake()` must also wake at the boss's next moment (`arkWhen`), or shields go up late and the days look longer than they are.
+- `module.exports._x` in the sim is a single-quoted string: use double quotes inside it.
+- A faction's counters for a new fight: write the table out (`ARK_COUNTERS`). Using only what FACTIONS already has left most shields with no right ship.
+- In a screen test, wait a second after a server event (the Hub redraws once when it hears it), and don't click the first `.cv-nav .btn`: it leaves Star Colonies.
+- Five new icons cost one python step for both maps (tools/pixel-icons.js and public/pixel.js), then `node tools/pixel-icons.js` and `node tools/pixel-civ.js`; only the new PNGs change.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

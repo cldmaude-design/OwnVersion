@@ -293,7 +293,7 @@
   // ======================================================================
   // ships (face right, viewBox 120 x 80)
   // ======================================================================
-  const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', crimson: '#d8344c' };
+  const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', crimson: '#d8344c', hero: '#7a3cff' };
   function paintStops(p) {
     if (p === 'rainbow') return [[0, '#ff6b6b'], [.25, '#ffd34d'], [.5, '#5fe0a8'], [.75, '#4fc3f7'], [1, '#b39bff']];
     if (p === 'galaxy') return [[0, '#ff9ed2'], [.45, '#6a4cff'], [1, '#1d0f5a']];
