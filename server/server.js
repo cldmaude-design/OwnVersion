@@ -9,12 +9,15 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 8787;
 const FILE = process.env.WRECKS_FILE || path.join(__dirname, 'wrecks.json');
-const MAX_WRECKS = 2000;          // oldest are dropped past this
+// Only the newest wrecks are kept: with 1, a new upload replaces the old one (each player then sees one shared wreck,
+// the last one someone else left, plus their own local Cemetery wrecks). WRECKS_KEEP raises it.
+const MAX_WRECKS = Math.max(1, Number(process.env.WRECKS_KEEP) || 1);
 const MAX_XML = 64 * 1024;        // one wreck's XML
 const ID_RE = /^[0-9a-fA-F-]{36}$/;
 
 let wrecks = [];
 try { wrecks = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { /* first run */ }
+if (wrecks.length > MAX_WRECKS) { wrecks.splice(0, wrecks.length - MAX_WRECKS); save(); }
 
 function save() {
   fs.writeFileSync(FILE + '.tmp', JSON.stringify(wrecks));
