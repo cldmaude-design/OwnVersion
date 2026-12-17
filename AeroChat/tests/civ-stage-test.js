@@ -111,12 +111,27 @@ const RULES = { // rule: [its stage, is it on?]
   'meals': [8, g => { reset(g, BASE); if (g.W.light.start[8]) g.W.light.start[8] = clock - 99 * H; g.pn.res.food = 500; g.home.colony.t = clock - 5 * H; civ._settle(g.home); return g.pn.res.food < 500; }],
   'raider nests': [8, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.N('state'); return !!g.W.nest && !!g.N('state').me.nest; }],
   'project perks': [7, g => { g.W.perks = { colonies: 1 }; const a = g.N('state').me.maxColonies; g.W.perks = {}; return a > g.N('state').me.maxColonies; }],
+  'softer raids on small players': [11, g => { reset(g, [['dome', 1], ['solar', 1]]); const i = civ._spawn(g.home.id, 'blob'); return i.ease < 1; }],
+  'stronger raids on big players': [11, g => { reset(g, Array.from({ length: 40 }, () => ['dome', 5])); const i = civ._spawn(g.home.id, 'blob'); return i.ease > 1; }],
+  'ranks': [11, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); g.N('prep', { planet: g.home.id, prep: 'divert' }); i.strength = 10; i.hitAt = clock - 1; g.N('state'); return g.N('state').me.rank === 'rookie'; }],
+  'weekly goals': [11, g => !!g.N('hub').hub.season && !/Unknown request/.test(g.N('goal', { goal: 'm1:1:easy' }).error)],
+  'standing orders': [11, g => { reset(g, BASE, { order: 'domes' }); g.pn.ranks = { rookie: clock }; const i = civ._spawn(g.home.id, 'blob'); delete g.home.colony.order; return i.order === 'domes' && !g.N('order', { planet: g.home.id, order: 'guns' }).error; }],
+  'the chance to hold in the report': [11, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.N('state'); return g.pn.reports[0].open >= 0 && !!g.pn.reports[0].could; }],
+  'the report of what you missed': [11, g => { reset(g, BASE); delete g.pn.away; const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.pn.seen = clock - 5 * H; return !!g.N('state').me.away; }],
+  'rank and goal items in the rule book': [11, g => { const b = g.N('state', { static: true }).static; return !!(b.COSMETICS['flag:rookie'] && b.THEMES.dawn && b.ORDERS && b.RANKS); }],
 };
-for (let s = 1; s <= 8; s++) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }
 { const g = go(3), h = g.N('state', { static: true }).static.FACTIONS.robot.counterHint; check('the Null Legion hint leaves out the EMP Grid until stage 5', !/EMP/.test(h) && /Turrets count/.test(h) && /EMP/.test(go(5).N('state', { static: true }).static.FACTIONS.robot.counterHint), h); }
+
+{ // 9 and 10 are reserved: stage 11 must not switch them on
+  const g = go(11), st = g.W.light.start, L = g.N('state', { static: true }).static.CFG.light;
+  check('stage 11 leaves 9 and 10 off: no clock for them, and the page knows', st[8] && st[11] && !st[9] && !st[10] && !st[12] && L.stage === 11 && L.off.join() === '9,10', JSON.stringify([st, L]));
+  const before = Object.entries(RULES).filter(([, [, f]]) => f(go(8))).map(([n]) => n).join();
+  for (const s of [9, 10]) { const h = go(s), list = Object.entries(RULES).filter(([, [, f]]) => f(go(s))).map(([n]) => n).join(); check(`lightStage ${s} plays like stage 8`, list === before && !h.W.light.start[9] && !h.W.light.start[10]); }
+}
 
 // ---------- 3. every stage has its own start ----------
 {
