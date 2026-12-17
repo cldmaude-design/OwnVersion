@@ -25,7 +25,9 @@ const VOICE_CAP = 8; // people in one voice room (peer-to-peer mesh)
 const TURN_SECRET = process.env.AEROCHAT_TURN_SECRET || ''; // coturn static-auth-secret; empty = no relay
 const TURN_HOST = process.env.AEROCHAT_TURN_HOST || '';
 const GALAXY_ROOM = 'Galaxy News'; // Star Colonies news lives here, not in the chat rooms
-const DEFAULT_ROOMS = ['Lobby', 'Sky Lounge', 'Gaming', 'Music', GALAXY_ROOM];
+const REQ_ROOM = 'Requests'; // change requests for the admin: members' posts wait for the admin's approval
+const REQ_TOPIC = 'Ask the admin for changes. Your post shows once the admin approves it.';
+const DEFAULT_ROOMS = ['Lobby', 'Sky Lounge', 'Gaming', 'Music', GALAXY_ROOM, REQ_ROOM];
 const FONTS = ['Segoe UI', 'Comic Sans MS', 'Georgia', 'Courier New', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Impact'];
 const SIZES = ['s', 'm', 'l', 'xl'];
 const STATUSES = ['available', 'away', 'busy', 'invisible'];
@@ -177,11 +179,12 @@ function load() {
   try { for (const a of JSON.parse(fs.readFileSync(file('accounts.json'), 'utf8'))) accounts.set(a.name.toLowerCase(), a); } catch { /* first run */ }
   try {
     for (const r of JSON.parse(fs.readFileSync(file('rooms.json'), 'utf8'))) {
-      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [] });
+      rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
   } catch { /* first run */ }
   try { removedRooms = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')).removedRooms || []; } catch { /* first run */ }
-  for (const n of DEFAULT_ROOMS) if (!rooms.has(n) && !removedRooms.includes(n)) rooms.set(n, { name: n, topic: '', private: false, messages: [] });
+  removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
+  for (const n of DEFAULT_ROOMS) if (!rooms.has(n) && !removedRooms.includes(n)) rooms.set(n, { name: n, topic: n === REQ_ROOM ? REQ_TOPIC : '', private: false, messages: [] });
   try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dms.json'), 'utf8')))) dms.set(k, v.map(m => m.id ? m : { ...m, id: rand(8) })); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dmfiles.json'), 'utf8')))) dmFiles.set(k, v); } catch { /* first run */ }
@@ -323,7 +326,12 @@ const roleOf = key => key === ADMIN ? 'admin' : (accounts.get(key) || {}).role =
 const isStaff = s => !!roleOf(s.key);
 const rolesView = () => { const o = { [ADMIN]: 'admin' }; for (const [k, a] of accounts) if (a.role === 'mod') o[k] = 'mod'; return o; };
 const kickedFrom = (s, r) => !!(r && r.kicked && r.kicked[s.key] > now());
-const canPin = (s, r) => canPingRoom(s, r) || isStaff(s); // Stage 3: room owner or admin; Stage 7: mods too
+const canPin = (s, r) => canPingRoom(s, r) || isStaff(s);
+// Requests room: what each person sees of the waiting posts (admin: all; others: their own)
+const pendingFor = (s, r) => r && r.name === REQ_ROOM ? (r.pending || []).filter(m => s.key === ADMIN || lower(m.from) === s.key) : [];
+function tellPending(r, m, ev, extra) { // the author + the admin, wherever they are
+  for (const x of online()) if (x.key === ADMIN || x.key === lower(m.from)) send(x, ev, { room: r.name, ...m, ...extra });
+} // Stage 3: room owner or admin; Stage 7: mods too
 const pinOf = (m, by) => ({ id: m.id, from: m.from, text: m.poll ? '📊 ' + m.poll.q : m.text, ts: m.ts, by, at: now() });
 function sendPins(r) { for (const x of online()) if (x.room === r.name) send(x, 'pins', { room: r.name, list: r.pins || [] }); }
 function dropMentions(room) {
@@ -437,6 +445,7 @@ function roomsFor(viewer) {
     name: r.name, topic: r.topic, private: r.private,
     mine: r.owner === viewer.key || undefined, mentions: (viewer.acc.mentions && viewer.acc.mentions[r.name]) || undefined,
     count: online().filter(s => s.room === r.name && visible(s)).length, cap: ROOM_CAP, voice: voiceIn(r.name).length || undefined,
+    pending: r.name === REQ_ROOM && viewer.key === ADMIN && (r.pending || []).length ? r.pending.length : undefined,
   }));
 }
 
@@ -500,7 +509,7 @@ function enterRoom(s, name) {
   s.room = name;
   const r = rooms.get(name);
   if (s.acc.mentions && s.acc.mentions[name]) { delete s.acc.mentions[name]; save('accounts'); }
-  send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages.slice(-MAX_HISTORY), pins: r.pins || [], canPin: !!canPin(s, r), voice: voiceView(name) });
+  send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages.slice(-MAX_HISTORY), pins: r.pins || [], canPin: !!canPin(s, r), voice: voiceView(name), pending: pendingFor(s, r) });
   if (visible(s)) pushMsg(name, { sys: 'join', from: s.acc.name, ts: now() });
   refresh();
 }
@@ -786,6 +795,22 @@ function api(req, res) {
         const text = cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
         if (!text || !s.room) return ok();
         const err = rateOk(); if (err) return fail(res, 429, err);
+        if (s.room === REQ_ROOM && s.key !== ADMIN) { // a request: waits for the admin
+          const r = rooms.get(REQ_ROOM);
+          r.pending = r.pending || [];
+          if (r.pending.filter(m => lower(m.from) === s.key).length >= 5) return fail(res, 429, 'You have 5 requests waiting. Wait for the admin to look at them.');
+          const m = { id: rand(6), from: acc.name, text, style: cleanStyle(body.style), ts: now(), pending: true };
+          r.pending.push(m);
+          if (r.pending.length > 200) r.pending.splice(0, r.pending.length - 200);
+          save('rooms');
+          for (const x of online()) if (x.key === lower(m.from) && x.room === REQ_ROOM) send(x, 'msg', { room: REQ_ROOM, ...m });
+          for (const x of online()) if (x.key === ADMIN) {
+            if (x.room === REQ_ROOM) send(x, 'msg', { room: REQ_ROOM, ...m });
+            else send(x, 'toast', { text: `📝 New request from ${acc.name} in ${REQ_ROOM}.` });
+            send(x, 'rooms', { list: roomsFor(x) });
+          }
+          return json(res, 200, { pending: true });
+        }
         const roll = /^\/\/roll\b(.*)$/i.exec(text);
         if (roll) {
           const dice = Math.min(15, Math.max(1, Number((/-dice\s*(\d+)/i.exec(roll[1]) || [])[1]) || 2));
@@ -925,6 +950,24 @@ function api(req, res) {
         t.room = null; // no "has left" line: the kick line says it
         enterRoom(t, to);
         return json(res, 200, { done: `${t.acc.name} was removed from "${r.name}".` });
+      }
+      case 'request': { // Requests room: admin approves/denies a waiting post; the author can withdraw their own
+        const r = rooms.get(REQ_ROOM), act = String(body.act || ''), id = String(body.id || '');
+        const m = r && (r.pending || []).find(x => x.id === id);
+        if (!m) return fail(res, 404, 'That request is already handled.');
+        const author = lower(m.from);
+        if (act === 'withdraw') { if (author !== s.key) return fail(res, 403, 'That isn’t your request.'); }
+        else if (act !== 'approve' && act !== 'deny') return fail(res, 400, 'Unknown request step.');
+        else if (s.key !== ADMIN) return fail(res, 403, 'Only the admin can approve requests.');
+        r.pending = r.pending.filter(x => x !== m);
+        save('rooms');
+        tellPending(r, m, 'reqdone', { act });
+        if (act === 'approve') { const { pending, ...msg } = m; msg.id = rand(6); msg.approved = true; pushMsg(REQ_ROOM, msg); }
+        for (const x of online()) {
+          if (x.key === ADMIN) send(x, 'rooms', { list: roomsFor(x) });
+          if (x.key === author && act !== 'withdraw' && author !== s.key) send(x, 'toast', { text: act === 'approve' ? `✅ The admin approved your request in ${REQ_ROOM}.` : `❌ The admin turned down your request: "${m.text.slice(0, 60)}${m.text.length > 60 ? '…' : ''}"` });
+        }
+        return json(res, 200, { done: act === 'approve' ? 'Approved: it’s posted.' : act === 'deny' ? 'Denied.' : 'Request withdrawn.' });
       }
       case 'imdel': { // delete your own IM: both windows drop the line (the other side only drops lines from the sender)
         const key = lower(body.to), tacc = accounts.get(key), id = String(body.id || '').slice(0, 20);
@@ -1293,6 +1336,7 @@ function api(req, res) {
         const q = (parts.shift() || '').slice(0, 150), opts = [...new Set(parts.map(x => x.slice(0, 60)))];
         if (!q || opts.length < 2 || opts.length > 6) return fail(res, 400, 'Write it like: /poll Question | option | option (2 to 6 options).');
         const err = rateOk(); if (err) return fail(res, 429, err);
+        if (!body.with && s.room === REQ_ROOM && s.key !== ADMIN) return fail(res, 403, `Polls in ${REQ_ROOM} are for the admin.`);
         const m = { from: acc.name, text: q, poll: { q, opts: opts.map(t => ({ t, v: [] })) }, ts: now() };
         if (body.with) {
           const c = convOf(s, body.with);
@@ -1404,7 +1448,7 @@ function api(req, res) {
         const r = rooms.get(String(body.room || ''));
         if (!r) return fail(res, 404, 'No such room.');
         if (act === 'delroom') {
-          if (r.name === 'Lobby' || r.name === GALAXY_ROOM) return fail(res, 400, `${r.name} can’t be deleted.`);
+          if (r.name === 'Lobby' || r.name === GALAXY_ROOM || r.name === REQ_ROOM) return fail(res, 400, `${r.name} can’t be deleted.`);
           for (const x of voiceIn(r.name)) leaveVoice(x, true);
           rooms.delete(r.name);
           dropMentions(r.name);

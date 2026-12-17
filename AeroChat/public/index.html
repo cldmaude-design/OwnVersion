@@ -297,6 +297,12 @@
   .gpick label { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 2px 0; cursor: pointer; }
   .list .count.voice-n { margin-left: 3px; background: linear-gradient(#e8fbe9, #c8f7cf); border-color: #6fbf7e; color: #1e6b31; }
   .tb-btn.live { background: #c8f7cf; }
+  #log .line.pending { opacity: .8; border-style: dashed !important; }
+  #log .line.pending .msg-body { font-style: italic; }
+  .req-bar { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
+  .req-wait { font-size: 11px; color: #8a5a00; }
+  .req-ok { font-size: 10px; color: #1f7a45; margin-left: 6px; }
+  .list .count.req-n { margin-left: 3px; background: linear-gradient(#fff4d6, #ffd58a); border-color: #c98a12; color: #5a3a00; }
   .role-chip { display: inline-block; font-size: 9px; font-weight: 700; line-height: 12px; padding: 0 3px; margin-left: 4px; border: 1px solid; vertical-align: 1px; letter-spacing: .5px; }
   .role-chip.rc-mod { color: #1f7a45; background: #e3f7e8; border-color: #7cc596; }
   .role-chip.rc-admin { color: #a8321f; background: #fde7e2; border-color: #e39a8a; }
@@ -1186,6 +1192,7 @@
       $('log').innerHTML = '';
       // old enter/leave notices are clutter (restarts pile them up): history shows only real messages; live ones still appear
       d.history.forEach(m => { if (m.sys === 'join' || m.sys === 'leave' || (m.sys === 'galaxy' && !m.who)) return; /* old untagged galaxy news stays hidden */ if (m.sys || !blocked(m.from)) addLine(m, true); });
+      (d.pending || []).forEach(m => addLine(m, true));
       $('typing').textContent = '';
       document.querySelectorAll('#rooms li').forEach(li => li.classList.toggle('on', li.dataset.room === S.room));
     });
@@ -1221,6 +1228,9 @@
       const w = ims.get(lower(d.with || d.from)); if (!w) return;
       w.log.querySelectorAll('.line[data-id]').forEach(n => { if (n.dataset.id === d.id && n.dataset.from === lower(d.from)) n.remove(); });
       if (toolsFor && !toolsFor.isConnected) hideTools();
+    });
+    on('reqdone', d => { // a waiting request was approved, denied or withdrawn
+      const n = $('log').querySelector(`.line.pending[data-id="${CSS.escape(d.id)}"]`); if (n) n.remove();
     });
     on('delmsg', d => {
       const w = d.with ? dmWins.get(lower(d.with)) : null;
@@ -1389,10 +1399,25 @@
     if (m.pinned) div.appendChild(el('span', { class: 'pin-mark', title: 'Pinned in this room', text: '📌' }));
     if (!m.sys && S.me && m.from === S.me.name) div.classList.add('mine');
     if (m.id) div.dataset.id = m.id;
+    if (m.pending) { pendingDecor(div, m); atNames = null; return div; }
+    if (m.approved) div.appendChild(el('span', { class: 'req-ok', title: 'Approved by the admin', text: '✓ approved' }));
     if (m.id && S.me && S.me.admin) div.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '🗑', label: 'Delete message', click: () => adminAct('delmsg', { room: S.room, id: m.id }) }], e.clientX, e.clientY); };
     if (m.id && !m.sys) msgDecor(div, m, null);
     atNames = null;
     return div;
+  }
+  // ---------- Requests room: posts wait for the admin ----------
+  const reqAct = (id, act) => api('request', { id, act }).then(r => r.ok && r.body && r.body.done && S.me.admin && toast(r.body.done));
+  function pendingDecor(div, m) {
+    div.classList.add('pending');
+    const bar = el('span', { class: 'req-bar' });
+    if (S.me && S.me.admin) bar.append(
+      el('button', { class: 'btn tiny green req-yes', text: '✓ Approve', title: 'Post it for everyone', onclick: () => reqAct(m.id, 'approve') }),
+      el('button', { class: 'btn tiny silver req-no', text: '✕ Deny', title: 'Turn it down (the author is told)', onclick: () => reqAct(m.id, 'deny') }));
+    else bar.append(el('span', { class: 'req-wait', text: '⏳ Waiting for the admin' }));
+    div.appendChild(bar);
+    if (S.me && lower(m.from) === lower(S.me.name)) div.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '🗑', label: 'Withdraw request', click: () => reqAct(m.id, 'withdraw') }], e.clientX, e.clientY); };
+    else if (S.me && S.me.admin) div.oncontextmenu = e => { e.preventDefault(); menu([{ icon: '✓', label: 'Approve', click: () => reqAct(m.id, 'approve') }, { icon: '✕', label: 'Deny', click: () => reqAct(m.id, 'deny') }], e.clientX, e.clientY); };
   }
   const mentionsMe = m => !!S.me && lower(m.from || '') !== lower(S.me.name) && (!!m.atRoom || (m.mentions || []).some(n => lower(n) === lower(S.me.name)));
   const roomNotify = room => (S.settings && S.settings.roomNotify && S.settings.roomNotify[lower(room)]) || 'all';
@@ -1687,6 +1712,7 @@
         el('span', { class: 'count', text: r.count >= r.cap ? 'FULL' : `${r.count}` }));
       const mode = roomNotify(r.name);
       if (mode !== 'all') li.querySelector('.nm').appendChild(el('span', { class: 'notify-ic', title: mode === 'none' ? 'Notifications off' : 'Only @mentions', text: mode === 'none' ? '🔕' : '@' }));
+      if (r.pending) li.appendChild(el('span', { class: 'count req-n', title: `${r.pending} request${r.pending > 1 ? 's' : ''} waiting for you`, text: '⏳' + r.pending }));
       if (r.voice) li.appendChild(el('span', { class: 'count voice-n', title: `${r.voice} in voice chat`, text: '🎧' + r.voice }));
       if (r.mentions && mode !== 'none' && r.name !== S.room) li.appendChild(el('span', { class: 'count mention-n', title: `${r.mentions} mention${r.mentions > 1 ? 's' : ''} of you`, text: '@' + r.mentions }));
       li.onclick = () => joinRoom(r.name);
