@@ -23,6 +23,9 @@ const load = (file, n) => {
 };
 const A = load('./fixtures/civ-before-light.js', 'old'), B = load('C:/Users/Fekre/aero-chat/civ.js', 'new');
 check('this test runs at stage 1', B.civ._cfg.lightStage === 1);
+// balance numbers changed on purpose since (they count at every stage): part 1 plays with the old ones, so it still catches any other difference
+const OLD = { newPlayerShieldHours: 24, baseColonyDefense: 8, raidPerLevel: 0.05, raidPerLevelSq: 0 }, NEW = Object.fromEntries(Object.keys(OLD).map(k => [k, B.civ._cfg[k]]));
+Object.assign(B.civ._cfg, OLD);
 // what the new file may add to an answer or a save without changing the game. Anything else that differs is a failure.
 const EXTRA = { light: v => !!v.start, people: Array.isArray, wilt: v => v === null, def: v => typeof v === 'object', parts: v => typeof v === 'object', alert: v => v === false, prep: v => v === null, waves: v => v === 1, pet: v => v === 0, industry: v => v === 0, wiltWarned: v => v === 0 };
 const diff = (a, b, at = '') => {
@@ -79,6 +82,7 @@ check('stage 1 plays exactly like the live rules, move for move', !bad, bad);
 check('…and the moves covered wins, losses, raids while away, harvests and full stores', seen.done > 2000 && seen.won && seen.lost && seen.away && seen.harvests > 20 && seen.full > 20, JSON.stringify(seen));
 
 // ---------- 2. one stage at a time ----------
+Object.assign(B.civ._cfg, NEW);
 const civ = B.civ, CFG = civ._cfg, F = civ._factions, D3 = dir('steps');
 const go = (stage, world = saved()) => { CFG.lightStage = stage; fs.writeFileSync(path.join(D3, 'world.json'), JSON.stringify(world)); B.purse.nova = 5000; civ.init({ dataDir: D3 }); civ._setRand(() => 0.5); const W = civ._world(), pn = W.players.nova; return { W, pn, home: W.planets[pn.home], N: (t, d = {}) => civ.api('nova', 'Nova', { type: 'civ.' + t, ...d }) }; };
 const reset = (g, kinds, o = {}) => { g.home.colony.buildings = kinds.map(([k, l], i) => ({ id: 'b' + (i + 1), kind: k, level: l, done: null, started: clock, dep: k === 'mine' ? 0 : null })); Object.assign(g.home.colony, { t: clock, pop: 40, buf: {}, farmUp: [], plots: [], ...o }); g.W.invasions = []; g.pn.ships = []; g.pn.tech = []; g.pn.seen = clock; };

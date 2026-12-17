@@ -287,7 +287,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   W.invasions = W.invasions.filter(i => i.planet !== bHome);
   civ._setRand(() => 0); civ.tick(); civ._setRand(() => 0.5);
   check('brand-new players are protected from raids', !W.invasions.some(i => i.planet === bHome && i.status === 'coming'));
-  pb.made = made0 - 30 * 3600000;
+  pb.made = made0 - 50 * 3600000; // past the 48-hour shield
   W.invasions = W.invasions.filter(i => i.planet !== bHome);
   civ._setRand(() => 0);
   civ.tick();
