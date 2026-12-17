@@ -111,7 +111,7 @@ window.AeroCiv = function (A) {
   .cv-reopen.ping .cv-showbtn { animation: cvPing .5s ease-in-out 3; }
   @keyframes cvPing { 50% { transform: scale(1.12); } }
   .cv-needs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  .cv-need { display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.82); color: #1d4f74; border-radius: 999px; padding: 3px 10px 3px 6px; font: 12px/1.3 inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(0,40,90,.2); text-align: left; }
+  .cv-wants { display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.82); color: #1d4f74; border-radius: 999px; padding: 3px 10px 3px 6px; font: 12px/1.3 inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(0,40,90,.2); text-align: left; }
   .cv-need.hot { background: #fff6cf; border-color: #ffc861; color: #6b4300; font-weight: 600; }
   .cv-need.red { background: #ffe1dc; border-color: #ff8a75; color: #8a1d0c; }
   .cv-need:hover { filter: brightness(1.05); transform: translateX(-2px); }
@@ -194,6 +194,7 @@ window.AeroCiv = function (A) {
   .cv-scene.starfall { background: linear-gradient(#0a0520 0%, #3a1f7a 45%, #6a3cbf 70%, #f0dcff 95%); }
   .cv-scene.ion { background: linear-gradient(#0b1030 0%, #1d2a66 40%, #4b3fa8 70%, #7fd0ff 92%); }
   .cv-scene.sakura { background: linear-gradient(#ffd1e3 0%, #fff0f5 50%, #d6f0ff 85%); }
+  .cv-scene.museum { background: linear-gradient(#0b1238 0%, #3a2f80 40%, #d88a6a 75%, #ffd08a 100%); }
   .cv-scene.galaxy { background: radial-gradient(ellipse at 30% 20%, #b56dff 0%, transparent 45%), radial-gradient(ellipse at 75% 35%, #ff6fb5 0%, transparent 40%), linear-gradient(#170a3d 0%, #3b1a7a 55%, #5b3fc4 85%); }
   .cv-hub { position: absolute; top: 110px; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(860px, calc(100vw - 24px)); z-index: 2; }
   .cv-pres .body { display: flex; gap: 14px; align-items: flex-start; }
@@ -446,6 +447,12 @@ window.AeroCiv = function (A) {
   button.cv-opt { cursor: pointer; } button.cv-opt:hover { border-color: #19a7e0; background: #f0faff; } button.cv-opt:disabled { opacity: .6; cursor: default; }
   .cv-opt .top { display: flex; gap: 6px; align-items: baseline; } .cv-opt .top b { flex: 1; font-size: 13px; } .cv-opt .pc { font-weight: 700; white-space: nowrap; }
   .cv-opt .pc.good { color: #2f7d14; } .cv-opt .pc.mid { color: #8a5a00; } .cv-opt .pc.bad { color: #b3301a; } .cv-opt small { display: block; color: #3d6584; font-size: 11.5px; }
+  .cv-orders { border: 2px solid #e0a53a; background: linear-gradient(#fffdf4, #fff1cf); }
+  .cv-order { margin-top: 8px; padding: 8px 10px; background: #fff; border: 2px solid #d9b36a; } .cv-order .q { font-size: 12px; margin: 2px 0 6px; } .cv-order .ft { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .cv-wants { display: flex; gap: 6px; flex-wrap: wrap; } .cv-wants .n { display: flex; gap: 6px; align-items: center; padding: 3px 7px; font-size: 12px; background: #f4f8fc; border: 2px solid #8e9fb5; } .cv-wants .n.ok { background: #eaffdf; border-color: #3c8f10; }
+  .cv-msets { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; } .cv-mset { padding: 8px 10px; background: #f7f3ea; border: 2px solid #8a7a5a; } .cv-mset.done { background: linear-gradient(#fffbe8, #ffe9a8); border-color: #c8901c; }
+  .cv-mset h4 { margin: 0; } .cv-mset .pk { font-size: 12px; margin: 2px 0 6px; color: #5a4a2a; } .cv-mset.done .pk { color: #2f7d14; font-weight: 700; }
+  .cv-find { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 12px; border-top: 1px solid #d8ccb4; } .cv-find .ic { flex: 0 0 30px; height: 30px; display: grid; place-items: center; font-size: 19px; background: #fff; border: 2px solid #8a7a5a; } .cv-find.no { color: #6b6250; } .cv-find.no .ic { background: #e2dac8; } .cv-find small { display: block; color: #5a4a2a; }
   .cv-recap h4 { margin: 10px 0 3px; font-size: 13px; color: #0b5c94; } .cv-recap h4:first-child { margin-top: 0; } .cv-recap .ln { font-size: 13px; line-height: 1.5; } .cv-recap .ft { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
   .cv-alertok { font-size: 12px; font-weight: 700; color: #2f7d14; }
   .cv-plot.wilted { filter: saturate(.45); }
@@ -1559,7 +1566,7 @@ window.AeroCiv = function (A) {
     const P = c.planet, th = THEME_PHOTO[c.theme || 'day'] || THEME_PHOTO.day, gp = GROUND_PHOTO[P.type] || PLANET_PHOTO[P.type] || PLANET_PHOTO.lush;
     const IMG = AeroScene.IMG, px = PX();
     if (px) {
-      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy', 'dawn', 'ion', 'forge', 'starfall'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
+      sc.insertBefore(el('img', { class: 'ph-sky px-sky', src: '/art/px-sky-' + (['day', 'sunset', 'aurora', 'starry', 'candy', 'sakura', 'galaxy', 'dawn', 'ion', 'forge', 'starfall', 'museum'].includes(c.theme) ? c.theme : 'day') + '.png', alt: '' }), sc.firstChild);
       ground.classList.add('pxg'); ground.style.background = `url(/art/px-gr-${PX_PLANETS.includes(P.type) ? P.type : 'lush'}.png) 0 0 / 192px 192px`;
     }
     // photo sky behind everything, photo surface on the big round ground (it pans slowly: the planet turns)
@@ -1697,6 +1704,7 @@ window.AeroCiv = function (A) {
       el('b', { text: 'Power' }), el('span', { text: `${d.supply} made / ${d.demand} used${d.powerEff < 1 ? ` · buildings at ${Math.round(d.powerEff * 100)}%` : ''}` }),
       el('b', { text: 'Spots' }), el('span', { text: `${d.slotsUsed} / ${d.slots} buildings` })));
     if (c.own && d.eats != null) pp.appendChild(el('div', { class: 'cv-meals', style: { fontSize: '12px', margin: '4px 0' }, text: d.fed ? `🍲 Well fed: +${Math.round(LT().mealBonus * 100)}% production, and colonists move in ${Math.round(LT().mealGrowth * 100)}% faster. They eat ${d.eats} Food an hour${d.tier ? ` (more than in a ${ST.CFG.tiers[0].name} colony: ${ST.CFG.tiers[d.tier].name} colonists like to dine well)` : ''}.` : `🍲 No meals right now. With more than ${LT().mealReserve} Food in your stockpile they eat ${d.eats} an hour and make ${Math.round(LT().mealBonus * 100)}% more. Nobody starves without it.` }));
+    if (c.own && c.feast) pp.appendChild(feastBox(c));
     if (c.own && d.powerEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '⚡ Not enough power! Build or upgrade an Energy Generator.' }));
     if (c.own && d.crewEff < 1) pp.appendChild(el('div', { class: 'cv-warn', text: '👾 Not enough colonists for every job. More move in over time, faster when habitability is high.' }));
     body.appendChild(pp);
@@ -1889,9 +1897,11 @@ window.AeroCiv = function (A) {
     body.appendChild(plots);
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '6px 0 4px' }, text: 'Seeds' }));
     for (const [k, cr] of Object.entries(ST.CROPS)) {
+      if (cr.old) continue; // stage 10: no longer sold
       const y = c.yields[k];
       body.appendChild(el('div', { class: 'cv-row', style: y.locked ? { opacity: .6 } : {} }, el('div', { class: 'ic', text: cr.icon }),
         el('div', { class: 'grow' }, el('b', { text: cr.name }), cr.likes.includes(c.planet.type) ? el('span', { style: { color: '#2f7d14', fontWeight: 700 }, text: ' · loves this planet!' }) : null,
+          cr.job ? el('div', { style: { color: '#8a5a00', fontWeight: 700 }, text: cr.job }) : null,
           el('div', { text: `⏱ ${fmtDur(y.ms)} · gives ${amtList(y.yield)}${cr.window ? ` · fresh for ${cr.window}h` : ''}` }),
           el('div', { style: { color: '#3d6584' }, text: y.locked ? '🔒 ' + y.locked : Object.keys(cr.seed).length ? 'Seeds: ' + amtList(cr.seed) : 'Free seeds' }))));
     }
@@ -2550,8 +2560,10 @@ window.AeroCiv = function (A) {
       el('div', { class: 'body' }, el('b', { style: { fontSize: '15px' }, text: r.safe ? '🏠 Safe and sound' : r.won ? '🎉 It worked!' : '😬 That went wrong' }),
         el('p', { style: { margin: '4px 0 8px' }, text: tripText(r) }),
         el('div', { class: 'cv-g2back', style: r.won ? {} : { background: '#fff8ea', borderColor: '#d09a2c' } }, el('b', { text: 'You bring home' }), el('div', { text: `${amtList(r.got)}${r.bub ? `  🫧 ${r.bub}` : ''}${r.rare ? '  ✨ A rare find!' : ''}` })),
+        r.find ? el('div', { class: 'cv-g2back cv-foundit', style: { background: '#fff6d8', borderColor: '#c8901c' }, text: findLine(r.find) }) : null,
         el('button', { class: 'btn green', text: 'Nice!', onclick: closeTutMenu }))));
   }
+  const findLine = f => (!f ? '' : f.full ? `🏛️ The museum already has this whole set, so you got 🫧 ${ST.FINDS.bubbles} extra.` : `🏛️ For the museum: ${f.icon} ${f.name} (${f.set})`);
   const tripText = r => (r.safe ? (r.auto ? 'Nobody chose in time, so your ships played it safe.' : 'You played it safe.') : r.won ? `“${r.choice}” worked.` : `“${r.choice}” went wrong. ${r.lost ? `Your ships got lost and come home ${ST.EXP.lostMin} minutes later.` : r.hurt.length ? `Damaged: ${r.hurt.join(', ')}.` : ''}`) + (r.crew.length ? ` You went with ${r.crew.join(' and ')}.` : '');
   // the Star Map card of a signal: what you could do there, and who goes
   function signalPlan(g) {
@@ -2561,6 +2573,7 @@ window.AeroCiv = function (A) {
     box.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 6px' } }, G.desc + ' ', left));
     if (g.been) { box.appendChild(el('b', { style: { fontSize: '12px' }, text: '✅ You’ve been here. New signals turn up every day.' })); return box; }
     if (!me.home) { box.appendChild(el('span', { style: { fontSize: '12px' }, text: 'Found your colony first.' })); return box; }
+    if (lit(10)) { const M = ST.SETS[g.kind], n = me.museum[g.kind], all = M.finds.length; box.appendChild(el('div', { class: 'cv-sigfind', style: { fontSize: '12px', margin: '0 0 6px' }, text: `🏛️ ${M.name}: ${n} of ${all} in the museum. ${n < all ? `A risky choice that works brings home a new find ${ST.FINDS.chance[g.lvl - 1] >= 1 ? 'every time' : `${Math.round(ST.FINDS.chance[g.lvl - 1] * 100)}% of the time`}.` : `The set is complete, so finds pay 🫧 ${ST.FINDS.bubbles} instead.`}` })); }
     let join = null; const opts = el('div'), picks = [], btn = el('button', { class: 'btn small green' });
     const draw = () => { // the chances for the ships that are ticked, before anybody flies
       const on = g.ships.filter(s => picks.some(c => c.checked && c.value === s.id)), sum = k => on.reduce((a, s) => a + s[k], 0) + (join ? join.have[k] : 0);
@@ -2610,8 +2623,43 @@ window.AeroCiv = function (A) {
       el('div', { class: 'acts' }, g.been ? null : el('button', { class: 'btn tiny green', text: '🗺 Plan a trip', onclick: () => openMap(g.id) }))));
     if (!open.length && !(me.exps || []).length) card.appendChild(el('div', { style: { fontSize: '12px' }, text: 'It’s quiet out there. New signals turn up soon.' }));
     const last = (me.trips || [])[0];
-    if (last) card.appendChild(el('div', { class: 'cv-lasttrip', style: { fontSize: '12px', marginTop: '6px' }, text: `Last trip: ${ST.SIGNALS[last.kind].name} ${stars(last.lvl)}. ${tripText(last)} ${amtList(last.got)}${last.bub ? `  🫧 ${last.bub}` : ''}` }));
+    if (last) card.appendChild(el('div', { class: 'cv-lasttrip', style: { fontSize: '12px', marginTop: '6px' }, text: `Last trip: ${ST.SIGNALS[last.kind].name} ${stars(last.lvl)}. ${tripText(last)} ${amtList(last.got)}${last.bub ? `  🫧 ${last.bub}` : ''}${last.find ? ' ' + findLine(last.find) : ''}` }));
     return card;
+  }
+  // ---------- supply orders, museum, feasts (stage 10) ----------
+  function feastBox(c) {
+    const f = c.feast, pc = Math.round(f.bonus * 100), box = el('div', { class: 'cv-feast', style: { fontSize: '12px', margin: '4px 0' } });
+    if (f.until > now()) { const left = el('span'), upd = () => { left.textContent = f.until > now() ? fmtDur(f.until - now()) : 'a moment'; }; upd(); live.push(upd); box.append(`🎉 Feast! +${pc}% production for another `, left, '.'); return box; }
+    box.append(el('button', { class: 'btn tiny green', disabled: !canPay(f.cost), text: `🎉 Throw a feast · ${amtList(f.cost)}`, onclick: () => act('feast').then(r => { if (r) toast(`🎉 Time for a feast! +${pc}% production for ${f.hours} hours.`); }) }), el('span', { text: ` +${pc}% production for ${f.hours} hours.` }));
+    return box;
+  }
+  function orderBox(o) {
+    const left = Object.fromEntries(Object.entries(o.need).map(([k, v]) => [k, v - (o.got[k] || 0)]).filter(([, v]) => v > 0)), have = k => Math.min(left[k], Math.floor(me.res[k] || 0)), some = Object.keys(left).some(k => have(k) > 0);
+    const fill = give => hubAct('orderfill', { order: o.id, ...(give ? { give } : {}) }, b => { ding(b.done ? [523, 659, 784, 1047] : [660, 880]); toast(`${b.done ? `🧺 Order complete! ${b.who} says thank you.` : '🧺 Delivered!'} You got 🪙 ${fmtN(b.money)}${b.bubbles ? ` and 🫧 ${b.bubbles}` : ''}.`); });
+    const t = el('span'), upd = () => { t.textContent = o.end > now() ? `${fmtDur(o.end - now())} left` : 'time’s up'; }; upd(); live.push(upd);
+    return el('div', { class: 'cv-order', 'data-order': o.id }, el('b', { text: `${o.icon} ${o.who}, ${o.from}${o.owner ? ` (${o.owner})` : ''}` }), el('div', { class: 'q', text: o.text }),
+      el('div', { class: 'cv-wants' }, Object.entries(o.need).map(([k, v]) => el('div', { class: 'n' + (left[k] ? '' : ' ok'), title: R(k).name }, el('span', { text: `${R(k).icon} ${fmtN(o.got[k] || 0)} / ${fmtN(v)}` }), left[k] ? (o.can ? el('button', { class: 'btn tiny silver', disabled: !have(k), text: have(k) ? `Give ${fmtN(have(k))}` : 'None', onclick: () => fill({ [k]: have(k) }) }) : null) : '✅'))),
+      el('div', { class: 'ft' }, o.can ? el('button', { class: 'btn small green', disabled: !some, text: o.owner ? '🤝 Help out' : '🧺 Give what I have', onclick: () => fill() }) : el('span', { text: 'You’ve helped enough for today.' }), el('span', {}, el('b', { text: `Pays 🪙 ${fmtN(o.money)}` }), ' · ', t), o.helpers.length ? el('span', { text: `🤝 ${o.helpers.join(', ')} helped` }) : null));
+  }
+  function ordersCard() { // Hub, Today
+    const Q = lit(10) && hub.orders; if (!Q) return null;
+    const card = el('div', { class: 'cv-sec cv-orders' }, el('h4', { text: '🧺 Supply orders' }), el('div', { style: { fontSize: '12px' }, text: `Colonists ask for ${ST.ORDER.perDay} things a day. They pay for whatever you bring, Food pays best, and a full order gives 🫧 ${ST.ORDER.bubbles}. Friends can help: they get paid for their part, and you get a little thank-you.` }));
+    for (const o of Q.mine) card.appendChild(orderBox(o));
+    if (!Q.mine.length) card.appendChild(el('div', { style: { fontSize: '12px', marginTop: '6px' }, text: me.home ? '✅ All done! New orders come tomorrow.' : 'Found your colony first.' }));
+    if (Q.friends.length) card.append(el('h4', { style: { margin: '12px 0 0' }, text: `🤝 Friends could use a hand · ${Q.helps} of ${ST.ORDER.helps} left today` }), ...Q.friends.map(orderBox));
+    return card;
+  }
+  function hubMuseum(body) {
+    const M = hub.museum, all = Object.values(ST.SETS).reduce((n, g) => n + g.finds.length, 0), n = Object.keys(M.finds).length, full = n >= all;
+    body.appendChild(el('div', { class: 'cv-sec cv-museum' }, el('h4', { text: `🏛️ The Discovery Museum · ${n} of ${all}` }), el('div', { class: 'cv-bar big' }, el('i', { style: { width: n / all * 100 + '%' } })),
+      el('div', { style: { fontSize: '12px', marginTop: '6px' }, text: full ? 'Complete! Everyone has the Museum Flag and the Museum Night sky. Use them from your colony’s Overview.' : 'The whole galaxy shares this museum. Finds come from expeditions: make a risky choice that works. A full set gives everyone a bonus for good, and all six unlock a flag and a sky for everyone.' })));
+    const grid = el('div', { class: 'cv-msets' });
+    for (const [k, g] of Object.entries(ST.SETS)) {
+      const got = g.finds.filter(f => M.finds[f.id]).length, done = got === g.finds.length;
+      grid.appendChild(el('div', { class: 'cv-mset' + (done ? ' done' : ''), 'data-set': k }, el('h4', { text: `${g.icon} ${g.name} · ${got} of ${g.finds.length}` }), el('div', { class: 'pk', text: `${done ? '✅ ' : 'Full set: '}${g.desc}` }),
+        g.finds.map(f => { const x = M.finds[f.id]; return el('div', { class: 'cv-find' + (x ? '' : ' no') }, el('div', { class: 'ic', text: x ? f.icon : '❔' }), el('div', {}, el('b', { text: x ? f.name : 'Not found yet' }), el('small', { text: x ? `${f.desc} Found by ${x.by.join(', ')}.` : `Look for ${/^[AEIOU]/.test(ST.SIGNALS[k].name) ? 'an' : 'a'} ${ST.SIGNALS[k].name} ${ST.SIGNALS[k].icon}` }))); })));
+    }
+    body.appendChild(grid);
   }
   // ---------- welcome back (stage 9) ----------
   function openRecap() {
@@ -2651,14 +2699,14 @@ window.AeroCiv = function (A) {
     const root = frame('hub', '🌟 Hub');
     resBar(root);
     const tabs = el('div', { class: 'tabs' });
-    if ((hubTab === 'month' && !hub.season) || (hubTab === 'elite' && !me.elite) || (hubTab === 'market' && !(lit(16) && me.market)) || (hubTab === 'exchange' && !(lit(17) && hub.exchange))) hubTab = 'today';
-    const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ...(lit(16) && me.market ? [['market', '🪙 Market']] : []), ...(lit(17) && hub.exchange ? [['exchange', `🎩 Exchange${hub.exchange.war && !hub.exchange.war.side ? ' •' : ''}`]] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ['galaxy', '🏆 Galaxy']];
+    if ((hubTab === 'museum' && !lit(10)) || (hubTab === 'month' && !hub.season) || (hubTab === 'elite' && !me.elite) || (hubTab === 'market' && !(lit(16) && me.market)) || (hubTab === 'exchange' && !(lit(17) && hub.exchange))) hubTab = 'today';
+    const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ...(lit(16) && me.market ? [['market', '🪙 Market']] : []), ...(lit(17) && hub.exchange ? [['exchange', `🎩 Exchange${hub.exchange.war && !hub.exchange.war.side ? ' •' : ''}`]] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ...(lit(10) ? [['museum', '🏛️ Museum']] : []), ['galaxy', '🏆 Galaxy']];
     for (const [k, label] of T) {
       const badge = k === 'today' && (me.dailyReady || me.questsReady) ? ' •' : k === 'month' && me.seasonReady > 0 ? ' •' : k === 'trade' && hub.trades.some(t => t.forMe) ? ' •' : '';
       tabs.appendChild(el('button', { class: 'tab' + (hubTab === k ? ' on' : ''), text: label + badge, onclick: () => { hubTab = k; drawHub(); } }));
     }
     const body = el('div', { class: 'body' });
-    ({ today: hubToday, month: hubMonth, elite: hubElite, market: hubMarket, exchange: hubExchange, trade: hubTrade, shop: hubShop, galaxy: hubGalaxy })[hubTab](body);
+    ({ today: hubToday, month: hubMonth, elite: hubElite, market: hubMarket, exchange: hubExchange, trade: hubTrade, shop: hubShop, museum: hubMuseum, galaxy: hubGalaxy })[hubTab](body);
     const win = el('div', { class: 'win cv-hub' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: 'Star Colonies Hub' }), el('span', { class: 'cv-bub', text: `🫧 ${fmtN(bubbles())} Bubbles` })), tabs, body);
     root.insertBefore(win, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
@@ -2681,6 +2729,7 @@ window.AeroCiv = function (A) {
     const nest = nestCard(); if (nest) body.appendChild(nest);
     if (lit(14)) { const a = arkCard(); if (a) body.appendChild(a); const m = monumentCard(); if (m) body.appendChild(m); }
     body.appendChild(eventCard());
+    const orders = ordersCard(); if (orders) body.appendChild(orders);
     if (trips && !waiting) body.appendChild(trips);
     body.appendChild(projectCard());
     if ((me.tut || []).length < CHAPTERS.length) body.appendChild(el('div', { class: 'cv-row', style: { marginBottom: '12px' } }, el('div', { class: 'ic', text: '📖' }), el('div', { class: 'grow' }, el('b', { text: 'New here, or forgot something?' }), el('div', { style: { color: '#3d6584' }, text: `The tutorial walks you through everything, with a small reward per chapter. ${(me.tut || []).length} / ${CHAPTERS.length} done.` })), el('div', { class: 'acts' }, el('button', { class: 'btn tiny green', text: '📖 Tutorial', onclick: () => openTutMenu() }))));
@@ -3208,7 +3257,7 @@ window.AeroCiv = function (A) {
             : c.price ? el('button', { class: 'btn tiny green', disabled: bubbles() < c.price, text: `🫧 ${c.price}`, onclick: async () => {
               const b = await hubAct('shopbuy', { item: id }, b => { if (S.me.eco && typeof b.bubbles === 'number') S.me.eco.points = b.bubbles; ding([784, 988, 1319]); });
               return b;
-            } }) : el('span', { class: 'cv-badge', style: { background: '#7a5cf0' }, text: c.from ? `🎖️ ${c.from}` : '🌟 Event reward' })));
+            } }) : el('span', { class: 'cv-badge', style: { background: '#7a5cf0' }, text: /:museum$/.test(id) ? '🏛️ Museum reward' : c.from ? `🎖️ ${c.from}` : '🌟 Event reward' })));
       }
       body.append(el('div', { class: 'pane-title', style: { padding: '6px 0 4px' }, text: title }), grid);
     }
@@ -3343,7 +3392,7 @@ window.AeroCiv = function (A) {
   // Tutorial (opened from the 📖 Tutorial button) and hover tips
   // =====================================================================
   const RES_TIP = {
-    get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` Colonists eat a little every hour, but never your last ${LT().mealReserve}. The nicer the colony, the more they eat. Harvests fill your food store up to ${me.foodCap}; each Resource Storage level makes room for ${LT().foodCapPerStorage} more. Food you already have is never taken away.` : ''); },
+    get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` Colonists eat a little every hour, but never your last ${LT().mealReserve}. The nicer the colony, the more they eat. Harvests fill your food store up to ${me.foodCap}; each Resource Storage level makes room for ${LT().foodCapPerStorage} more. Food you already have is never taken away.` : '') + (lit(10) ? ' Feasts and supply orders use it too, and orders pay best for Food.' : ''); },
     energy: 'Made by Energy Generators. Most buildings, research and ships need some.',
     metal: 'Dug by mines. The main building material for buildings and ships.',
     minerals: 'Dug by mines. Used for buildings, upgrades and research.',
@@ -3465,7 +3514,7 @@ window.AeroCiv = function (A) {
       { stage: 5, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Industry') || q('.cv-fac'), t: 'Industry has a price ⛏️', text: 'Mines and the Spaceport lower habitability by 1 point per level. Colonies from before this rule have 3 days before it starts. Domes, farms and gardens make up for it, and the Clean Extraction research removes it.' },
       { stage: 6, el: () => [...document.querySelectorAll('.cv-fac span')].find(x => x.textContent === 'Your pet') || q('.cv-scene .cv-pet') || q('.cv-fac'), t: 'Your pet helps out 🐾', text: 'Your pet lives in one colony and makes it nicer. As it grows up, crops there give more too, and a happy grown-up pet spots raiders earlier. A sick pet can’t help. Got a second colony? Press “Move your pet here” on its Overview tab.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
-      { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', text: 'Colonists eat a little Food from your stockpile every hour. A well fed colony makes 15% more of everything and grows 25% faster. The nicer the colony, the more they eat. They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus. Your food store has a limit too: harvests stop filling it when it’s full, and Resource Storage makes it bigger.' },
+      { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', get text() { return 'Colonists eat a little Food from your stockpile every hour. A well fed colony makes 15% more of everything and grows 25% faster. The nicer the colony, the more they eat. They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus. Your food store has a limit too: harvests stop filling it when it’s full, and Resource Storage makes it bigger.' + (lit(10) ? ' Got Food to spare? Throw a feast: 15% more of everything for 8 hours.' : ''); } },
       { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided, but never in your first 48 hours. After that you get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
       { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', get text() { return 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what.' + (lit(24) ? ' A lost raid hurts: supplies, colonists, building levels, and no building until the repairs are done. A strong raid that overruns a colony destroys it, but never your home. Away for a day or more? Then losses are halved.' : ' Away for 12 hours or more? Then losses are halved and no buildings are hit.'); } },
       { stage: 3, el: () => q('.cv-inv .cv-hint') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your enemy 👾', text: 'Every kind of raider has its own strengths and weak spots, so one kind of defense won’t stop them all. When a raid is coming, its card has a tip about that kind. For example, shields work best against the Gloom Swarm, and turrets against the Shard Hive.' },
@@ -3496,6 +3545,7 @@ window.AeroCiv = function (A) {
       { el: () => q('.cv-event:not(.cv-proj):not(.cv-nest):not(.cv-exp)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Galaxy events 🌟', text: 'Every few hours something happens. Some events give everyone a bonus, and some ask the whole galaxy to team up.' },
       { stage: 8, el: () => q('.cv-nest') || q('.cv-event:not(.cv-proj):not(.cv-nest):not(.cv-exp)') || secOf('.cv-hub .cv-sec h4', 'Galaxy events'), t: 'Raider nests 👾', text: 'After a raid, the raiders’ nest is in the open for 6 hours and shows up here. Send fighting ships to destroy it together and share the loot. They can’t guard your colony while they’re away! With few players around a nest is weaker, so you can try it alone. A destroyed nest leaves a wreck for 3 hours: Cargo Ships and Star Cruisers can bring home Metal and Titanium.' },
       { stage: 9, el: () => q('.cv-exp'), t: 'Expeditions 🛰️', text: 'When your ships reach a signal, you choose what to do here. You can always play it safe. If a risky choice goes wrong, ships come home late or damaged, but they’re never destroyed. Friends can join each other’s expeditions, and everyone gets a full share.' },
+      { stage: 10, el: () => q('.cv-orders'), t: 'Supply orders 🧺', text: 'Every day your colonists ask for two things. You get Money for whatever you bring, and Bubbles when an order is full. Can’t fill it? A friend can bring the rest. You can help with 3 friends’ orders a day.' },
       { stage: 7, el: () => q('.cv-proj'), t: 'Galaxy projects 🏗️', text: 'Everyone builds these together, one at a time. Give resources or Bubbles: the small number next to each shows how many points one is worth. Food and Energy count for a quarter here. You can give up to 2500 points a day, so there is always something left for your friends to do. When a stage is finished, everyone who helped gets 15 Bubbles. When the whole project is done, every player gets its bonus for good!' },
       { el: () => secOf('.cv-hub .cv-sec h4', 'Captain'), t: 'Captain’s Guide 🧭', text: 'Goals to try next. Finish one and claim its reward here.' },
       { stage: 11, el: () => hubTabBtn('Month'), t: 'This month 🎖️', text: 'Click Month.', wait: () => current === 'hub' && hubTab === 'month' },
@@ -3508,6 +3558,8 @@ window.AeroCiv = function (A) {
       { el: () => q('.cv-hub .cv-sec'), t: 'Swap with friends 🤝', text: 'Offer resources to everyone or one friend, or send a gift. What you offer is held safely until someone accepts.' },
       { el: () => hubTabBtn('Shop'), t: 'The shop', text: 'Click Shop.', wait: () => current === 'hub' && hubTab === 'shop' },
       { el: () => q('.cv-hub .cv-grid'), t: 'Looking good 🛍️', text: 'Spend Bubbles on skies, ship paints, hats and flags. They’re just for looks, so they never make anyone stronger.' },
+      { stage: 10, el: () => hubTabBtn('Museum'), t: 'The museum', text: 'Click Museum.', wait: () => current === 'hub' && hubTab === 'museum' },
+      { stage: 10, go: () => { if (current === 'hub' && hubTab !== 'museum') { hubTab = 'museum'; drawHub(); } }, el: () => q('.cv-museum'), t: 'Discovery museum 🏛️', text: 'Risky choices on expeditions can bring home a find. The whole galaxy fills these sets together. A full set gives everyone a bonus for good.' },
       { el: () => hubTabBtn('Galaxy'), t: 'The galaxy', text: 'Click Galaxy.', wait: () => current === 'hub' && hubTab === 'galaxy' },
       { el: () => q('.cv-lead'), t: 'Leaders & news 🏆', text: 'See how everyone’s colonies are doing and catch up on galaxy news. The next chapters cover the newer parts of the game.' },
     ] },
@@ -3714,7 +3766,7 @@ window.AeroCiv = function (A) {
     } else if (dt.kind === 'event' && me) me.event = null;
     if (dt.kind === 'nest' && dt.open) { const t = `👾 The ${dt.open} gave away their nest! Strike it from the 🌟 Hub in the next ${dt.hours} hours.`; toast(t, { ms: 8000 }); desktop(t); }
     if (dt.kind === 'exp' && current === 'map' && $('galaxy').classList.contains('civ') && !document.querySelector('.cv-sigplan input[type=checkbox]:checked')) { clearTimeout(onEvent.x); onEvent.x = setTimeout(() => { if (current === 'map') openMap(mapSel); }, 500); } // not while somebody is picking ships
-    if (['event', 'eventprogress', 'trades', 'nest', 'ark', 'exp'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
+    if (['event', 'eventprogress', 'trades', 'nest', 'ark', 'exp', 'orders', 'museum'].includes(dt.kind) && current === 'hub' && $('galaxy').classList.contains('civ')) {
       clearTimeout(onEvent.h);
       onEvent.h = setTimeout(() => openHub(), 500);
     }

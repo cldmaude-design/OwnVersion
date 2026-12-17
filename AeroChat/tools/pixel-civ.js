@@ -152,6 +152,7 @@ const FLAGS = {
   ark(cv, ox, oy) { cv.map(['y...y', '.y.y.', '..y..', '.y.y.', 'y...y'], { y: '#7a3cff' }, ox, oy - 1); },
   monument(cv, ox, oy) { cv.map(['..y..', '.yyy.', '.y.y.', '.y.y.', 'yyyyy'], { y: '#c8961c' }, ox, oy - 1); },
   guild(cv, ox, oy) { cv.map(['.rrr.', 'rwwwr', 'rwgwr', 'rwwwr', '.rrr.'], { r: '#d8344c', w: '#ffe9c0', g: '#e39a2d' }, ox, oy - 1); },
+  museum(cv, ox, oy) { cv.map(['...g', '.ggggg', 'g.g.g.g', 'g.g.g.g', 'ggggggg'], { g: '#b07a1c' }, ox - 1, oy); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
 // the month flags: each its own cloth colour and an emblem that fills it, so they read at a glance
@@ -229,6 +230,8 @@ const SKY = {
     for (const [x0, y0, n] of [[64, 46, 9], [176, 40, 11], [224, 54, 6]]) { let x = x0; for (let k = 0; k < n; k++) { const nx = x + Math.round((rnd() - .5) * 14); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#7fd0ff', 2); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#ffffff'); if (k === 4) cv.line(nx, y0 + 35, nx + 14, y0 + 52, '#a9e4ff'); x = nx; } } },
   forge(cv) { gradient(cv, 0, 144, ['#3a1430', '#6e2440', '#b23c3c', '#e8703a', '#ffab4f', '#ffe08a']); const P = { w: '#e08a5a', m: '#a8504a', d: '#6a2c40' }; cloud(cv, 56, 30, 11, P); cloud(cv, 164, 22, 12, P); cloud(cv, 226, 42, 8, P); for (let k = 0; k < 70; k++) cv.set(Math.floor(rnd() * 256), Math.floor(30 + rnd() * 110), k % 3 ? '#ffd34d' : '#fff3b0'); },
   starfall(cv) { gradient(cv, 0, 144, ['#0a0520', '#1b0f4a', '#3a1f7a', '#6a3cbf', '#b98cff', '#f0dcff']); for (let k = 0; k < 90; k++) cv.set(Math.floor(rnd() * 256), Math.floor(rnd() * 110), k % 4 ? '#ffffff' : '#ffd34d'); for (let k = 0; k < 6; k++) { const x = Math.floor(30 + rnd() * 200), y = Math.floor(10 + rnd() * 60); for (let d = 0; d < 12; d++) cv.set(x - d, y + (d >> 1), d < 2 ? '#ffffff' : '#c8b4ff', 255 - d * 18); } },
+  museum(cv) { gradient(cv, 0, 144, ['#0b1238', '#1a2260', '#3a2f80', '#7a4a8a', '#d88a6a', '#ffd08a']); stars(cv, 150, 96); // constellations in gold, like a map on a museum ceiling
+    for (const C0 of [[[24, 30], [44, 18], [66, 28], [60, 48], [38, 52], [24, 30]], [[104, 20], [124, 34], [146, 26], [166, 40]], [[196, 56], [206, 34], [226, 24], [240, 42], [222, 54]]]) { C0.forEach(([x, y], i) => { if (i) cv.line(C0[i - 1][0], C0[i - 1][1], x, y, '#a08850'); }); for (const [x, y] of C0) { cv.rect(x - 1, y - 1, 3, 3, '#ffe27a'); cv.set(x, y, '#ffffff'); } } },
 };
 // what a colony's role looks like (stage 13): stands at both ends of the colony
 const tone = (o, hi, b, sh) => ({ o, hi, b, sh }), LOOKS = {

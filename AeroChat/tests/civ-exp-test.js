@@ -12,7 +12,8 @@ const boot = () => civ.init({ dataDir: DATA, notify: (k, t, d) => told.push([k, 
 boot();
 const as = (k, n) => (t, d = {}) => civ.api(k, n, { type: 'civ.' + t, ...d }), N = as('nova', 'Nova'), P = as('pip', 'Pip'), Z = as('zed', 'Zed'), B = as('bo', 'Bo');
 N('found', { ptype: 'lush', name: 'Bubbleton' }); P('found', { ptype: 'desert', name: 'Pipville' }); Z('found', { ptype: 'ocean', name: 'Zedhome' }); B('found', { ptype: 'crystal', name: 'Boport' });
-const CFG = civ._cfg; let W = civ._world(); const pl = k => W.players[k];
+const CFG = civ._cfg; CFG.findChance = [0, 0, 0]; CFG.findBubbles = 0; // museum finds (stage 10) are tested in civ-orders-test
+let W = civ._world(); const pl = k => W.players[k];
 for (const k in W.light.start) W.light.start[k] = clock - 900 * H; W.nextEventAt = clock + 99999 * H;
 let dice = () => 0.5; civ._setRand(() => dice());
 const MAXHP = { explorer: 46, defender: 148, interceptor: 100, cargo: 74, cruiser: 340 };

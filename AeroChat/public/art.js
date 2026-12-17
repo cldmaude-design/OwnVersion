@@ -223,7 +223,7 @@
   const SKY = {
     day: ['#1689dc', '#8fd6fa', '#e4f6ff', '#fff7d6'], sunset: ['#5b3aa8', '#ff7aa8', '#ffc27a', '#ffe48a'], aurora: ['#032a4a', '#0b78b4', '#5fe0a8', '#b4f08a'],
     starry: ['#05112b', '#0a2a5c', '#1d3f7a', '#9cb8ff'], candy: ['#ff9ed2', '#ffc6e6', '#d9d0ff', '#fff0fa'], sakura: ['#ffb3cf', '#ffd6e4', '#fff0f5', '#fffaf0'],
-    galaxy: ['#1a0f4a', '#4b2fa0', '#9b6bff', '#ff8fd8'],
+    galaxy: ['#1a0f4a', '#4b2fa0', '#9b6bff', '#ff8fd8'], museum: ['#0b1238', '#3a2f80', '#d88a6a', '#ffd08a'],
   };
   function stars(r, n, w, h, op = 1) {
     let s = '';
