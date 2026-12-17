@@ -339,6 +339,10 @@ const CFG = {
   findChance: [0.4, 0.7, 1], // [0, 0, 0] a risky choice that worked brings home a find for the museum: 1, 2 and 3 stars
   findBubbles: 10,          // instead of a find, once that set is full
   // stage 10's own meal numbers (1 Food an hour, +10%) are left out: stage 24 already makes colonists eat more by colony tier (mealTier)
+  hungerGrace: 2,           // hours without Food before anybody dies. From stage 10 on they eat the last of it too: Carrot seeds are free
+  starveRate: 0.05,         // [0] then this share of the colonists is lost per hour…
+  starveFloor: 2,           // …but the last few hold on, so a colony can always recover
+  hungerWarn: 4,            // hours of Food left when the owner gets a warning
   feastPerColonist: 8, feastMin: 80, feastHours: 8, feastBonus: 0.15, // a feast: Food for extra production
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
@@ -1015,10 +1019,10 @@ function petBonus(key, planetId) {
 const prepIs = inv => inv.prep || (inv.order && ORDERS[inv.order].as); // what the colony is doing for this raid: your choice, else the standing order
 const prepOn = planet => { const inv = activeInvasion(planet.id); return inv && prepIs(inv); };
 // Colonists eat from the owner's stockpile while the owner is around; a well fed colony makes more and grows faster.
-const mealEats = (tier = 0) => CFG.mealPerColonist * (CFG.mealTier[tier] || 1), mealPlus = () => CFG.mealBonus; // Food per colonist an hour, and what a meal adds
+const mealEats = (tier = 0) => CFG.mealPerColonist * (CFG.mealTier[tier] || 1), mealPlus = () => CFG.mealBonus, mealKeep = () => (on(10) ? 0 : CFG.mealReserve); // Food per colonist an hour, and what a meal adds
 const feasting = col => on(10) && (col.feast || 0) > col.t; // as of the moment the colony is worked out to
 const feastCost = col => ({ food: Math.max(CFG.feastMin, Math.round(col.pop * CFG.feastPerColonist)) });
-const fedNow = col => { const o = world.players[col.owner]; return !!(on(8) && CFG.mealPerColonist && o && (o.res.food || 0) > CFG.mealReserve && now() < (o.seen || 0) + CFG.offlineHours * H); };
+const fedNow = col => { const o = world.players[col.owner]; return !!(on(8) && CFG.mealPerColonist && o && (o.res.food || 0) > mealKeep() && now() < (o.seen || 0) + CFG.offlineHours * H); };
 // col.role = { id, t: when it was chosen, from: when it starts to work, on: it works, pack: when its last pack was made }. Going back to all-round clears id.
 const roleOf = col => (on(13) && col.role && col.role.on && col.role.id) || null;
 function packDue(col, t) { // can this colony make a pack now?
@@ -1114,12 +1118,17 @@ function derive(planet, fed = fedNow(planet.colony)) {
 function settle(planet, t = now()) {
   const col = planet.colony;
   if (!col) return;
-  for (let guard = 0; guard < 200 && col.t < t; guard++) {
+  const auto = on(10) && col.farmUp.includes('replant'), crops = { n: 0, got: {} };
+  for (let guard = 0; guard < (auto ? 2000 : 200) && col.t < t; guard++) {
     if (on(13) && col.role && col.role.id && !col.role.on && col.role.from <= col.t) roleWork(planet, col.t);
     if (col.fix && col.fix.until <= col.t) repaired(planet);
     const next = col.buildings.filter(b => b.done && b.done > col.t && b.done <= t).sort((a, b) => a.done - b.done)[0];
     const turn = on(13) && col.role && col.role.id && !col.role.on && col.role.from > col.t && col.role.from < (next ? next.done : t); // a role that starts in between
     const stop = turn ? col.role.from : next ? next.done : t, mend = damaged(col) && col.fix.until < stop, end = mend ? col.fix.until : stop; // the repairs are done in between
+    if (auto) { // what it brings in is there for the next meal
+      const w = Math.min(...col.plots.filter(p => p.crop).map(p => wiltAt(planet, p)).filter(w => w > col.t));
+      if (w < end && !(feasting(col) && col.feast < w)) { advance(planet, w - col.t); col.t = w; autoHarvest(planet, w, crops); continue; }
+    }
     if (feasting(col) && col.feast < end) { advance(planet, col.feast - col.t); col.t = col.feast; continue; } // stage 10: the party is over: the rest at the normal rate
     advance(planet, end - col.t);
     col.t = end;
@@ -1129,7 +1138,32 @@ function settle(planet, t = now()) {
   col.t = Math.max(col.t, t);
   if (col.fix && col.fix.until <= t) repaired(planet);
   if (roleDue(col, t)) roleWork(planet, t);
-  if (on(4) && col.farmUp.includes('replant')) autoHarvest(planet, t);
+  if (on(4) && col.farmUp.includes('replant')) autoHarvest(planet, t, auto ? crops : null);
+  if (crops.n) logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${crops.n} crop${crops.n === 1 ? '' : 's'} before ${crops.n === 1 ? 'it' : 'they'} wilted: ${amtText(crops.got)}.`);
+}
+// Stage 10: first the hours with a meal, then the hours without. Meals only count for a day after the owner was last here, so a long holiday never starves anybody.
+function starve(planet, owner, fed, without) {
+  const col = planet.colony, was = Math.max(0, (col.hungry || 0) - 2 * fed), now2 = was + without; // they recover twice as fast as they get hungry
+  col.hungry = round(now2, 4);
+  if (!now2) { col.starved = 0; return; }
+  const deadly = Math.max(0, now2 - Math.max(was, CFG.hungerGrace)), left = Math.max(Math.min(col.pop, CFG.starveFloor), col.pop * Math.exp(-CFG.starveRate * deadly)), lost = col.pop - left;
+  if (lost <= 0) return;
+  const before = col.starved || 0;
+  col.pop = round(left, 3); col.starved = before + lost; owner.starved = round((owner.starved || 0) + lost, 3);
+  if (before < 1 && col.starved >= 1) logTo(col.owner, '💀', `Colonists on ${planet.name} are starving! Plant Space Carrots, the seeds are free.`, true);
+}
+// Colonies share one stockpile, so they are worked out hour by hour side by side: no colony eats a whole night's Food before the others get any.
+function settleMeals(keys, t = now()) {
+  let did = false;
+  for (const key of keys) {
+    const p = world.players[key], homes = p.colonies.map(id => world.planets[id]).filter(pl => pl && pl.colony); if (!homes.length) continue;
+    const from = Math.max(t - 48 * H, Math.min(...homes.map(pl => pl.colony.t)));
+    if (t - from >= H) { did = true; for (let q = from + H; q < t; q += H) for (const pl of homes) if (pl.colony.t < q) settle(pl, q); for (const pl of homes) settle(pl, t); }
+    const eats = t < (p.seen || 0) + CFG.offlineHours * H ? homes.reduce((a, pl) => a + pl.colony.pop * mealEats(derive(pl).tier), 0) : 0, hours = eats ? (p.res.food || 0) / eats : Infinity;
+    if (hours < CFG.hungerWarn && !p.foodWarned) { p.foodWarned = true; did = true; logTo(key, '🍽️', p.res.food > 0 ? `Your colonists have Food for about ${Math.max(1, Math.round(hours))} more hour${Math.round(hours) > 1 ? 's' : ''}. After that they go hungry.` : 'Your colonists have nothing to eat! Harvest or plant something soon.', true); }
+    else if (hours > CFG.hungerWarn * 2 && p.foodWarned) p.foodWarned = false;
+  }
+  return did;
 }
 function advance(planet, ms) {
   if (ms <= 0) return;
@@ -1142,8 +1176,9 @@ function advance(planet, ms) {
   let fedFor = 0; // the share of this stretch that they had a meal
   if (meals && owner) {
     const here = clamp((Math.min(t1, (owner.seen || 0) + CFG.offlineHours * H) - Math.max(t0, since(8))) / ms, 0, 1), need = col.pop * CFG.mealPerColonist * CFG.mealTier[d.tier] * hrs * here;
-    const eaten = Math.min(need, Math.max(0, (owner.res.food || 0) - CFG.mealReserve));
+    const eaten = Math.min(need, Math.max(0, (owner.res.food || 0) - mealKeep()));
     if (eaten > 0) { owner.res.food = round(owner.res.food - eaten, 3); fedFor = here * eaten / need; }
+    if (on(10) && need > 0) starve(planet, owner, hrs * fedFor, hrs * Math.max(0, here - fedFor) * clamp((t1 - since(10)) / ms, 0, 1));
   }
   const party = feasting(col) ? CFG.feastBonus : 0, mealK = meals ? (1 + mealPlus() * fedFor + party) / (1 + mealPlus() + party) : 1;
   for (const [k, rate] of Object.entries(d.rates)) {
@@ -1162,7 +1197,7 @@ function advance(planet, ms) {
     if (over > 0 && hereFor > 0 && !RES[k].rare && CFG.overflowKeep) owner.res[k] = round((owner.res[k] || 0) + over * hereFor * CFG.overflowKeep, 3);
   }
   const grow = CFG.popGrowthPerHour * Math.max(0.2, d.habTotal / 50) * hrs * (1 + CFG.mealGrowth * fedFor);
-  col.pop = round(Math.min(d.housing, col.pop + grow), 3);
+  if (!on(10) || !((col.hungry || 0) > 0)) col.pop = round(Math.min(d.housing, col.pop + grow), 3); // nobody moves to a hungry colony
 }
 function finish(planet, b) {
   b.level++;
@@ -1256,7 +1291,7 @@ function fitFood(p, got) {
   return lost;
 }
 // the Auto-Replanter brings crops in when their window closes, so nothing wilts (for a day after the owner was last here)
-function autoHarvest(planet, t) {
+function autoHarvest(planet, t, sum = null) { // sum: add it up there, for one message
   const col = planet.colony, owner = world.players[col.owner];
   if (!owner) return;
   const until = Math.min(t, (owner.seen || 0) + CFG.offlineHours * H), got = {}, ripe = on(24) && modsOf(col.owner).noWilt; // Perennial Strains: nothing wilts, so there is no wilting to wait for. They come in halfway through the usual window
@@ -1271,6 +1306,7 @@ function autoHarvest(planet, t) {
   const lost = fitFood(owner, got);
   gain(owner.res, got);
   st(owner).harvests += n;
+  if (sum) { sum.n += n; gain(sum.got, got); return; }
   logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${n} crop${n === 1 ? '' : 's'}${ripe ? '' : ` before ${n === 1 ? 'it' : 'they'} wilted`}: ${amtText(got) || 'nothing that fit'}.${lost ? ` ${RES.food.icon} ${lost} Food didn’t fit: your food store is full.` : ''}`);
 }
 function cropYield(planet, crop) {
@@ -3041,7 +3077,8 @@ function recap(key, from, t = now()) {
   if (!p.home || t - from < CFG.recapHours * H) return;
   const old = p.recap, start = old ? old.from : from, change = { ...(old ? old.change : {}) }; // not seen yet: the two absences become one
   if (p.lastRes) for (const k of RES_KEYS) { const d = Math.round((p.res[k] || 0) - (p.lastRes[k] || 0)); if (d) change[k] = (change[k] || 0) + d; }
-  p.recap = { from: start, to: t, change };
+  const dead = on(10) ? (old && old.starved || 0) + (p.starved || 0) - (p.lastStarved || 0) : 0;
+  p.recap = { from: start, to: t, change, ...(dead >= 1 ? { starved: Math.round(dead) } : {}) };
 }
 function recapView(key) {
   const p = world.players[key], r = p.recap, t = now(); if (!r) return null;
@@ -3440,6 +3477,7 @@ function colonyView(planet, viewerKey) {
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
   if (own) {
     if (on(10)) v.feast = { until: feasting(col) ? col.feast : 0, cost: feastCost(col), hours: CFG.feastHours, bonus: CFG.feastBonus };
+    if (on(10)) v.hunger = { hours: col.hungry || 0, grace: CFG.hungerGrace, rate: CFG.starveRate, floor: CFG.starveFloor };
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
     if (on(11)) v.orders = holding(planet, () => ordersPage(planet));
     if (on(19)) { v.guards = !!col.guards; if (col.calmTo > now()) v.calmTo = col.calmTo; }
@@ -3570,8 +3608,7 @@ function staticView() {
     S.SETS = each(SETS, ({ perk, ...g }) => g); S.FINDS = { chance: CFG.findChance, bubbles: CFG.findBubbles };
     S.ORDER = { helps: CFG.orderHelps, bubbles: CFG.orderBubbles, perDay: CFG.ordersPerDay, worth: CFG.orderWorth, money: CFG.orderMoney };
     S.CROPS = each(CROPS, c => ({ ...c })); for (const k of Object.keys(CROPS)) if (CROP_OLD[k]) S.CROPS[k].old = true; else S.CROPS[k].job = CROP_JOB[k];
-    S.PTYPES = { ...PTYPES, ocean: { ...PTYPES.ocean, bonus: 'Corn loves it here, Water Purifiers count double' } };
-    S.CFG.light = { ...S.CFG.light, mealBonus: CFG.mealBonus10 };
+    S.CFG.light = { ...S.CFG.light, mealReserve: 0 }; // from stage 10 they eat the last Food too
   } else {
     S.COSMETICS = Object.fromEntries(Object.entries(COSMETICS).filter(([k]) => !MUSEUM_GIFTS.includes(k)));
     const { museum: _, ...skies } = THEMES; S.THEMES = skies;
@@ -3647,7 +3684,7 @@ const shipUpgradeCost = s => {
 
 function api(key, name, body) {
   const r = play(key, name, body), p = on(9) && world && world.players[key];
-  if (p) p.lastRes = { ...p.res }; // for the welcome-back card
+  if (p) { p.lastRes = { ...p.res }; if (on(10)) p.lastStarved = p.starved || 0; } // for the welcome-back card
   return r;
 }
 function play(key, name, body) {
@@ -3657,6 +3694,7 @@ function play(key, name, body) {
   pageHas = body.rk;
   if (on(17) && exTick(now())) save();
   if (on(2) && resolveDue()) save(); // before me.seen moves: a raid that landed while you were away is an away raid
+  if (on(10)) settleMeals([key]); // before me.seen moves (the night was spent without you), and before any colony is worked out on its own
   if (on(4) && now() - (me.seen || 0) > H) for (const id of me.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id]);
   const last = me.seen || now();
   if (on(11) && me.home && me.seen && now() - me.seen >= CFG.awayReportHours * H) { // raids you missed: one report, kept until you have read it
@@ -4975,6 +5013,7 @@ function tick() {
   }
   world.contracts = world.contracts.filter(c => c.status !== 'done' || (!c.cancelled && !(c.seen && c.seen[c.buyer] && c.seen[c.seller]) && t - c.end < 24 * H)); // ended: kept until both sides saw it (a day at most); cancelled: gone
   if (expTick(t)) changed = true;
+  if (on(10) && settleMeals(Object.keys(world.players), t)) changed = true;
   if (world.nest && world.nest.end <= t) { // the nest moved on, or the wreck drifted apart
     const n = world.nest; world.nest = null; changed = true;
     if (!n.dead) for (const k of Object.keys(n.by)) if (world.players[k]) logTo(k, '👾', `The ${FACTIONS[n.faction].name} moved their nest before it fell. Next time, bring more ships.`);
