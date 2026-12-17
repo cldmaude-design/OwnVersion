@@ -452,6 +452,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     if (tk <= a) { if (mode === 'fast') skipTo(k - 1); SIM.t = tk; last = k; S.ticks++; civ.tick(); }
     else { if (mode === 'fast') skipTo(Math.floor((a - T0) / TICK)); SIM.t = a; B.act(who); }
   }
+  if (civ._exch && CFG.bizCost && CFG.lightStage >= 17) { const L = Object.values(civ._exch().biz); S.ex.prices = L.map(z => z.price); S.ex.broke = L.filter(z => z.broke).length; }
   const out = { seed, kinds: B.bots.map(b => b.kind), names: B.bots.map(b => b.name), daily, S, stats: B.bots.map(b => (W.players[b.key] || {}).stats), project: W.project ? [W.project.i, W.project.stage] : [0, 1], ark: W.ark ? { n: W.ark.n, open: W.ark.open, dead: W.ark.dead, shield: W.ark.shield, left: W.ark.hp - W.ark.dmg, hp: W.ark.hp } : null, monument: W.monument ? W.monument.tier : null };
   if (opt.print) { // everything that matters to the game, to compare modes; left out: lists that only the page shows
     const w = JSON.parse(JSON.stringify(W)); w.invasions = w.invasions.filter(i => i.status === 'coming'); delete w.news;
@@ -516,6 +517,7 @@ function report(R, opt, ms) {
     console.log(`  Per player: ${f1(R.reduce((a, r) => a + r.S.ark.strikes, 0) / n)} strikes, ${f1(R.reduce((a, r) => a + r.S.ark.packs, 0) / n)} packs sent, ${f1(R.reduce((a, r) => a + r.S.ark.res, 0) / n)} paid in food or metal, ${f1(R.reduce((a, r) => a + r.S.ark.gifts, 0) / n)} gifts to the monument (tier ${f1(mean(R.map(r => r.monument || 0)))} at the end).`);
     if (R.some(r => r.S.mkt && r.S.mkt.bought + r.S.mkt.sold)) console.log(`  Galaxy Market per player: ${f1(R.reduce((a, r) => a + r.S.mkt.bought, 0) / n)} lots bought for ${Math.round(R.reduce((a, r) => a + r.S.mkt.spent, 0) / n)} Money, ${f1(R.reduce((a, r) => a + r.S.mkt.sold, 0) / n)} lots of metal sold.`);
     if (R.some(r => r.S.ex && r.S.ex.started + r.S.ex.bought)) { const sum = k => R.reduce((a, r) => a + r.S.ex[k], 0) / n; console.log(`  Galaxy Exchange per player: ${f1(sum('started'))} businesses opened, ${f1(sum('bought'))} share buys for ${Math.round(sum('spent'))} Money, ${f1(sum('sold'))} sales for ${Math.round(sum('got'))}, ${f1(sum('rescued'))} rescues.`); }
+    { const P = R.flatMap(r => (r.S.ex && r.S.ex.prices) || []).sort((a, b) => a - b); if (P.length) console.log(`  Exchange prices at the end (${P.length} businesses): low ${P[0]}, median ${P[P.length >> 1]}, high ${P[P.length - 1]}; ${R.reduce((a, r) => a + (r.S.ex.broke || 0), 0)} bust.`); }
     const hr = [['player', 'day', 'Hero', 'week 4 easy', 'hard', 'heroic']];
     for (const k of kinds) for (const d of [25, 28].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)); hr.push([k, d, pct(x.filter(v => v.hero).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => (v.goals4 || []).includes(g)).length, x.length))]); }
     table(hr);
