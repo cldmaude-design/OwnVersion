@@ -403,3 +403,6 @@ body:has(#app.on):not(:has(#galaxy.on)) .ph-music .mvid { top: 36px; bottom: aut
   #galaxy.civ.ph .cv-colony.nopane .cv-scene { width: 100%; flex: 1; }
   #galaxy.civ.ph .cv-colony.nopane .cv-reopen { top: 12px; right: 12px; }
 }
+/* the music bar tucks into just its disc when idle (menu.js adds .tuck) */
+.ph-music.tuck { gap: 0; padding: 0 4px; opacity: .85; }
+.ph-music.tuck > :not(.disc):not(.mvid) { display: none; }

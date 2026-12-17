@@ -61,6 +61,14 @@
     ui.panel = mk('div', 'mvid'); ui.slot = mk('div'); ui.panel.appendChild(ui.slot);
     ui.box.append(ui.orb, ui.pp, ui.mute, ui.vol, ui.label, ui.vid, ui.panel);
     document.body.appendChild(ui.box);
+    // tucks away to just the disc when not in use, so it doesn't cover the windows; hover brings it back
+    let tuckT = null;
+    const tuckLater = ms => { clearTimeout(tuckT); tuckT = setTimeout(() => { if (!ui.box.matches(':hover, :focus-within, .open')) ui.box.classList.add('tuck'); }, ms); };
+    ui.box.addEventListener('mouseenter', () => { clearTimeout(tuckT); ui.box.classList.remove('tuck'); });
+    ui.box.addEventListener('mouseleave', () => tuckLater(1500));
+    ui.box.addEventListener('focusout', () => tuckLater(1500));
+    ui.vid.addEventListener('click', () => { if (!ui.box.classList.contains('open')) tuckLater(1500); });
+    tuckLater(4000);
     paint();
   }
 
