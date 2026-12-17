@@ -106,6 +106,13 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Measure what a new thing does to raids before settling it: one variant civ.js per question (copy, change one CFG line, run casual:3 at 40 galaxies, about 30 s each, side by side) found that Crystal and Titanium alone moved casual raids by 3.5 points.
 - Spending Money on the market also means fewer monument gifts (they wait for 60,000 Money), so metal piles up higher: watch metal when Money gets a new use.
 
+### Stage 17
+- Any "add a number until it's free" loop needs a way out: `uniqTick` cycled 10 endings and froze the whole sim (and would have frozen the server) once ten businesses started alike. A 4-galaxy sim that suddenly takes minutes is a hang, not a slow run.
+- A blocked Node process gives no JS stack in `--report-on-signal`; bisect instead (fewer runs, fewer days) to find the galaxy that hangs.
+- Day-based systems: settle whole days (`exSettle`) and catch up when someone next comes (`exTick`, at most 60), so play-and-leave works without a timer.
+- A thing that both goes bust and gets rescued must sit in only one branch of the daily loop (`held` set), or it settles twice.
+- Order matters for the bots: run a new spender before the market, or the market eats the Money first and the new thing never shows up in the sim.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

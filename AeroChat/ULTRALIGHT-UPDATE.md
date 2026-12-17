@@ -222,6 +222,36 @@ Measured first (sim, 40 galaxies, 28 days, median player): Money income about 4,
 
 Sim (40 galaxies, 28 days, bots keep 30,000 Money and buy what they hold least of; stage 15 → 16): raids won from day 15 casual:3 90.4% → 89.7%, regular:1 96.9% → 95.7%, group 96.3% → 96.3%. Bots bought 73 to 107 lots each (200,000 to 290,000 Money) and sold 36 to 75 lots of metal. Stages 8, 11, 12, 13 and 15 play exactly as at `fafe058`. Tests: `civ-market-test`, `ui-market-test` (port 8829), `civ-stage-test`.
 
+## Stage 17: the Galaxy Exchange (2026-12-17, branch `claude/aero-month1`)
+Status: done. A light port of the Whiterun Exchange mini game (`whiterun-reference/minigame/index.html`), reskinned. Nothing here touches fleets, defenses or raids' odds.
+
+| You give | You get |
+|---|---|
+| 20,000 Money + 10,000 Metal | A business on one of your colonies (Cantina, Shipwright, Lab Supply or Trading Post) with its own ticker at 100. It pays you 1,500 Money a day at that price (more when it's up, nothing while bust), also while you're away |
+| Money, any amount | Shares. Sell back at 97% (98% in a Booming colony). Dividend 2.5% of their worth every 7 days |
+| 10,000 / 25,000 / 50,000 held in one business | Backer / Partner / Co-owner: 2% / 3.5% / 5% off buying more of it |
+| 500 Money (a round) or a day you trade | Savvy +3 or +1. Savvy makes rumours truer (60% at 15, up to 97%) and from 50 tells you which business moves |
+| 300 Money | The Orbit Ledger: today's moves in one paper |
+| 15,000 Money (a rescue) | A bust business trades again 3 days later at 70; your dividends double for 14 days; you can't sell it for 30 |
+| Backing a side in a price war (free) | A tenth of your shares there join its war chest; the rally game adds up to 10 points to its odds |
+
+| Rule | As built | Dials and names |
+|---|---|---|
+| Tickers | A business gets 4 letters from its name; a colony with 2 or more gets a colony ticker = 100 × today's prices / starting prices | `uniqTick`, `colIndex`, `bizPerColony` 3, `bizMax` 4 |
+| Daily move | Once a day, at most 3% either way, between 20 and 500. Raids your colony wins add 1%, lost ones take 4% | `bizMove`, `bizRaidWin`, `bizRaidLoss`, `exSettle` |
+| Booms, busts | 5% a day: +3% for 3 days. 4%: −5% for 2 days. Colony status Slumping under 88, Booming over 125 | `bizBoom`, `bizBust`, `bizStatus` |
+| Bankrupt | Under 35 it goes bust: no trading, no takings. Rescue, or it pulls through by itself after 10 days at 50 | `bizBroke`, `bizRescue*`, `bizSelf*` |
+| Cap | At most 150,000 Money in shares per colony, so the Exchange can't swallow a whole fortune | `bizCap` |
+| Spaceport bar | 3 rumours a day about tomorrow's moves | `bizTalks`, `bizSavvy*`, `bizTruth`, `exTalk` |
+| Price wars | Every 7 days two colonies with businesses fight for 3 days. Each day's winner +8%, loser −7%; nobody sells there until it ends. Chests of 100,000 plus backers | `bizWar*`, `warBack`, `warOdds` |
+| Rally game | 15 seconds of arrows (keys or pads). Optional: skip it and the chests decide | `rallyGame` (civ-ui.js), `exrally` |
+| Away | Days catch up when anyone next comes (up to 60), so takings and dividends arrive while you're gone | `exTick` |
+| Screen | An Exchange tab in the Hub (• when a war is on and you haven't picked) | `hubExchange` (`.cv-exch`) |
+
+Left out from the mod: guards, bribes, NPC buyers, real-time prices and anything per hour. Ticker names could loop forever once ten businesses shared the same first three letters; `uniqTick` now counts on (ORI9, OR10 ... OR99, O100).
+
+Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 20,000 Metal, put spare Money above 40,000 into shares, rescue their own, back their side; stage 16 → 17): raids won from day 15 casual:3 89.7% → 89.0%, regular:1 95.7% → 95.5%, group 96.3% → 96.2%. Bots opened about 3 businesses each by day 28 and bought 12,000 to 47,000 Money in shares. Day-28 Money 44,000 to 46,000 (was 49,000 to 54,000), the rest sits in shares. Stages 8 and 11 to 16 play exactly as at `d2bdbee`. Tests: `civ-exchange-test` (50 checks), `ui-exchange-test` (port 8830), `civ-stage-test`.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.

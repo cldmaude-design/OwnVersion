@@ -400,6 +400,18 @@ window.AeroCiv = function (A) {
   .cv-ark .h { display: flex; gap: 10px; align-items: center; } .cv-ark .h .grow { flex: 1; } .cv-ark .big { font-size: 36px; } .cv-ark h4 { margin: 0; color: #4b2f9e; font-size: 15px; }
   .cv-signal { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #1b1440; color: #d8ccff; font-size: 12px; }
   .cv-monument { border: 2px solid #d8b23c; background: linear-gradient(#fffbea, #fff1c2); }
+  .cv-exch { border: 2px solid #1f5f9e; background: linear-gradient(#f0f6ff, #dde9fb); } .cv-war { border: 2px solid #b3301a; background: linear-gradient(#fff4f0, #ffe0d6); }
+  .cv-tick { display: grid; grid-template-columns: 2.2fr 1.4fr; gap: 2px 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
+  .cv-tick.broke { opacity: .75; } .cv-tick .tk { font: 700 11px monospace; margin: 0 4px; padding: 0 4px; background: #1b2033; color: #fff; } .cv-tick .px b { font-size: 14px; }
+  .cv-tick .up { color: #2f7d14; } .cv-tick .down { color: #b3301a; } .cv-spark { width: 70px; height: 20px; vertical-align: middle; margin-left: 4px; }
+  .cv-tick .act { display: flex; gap: 4px; align-items: center; } .cv-qty { width: 56px; } .cv-tag { font-size: 10px; font-weight: 700; margin-left: 4px; padding: 0 5px; background: #fff6cf; border: 1px solid #d8b23c; }
+  .cv-tag.booming { background: #eaffdf; border-color: #3c8f10; } .cv-tag.slow { background: #ffe9df; border-color: #ff9f80; }
+  .cv-rum, .cv-news { font-size: 12px; margin: 3px 0; } .cv-news.bad { color: #b3301a; } .cv-news.good { color: #2f7d14; } .cv-news.war { color: #7a3cff; }
+  .cv-paper { margin-top: 6px; padding: 6px 8px; background: #fffbea; border: 1px solid #d8b23c; font-size: 12px; } .cv-paper .lead { font-weight: 700; margin: 3px 0; }
+  .cv-rallyshade { position: fixed; inset: 0; background: rgba(10,14,30,.55); z-index: 9000; display: flex; align-items: center; justify-content: center; }
+  .cv-rally { width: 340px; padding: 10px; background: #f0f6ff; border: 2px solid #1f5f9e; font-size: 12px; } .rg-lanes { position: relative; height: 220px; background: #1b2033; overflow: hidden; border-bottom: 4px solid #ffb03a; }
+  .rg-note { position: absolute; width: 15%; text-align: center; font-size: 24px; color: #fff; transform: translateY(-50%); } .rg-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0; }
+  .rg-pad { font-size: 22px; padding: 4px; } .rg-score { font-weight: 700; margin-bottom: 4px; }
   .cv-market { border: 2px solid #3c8f10; background: linear-gradient(#f4fff0, #e2f7d8); }
   .cv-mkt > div { display: grid; grid-template-columns: 1.1fr 1.3fr 1.1fr; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
   .cv-mkt > div.h { font-weight: 700; } .cv-mkt small { color: #5c7086; }
@@ -2357,14 +2369,14 @@ window.AeroCiv = function (A) {
     const root = frame('hub', '🌟 Hub');
     resBar(root);
     const tabs = el('div', { class: 'tabs' });
-    if ((hubTab === 'month' && !hub.season) || (hubTab === 'elite' && !me.elite) || (hubTab === 'market' && !(lit(16) && me.market))) hubTab = 'today';
-    const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ...(lit(16) && me.market ? [['market', '🪙 Market']] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ['galaxy', '🏆 Galaxy']];
+    if ((hubTab === 'month' && !hub.season) || (hubTab === 'elite' && !me.elite) || (hubTab === 'market' && !(lit(16) && me.market)) || (hubTab === 'exchange' && !(lit(17) && hub.exchange))) hubTab = 'today';
+    const T = [['today', '📦 Today'], ...(hub.season ? [['month', '🎖️ Month']] : []), ...(me.elite ? [['elite', `💥 Elite${me.elite.list.length ? ` (${me.elite.list.length})` : ''}`]] : []), ...(lit(16) && me.market ? [['market', '🪙 Market']] : []), ...(lit(17) && hub.exchange ? [['exchange', `🎩 Exchange${hub.exchange.war && !hub.exchange.war.side ? ' •' : ''}`]] : []), ['trade', '🤝 Trade'], ['shop', '🛍️ Shop'], ['galaxy', '🏆 Galaxy']];
     for (const [k, label] of T) {
       const badge = k === 'today' && (me.dailyReady || me.questsReady) ? ' •' : k === 'month' && me.seasonReady > 0 ? ' •' : k === 'trade' && hub.trades.some(t => t.forMe) ? ' •' : '';
       tabs.appendChild(el('button', { class: 'tab' + (hubTab === k ? ' on' : ''), text: label + badge, onclick: () => { hubTab = k; drawHub(); } }));
     }
     const body = el('div', { class: 'body' });
-    ({ today: hubToday, month: hubMonth, elite: hubElite, market: hubMarket, trade: hubTrade, shop: hubShop, galaxy: hubGalaxy })[hubTab](body);
+    ({ today: hubToday, month: hubMonth, elite: hubElite, market: hubMarket, exchange: hubExchange, trade: hubTrade, shop: hubShop, galaxy: hubGalaxy })[hubTab](body);
     const win = el('div', { class: 'win cv-hub' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: 'Star Colonies Hub' }), el('span', { class: 'cv-bub', text: `🫧 ${fmtN(bubbles())} Bubbles` })), tabs, body);
     root.insertBefore(win, root.querySelector('.gx-bar'));
     body.scrollTop = sy;
@@ -2579,6 +2591,106 @@ window.AeroCiv = function (A) {
     }
     sec.appendChild(tb);
     body.appendChild(sec);
+  }
+  // ---------- the Galaxy Exchange (stage 17): businesses, tickers, shares, rumours, the paper, price wars ----------
+  function spark(h, up) { // a small price line
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), lo = Math.min(...h), hi = Math.max(...h), w = 70, hh = 20;
+    svg.setAttribute('viewBox', `0 0 ${w} ${hh}`); svg.setAttribute('class', 'cv-spark');
+    const pts = h.map((v, i) => `${(i / Math.max(1, h.length - 1) * w).toFixed(1)},${(hh - 2 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (hh - 4)).toFixed(1)}`).join(' ');
+    const pl = document.createElementNS(ns, 'polyline'); pl.setAttribute('points', pts); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', up ? '#2f7d14' : '#b3301a'); pl.setAttribute('stroke-width', '2');
+    svg.appendChild(pl); return svg;
+  }
+  const pctTxt = x => (x > 0 ? '+' : '') + x.toFixed(1) + '%';
+  function hubExchange(body) {
+    const X = hub.exchange, K = ST.EXCH; if (!X || !K) return;
+    const top = el('div', { class: 'cv-sec cv-exch' }, el('h4', { text: '🎩 Galaxy Exchange' }),
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Every business gets its own ticker; a colony with 2 or more gets a colony ticker that follows them all. Prices move once a day (next in ${fmtDur(X.next - now())}). Buy shares with Money, sell them back at ${Math.round(K.sell * 100)}% (${Math.round(K.sellBoom * 100)}% in a Booming colony). Shares pay ${K.dividend * 100}% of their worth every ${K.dividendDays} days. Nothing here touches fleets or defenses.` }));
+    body.appendChild(top);
+    if (X.war) { // ---- the price war
+      const w = X.war, box = el('div', { class: 'cv-sec cv-war' }, el('h4', { text: `⚔️ Price war: ${w.an} vs ${w.bn} · ${w.left} contest${w.left === 1 ? '' : 's'} left` }),
+        el('p', { style: { fontSize: '12px', margin: '2px 0' }, text: `One contest a day. The winner's businesses go up ${Math.round(K.warWin * 100)}%, the loser's down ${Math.round(K.warLose * 100)}%. Nobody can sell shares in either colony until it ends. Backing a side adds a tenth of your shares there to its chest (${fmtN(K.warChest)} each, at most half more). Today ${w.an} has ${w.odds}% odds.${w.won.length ? ` So far: ${w.won.map(id => id === w.a ? w.an : w.bn).join(', ')}.` : ''}` }));
+      const row = el('div', { class: 'row', style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } });
+      for (const [id, n] of [[w.a, w.an], [w.b, w.bn]]) row.appendChild(el('button', { class: 'btn tiny' + (w.side === id ? ' on' : ''), disabled: w.side === id, text: `${w.side === id ? '✅ Backing' : 'Back'} ${n} (+${fmtN(w.mine[id])})`, onclick: () => hubAct('exside', { side: id }, () => toast(`⚔️ You back ${n}.`)) }));
+      row.appendChild(el('button', { class: 'btn tiny', disabled: !w.side, text: 'Stay neutral', onclick: () => hubAct('exside', { side: '' }) }));
+      if (w.side && !w.rallied) row.appendChild(el('button', { class: 'btn tiny cv-rallybtn', text: `🚀 Rally the crowd (up to +${Math.round(K.rally * 100)}%)`, onclick: () => rallyGame() }));
+      if (w.side && w.rallied) row.appendChild(el('small', { text: ' You rallied the crowd today.' }));
+      box.appendChild(row); body.appendChild(box);
+    }
+    // ---- tickers
+    const tb = el('div', { class: 'cv-sec cv-tickers' }, el('h4', { text: '🔭 Tickers' }));
+    if (!X.biz.length) tb.appendChild(el('p', { style: { fontSize: '12px' }, text: 'Nobody has opened a business yet. Be the first!' }));
+    for (const b of X.biz) {
+      const kind = K.kinds[b.kind], q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
+      const tags = [b.mood === 'boom' ? '🚀 BOOM' : b.mood === 'bust' ? '🚨 PANIC' : '', b.broke ? '💥 BUST' : '', b.tier ? K.tierNames[b.tier] : '', b.mine ? 'yours' : ''].filter(Boolean);
+      const r = el('div', { class: 'cv-tick' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
+        el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name} on ${b.where} · ${b.owner}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
+        el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: b.ch >= 0 ? 'up' : 'down', text: ` ${pctTxt(b.ch)}` }), el('small', { text: ` · 7d ${pctTxt(b.wk)}` }), spark(b.hist, b.wk >= 0)),
+        el('div', { class: 'own' }, el('small', { text: `You hold ${fmtN(b.held)}${b.held ? ` (🪙 ${fmtN(b.held * b.price)})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
+      if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days at ${K.rescuePrice}. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days. Nobody comes: it pulls through by itself on day ${b.broke.self} at ${K.selfPrice}.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => { ding([523, 784]); toast(`🚀 Help is on the way to ${b.name}.`); }) })));
+      else r.appendChild(el('div', { class: 'act' }, q,
+        el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => hubAct('extrade', { biz: b.id, n: +q.value || 1 }, () => { ding([660, 880]); toast(`🎩 Bought ${+q.value || 1} ${b.tick}.`); }) }),
+        el('button', { class: 'btn tiny sell', disabled: !b.held, text: 'Sell', onclick: () => hubAct('extrade', { biz: b.id, n: +q.value || 1, sell: true }, () => { ding([520]); toast(`🎩 Sold ${+q.value || 1} ${b.tick}.`); }) })));
+      tb.appendChild(r);
+    }
+    for (const c of X.cols.filter(c => c.tick)) {
+      const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
+      tb.appendChild(el('div', { class: 'cv-tick col', 'data-col': c.planet },
+        el('div', { class: 'nm' }, el('b', { text: `🪐 ${c.name}` }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' colony ticker · no dividend' }), el('span', { class: 'cv-tag ' + c.status.toLowerCase(), text: c.status }), c.war ? el('span', { class: 'cv-tag', text: '⚔️ war' }) : null),
+        el('div', { class: 'px' }, el('b', { text: c.index.toFixed(1) }), el('span', { class: c.ch >= 0 ? 'up' : 'down', text: ` ${pctTxt(c.ch)}` })),
+        el('div', { class: 'own' }, el('small', { text: `You hold ${fmtN(c.held)} · all your shares here 🪙 ${fmtN(c.worth)} of ${fmtN(K.cap)}` })),
+        el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => hubAct('extrade', { col: c.planet, n: +q.value || 1 }) }),
+          el('button', { class: 'btn tiny sell', disabled: !c.held, text: 'Sell', onclick: () => hubAct('extrade', { col: c.planet, n: +q.value || 1, sell: true }) }))));
+    }
+    body.appendChild(tb);
+    // ---- start a business
+    if (X.room.length && X.mineN < K.max) {
+      const pick = el('select', { 'aria-label': 'Colony' }, X.room.map(r => el('option', { value: r.id, text: r.name }))), kind = el('select', { 'aria-label': 'Kind' }, Object.entries(K.kinds).map(([k, v]) => el('option', { value: k, text: `${v.icon} ${v.name}` })));
+      const name = el('input', { type: 'text', maxlength: '24', placeholder: 'Its name', 'aria-label': 'Business name', class: 'cv-bizname' });
+      body.appendChild(el('div', { class: 'cv-sec cv-bizstart' }, el('h4', { text: '🏗️ Start a business' }),
+        el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Costs ${amtList(K.cost)}. It starts at ${K.start} a share and pays you 🪙 ${fmtN(K.take)} a day at that price (more when it's up, less when it's down, nothing while bust), also while you're away. Up to ${K.perColony} a colony, ${K.max} in all (you run ${X.mineN}). Its price moves up to ${Math.round(K.move * 100)}% a day; a raid your colony wins adds ${K.raidWin * 100}%, one it loses takes ${K.raidLoss * 100}%. At ${K.broke} it goes bust.` }),
+        el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } }, pick, kind, name,
+          el('button', { class: 'btn small', disabled: !canPay(K.cost), text: `Open it · ${amtList(K.cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) }))));
+    }
+    // ---- the spaceport bar and the paper
+    const tiers = K.savvyTiers, bar = el('div', { class: 'cv-sec cv-bar2' }, el('h4', { text: `🛰️ Spaceport bar · Savvy ${X.savvy}` }),
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${K.talks} rumours a day about tomorrow's moves. At your Savvy about ${Math.round(X.truth * 100)}% of them are true. ${X.savvy < tiers[1] ? `At ${tiers[1]} you hear which business moves.` : X.savvy < tiers[3] ? `At ${tiers[3]} you hear how much.` : 'You hear which business and how much.'} Savvy grows by 1 each day you trade, and by ${K.round} with a round for the bar.` }),
+      el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+        el('button', { class: 'btn tiny cv-talk', disabled: !X.talks, text: `🔮 Listen in (${X.talks} left)`, onclick: () => hubAct('extalk', {}, r => { if (r.rumour) toast(`${r.rumour.who}: “${r.rumour.text}”`); }) }),
+        el('button', { class: 'btn tiny', disabled: X.round || !canPay({ money: K.roundCost }), text: X.round ? 'Round bought today' : `🥫 Buy a round · 🪙 ${fmtN(K.roundCost)}`, onclick: () => hubAct('exround', {}) }),
+        el('button', { class: 'btn tiny cv-paperbtn', disabled: !X.paper && !canPay({ money: K.paper }), text: X.paper ? '📜 The Orbit Ledger (read)' : `📜 The Orbit Ledger · 🪙 ${fmtN(K.paper)}`, onclick: () => X.paper ? null : hubAct('expaper', {}) })));
+    for (const r of X.rumours) bar.appendChild(el('div', { class: 'cv-rum', text: `${r.due === undefined ? '🔮' : r.right ? '✅' : '🚩'} ${r.who}: “${r.text}”` }));
+    if (X.paper) {
+      const P = X.paper;
+      bar.appendChild(el('div', { class: 'cv-paper' }, el('b', { text: `📜 The Orbit Ledger, day ${P.day}` }), el('div', { class: 'lead', text: P.lead }),
+        el('div', { text: `Up: ${P.up.map(m => `${m.tick} ${pctTxt(m.ch)}`).join(', ') || 'nothing'} · Down: ${P.down.map(m => `${m.tick} ${pctTxt(m.ch)}`).join(', ') || 'nothing'}` }), P.watch ? el('div', { text: `👀 ${P.watch}` }) : null));
+    }
+    body.appendChild(bar);
+    // ---- news
+    const feed = el('div', { class: 'cv-sec cv-feed' }, el('h4', { text: '📮 Exchange news' }));
+    for (const f of X.feed) feed.appendChild(el('div', { class: 'cv-news ' + f.cls, text: `Day ${f.d}: ${f.text}` }));
+    if (!X.feed.length) feed.appendChild(el('small', { text: 'Nothing yet.' }));
+    if (!X.war && X.warNext) feed.appendChild(el('small', { text: `The next price war can start in ${fmtDur(X.warNext - now())}, between the two biggest colony tickers.` }));
+    body.appendChild(feed);
+  }
+  function rallyGame() { // optional: 15 seconds of arrows. The better you hit them, the more your side's odds go up (at most ST.EXCH.rally)
+    const ARW = ['←', '↑', '↓', '→'], KEYS = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'], LEN = 15, FALL = 2, notes = [];
+    for (let t = 1.2; t < LEN - 0.5; t += 0.45 + Math.random() * 0.5) notes.push({ at: t, lane: Math.floor(Math.random() * 4), got: 0 });
+    const lanes = el('div', { class: 'rg-lanes' }), score = el('div', { class: 'rg-score', text: `Hits 0 / ${notes.length}` }), pads = el('div', { class: 'rg-pads' });
+    const box = el('div', { class: 'cv-rally' }, el('h4', { text: '🚀 Rally the crowd!' }), el('p', { text: 'Hit each arrow as it crosses the line (arrow keys, or tap the pads). Skip any time: the chests decide without you.' }), lanes, pads, score);
+    const close = el('button', { class: 'btn tiny', text: 'Skip', onclick: () => end(true) }); box.appendChild(close);
+    const shade = el('div', { class: 'cv-rallyshade' }, box); document.body.appendChild(shade);
+    const nodes = notes.map(n => { const e = el('div', { class: 'rg-note', text: ARW[n.lane], style: { left: (n.lane * 25 + 5) + '%' } }); lanes.appendChild(e); return e; });
+    let t0 = performance.now(), done = false, hits = 0, pts = 0, raf = 0;
+    const hit = lane => { if (done) return; const T = (performance.now() - t0) / 1000; let best = null; for (const n of notes) if (!n.got && n.lane === lane && Math.abs(n.at - T) < 0.35 && (!best || Math.abs(n.at - T) < Math.abs(best.at - T))) best = n;
+      if (!best) return; const off = Math.abs(best.at - T); best.got = off < 0.18 ? 1 : 0.5; hits++; pts += best.got; nodes[notes.indexOf(best)].classList.add('hit'); score.textContent = `Hits ${hits} / ${notes.length}`; };
+    ARW.forEach((a, i) => pads.appendChild(el('button', { class: 'rg-pad', text: a, onclick: () => hit(i) })));
+    const key = e => { const i = KEYS.indexOf(e.key); if (i >= 0) { e.preventDefault(); hit(i); } }; addEventListener('keydown', key);
+    const step = () => { const T = (performance.now() - t0) / 1000; notes.forEach((n, i) => { const y = 100 - (n.at - T) / FALL * 100; nodes[i].style.top = Math.max(-10, Math.min(110, y)) + '%'; nodes[i].style.display = y < -10 || y > 110 || n.got ? 'none' : ''; });
+      if (T > LEN) return end(false); raf = requestAnimationFrame(step); };
+    function end(skip) { if (done) return; done = true; cancelAnimationFrame(raf); removeEventListener('keydown', key); shade.remove();
+      if (skip) return; const sc = Math.round(pts / notes.length * 100) / 100; hubAct('exrally', { score: sc }, () => toast(`🚀 The crowd roars: +${(sc * ST.EXCH.rally * 100).toFixed(1)}% to your side's odds today.`)); }
+    rallyGame.hit = hit; rallyGame.end = end; rallyGame.notes = notes; rallyGame.t0 = () => t0;
+    raf = requestAnimationFrame(step);
   }
   function hubTrade(body) {
     const resKeys = Object.keys(ST.RES);
