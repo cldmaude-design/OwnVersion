@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 14,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 15,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -172,6 +172,8 @@ const CFG = {
   monChunk: { metal: 10000, money: 10000 }, // one gift to the monument
   monFirst: 40000, monStep: 1.5, // its first tier needs this many points (metal + money), every next tier this many times more
   monStatue: 40000,         // points given before your colony gets the Monument Flag
+  // stage 15: after week 4 a new patrol week every week, for as long as people play. Goals stay open like all goals
+  patrolBubbles: { easy: 30, hard: 60, heroic: 120 },
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -441,6 +443,38 @@ const MONTH = { id: 'm1', name: 'From Rookie to Hero', weeks: [
     { level: 'heroic', icon: '🔥', name: 'All hands', text: 'Strike, send supplies and send repairs on the same day, on 2 different days.', of: 'allhands', need: 2, bubbles: 200, item: 'sky:starfall' },
   ] },
 ] };
+// Stage 15: patrol weeks after the month. Each week takes one goal of each level from these lists, in turn, so every kind comes back.
+const PATROL = {
+  easy: [
+    { icon: '🛡️', name: 'On patrol', text: 'Win 4 raids of any kind, normal or elite.', of: 'wins', need: 4 },
+    { icon: '⚔️', name: 'Keep up the pressure', text: 'Hit the Hive Ark 3 times: a strike, supplies or repairs all count.', of: 'arkhits', need: 3 },
+    { icon: '🏭', name: 'Everyone at their post', text: 'Win 2 raids in colonies with a role.', of: 'rolewins', need: 2 },
+  ],
+  hard: [
+    { icon: '👾', name: 'Know them all', text: 'Beat 4 different kinds of aliens. Helping a friend win counts too.', of: 'foes', need: 4 },
+    { icon: '🧭', name: 'Answers ready', text: 'Win elite raids with 3 different twists.', of: 'twists', need: 3 },
+    { icon: '🎯', name: 'Weak spots covered', text: 'Win 3 raids against aliens that hit your colony’s role harder.', of: 'foewins', need: 3 },
+    { icon: '🎯', name: 'The right ships, again', text: 'Strike 3 different shields of the Hive Ark with ships that counter their aliens.', of: 'arkshields', need: 3 },
+  ],
+  heroic: [
+    { icon: '🔥', name: 'Still against the odds', text: 'Get a tough win on 2 different days.', of: 'tough', need: 2 },
+    { icon: '🔥', name: 'Still asking for trouble', text: 'Win level II elite raids with 2 different twists.', of: 'twists2', need: 2 },
+    { icon: '🔥', name: 'All hands, again', text: 'Strike, send supplies and send repairs on the same day, on 2 different days.', of: 'allhands', need: 2 },
+    { icon: '🔥', name: 'Every trade', text: 'Win against the aliens that hit a role harder, in all 3 roles.', of: 'foeroles', need: 3 },
+  ],
+};
+const patrolCache = [];
+function patrolWeek(k) { // the k-th week after the month (0 = week 5)
+  if (!patrolCache[k]) patrolCache[k] = { stage: 15, patrol: k + 1, name: `Patrol ${k + 1}`, desc: 'New goals every week, for as long as you play. Like all goals, they stay open until you claim them.',
+    goals: ['easy', 'hard', 'heroic'].map((lv, j) => { const L = PATROL[lv], g = L[(k + j) % L.length]; return { level: lv, ...g, bubbles: CFG.patrolBubbles[lv] }; }) };
+  return patrolCache[k];
+}
+const weekAt = i => (i < MONTH.weeks.length ? MONTH.weeks[i] : patrolWeek(i - MONTH.weeks.length));
+function weeksOf(s) { // the month's weeks, then (stage 15) every patrol week so far and the next one
+  if (!on(15)) return MONTH.weeks;
+  const L = MONTH.weeks.length, n = Math.max(0, Math.floor((now() - s.t) / weekMs()) - L + 1) + 1;
+  return [...MONTH.weeks, ...Array.from({ length: n }, (_, k) => patrolWeek(k))];
+}
 // Ranks come from skill and are kept forever. of = what counts in p.deeds. Later ranks get their rule with their stage; there is room above Hero.
 const RANKS = [
   { id: 'rookie', name: 'Rookie', icon: '🎖️', stage: 11, needs: [{ of: 'prepared', need: 1, text: 'Win a raid you prepared for: choose a preparation, buy supplies or send ships during the warning.' }], item: 'flag:rookie', gives: 'Standing orders for your colonies' },
@@ -1427,13 +1461,13 @@ function seasonOf(p) {
   if (!p.deeds) p.deeds = { prepared: 0, tough: 0 };
   return p.season;
 }
-const weekOpen = (s, i) => on(MONTH.weeks[i].stage) && now() >= s.t + i * weekMs();
+const weekOpen = (s, i) => on(weekAt(i).stage) && now() >= s.t + i * weekMs();
 const weekBox = (s, i) => (s.w[i + 1] = s.w[i + 1] || { wins: 0, foes: [], tough: [] }); // what was done in a week
 const goalId = (i, g) => `${MONTH.id}:${i + 1}:${g.level}`;
 const goalHave = (s, i, g) => { const c = s.w[i + 1] || {}, v = c[g.of]; return Math.min(g.need, Array.isArray(v) ? v.length : v || 0); };
 function seasonWin(key, inv, why) { // a won raid: your own (why), or one you helped with (null)
   const p = world.players[key], s = seasonOf(p), day = dayKey(inv.hitAt), add = (a, x) => { if (!a.includes(x)) a.push(x); };
-  MONTH.weeks.forEach((w, i) => {
+  weeksOf(s).forEach((w, i) => {
     if (!weekOpen(s, i)) return;
     const c = weekBox(s, i);
     if (why) c.wins++;
@@ -1459,11 +1493,11 @@ function rankUp(key) {
   }
 }
 const rankOf = p => { const r = on(11) && p && p.ranks && [...RANKS].reverse().find(x => p.ranks[x.id]); return r ? r.id : undefined; };
-const seasonReady = p => { const s = p.season; return s ? MONTH.weeks.reduce((n, w, i) => n + (weekOpen(s, i) ? w.goals.filter(g => goalHave(s, i, g) >= g.need && !s.got[goalId(i, g)]).length : 0), 0) : 0; };
+const seasonReady = p => { const s = p.season; return s ? weeksOf(s).reduce((n, w, i) => n + (weekOpen(s, i) ? w.goals.filter(g => goalHave(s, i, g) >= g.need && !s.got[goalId(i, g)]).length : 0), 0) : 0; };
 function seasonView(key) {
   const p = world.players[key], s = seasonOf(p);
-  return { name: MONTH.name, weeks: MONTH.weeks.map((w, i) => { const opens = s.t + i * weekMs(), open = weekOpen(s, i);
-    return { n: i + 1, name: w.name, desc: w.desc, opens, open, soon: !open && now() >= opens, goals: open ? w.goals.map(g => ({ id: goalId(i, g), level: g.level, icon: g.icon, name: g.name, text: g.text, need: g.need, have: goalHave(s, i, g), bubbles: g.bubbles, item: g.item, got: !!s.got[goalId(i, g)] })) : [] }; }),
+  return { name: MONTH.name, weeks: weeksOf(s).map((w, i) => { const opens = s.t + i * weekMs(), open = weekOpen(s, i);
+    return { n: i + 1, patrol: w.patrol, name: w.name, desc: w.desc, opens, open, soon: !open && now() >= opens, goals: open ? w.goals.map(g => ({ id: goalId(i, g), level: g.level, icon: g.icon, name: g.name, text: g.text, need: g.need, have: goalHave(s, i, g), bubbles: g.bubbles, item: g.item, got: !!s.got[goalId(i, g)] })) : [] }; }),
   ranks: RANKS.map((r, i) => ({ id: r.id, name: r.name, icon: r.icon, week: i + 1, open: on(r.stage) && r.needs.length > 0, got: p.ranks[r.id] || null, gives: r.gives, item: r.item, needs: on(r.stage) ? r.needs.map(n => ({ text: n.text, need: n.need, have: Math.min(n.need, p.deeds[n.of] || 0) })) : [] })),
   toughOdds: CFG.toughOdds, tough: p.deeds.tough };
 }
@@ -1611,13 +1645,14 @@ function arkHit(key, pts, kind, counter) { // kind: s = strike, u = supplies, r 
   a.dmg += did; a.by[key] = (a.by[key] || 0) + did;
   const sh = a.sh[key] = a.sh[key] || { s: 0, u: 0, r: 0 }; sh[kind]++;
   const s = seasonOf(p), day = dayKey(t);
-  if (weekOpen(s, ARK_WEEK)) {
-    const c = weekBox(s, ARK_WEEK);
+  weeksOf(s).forEach((w, i) => {
+    if (w.stage < 14 || !weekOpen(s, i)) return;
+    const c = weekBox(s, i);
     c.arkhits = (c.arkhits || 0) + 1;
     if (counter) add(c.arkshields = c.arkshields || [], `${a.n}:${a.shield}`);
     const d = c.ahd && c.ahd.day === day ? c.ahd : (c.ahd = { day, s: 0, u: 0, r: 0 }); d[kind] = 1;
     if (d.s && d.u && d.r) add(c.allhands = c.allhands || [], day);
-  }
+  });
   if (counter && p.deeds.arkDay !== day) { p.deeds.arkDay = day; p.deeds.arkday = (p.deeds.arkday || 0) + 1; rankUp(key); }
   if (a.dmg >= a.hp) shieldDown(a, t);
   for (const k of arkActive(t)) notify(k, 'civ', { kind: 'ark' });
@@ -1813,7 +1848,7 @@ function resolveElite(key) {
     const loot = scaleAmt(f.reward, CFG.eliteLoot * r.strength / f.base); gain(p.res, loot); award(key, CFG.eliteBubbles * r.level);
     report.loot = loot; report.bubbles = CFG.eliteBubbles * r.level;
     const s = seasonOf(p), put = (c, k) => { c[k] = c[k] || []; if (!c[k].includes(r.twist)) c[k].push(r.twist); };
-    MONTH.weeks.forEach((w, i) => { if (w.stage < 12 || !weekOpen(s, i)) return; const c = weekBox(s, i); c.wins++; put(c, 'twists'); if (r.level === 2) put(c, 'twists2'); }); // week 1 and tough wins are for raids that come by themselves
+    weeksOf(s).forEach((w, i) => { if (w.stage < 12 || !weekOpen(s, i)) return; const c = weekBox(s, i); c.wins++; put(c, 'twists'); if (r.level === 2) put(c, 'twists2'); }); // week 1 and tough wins are for raids that come by themselves
     p.deeds.elite = (p.deeds.elite || 0) + 1;
     if (on(13) && r.level === 2) p.deeds.elite2 = (p.deeds.elite2 || 0) + 1;
     logTo(key, '🛡️', `Elite raid won! ${pl ? pl.name : 'Your colony'} held against the ${f.name} (${T.name}). Got ${amtText(loot)} and 🫧 ${report.bubbles} Bubbles.`, true);
@@ -2739,7 +2774,7 @@ function api(key, name, body) {
     case 'goal': { // claim a weekly goal
       if (!on(11) || !me.home) return err('Unknown request.');
       const s = seasonOf(me); let hit = null;
-      MONTH.weeks.forEach((w, i) => { if (weekOpen(s, i)) for (const g of w.goals) if (goalId(i, g) === String(body.goal || '')) hit = [i, g]; });
+      weeksOf(s).forEach((w, i) => { if (weekOpen(s, i)) for (const g of w.goals) if (goalId(i, g) === String(body.goal || '')) hit = [i, g]; });
       if (!hit) return err('Unknown goal.');
       const [i, g] = hit, id = goalId(i, g);
       if (s.got[id]) return err('You already claimed that one.');
@@ -3334,4 +3369,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS };
+module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k) };

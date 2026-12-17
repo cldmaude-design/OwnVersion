@@ -2408,6 +2408,7 @@ window.AeroCiv = function (A) {
     for (const w of M.weeks) {
       const s = el('div', { class: 'cv-sec cv-month' }, el('h4', { text: `${w.open ? '📅' : '🔒'} Week ${w.n}: ${w.name}` }));
       if (!w.open) { s.appendChild(el('div', { class: 'cv-row dim' }, el('div', { class: 'grow', text: `${w.desc} ${w.soon ? 'Coming with the next update.' : `Opens ${day(w.opens)}.`}` }))); body.appendChild(s); continue; }
+      if (w.patrol && w.goals.every(g => g.got)) { s.appendChild(el('div', { class: 'cv-row dim cv-patroldone' }, el('div', { class: 'ic', text: '✅' }), el('div', { class: 'grow', text: 'All three goals claimed.' }))); body.appendChild(s); continue; }
       s.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: w.desc }));
       for (const g of w.goals) {
         const full = g.have >= g.need, it = g.item && cos(g.item);

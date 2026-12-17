@@ -97,6 +97,11 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - In a screen test, wait a second after a server event (the Hub redraws once when it hears it), and don't click the first `.cv-nav .btn`: it leaves Star Colonies.
 - Five new icons cost one python step for both maps (tools/pixel-icons.js and public/pixel.js), then `node tools/pixel-icons.js` and `node tools/pixel-civ.js`; only the new PNGs change.
 
+### Stage 15
+- To add weeks without touching the month, go through one function (`weeksOf`) and swap every `MONTH.weeks` loop for it. With `on(15)` off it returns the old list, so the sim hashes for stages 8 to 14 stayed the same.
+- The goal view has no `of` field: find a goal in a test by its level.
+- Hash check for "nothing changed": `--json out.json` on both civ.js files, `--stage N`, 6 galaxies, then md5. 5 stages took under 2 minutes.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

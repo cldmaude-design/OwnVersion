@@ -1,8 +1,8 @@
 // Month 1, stage 14 on screen: the Hive Ark card (the shield, strikes, supplies and repairs, sending by themselves), the fall and the signal,
-// the monument, the markers on the Star Map, week 4 and Hero in the Month tab, a small window. Rules: civ-ark-test.js.   Shots: ark-*.png
+// the monument, the markers on the Star Map, week 4 and Hero in the Month tab, patrol weeks after the month (stage 15), a small window. Rules: civ-ark-test.js.   Shots: ark-*.png
 process.env.PORT = '8828';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
-process.env.AEROCHAT_LIGHT_STAGE = '14';
+process.env.AEROCHAT_LIGHT_STAGE = '15';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
@@ -123,6 +123,11 @@ app.whenReady().then(async () => {
   await hubTab('Month'); const month = await text('#galaxy .cv-hub');
   check(/Into the breach/.test(month) && /Right ships for the job/.test(month) && /All hands/.test(month), 'the Month tab has the goals of week 4');
   check(/Hero/.test(month) && !/null|undefined|NaN/.test(month), 'Hero and its needs'); await shot('3-month');
+  // ---------- patrol weeks (stage 15) ----------
+  check(/Week 5: Patrol 1/.test(month) && /Opens/.test(month), 'patrol 1 waits after week 4, and says when');
+  pn.season.t = Date.now() - 29 * DAY; await hubTab('Today'); await hubTab('Month'); const pat = await text('#galaxy .cv-hub');
+  check(/Week 5: Patrol 1/.test(pat) && /On patrol/.test(pat) && /Week 6: Patrol 2/.test(pat) && /🫧 30/.test(pat), 'week 5: three patrol goals, and patrol 2 is next');
+  await js(`[...document.querySelectorAll('.cv-month h4')].find(h => /Patrol 1/.test(h.textContent))?.scrollIntoView({ block: 'start' });`); await shot('5-patrol'); await clean('patrol weeks');
   await size(760, 760); await hubTab('Today'); await show('.cv-ark'); await shot('4-small'); await clean('a small window'); await size(1280, 800);
   check(!errors.length, 'no page errors ' + errors.slice(0, 3).join(' | '));
   console.log(fails ? `${fails} FAILED` : 'all passed');

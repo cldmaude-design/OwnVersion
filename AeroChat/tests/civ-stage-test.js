@@ -125,10 +125,11 @@ const RULES = { // rule: [its stage, is it on?]
   'colony roles': [13, g => { reset(g, BASE); g.N('hub'); if (g.pn.season) g.pn.season.t = clock - 15 * 24 * H; delete g.home.colony.role; const r = g.N('role', { planet: g.home.id, role: 'farm' }); delete g.home.colony.role; return !r.error; }],
   'a role at work': [13, g => { reset(g, BASE); const a = civ._derive(g.home).rates.energy; g.home.colony.role = { id: 'fortress', t: clock, from: clock, on: true, pack: clock }; const b = civ._derive(g.home).rates.energy; delete g.home.colony.role; return b < a; }],
   'packs, Commander and the new sky': [13, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ROLES || b.PACKS || b.COSMETICS['sky:forge'] || b.THEMES.forge || (s && s.ranks[2].open)); }],
+  'patrol weeks after the month': [15, g => { const s = g.N('hub').hub.season; return !!s && s.weeks.some(w => w.patrol); }],
   'the Hive Ark, the monument and Hero': [14, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ARK || b.COSMETICS['flag:ark'] || b.THEMES.starfall || 'ark' in g.N('state').me || (s && s.ranks[3].open) || !/Unknown request/.test(g.N('monument').error || '')); }],
   'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

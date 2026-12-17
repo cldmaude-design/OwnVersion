@@ -184,6 +184,18 @@ Sim, days 22 to 28 (100 galaxies; the Ark's time from 40):
 Days 8 to 14 are the same. Monument tier 4 to 8 by day 28 (metal and money finally have a use). Shields 1 to 3 go up on days 22, 23 and 24, so the quickest possible Ark is about 2 days.
 Stages 8, 11, 12 and 13 play exactly as at `bdfd89e` (sim, 6 galaxies, 21 days). `--verify` passes at 28 days. Tests: `civ-ark-test`, `ui-ark-test` (port 8828), `civ-stage-test`. Sim: `--days 28 --from 22`.
 
+## Month 1, stage 15: patrol weeks after the month (2026-12-17, branch `claude/aero-month1`)
+Status: done. Nothing in the docs defined stage 15, so it is the owner's "LATER" note: if month 2 is late, elite raids and weekly goals keep coming.
+| Rule | As built | Dials and names |
+|---|---|---|
+| Patrol weeks | From week 5 on, a new week every 7 days, for as long as people play. Each has an easy, a hard and a heroic goal, taken in turn from three fixed lists, so every kind comes back and everybody has the same goals | `PATROL`, `patrolWeek`, `weeksOf`, `weekAt` |
+| Rewards | 30, 60 and 120 Bubbles. No items, no ranks: those stay with the month | `patrolBubbles` |
+| Counting | Wins, elite raids and the Hive Ark count in every open week, the month's and the patrol weeks'. Goals stay open until claimed | `seasonWin`, the elite report, `arkHit` |
+| Elite raids, the Ark | Unchanged: elite chances keep coming every 12 hours, and a new Ark comes 3 days after the last one fell | |
+| Screen | The Month tab lists the patrol weeks after week 4, and the next one with its date. A week with all three claimed shrinks to one line | `hubMonth` (`.cv-patroldone`) |
+
+Sim (20 galaxies, three casual players, 42 days): about 2.7 patrol goals claimed in the first patrol week, 4.3 after two (of 6), raids won from day 29 on 92.4%. Stages 8, 11, 12, 13 and 14 play exactly as at `622cf54` (sim, 6 galaxies, 28 days). Tests: `civ-patrol-test`, `ui-ark-test` (now at stage 15, with a patrol check), `civ-stage-test`. Sim: `--days 42` prints a patrol table.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
