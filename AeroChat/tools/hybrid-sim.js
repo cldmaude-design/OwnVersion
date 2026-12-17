@@ -6,6 +6,7 @@
 //   node tools/hybrid-sim.js --players regular:1     a lone player (kinds: grinder regular casual light away)
 //   node tools/hybrid-sim.js --set invasionHours=10,turretDefense=20     try other CFG numbers
 //   node tools/hybrid-sim.js --world copy-of-world.json --restart        your galaxy, with the Galaxy 2.0 restart
+//   node tools/hybrid-sim.js --days 21 --role farm   week 3 and later: everybody makes every colony a farm (factory, fortress, none)
 //   node tools/hybrid-sim.js --story                 what happened in one galaxy
 //   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way (15 minutes; add --runs 3 for a one-minute check)
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
@@ -31,7 +32,7 @@ function loadGame(file, mode, worldJson) {
   const swap = (from, to) => { if (src.split(from).length !== 2) throw new Error('hybrid-sim.js no longer fits civ.js, could not find once: ' + from); src = src.replace(from, () => to); };
   swap('const now = () => Date.now();', 'const now = () => SIM.t;');
   src = src.replaceAll('Math.random', 'SIM.random').replaceAll('Date.now()', 'SIM.t');
-  if (mode !== 'orig') swap('if (rand() < chance) { spawnInvasion(p)', 'if (SIM.roll(p.id, chance)) { spawnInvasion(p)');
+  if (mode !== 'orig') swap('if (rand() < chance) { spawnInvasion(', 'if (SIM.roll(p.id, chance)) { spawnInvasion(');
   if (mode === 'fast') {
     swap('function mods(p) {', `const modMemo = new WeakMap();
 function mods(p) {
@@ -57,6 +58,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   let same = c.m === m && c.pop === col.pop && c.fed === fed && c.prep === prep && c.pet === pet && c.grace === grace;
   const sig = c.sig, put = x => { if (sig[n] !== x) { sig[n] = x; same = false; } n++; };
   for (const b of col.buildings) { put(b.kind); put(b.level); put(b.dep); }
+  put(col.role && col.role.on ? col.role.id : null);
   if (p) for (const s of p.ships) if (s.at === planet.id && !s.mission && s.hp > 0 && (s.cls === 'cargo' || s.cls === 'miner')) put(s.cls);
   if (same && c.n === n) return c.v;
   Object.assign(c, { m, pop: col.pop, fed, prep, pet, grace, n });
@@ -73,7 +75,7 @@ function cropYield(planet, crop) {
 function cropYield0(planet, crop) {`);
     swap('function logTo(key, icon, text, alert = false) {', 'function logTo() {}\nfunction logTo0(key, icon, text, alert = false) {');
   }
-  src += '\nmodule.exports._x = { eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
+  src += '\nmodule.exports._x = { roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
   const SIM = { t: T0, random: Math.random, roll: null };
   const fakeFs = { readFileSync: () => { if (!worldJson) throw new Error('none'); return worldJson; }, existsSync: () => false, writeFileSync() {}, writeFile() {}, renameSync() {}, rename() {} };
   const mod = { exports: {} };
@@ -124,11 +126,36 @@ function makeBots(G, opt, seed, bubbles, S) {
         let prep = plain >= 97 ? null : ammo >= 30 ? 'divert' : pl.colony.pop > 12 && b.r() < 0.5 ? 'shelter' : 'evacuate';
         if (prep) call(b, 'prep', { planet: pl.id, prep });
         if (prep === 'divert' && div < 90 && ammo > div && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
+        if (X.PACKS && CFG.lightStage >= 13 && p.packs) for (const k in X.PACKS) if (p.packs[k] > 0 && X.oddsOf(inv).win < 90 && (k !== 'rations' || X.defenders(inv).length)) { if (call(b, 'pack', { planet: pl.id, pack: k })) S.packs.hand++; }
         if (X.defenders(inv).length && can(p, X.supplyCost(inv, 'plating'))) call(b, 'supply', { planet: pl.id, supply: 'plating' });
       } else if (pl && b.r() < b.k.help / 3 && !p.colonies.some(id => X.activeInvasion(id))) {
         const go = p.ships.filter(s => free(s) && X.SHIPS[s.cls].combat && s.at !== pl.id && s.hp > 40 && SIM.t + X.travelMs(X.dist(W.planets[s.at], pl), X.shipStats(s, X.mods(p)).spd) < inv.hitAt);
         if (go.length) call(b, 'defend', { invasion: inv.id, ships: go.map(s => s.id) });
       }
+    }
+  }
+  // Colony roles (stage 13). A third of the players stays all-round. Careful ones keep their home all-round until another colony can be the fortress, and take for each colony the
+  // production role with the best chance to hold, if it costs less than 12 points; careless ones pick at random. --role farm (factory, fortress, none) = everybody, everywhere.
+  function roles(b, p) {
+    if (!X.rolesOpen || CFG.lightStage < 13 || opt.role === 'none' || !X.rolesOpen(b.key)) return;
+    const mind = hash(seed + ':role:' + b.key) % 3, cols = p.colonies.map(id => W.planets[id]).filter(x => x && x.colony), has = k => cols.filter(x => x.colony.role && x.colony.role.id === k).length;
+    if (!opt.role && !mind) return;
+    for (const pl of cols) {
+      const c = pl.colony; if (X.activeInvasion(pl.id)) continue;
+      if (c.role && (c.role.id || SIM.t < c.role.t + CFG.roleHours * H)) continue;
+      let id = opt.role;
+      if (!id && b.r() > b.k.prep) id = ['farm', 'factory', 'fortress'][Math.floor(b.r() * 3)];
+      if (!id) {
+        const avg = X.roleLook(pl).avg, open = ['farm', 'factory', 'fortress'].filter(k => !has(k) && (k !== 'fortress' || cols.length > 1));
+        id = open.filter(k => avg[k] >= avg.none - 12).sort((a, z) => avg[z] - avg[a])[0];
+      }
+      if (id) call(b, 'role', { planet: pl.id, role: id });
+    }
+    if (opt.role || mind === 1) return;
+    for (const pl of cols) { // and some farmers trade a late building for shields, the answer to the Gloom Swarm
+      const c = pl.colony; if (!c.role || c.role.id !== 'farm' || c.buildings.some(x => x.kind === 'shield') || X.derive(pl).tier < 2 || !can(p, X.BUILD.shield.cost)) continue;
+      const out = c.buildings.filter(x => !x.done && ['market', 'lab', 'flowers', 'fountain'].includes(x.kind)).sort((a, z) => a.level - z.level)[0];
+      if (out && call(b, 'demolish', { planet: pl.id, building: out.id })) call(b, 'build', { planet: pl.id, kind: 'shield' });
     }
   }
   function month(b, p) { // month 1 (stage 11 and later): claim goals, read the away report, leave standing orders
@@ -270,7 +297,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     raid(b, p);
     if (!(p.daily && p.daily.day === X.dayKey())) call(b, 'daily');
     for (const q of X.QUESTS) if (!p.quests.includes(q.id) && q.test(p)) call(b, 'quest', { quest: q.id });
-    if (first && p.season) month(b, p);
+    if (first && p.season) { month(b, p); roles(b, p); }
     if (p.season) elite(b, p);
     for (const id of [...p.colonies]) {
       const pl = W.planets[id]; if (!pl || !pl.colony) continue;
@@ -324,7 +351,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
   SIM.t = T0; SIM.random = rng(hash(seed + ':world')); civ._setRand(rng(hash(seed + ':dice')));
   for (const k in X.petCache) delete X.petCache[k]; // the one thing the game remembers outside the world
   G.stage = G.stage || CFG.lightStage; CFG.lightStage = opt.stage || G.stage; CFG.galaxy2 = !!opt.restart; Object.assign(CFG, opt.set || {});
-  const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], elites: [], eliteHow: {}, eliteWait: [], nests: { open: 0, cleared: 0 }, events: {} };
+  const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], elites: [], eliteHow: {}, eliteWait: [], packs: { hand: 0, order: 0 }, nests: { open: 0, cleared: 0 }, events: {} };
   const haz = new Map(), hz = id => { let h = haz.get(id); if (!h) { const r = rng(hash(seed + ':raid:' + id)); haz.set(id, h = { r, h: -Math.log(1 - r()) }); } return h; };
   SIM.roll = (id, chance) => { const z = hz(id); z.h += Math.log1p(-chance); if (z.h > 1e-9) return false; z.h = -Math.log(1 - z.r()); return true; };
   let B = null;
@@ -334,7 +361,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
       if (d.kind === 'invasion' && B) G.alert(key);
       if (d.kind === 'battle' && d.report.elite) { const r = d.report; S.elites.push({ t: r.ts, name: r.owner, how: S.eliteHow[key + ':' + r.id], won: r.won, chance: r.chance, plans: r.plans, plan: r.plan, twist: r.twist, level: r.level, faction: r.faction }); return; }
       if (d.kind === 'battle' && !d.report.helped && !seenRaid.has(d.report.id)) { const r = d.report, p = civ._world().players[key]; if (!p) return; const pl = civ._world().planets[r.planetId]; if (r.helpers === undefined || pl) { if (!seenRaid.has(r.id)) { seenRaid.add(r.id);
-        S.raids.push({ t: r.ts, key: null, name: r.owner, won: r.won, part: !!r.partial, wiped: !!r.wiped, away: !!r.mercy, alert: r.alert, prep: r.prep, ships: r.ships.length, helped: (r.helpers || []).length, strength: r.strength, def: r.base + r.shipPower, faction: r.faction, levels: (r.damaged || []).length, killed: r.killed || 0, order: r.order === undefined ? undefined : r.order || '-', open: r.open, chance: r.chance }); } } }
+        if (r.packs && r.packs.length && !r.alert) S.packs.order += r.packs.length; S.raids.push({ role: r.role || null, foe: !!r.foe, drawn: !!r.drawn, t: r.ts, key: null, name: r.owner, won: r.won, part: !!r.partial, wiped: !!r.wiped, away: !!r.mercy, alert: r.alert, prep: r.prep, ships: r.ships.length, helped: (r.helpers || []).length, strength: r.strength, def: r.base + r.shipPower, faction: r.faction, levels: (r.damaged || []).length, killed: r.killed || 0, order: r.order === undefined ? undefined : r.order || '-', open: r.open, chance: r.chance }); } } }
     },
     broadcast: (text, who) => { if (text.includes('leads to their nest')) S.nests.open++; if (text.includes('was destroyed by')) S.nests.cleared++; const m = /Galaxy event: ([^!]+)!/.exec(text); if (m) S.events[m[1]] = (S.events[m[1]] || 0) + 1; if (story) story.push([SIM.t, (who ? who + ': ' : '') + text]); },
     award: (k, n) => { bubbles[k] = (bubbles[k] || 0) + n; },
@@ -365,6 +392,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     let k = t === Infinity ? Infinity : Math.max(last + 1, K(t));
     colonies((p, pl) => {
       for (const b of pl.colony.buildings) if (b.done) k = Math.min(k, Math.max(last + 1, K(b.done)));
+      if (X.roleDue && pl.colony.role) { const R = pl.colony.role, at = !R.id ? Infinity : !R.on ? R.from : X.ROLES[R.id].pack ? R.pack + CFG.packHours * H : Infinity; if (X.roleDue(pl.colony, Math.max(SIM.t, at))) k = Math.min(k, Math.max(last + 1, K(at))); }
       let left = hz(pl.id).h - 1e-9;
       win(p, pl, (a, b, lam) => { const from = Math.max(a, last + 1), n = b - from; if (n <= 0 || left === null) return; const need = Math.max(1, Math.ceil(left / lam)); if (need <= n) { k = Math.min(k, from + need - 1); left = null; } else left -= n * lam; });
     });
@@ -394,7 +422,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
 // ===================== command line, threads, report =====================
 function args() {
   const a = process.argv.slice(2), o = { runs: 200, days: 7, seed: 1, threads: Math.max(1, os.availableParallelism ? os.availableParallelism() : os.cpus().length), civ: path.join(__dirname, '..', 'civ.js'), players: 'grinder:1,regular:2,casual:2,away:1' };
-  for (let i = 0; i < a.length; i++) { const k = a[i].replace(/^--/, ''); if (['story', 'verify', 'restart', 'noorders', 'noelite'].includes(k)) o[k] = true; else if (['runs', 'days', 'seed', 'threads', 'stage'].includes(k)) { o[k] = Number(a[++i]); if (!(o[k] >= 1)) throw new Error('--' + k + ' needs a number of 1 or more'); } else if (['civ', 'players', 'set', 'world', 'json'].includes(k)) o[k] = a[++i]; else throw new Error('Unknown option ' + a[i]); }
+  for (let i = 0; i < a.length; i++) { const k = a[i].replace(/^--/, ''); if (k === 'role') { o.role = a[++i]; if (!['farm', 'factory', 'fortress', 'none'].includes(o.role)) throw new Error('--role takes farm, factory, fortress or none'); continue; } if (['story', 'verify', 'restart', 'noorders', 'noelite'].includes(k)) o[k] = true; else if (['runs', 'days', 'seed', 'threads', 'stage'].includes(k)) { o[k] = Number(a[++i]); if (!(o[k] >= 1)) throw new Error('--' + k + ' needs a number of 1 or more'); } else if (['civ', 'players', 'set', 'world', 'json'].includes(k)) o[k] = a[++i]; else throw new Error('Unknown option ' + a[i]); }
   o.players = o.players.split(',').map(s => { const [k, n] = s.split(':'); if (!KINDS[k]) throw new Error('Unknown kind of player: ' + k + '. Use ' + Object.keys(KINDS).join(', ')); return [k, Number(n || 1)]; });
   if (o.set) { const known = loadGame(o.civ, 'fast').X.CFG; o.set = Object.fromEntries(o.set.split(',').map(s => { const [k, v] = s.split('='); if (typeof known[k] !== 'number' || !isFinite(v)) throw new Error('--set works with plain CFG numbers; not with ' + s); return [k, Number(v)]; })); if ('speed' in o.set) throw new Error('speed is fixed at 1 in the simulation'); }
   if (o.world) o.world = fs.readFileSync(o.world, 'utf8');
@@ -426,6 +454,15 @@ function report(R, opt, ms) {
   line('online in the warning', raids.filter(v => v.alert), all); line('not online', raids.filter(v => !v.alert), all);
   for (let d = 1; d < opt.days; d++) line('day ' + (d + 1), raids.filter(v => Math.floor((v.t - T0) / (24 * H)) === d), all);
   table(rr); console.log('  * building levels, per lost raid');
+  if (opt.days > 14) { // week 3: colony roles
+    const w3 = raids.filter(v => v.t >= T0 + 14 * 24 * H), n = R.reduce((a, r) => a + r.kinds.length, 0), won = x => x.length ? (100 * x.filter(v => v.won).length / x.length).toFixed(1) + '%' : '-';
+    console.log('\nFrom day 15 on: raids won (per player per week: raids)');
+    const row = (name, x) => [name, f1(x.length / n / (opt.days - 14) * 7), won(x), won(x.filter(v => v.alert)), won(x.filter(v => !v.alert)), won(x.filter(v => v.foe)), won(x.filter(v => v.role && !v.foe))];
+    const t3 = [['colony', 'raids', 'won', 'there', 'away', 'own aliens', 'other aliens'], row('ALL', w3)];
+    for (const k of ['farm', 'factory', 'fortress', null]) if (w3.some(v => v.role === k)) t3.push(row(k || 'all-round', w3.filter(v => v.role === k)));
+    table(t3); const d14 = raids.filter(v => v.t >= T0 + 7 * 24 * H && v.t < T0 + 14 * 24 * H), P = R.reduce((a, r) => [a[0] + r.S.packs.hand, a[1] + r.S.packs.order], [0, 0]), d = i => f1(mean(R.flatMap(r => (r.daily[i - 1] || []).filter(Boolean).map(v => v.dev))));
+    console.log(`  Days 8 to 14: ${won(d14)}. Packs used per player: ${f1(P[0] / n)} by hand, ${f1(P[1] / n)} by a standing order. Raids drawn by a fortress: ${pct(w3.filter(v => v.drawn).length, w3.length)}. Building levels day 14 / ${opt.days}: ${d(14)} / ${d(opt.days)}. Commander by day ${opt.days}: ${kinds.map(k => k + ' ' + (x => pct(x.filter(v => v.rank >= 3).length, x.length))(R.flatMap(r => (r.daily[opt.days - 1] || []).filter((v, i) => v && r.kinds[i] === k)))).join(', ')}.`);
+  }
   if (R.some(r => r.daily.some(d => d.some(v => v && v.goals)))) { // month 1
     console.log('\nMonth 1 (share of players who have it)');
     const mr = [['player', 'day', 'Rookie', 'easy', 'hard', 'heroic', 'tough wins', 'most used orders']];
