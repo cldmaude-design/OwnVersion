@@ -313,6 +313,22 @@ function makeBots(G, opt, seed, bubbles, S) {
       if (!got) break;
     }
   }
+  function exchange(b, p) { // stage 17: open a business with spare Money and metal, put spare Money into shares, rescue your own, back your side in a war
+    const E = civ._exch(), X = p.ex || {}, keep = 40000, mine = Object.values(E.biz).filter(z => z.owner === b.key);
+    if (mine.length < CFG.bizMax && (p.res.money || 0) > 40000 && (p.res.metal || 0) > 20000 && b.r() < b.k.prep) {
+      const id = p.colonies.find(c => Object.values(E.biz).filter(z => z.planet === c).length < CFG.bizPerColony);
+      const kinds = ['cantina', 'yard', 'lab', 'post'];
+      if (id && call(b, 'bizstart', { planet: id, kind: kinds[Math.floor(b.r() * 4)], name: (b.name + ' ' + kinds[mine.length]).slice(0, 24) })) S.ex.started++;
+    }
+    for (const z of mine) if (z.broke && !z.broke.rescue && (p.res.money || 0) > CFG.bizRescue.money + keep && call(b, 'exrescue', { biz: z.id })) S.ex.rescued++;
+    const L = Object.values(E.biz).filter(z => !z.broke);
+    if (L.length && (p.res.money || 0) > keep + 20000 && b.r() < b.k.prep + 0.2) {
+      const z = L[Math.floor(b.r() * L.length)], n = Math.floor(Math.min(20000, (p.res.money || 0) - keep) / z.price);
+      if (n > 0 && call(b, 'extrade', { biz: z.id, n })) { S.ex.bought++; S.ex.spent += n * z.price; }
+    }
+    if ((p.res.money || 0) < 10000) for (const id in X.held || {}) { const z = E.biz[id], n = X.held[id]; if (z && n > 0 && !z.broke && call(b, 'extrade', { biz: id, n, sell: true })) { S.ex.sold++; S.ex.got += n * z.price; break; } }
+    const w = E.war; if (w && !w.back[b.key]) { const own = [w.a, w.b].find(x => p.colonies.includes(x)); if (own || b.r() < 0.3) call(b, 'exside', { side: own || (b.r() < 0.5 ? w.a : w.b) }); }
+  }
   function look(b, first, gap) {
     if (!W.players[b.key] || !W.players[b.key].home) { if (!call(b, 'found', { ptype: b.home, name: 'Home ' + b.name })) return; for (const c in X.TUTORIAL) call(b, 'tutorial', { chapter: c }); }
     call(b, 'state');
@@ -323,6 +339,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     if (!(p.daily && p.daily.day === X.dayKey())) call(b, 'daily');
     for (const q of X.QUESTS) if (!p.quests.includes(q.id) && q.test(p)) call(b, 'quest', { quest: q.id });
     if (first && p.season) { month(b, p); roles(b, p); }
+    if (first && p.home && CFG.bizCost && CFG.lightStage >= 17 && civ._exch) exchange(b, p);
     if (first && p.home && CFG.market && CFG.lightStage >= 16) market(b, p);
     if (p.season) elite(b, p);
     for (const id of [...p.colonies]) {
@@ -377,7 +394,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
   SIM.t = T0; SIM.random = rng(hash(seed + ':world')); civ._setRand(rng(hash(seed + ':dice')));
   for (const k in X.petCache) delete X.petCache[k]; // the one thing the game remembers outside the world
   G.stage = G.stage || CFG.lightStage; CFG.lightStage = opt.stage || G.stage; CFG.galaxy2 = !!opt.restart; Object.assign(CFG, opt.set || {});
-  const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], elites: [], eliteHow: {}, eliteWait: [], packs: { hand: 0, order: 0 }, nests: { open: 0, cleared: 0 }, events: {}, ark: { strikes: 0, packs: 0, res: 0, gifts: 0, fell: [] }, mkt: { bought: 0, sold: 0, spent: 0 } };
+  const bubbles = {}, S = { calls: 0, refused: {}, visits: 0, hungry: 0, full: 0, shields: 0, ticks: 0, raids: [], elites: [], eliteHow: {}, eliteWait: [], packs: { hand: 0, order: 0 }, nests: { open: 0, cleared: 0 }, events: {}, ark: { strikes: 0, packs: 0, res: 0, gifts: 0, fell: [] }, mkt: { bought: 0, sold: 0, spent: 0 }, ex: { started: 0, bought: 0, spent: 0, sold: 0, got: 0, rescued: 0 } };
   const haz = new Map(), hz = id => { let h = haz.get(id); if (!h) { const r = rng(hash(seed + ':raid:' + id)); haz.set(id, h = { r, h: -Math.log(1 - r()) }); } return h; };
   SIM.roll = (id, chance) => { const z = hz(id); z.h += Math.log1p(-chance); if (z.h > 1e-9) return false; z.h = -Math.log(1 - z.r()); return true; };
   let B = null;
@@ -498,6 +515,7 @@ function report(R, opt, ms) {
     const up = R.filter(r => r.ark && !r.ark.dead); if (up.length) console.log(`  Still up at the end: ${up.length} galaxies, on shield ${f1(mean(up.map(r => r.ark.shield + 1)))} with ${pct(mean(up.map(r => r.ark.left)), mean(up.map(r => r.ark.hp)))} of it left.`);
     console.log(`  Per player: ${f1(R.reduce((a, r) => a + r.S.ark.strikes, 0) / n)} strikes, ${f1(R.reduce((a, r) => a + r.S.ark.packs, 0) / n)} packs sent, ${f1(R.reduce((a, r) => a + r.S.ark.res, 0) / n)} paid in food or metal, ${f1(R.reduce((a, r) => a + r.S.ark.gifts, 0) / n)} gifts to the monument (tier ${f1(mean(R.map(r => r.monument || 0)))} at the end).`);
     if (R.some(r => r.S.mkt && r.S.mkt.bought + r.S.mkt.sold)) console.log(`  Galaxy Market per player: ${f1(R.reduce((a, r) => a + r.S.mkt.bought, 0) / n)} lots bought for ${Math.round(R.reduce((a, r) => a + r.S.mkt.spent, 0) / n)} Money, ${f1(R.reduce((a, r) => a + r.S.mkt.sold, 0) / n)} lots of metal sold.`);
+    if (R.some(r => r.S.ex && r.S.ex.started + r.S.ex.bought)) { const sum = k => R.reduce((a, r) => a + r.S.ex[k], 0) / n; console.log(`  Galaxy Exchange per player: ${f1(sum('started'))} businesses opened, ${f1(sum('bought'))} share buys for ${Math.round(sum('spent'))} Money, ${f1(sum('sold'))} sales for ${Math.round(sum('got'))}, ${f1(sum('rescued'))} rescues.`); }
     const hr = [['player', 'day', 'Hero', 'week 4 easy', 'hard', 'heroic']];
     for (const k of kinds) for (const d of [25, 28].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)); hr.push([k, d, pct(x.filter(v => v.hero).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => (v.goals4 || []).includes(g)).length, x.length))]); }
     table(hr);
