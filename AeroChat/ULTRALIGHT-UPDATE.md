@@ -1,15 +1,15 @@
 # The Hybrid build: the light update for the live Frutiger Aero game
 
-Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`. **Set to stage 7: Hybrid is complete. Not merged, not installed, not live.**
+Branch `claude/aero-ultralight`, cut from `aerochat` at `6dfbc0d`, with Live's contracts fix (`9245e5a`) merged in. **Set to stage 7: Hybrid is complete. Not merged, not installed, not live.**
 `aerochat` = the live game, `aerochat-legacy` = the test build. Don't touch or push to either for this work. Merging and installing need the owner's yes.
 The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, a few ideas from the test build.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
-## Where we are (2026-12-16, seventh chat)
+## Where we are (2026-12-16, eighth chat)
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
 - **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 7 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair), 7 in The Hub (galaxy projects).
   All 34 test files pass at stage 7. Also fixed: the card of the research in progress slid out of its column (an old bug, in the live game too).
-- **Next:** going live (below), only after the owner says yes. First merge Live's contracts fix ("before going live" in `NEXT-BUILD-HANDOFF.md`). The Galaxy 2.0 restart is built but off: it needs its own yes.
+- **Next:** going live (below), only after the owner says yes. Live's contracts fix is merged and tested. The Galaxy 2.0 restart is built but off: it needs its own yes.
 - **Tutorial lines:** a step in `CHAPTERS` (`civ-ui.js`) with `stage: 4` only shows from stage 4 on. `tour(chapter)` in `ui-light-test` and `ui-stage-test` walks a chapter and returns its steps:
   update the step counts there, and open the chapter's tab first (`colonyTab`), because the tour skips "click the tab" steps (they are in the count, not in the list).
 - **Look at on the PC:** the tutorial's ◀ Back button shows no arrow in the cloud screenshots (`li-13-tutorial.png`). Maybe only a missing font there.
@@ -28,7 +28,7 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 ## Going live (once, stage 7 is finished; ask the owner before each step)
 1. Copy the branch's changes into the **working copy on the PC** (`C:\Users\Fekre\aero-chat`) first. `tools/sync.js repo` copies working copy to repo and would undo them otherwise.
    Check first that the working copy has nothing newer than `aerochat`.
-   **Switch on Galaxy 2.0** in the copy that goes live: `galaxy2: true` in `CFG` (`civ.js`). It is off everywhere else. See below.
+   **Galaxy 2.0 is off.** Only if the owner says yes to it in the go-live chat: `galaxy2: true` in `CFG` (`civ.js`), in the copy that goes live. See below.
 2. `node tests/run.js all` on the PC.
 3. Back up `%APPDATA%\AeroChat`, rebuild the installer, the owner quits from the tray, install, start. Exact commands: "Going live" in `DEVELOPING.md`.
    (`civ.js` and `server.js` changed, so `sync.js hot` is not enough.)
@@ -98,7 +98,7 @@ Numbers are in `CFG` under "the ultralight update".
 ## Tests
 - `node tests/run.js quick` while building (rules, about 10 s), the test you touched by name, `node tests/run.js all` once before a push. Groups and options: top of `tests/run.js`.
 - Another stage: `AEROCHAT_LIGHT_STAGE=7 node tests/run.js all` (PowerShell: `$env:AEROCHAT_LIGHT_STAGE=7`, and clear it afterwards). Never set it for the live app.
-- `civ-stage-test`: the old `civ.js` (`fixtures/civ-before-light.js`) and this one get the same world, clock, dice and 7,500 moves at stage 1, and every answer, save,
+- `civ-stage-test`: Live's `civ.js` at `9245e5a` (`fixtures/civ-before-light.js`; refresh it if Live's `civ.js` changes again) and this one get the same world, clock, dice and 7,500 moves at stage 1, and every answer, save,
   news line and Bubble must match. Then each stage's rules on, later ones off, and each grace. Delete the fixture and that part once Hybrid is live.
 - `ui-stage-test`: every screen at stage 1, fails on any control or word from a later stage. `civ-light-test`, `ui-light-test`: everything on, always stage 7.
 - Cloud session: `node tools/cloud-setup.js` once, then use the line it prints. Put its `NODE_OPTIONS` in front of **every** run: "Cannot find module C:/Users/…" means it was missing.

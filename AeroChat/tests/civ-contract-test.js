@@ -74,11 +74,18 @@ const H = 3600000;
   const am2 = W.players.astra.res.metal, bm2 = W.players.bolt.res.metal;
   const ans = A('contractcancelanswer', { contract: c2.id, agree: true });
   check('agreed: contract ends now, marked cancelled', c2.status === 'done' && c2.cancelled && c2.end <= Date.now());
+  check('agreed: cancelled contract leaves both lists at once', !W.contracts.includes(c2) && !A('hub').hub.contracts.some(x => x.id === c2.id) && !B('hub').hub.contracts.some(x => x.id === c2.id));
   check('agreed: no refund, signer keeps the payment', !ans.refund && W.players.bolt.res.metal >= bm2, JSON.stringify(ans));
   // ending
   c.end = Date.now() - 1;
   civ.tick();
   check('contract ends on time', c.status === 'done');
+  check('ended: the buyer sees it once, with what they got', A('hub').hub.contracts.some(x => x.id === c.id && x.status === 'done') && !A('hub').hub.contracts.some(x => x.id === c.id));
+  civ.tick();
+  check('ended: kept until the other side has seen it too', W.contracts.includes(c));
+  check('ended: the seller sees it once', B('hub').hub.contracts.some(x => x.id === c.id) && !B('hub').hub.contracts.some(x => x.id === c.id));
+  civ.tick();
+  check('ended: removed once both sides saw it', !W.contracts.includes(c));
   // cancel + expiry refund
   const m1 = pa.res.metal;
   r = A('contractoffer', { pay: { metal: 10 }, res: 'food', share: 10, hours: 1 });

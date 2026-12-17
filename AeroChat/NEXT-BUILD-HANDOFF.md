@@ -30,5 +30,5 @@
 - To pick it up: rebase it onto Live as it is then, and expect the numbers to need another look after real play.
 
 ## For stages 1 to 7, before going live
-- Live (`aerochat`) got a contracts fix at `9245e5a`, after Hybrid split off. Copying Hybrid's `civ.js` over Live's would undo it: merge them. A trial merge had no conflicts (again at stage 7).
-- The live world restarts once as **Galaxy 2.0**, with a one-time Migrate button: see `ULTRALIGHT-UPDATE.md`. It resets all research, so nobody is locked out of the new tier-5 partners.
+- Done: Live's contracts fix (`9245e5a`) is merged into the branch, all 34 test files pass. If `aerochat` gets newer commits before going live, merge those too.
+- If the owner says yes in the go-live chat, the live world restarts once as **Galaxy 2.0**, with a one-time Migrate button: see `ULTRALIGHT-UPDATE.md`. It resets all research, so nobody is locked out of the new tier-5 partners.

@@ -1,5 +1,5 @@
 // The stages of the ultralight update (CFG.lightStage in civ.js, ULTRALIGHT-UPDATE.md).
-// 1. Stage 1 plays exactly like the rules before the update: the old civ.js (fixtures/civ-before-light.js, 6dfbc0d) and the new one get the same
+// 1. Stage 1 plays exactly like the rules before the update: the old civ.js (fixtures/civ-before-light.js, Live at 9245e5a) and the new one get the same
 //    world, clock, dice and thousands of the same moves, and everything they answer, save, announce and pay must match.
 // 2. Each stage switches on its own rules and nothing from a later one.   3. Crops and industry get their grace from the start of their own stage.
 process.env.AEROCHAT_LIGHT_STAGE = '1';
