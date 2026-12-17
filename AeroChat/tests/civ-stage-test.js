@@ -119,8 +119,12 @@ const RULES = { // rule: [its stage, is it on?]
   'the chance to hold in the report': [11, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.N('state'); return g.pn.reports[0].open >= 0 && !!g.pn.reports[0].could; }],
   'the report of what you missed': [11, g => { reset(g, BASE); delete g.pn.away; const i = civ._spawn(g.home.id, 'blob'); i.hitAt = clock - 1; g.pn.seen = clock - 5 * H; return !!g.N('state').me.away; }],
   'rank and goal items in the rule book': [11, g => { const b = g.N('state', { static: true }).static; return !!(b.COSMETICS['flag:rookie'] && b.THEMES.dawn && b.ORDERS && b.RANKS); }],
+  'elite raids': [12, g => { const at = g.pn.season; if (at) at.t = clock - 8 * 24 * H; else g.pn.season = { t: clock - 8 * 24 * H, w: {}, got: {} }; delete g.pn.elite; return !!g.N('state').me.elite; }],
+  'Captain and week 2 goals': [12, g => { const s = g.N('hub').hub.season; return !!s && s.ranks[1].open && s.weeks[1].goals.length === 3; }],
+  'harvest and collect everywhere': [12, g => { reset(g, BASE); return !g.N('gather').error; }],
+  'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

@@ -58,11 +58,12 @@ function planet(type) {
 }
 
 // ================= ships (32x22, facing right), one file per class and paint =================
-const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff' };
+const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', crimson: '#d8344c' };
 const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffd34d', '#5fe0a8', '#4fc3f7', '#b39bff'];
 function paintPal(paint) {
   if (paint === 'rainbow') return x => pal(RAINBOW[Math.floor(x / 3) % 6]);
   if (paint === 'gold') return () => PAL.gold;
+  if (paint === 'crimson') return () => ({ o: '#4a0a18', b: '#d8344c', hi: '#ffcf3f', sh: '#931a34' }); // gold trim: the highlights
   if (paint === 'galaxy') return () => ({ o: '#1d0f5a', b: '#5a3ce0', hi: '#ff9ed2', sh: '#38209a' });
   if (paint === 'snow') return () => PAL.white;
   const P = pal(PAINTS[paint]); return () => P;
@@ -137,6 +138,7 @@ const FLAGS = {
   lantern(cv, ox, oy) { cv.map(['.oo', 'oyyo', 'oyyo', '.oo'], { o: '#d84a1c', y: '#ffd34d' }, ox, oy); },
   rookie(cv, ox, oy) { cv.map(['..r..', '.rrr.', 'rr.rr', 'r.y.r', '.yyy.'], { r: '#d8344c', y: '#ffcf3f' }, ox, oy - 1); },
   scout(cv, ox, oy) { cv.map(['.bbb.', 'b.r.b', 'b.w.b', '.bbb.'], { b: '#1f5f9e', r: '#e9573a', w: '#8fb4d8' }, ox, oy); },
+  storm(cv, ox, oy) { cv.map(['..yy', '.yy.', 'yyyy', '.yy.', 'yy..'], { y: '#6a3ce0' }, ox, oy - 1); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
 
@@ -200,6 +202,8 @@ const SKY = {
   galaxy(cv) { gradient(cv, 0, 144, ['#120a3a', '#1e0f5a', '#2a1470', '#3a1a80']); nebula(cv, 21, ['#a050e0', '#ff8ad8']); nebula(cv, 22, ['#3060e0', '#7fe0ff']); stars(cv, 180, 144); },
   // last in the list, so the other skies keep their dice
   dawn(cv) { gradient(cv, 0, 144, ['#231b52', '#4a2a6c', '#8a3c74', '#d85a52', '#ff9a4a', '#ffd27a']); for (let k = 0; k < 40; k++) cv.set(Math.floor(rnd() * 256), Math.floor(rnd() * 44), '#ffe9c8', 150); const P = { w: '#ffb27a', m: '#e0705e', d: '#8f3f70' }; cloud(cv, 58, 70, 8, P); cloud(cv, 196, 58, 9, P); cloud(cv, 128, 92, 6, P); },
+  ion(cv) { gradient(cv, 0, 144, ['#0b1030', '#141d4c', '#1d2a66', '#352f8a', '#4b3fa8', '#5f7fd0']); stars(cv, 60, 60); const P = { w: '#5a63b8', m: '#39408c', d: '#232a66' }; cloud(cv, 60, 34, 11, P); cloud(cv, 170, 26, 12, P); cloud(cv, 228, 44, 8, P);
+    for (const [x0, y0, n] of [[64, 46, 9], [176, 40, 11], [224, 54, 6]]) { let x = x0; for (let k = 0; k < n; k++) { const nx = x + Math.round((rnd() - .5) * 14); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#7fd0ff', 2); cv.line(x, y0 + k * 7, nx, y0 + k * 7 + 7, '#ffffff'); if (k === 4) cv.line(nx, y0 + 35, nx + 14, y0 + 52, '#a9e4ff'); x = nx; } } },
 };
 
 // ================= grounds (64x64 tiles) for the colony's big round planet =================
