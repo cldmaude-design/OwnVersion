@@ -1609,7 +1609,7 @@ window.AeroCiv = function (A) {
       if (txt) { floatText('+' + txt, x - 60, y - 20); ding([784, 988, 1319]); } else toast('Nothing to collect yet.');
       if (r.find) toast(`🔮 A curious find: ${r.find}!`, { ms: 5000 });
     } }));
-    if (lit(12)) prod.appendChild(el('button', { class: 'btn cv-gather', style: { marginTop: '4px' }, title: 'Harvests ripe crops and collects in all your colonies, the same as doing it one by one', text: '🧺 Harvest and collect everywhere', onclick: async e => {
+    if (lit(12)) prod.appendChild(el('button', { class: 'btn cv-gather', style: { margin: '4px 0 0 6px' }, title: 'Harvests ripe crops and collects in all your colonies, the same as doing it one by one', text: '🧺 Harvest and collect everywhere', onclick: async e => {
       const x = e.clientX, y = e.clientY, r = await act('gather', {}, { sound: false });
       if (!r) return;
       const txt = amtList(r.got);
