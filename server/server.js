@@ -1,5 +1,7 @@
 // Shared Wrecks relay for Out There: Omega Edition.
-// No dependencies: `node server.js`. Env: PORT (default 8787), WRECKS_FILE.
+// No dependencies: `node server.js`. Env: PORT (default 8787), WRECKS_FILE,
+// KEY (optional: when set, every request must start with /KEY, e.g. https://host/KEY/wrecks.txt;
+// players then use https://host/KEY as their server address).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -24,8 +26,14 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
+const KEY = process.env.KEY || '';
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (KEY) {
+    if (!url.pathname.startsWith('/' + KEY + '/')) return send(res, 404, { error: 'not found' });
+    url.pathname = url.pathname.slice(KEY.length + 1);
+  }
 
   if (req.method === 'GET' && url.pathname === '/health') {
     return send(res, 200, { ok: true, count: wrecks.length });

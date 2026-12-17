@@ -33,6 +33,11 @@ You need Windows, Out There: Omega Edition on Steam, and Git (or download this r
 
 **Each time you play:** double-click **`Start Server.bat`** and leave that window open. Close it to stop the server.
 
+### Or: an always-on server (no Tailscale for players)
+Run `server/server.js` on any Linux box with Node, with `HOSTS=127.0.0.1` and a secret `KEY=...`, and put
+it on the internet with HTTPS (for example `tailscale funnel --bg --https=8443 8787`). Players then enter
+`https://your-host:8443/KEY` as the server address. Requests without the key get "not found".
+
 ### Player (once)
 1. Install Tailscale from <https://tailscale.com/download> and sign in. Accept the host's share invite
    (it arrives by email).

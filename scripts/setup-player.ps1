@@ -43,7 +43,7 @@ if (-not $ServerUrl) {
 }
 if (-not $ServerUrl) { throw "A server address is required (ask whoever hosts the server)." }
 if ($ServerUrl -notmatch '^https?://') { $ServerUrl = "http://$ServerUrl" }
-if ($ServerUrl -notmatch ':\d+/?$') { $ServerUrl = $ServerUrl.TrimEnd('/') + ":8787" }
+if ($ServerUrl -match '^http://[^/]+/?$' -and $ServerUrl -notmatch ':\d+/?$') { $ServerUrl = $ServerUrl.TrimEnd('/') + ":8787" }
 $ServerUrl = $ServerUrl.TrimEnd('/')
 if (-not $PilotName) {
     $def = if ($old.Name) { $old.Name } else { "Pilot-" + (Get-Random -Minimum 1000 -Maximum 9999) }
