@@ -69,6 +69,29 @@ What the simulation says (300 galaxies; the simulated players are guesses, so tr
 Known and accepted for now: active players run out of things to build after 1 to 2 weeks; three casual players still lose most raids on day 3 (39% won); after the restart, rich players keep their stockpiles
 (also Food far over the limit) and ships, and rebuild much faster. Tests: `civ-balance-test`, `civ-war-test` (nests, meals), `civ-galaxy2-test` (restart), `ui-war-test` (the messages).
 
+## Month 1, stage 11: week 1, "First watch" (2026-12-17, branch `claude/aero-month1`)
+`CFG.lightStage` is 11 there, and `CFG.stagesOff` keeps 9 and 10 off. With `AEROCHAT_LIGHT_STAGE=8` the game plays exactly like the balance branch. A new month mostly adds entries to `MONTH`, `RANKS` and `ORDERS` in `civ.js`.
+| Rule | As built | Dials and names |
+|---|---|---|
+| Ranks | Rookie: win 1 raid you prepared for yourself. Kept forever. Captain, Commander and Hero show as locked | `RANKS`, `seasonWin`, `p.ranks`, `p.deeds` |
+| Weekly goals | Easy, hard and heroic. They stay open until claimed, also in later weeks. A week lasts 7 days, counted per player | `MONTH`, `seasonOf`, `weekOpen`, `weekDays`, `p.season` |
+| Tough win | 60% or lower to hold when the alarm went, you did something (or had an order made for those aliens), and you won. One a day counts | `toughOdds`, `raidWhy`, `inv.open` |
+| Standing orders | One per colony, from Rookie on. Starts with the warning, at the price of the preparation it copies. +50% against its aliens, +15% against others. A choice of your own replaces it | `ORDERS`, `orderMatch`, `orderOther`, `case 'order'`, `ordersView` |
+| Raid strength | Half at first, full at 50 building levels (all colonies together). From 60 to 160 levels up to 25% stronger | `softRaid`, `softLevels`, `lateRaid`, `lateFrom`, `lateFull`, `raidEase` |
+| Away report | Away for an hour or more: the raids you missed in one window, until you have read it | `awayReportHours`, `me.away`, `case 'awayseen'` |
+
+On screen (`civ-ui.js`): `hubMonth`, `ordersBox`, `raidWhy`, `showAway`, `rankTag`. The badges on the top buttons (raid, aliens, something to claim) never showed before, on any branch: their code sat behind a `return`. They work from stage 11 on.
+
+Raids won in the simulation (100 to 300 galaxies; guessed players, so trust comparisons more than exact numbers):
+| | Stage 8 | Stage 11 | Stage 11, in person / away |
+|---|---|---|---|
+| Three casual players, day 3 | 39% | 63% | |
+| Three casual players, days 8 to 14 | 82% | 82% | 94% / 79% |
+| One regular player, days 8 to 14 | about 96% | 95% | 98% / 93% |
+| Group of 6, days 8 to 14 | 94% | 93% | 99% / 90% |
+
+Building levels, research and projects on day 14 are the same. `lateRaid` 0.5 was tried first: casual players fell to 72%, so the owner chose 0.25. Tests: `civ-month-test`, `ui-month-test`, `civ-stage-test`.
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.
