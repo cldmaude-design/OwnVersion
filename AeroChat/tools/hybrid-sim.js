@@ -7,7 +7,7 @@
 //   node tools/hybrid-sim.js --set invasionHours=10,turretDefense=20     try other CFG numbers
 //   node tools/hybrid-sim.js --world copy-of-world.json --restart        your galaxy, with the Galaxy 2.0 restart
 //   node tools/hybrid-sim.js --story                 what happened in one galaxy
-//   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way
+//   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way (15 minutes; add --runs 3 for a one-minute check)
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
@@ -310,7 +310,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     notify: (key, ev, d) => {
       if (d.kind === 'invasion' && B) G.alert(key);
       if (d.kind === 'battle' && !d.report.helped && !seenRaid.has(d.report.id)) { const r = d.report, p = civ._world().players[key]; if (!p) return; const pl = civ._world().planets[r.planetId]; if (r.helpers === undefined || pl) { if (!seenRaid.has(r.id)) { seenRaid.add(r.id);
-        S.raids.push({ t: r.ts, key: null, name: r.owner, won: r.won, part: !!r.partial, wiped: !!r.wiped, away: !!r.mercy, alert: r.alert, prep: r.prep, ships: r.ships.length, helped: (r.helpers || []).length, strength: r.strength, def: r.base + r.shipPower, faction: r.faction, levels: (r.damaged || []).length, killed: r.killed || 0 }); } } }
+        S.raids.push({ t: r.ts, key: null, name: r.owner, won: r.won, part: !!r.partial, wiped: !!r.wiped, away: !!r.mercy, alert: r.alert, prep: r.prep, ships: r.ships.length, helped: (r.helpers || []).length, strength: r.strength, def: r.base + r.shipPower, faction: r.faction, levels: (r.damaged || []).length, killed: r.killed || 0, order: r.order === undefined ? undefined : r.order || '-', open: r.open, chance: r.chance }); } } }
     },
     broadcast: (text, who) => { if (text.includes('leads to their nest')) S.nests.open++; if (text.includes('was destroyed by')) S.nests.cleared++; const m = /Galaxy event: ([^!]+)!/.exec(text); if (m) S.events[m[1]] = (S.events[m[1]] || 0) + 1; if (story) story.push([SIM.t, (who ? who + ': ' : '') + text]); },
     award: (k, n) => { bubbles[k] = (bubbles[k] || 0) + n; },
@@ -361,7 +361,8 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     const w = JSON.parse(JSON.stringify(W)); w.invasions = w.invasions.filter(i => i.status === 'coming'); delete w.news;
     for (const p of Object.values(w.players)) delete p.log;
     for (const p of Object.values(w.planets)) if (p.colony) { delete p.colony.notifiedReady; delete p.colony.wiltWarned; }
-    out.print = JSON.stringify(w) + JSON.stringify(bubbles);
+    const sorted = (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v; // which field was saved first says nothing about the game
+    out.print = JSON.stringify(w, sorted) + JSON.stringify(bubbles, sorted);
   }
   return out;
 }
@@ -404,8 +405,8 @@ function report(R, opt, ms) {
   if (R.some(r => r.daily.some(d => d.some(v => v && v.goals)))) { // month 1
     console.log('\nMonth 1 (share of players who have it)');
     const mr = [['player', 'day', 'Rookie', 'easy', 'hard', 'heroic', 'tough wins', 'most used orders']];
-    for (const k of kinds) for (const d of [3, 7, 14].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)), c = {}; for (const v of x) for (const o of v.orders) c[o] = (c[o] || 0) + 1; const all = Object.values(c).reduce((a, z) => a + z, 0);
-      mr.push([k, d, pct(x.filter(v => v.rank).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => v.goals.includes(g)).length, x.length)), f1(mean(x.map(v => v.tough))), Object.entries(c).sort((a, z) => z[1] - a[1]).map(([o, n]) => o + ' ' + pct(n, all)).join(' ') || '-']); }
+    for (const k of kinds) for (const d of [3, 7, 14].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)), c = {}; for (const v of x) for (const o of v.orders || []) c[o] = (c[o] || 0) + 1; const all = Object.values(c).reduce((a, z) => a + z, 0);
+      mr.push([k, d, pct(x.filter(v => v.rank).length, x.length), ...['easy', 'hard', 'heroic'].map(g => pct(x.filter(v => (v.goals || []).includes(g)).length, x.length)), f1(mean(x.map(v => v.tough || 0))), Object.entries(c).sort((a, z) => z[1] - a[1]).map(([o, n]) => o + ' ' + pct(n, all)).join(' ') || '-']); }
     table(mr);
   }
   const s = f => R.reduce((a, r) => a + f(r), 0), wk = opt.days / 7;
@@ -421,6 +422,7 @@ async function main() {
     const slow = []; let t = performance.now(); for (let i = 0; i < n; i++) slow.push(runGalaxy(o, opt.seed + i, 'slow').print); ts = performance.now() - t;
     t = performance.now(); for (let i = 0; i < n; i++) { const p = runGalaxy(o, opt.seed + i).print; if (p === slow[i]) same++; else { let j = 0; while (p[j] === slow[i][j]) j++; console.log(`seed ${opt.seed + i} differs: fast …${p.slice(j - 80, j + 40)}\n   slow …${slow[i].slice(j - 80, j + 40)}`); } } tf = performance.now() - t;
     console.log(`1) Same dice, every tick and view vs the fast way: ${same} of ${n} galaxies end identical to the last decimal. ${(ts / n).toFixed(0)} ms -> ${(tf / n).toFixed(0)} ms (${(ts / tf).toFixed(1)}× faster on one core).`);
+    if (n < 10) { if (same !== n) process.exitCode = 1; return; } // the short form: --verify --runs 3
     const stat = (mode, runs, from) => { const a = []; for (let i = 0; i < runs; i++) a.push(runGalaxy(opt, from + i, mode)); return a; }, N = Math.max(60, n), A = stat('orig', N, 5000), Z = stat('fast', N, 5000);
     const cmp = (name, f) => { const x = A.map(f), y = Z.map(f), sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2)) / (a.length - 1)); }, z = (mean(y) - mean(x)) / (Math.hypot(sd(x), sd(y)) || 1); return [name, mean(x).toFixed(2), mean(y).toFixed(2), z.toFixed(1)]; };
     console.log(`2) The game's own raid dice vs the jump, ${N} galaxies each (apart by chance: between about -2.5 and 2.5):`);
