@@ -123,7 +123,35 @@ On screen: `hubElite`, `plotBox`, `eliteCard`. Requests: `elitelook` (changes no
 
 Normal raids won, days 8 to 14, 200 galaxies, without / with elite raids: three casual 81.7 / 81.8%, one regular 94.9 / 94.3%, group 93.2 / 93.0%.
 Level I elite raids won in the group sim (60 galaxies): regular 87%, casual 82%. Captain by day 14: regular 95%, casual 53%.
-The sim's players almost never build Environment Shields, so it says nothing about shields. Tests: `civ-elite-test`, `ui-elite-test` (port 8826), `civ-stage-test`.
+The sim's players almost never build Environment Shields (their slots are full before shields get a turn), so it says nothing about shields. Tests: `civ-elite-test`, `ui-elite-test` (port 8826), `civ-stage-test`.
+
+## Month 1, stage 13: week 3, "Colony roles" (2026-12-17, branch `claude/aero-month1`)
+Status: done. The full test run passed on 2026-12-17: 43/43 test files passed in 498s.
+| Rule | As built | Dials and names |
+|---|---|---|
+| Farm | Harvests +25%, mines -25%, makes Rations. Gloom Swarm and Blight Spores hit 25% harder | `ROLES`, `roleMore`, `roleLess`, `roleFoe` |
+| Factory | Mines and markets +25%, harvests -25%, makes Spare Parts. Rust Reavers and Null Legion hit 25% harder | the same |
+| Fortress | Colony defense +30%, draws a third of the raids meant for the owner's other colonies, -25% on everything it makes. Shard Hive hits 25% harder | `roleDef`, `roleDraw`, `drawnTo` |
+| All-round | Nothing added, nothing taken. Every colony starts like this | no `col.role.id` |
+| Changing | The first role is free and at once. Later: 1,000 metal and 500 minerals, every 48 hours (Commander: 24), all-round for 12 hours. Back to all-round is free. Nothing changes during a raid warning | `ROLE_COST`, `roleNext`, `roleHours`, `roleSettleHours`, `case 'role'` |
+| In a raid | The role at the alarm counts for the whole raid (`inv.role`) | `attackPower`, `defensePower`, `roleFoe()` |
+| Packs | One every 12 hours, 3 of a kind saved, for 500 food or 1,000 metal, only while the owner has three times that. +15% ships (Rations) or +15% colony defense (Spare Parts) in one raid on any own colony. By hand, or by a fighting standing order when nobody is there and the chance is below 90% | `PACKS`, `packHours`, `packMax`, `packKeep`, `packPower`, `packBelow`, `roleWork`, `takePack`, `case 'pack'` |
+| Elite raids | Roles and packs don't count there | no `inv.role` in `eliteLook` |
+| Commander | Wins against a role's own aliens on 2 days, and 1 level II elite win. Gives: a new role every day, and the look of any role on any colony | `RANKS`, `deeds.foe`, `deeds.elite2`, `col.look`, `case 'look'` |
+| Goals | Easy: 2 wins in a colony with a role. Hard: 3 wins against its own aliens. Heroic: that in all 3 roles | `MONTH`, `rolewins`, `foewins`, `foeroles` |
+
+On screen (`civ-ui.js`): `roleBox` (colony Overview, under Defense), `roleCards`, `packBox`, `.cv-look`. Request `rolelook` (four forecasts, only when the player opens the choices; changes nothing).
+
+Raids won from day 15 on (40 galaxies, 21 days; guessed players, so trust comparisons more than exact numbers):
+| | Before | With roles | There / away, with roles |
+|---|---|---|---|
+| Three casual players | 89.8% | 90.5% | 98% / 89% |
+| One regular player | 94.3% | 95.0% | 98% / 93% |
+| Group of 6 | 95.7% | 96.5% | 99% / 95% |
+
+Days 8 to 14 and building levels are the same (casual day 21: 186.3 and 186.4). Everybody on one role (30 galaxies, casual): all farm 86.3%, all factory 86.5%, all fortress 93.3%. Commander by day 21: casual 34%, regular 45%.
+To watch: fortress everywhere wins the most raids, and its price (25% less production) is small for a rich player. If everybody picks it, try `roleDef` 0.2 first.
+Stages 8 and 11 play exactly as at `d1e6f41` and `db199a8` (sim, 4 galaxies, 14 days). Tests: `civ-role-test`, `ui-role-test` (port 8827), `civ-stage-test`. Sim: `--days 21 --role farm|factory|fortress|none`.
 
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.

@@ -66,9 +66,18 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 ## When something runs long: stop and look for a faster way (Joey's rule, always)
 - Before a job of more than 2 minutes: say how long it will take, and ask first if a smaller run answers the same question.
 - A job that takes twice as long as expected is probably stuck. Look at its output, stop it, find out why. Don't just wait.
-- After every 15 minutes of work on one task: is there a cheaper way? Tell Joey what is left and how long it takes.
+- **Safety check, at 15 minutes or more on one task (and every 15 minutes after):** stop and look for a faster way that still gives an accurate answer. It doesn't have to be perfect: a smaller sample or a narrower test is fine if it can't change the decision. Tell Joey in one line what is left and how long it takes.
 
 ## Lessons from each stage (add yours when a stage is done, push it with the stage, read it before the next)
+### Stage 13
+- Measure today's game first, for the days in which the new thing exists. A 14-day sim can't see week 3: it needs `--days 21` (week 4: `--days 28`). 40 galaxies x 3 setups x 21 days take 80 seconds.
+- Look at what players own by then before choosing a reward. On day 21 the typical simulated player has about 97,000 metal or more and no free building slot, so "+25% metal" alone is no reward. Raid chances, packs, goals and looks still are.
+- Write long files with Write, not inside a shell heredoc: when a heredoc script fails, its text is gone and has to be written again.
+- A grep without `cut` and a narrow pattern printed 57 KB of CSS. Never search for `position`-like words (`ion:` matches them); use `\b`.
+- `el.append(null)` writes the word "null" on the page. Use `el(...)` children (they skip null) or `.filter(Boolean)`. A check for null/undefined/NaN in the text of a new box finds it.
+- An emoji that isn't in ICON_MAP is left out on the pixel look, so a table header can be empty. Look at one screenshot for that.
+- What happens at a moment nobody is looking (a role starts, a pack is made) needs three things: `settle()` splits there, `tick()` settles when it's due, and `wake()` in the sim jumps to it. `--verify --runs 2` proves it in 15 seconds.
+- A new test goes into NODE or UI_CIV in `tests/run.js`, not only into QUICK, or `all` skips it (civ-elite-test was missing).
 ### Stage 12
 - `node --check tests/<new-test>.js` before running a new screen test. An Electron test with a syntax error hangs until the time limit (cost 6 minutes).
 - Run one new screen test with `timeout 150`. The elite one takes 60 seconds.
