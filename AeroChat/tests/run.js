@@ -12,9 +12,9 @@ const ELECTRON = path.join(ROOT, 'desktop', 'node_modules', 'electron', 'dist', 
 const LOGS = path.join(__dirname, '.runlogs');
 fs.mkdirSync(LOGS, { recursive: true });
 
-const NODE = ['server-test', 'dm-test', 'admin-test', 'economy-test', 'civ-test', 'civ34-test', 'civ56-test', 'civ-money-test', 'civ-pres-test', 'civ-visit-test', 'civ-contract-test', 'civ-tour-test'];
+const NODE = ['server-test', 'dm-test', 'admin-test', 'economy-test', 'civ-test', 'civ34-test', 'civ56-test', 'civ-money-test', 'civ-pres-test', 'civ-visit-test', 'civ-contract-test', 'civ-tour-test', 'msg-test', 'mention-test', 'chat345-test', 'roles-test'];
 const UI_CIV = ['ui-civ-test', 'ui-civtut-test', 'ui-civ34-test', 'ui-civ56-test', 'ui-pres-test', 'ui-hidepanel-test', 'ui-pixel5-test', 'ui-visit-test', 'ui-logi-test', 'ui-tour-test'];
-const UI_OTHER = ['ui-chat-test', 'ui-dm-test', 'ui-pdf-test', 'ui-handmade-test', 'ui-pixel2-test', 'ui-pixel3-test'];
+const UI_OTHER = ['ui-chat-test', 'ui-dm-test', 'ui-pdf-test', 'ui-handmade-test', 'ui-pixel2-test', 'ui-pixel3-test', 'ui-msg-test', 'ui-mention-test', 'ui-chat345-test', 'ui-voiceroom-test'];
 
 const args = process.argv.slice(2);
 let list;
