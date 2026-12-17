@@ -1,13 +1,13 @@
-// Fast simulation of Star Colonies. It runs the REAL civ.js (read fresh each time, never changed on disk) on a virtual clock
+// The Hybrid Sim: a fast simulation of Star Colonies (the Hybrid build, stages 1 to 8). It runs the REAL civ.js (read fresh each time, never changed on disk) on a virtual clock
 // with simulated players, so it follows every tuning change by itself. It never opens the network or writes the game's data.
 //
-//   node tools/week-sim.js                         200 galaxies of 6 friends for 7 days
-//   node tools/week-sim.js --runs 1000 --days 14
-//   node tools/week-sim.js --players regular:1     a lone player (kinds: grinder regular casual light away)
-//   node tools/week-sim.js --set invasionHours=10,turretDefense=20     try other CFG numbers
-//   node tools/week-sim.js --world copy-of-world.json --restart        your galaxy, with the Galaxy 2.0 restart
-//   node tools/week-sim.js --story                 what happened in one galaxy
-//   node tools/week-sim.js --verify                prove that the fast way gives the same answer as the slow way
+//   node tools/hybrid-sim.js                         200 galaxies of 6 friends for 7 days
+//   node tools/hybrid-sim.js --runs 1000 --days 14
+//   node tools/hybrid-sim.js --players regular:1     a lone player (kinds: grinder regular casual light away)
+//   node tools/hybrid-sim.js --set invasionHours=10,turretDefense=20     try other CFG numbers
+//   node tools/hybrid-sim.js --world copy-of-world.json --restart        your galaxy, with the Galaxy 2.0 restart
+//   node tools/hybrid-sim.js --story                 what happened in one galaxy
+//   node tools/hybrid-sim.js --verify                prove that the fast way gives the same answer as the slow way
 // Also: --seed N, --threads N, --stage N, --civ path, --json out.json
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
@@ -28,7 +28,7 @@ function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Ma
 // mode: 'fast' | 'slow' (every tick and every view, same dice as fast) | 'orig' (slow, with the game's own raid roll)
 function loadGame(file, mode, worldJson) {
   let src = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-  const swap = (from, to) => { if (src.split(from).length !== 2) throw new Error('week-sim.js no longer fits civ.js, could not find once: ' + from); src = src.replace(from, () => to); };
+  const swap = (from, to) => { if (src.split(from).length !== 2) throw new Error('hybrid-sim.js no longer fits civ.js, could not find once: ' + from); src = src.replace(from, () => to); };
   swap('const now = () => Date.now();', 'const now = () => SIM.t;');
   src = src.replaceAll('Math.random', 'SIM.random').replaceAll('Date.now()', 'SIM.t');
   if (mode !== 'orig') swap('if (rand() < chance) { spawnInvasion(p)', 'if (SIM.roll(p.id, chance)) { spawnInvasion(p)');
@@ -376,7 +376,7 @@ function runAll(opt) {
 }
 function report(R, opt, ms) {
   const kinds = [...new Set(R.flatMap(r => r.kinds))], raids = R.flatMap(r => r.S.raids.map(x => ({ ...x, kind: r.kinds[r.names.indexOf(x.name)] })));
-  console.log(`\n${R.length} galaxies × ${opt.days} days in ${(ms / 1000).toFixed(2)} s: ${(ms / R.length).toFixed(1)} ms per galaxy on ${Math.min(opt.threads, opt.runs)} thread(s), ${Math.round(R.length * opt.days * 86400000 / ms).toLocaleString('en-US')}× real time.`);
+  console.log(`\nHybrid Sim: ${R.length} galaxies × ${opt.days} days in ${(ms / 1000).toFixed(2)} s: ${(ms / R.length).toFixed(1)} ms per galaxy on ${Math.min(opt.threads, opt.runs)} thread(s), ${Math.round(R.length * opt.days * 86400000 / ms).toLocaleString('en-US')}× real time.`);
   console.log('\nProgress (averages; dev = all building levels together)');
   const rows = [['player', 'day', 'dev', 'low-high', 'hab', 'people', 'colonies', 'research', 'ships', 'food', 'metal', 'money', 'bubbles']];
   for (const k of kinds) for (const d of [...new Set([1, 3, opt.days])].filter(d => d <= opt.days)) { const x = R.flatMap(r => (r.daily[d - 1] || []).filter((v, i) => v && r.kinds[i] === k)); if (x.length) rows.push([k, d, f1(mean(x.map(v => v.dev))), q(x.map(v => v.dev), 0.1) + '-' + q(x.map(v => v.dev), 0.9), ...['hab', 'pop', 'colonies', 'tech', 'ships', 'food', 'metal', 'money', 'bubbles'].map(f => f === 'colonies' || f === 'tech' || f === 'ships' ? f1(mean(x.map(v => v[f]))) : Math.round(mean(x.map(v => v[f]))))]); }
