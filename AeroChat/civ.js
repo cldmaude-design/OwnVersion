@@ -1047,19 +1047,23 @@ function defenders(inv) {
 // What this raid is worth against this colony, and what the colony's defense is worth against it. Profiles and counters are
 // looked up by key on the faction, never by faction name, so a new faction is only a new FACTIONS entry.
 const hintOf = f => !on(3) ? undefined : on(5) ? f.counterHint : f.counterHint.replace(', and the EMP Grid research hits it hard', ''); // that research comes with stage 5
+// several 'what if' questions about one colony in a row: derive it once. Nothing may change inside f().
+let held = null;
+const derived = planet => (held && held.id === planet.id ? held.v : derive(planet));
+function holding(planet, f) { const was = held; held = { id: planet.id, v: derive(planet) }; try { return f(); } finally { held = was; } }
 function attackPower(inv) {
   const pl = world.planets[inv.planet], pr = FACTIONS[inv.faction].profile || {};
   if (!on(3) || !pl || !pl.colony) return inv.strength;
   let k = 1;
   if (pr.vsIndustry && pl.colony.buildings.some(b => b.kind === 'mine' && b.level >= 3)) k += pr.vsIndustry;
-  if (pr.scaleHab) k += pr.scaleHab * derive(pl).habTotal;
+  if (pr.scaleHab) k += pr.scaleHab * derived(pl).habTotal;
   return Math.round(inv.strength * k);
 }
 function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and sup can be given to ask 'what if'
   const planet = world.planets[inv.planet], f = FACTIONS[inv.faction], pr = on(3) && f.profile || {}, ct = on(3) && f.counters || {};
   let base = 0, parts = {};
   if (planet && planet.colony) {
-    const dv = derive(planet), D = dv.def, m = modsOf(planet.colony.owner);
+    const dv = derived(planet), D = dv.def, m = modsOf(planet.colony.owner);
     parts = { core: D.core, turret: D.turret * (1 - (pr.ignoreTurret || 0)) * (ct.turret || 1), shield: D.shield * (1 - (pr.ignoreGuard || 0)) * (ct.shield || 1), tech: D.tech * (1 - (pr.ignoreGuard || 0)), special: 0 };
     for (const b of planet.colony.buildings) parts.special += (on(3) && (f.buildDef || {})[b.kind] || 0) * levelOf(b);
     const raw = D.core + D.turret + D.shield + D.tech;
@@ -1069,8 +1073,8 @@ function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and s
     if (on(8)) base *= 1 + a + v + od + (sup.ammo ? CFG.ammoDefenseBonus : 0); // from stage 8 the bonuses add up instead of multiplying
     else { base *= 1 + a; base *= 1 + v; }
   }
-  let ships = 0;
-  for (const { p, s } of defenders(inv)) { const st = shipStats(s, mods(p)); ships += st.power * (ct[s.cls] || 1) * (0.5 + 0.5 * s.hp / st.maxHp); }
+  let ships = 0, who, m;
+  for (const { p, s } of defenders(inv)) { if (p !== who) { who = p; m = mods(p); } const st = shipStats(s, m); ships += st.power * (ct[s.cls] || 1) * (0.5 + 0.5 * s.hp / st.maxHp); } // research is the same for a whole fleet
   if (on(8) && sup.plating) ships *= 1 + CFG.platingPower;
   return { base: Math.round(base), ships: Math.round(ships), total: Math.round(base + ships), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])) };
 }
@@ -1632,7 +1636,7 @@ function colonyView(planet, viewerKey) {
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
   if (own) {
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
-    if (on(11)) v.orders = ordersView(planet);
+    if (on(11)) v.orders = holding(planet, () => ordersView(planet));
     v.buf = col.buf;
     v.yields = Object.fromEntries(Object.keys(CROPS).map(k => [k, { yield: cropYield(planet, k), ms: growMs(planet, k), locked: cropLocked(planet, k) }]));
     v.buildMs = Object.fromEntries(Object.keys(BUILD).map(k => [k, [1, 2, 3, 4, 5].map(L => buildMs(k, L, modsOf(viewerKey)))]));
@@ -1692,11 +1696,14 @@ function planetView(p, viewerKey) {
   if (inv) v.invasion = { id: inv.id, faction: inv.faction, hitAt: inv.hitAt };
   return v;
 }
+// The battle reports are most of every answer, so a page that says it has the newest ones (body.rk) doesn't get them again.
+const repKey = p => (p.reports.length ? `${p.reports[0].id}:${p.reports[0].ts}:${p.reports.length}` : '');
+let pageHas; // of the request that is being answered
 function playerView(key) {
   const p = world.players[key], m = mods(p);
   return {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
-    ships: p.ships.map(s => shipView(s, m)), reports: p.reports, trophies: p.trophies, mods: m,
+    ships: p.ships.map(s => shipView(s, m)), reports: pageHas && pageHas === repKey(p) ? undefined : p.reports, trophies: p.trophies, mods: m,
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
     g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
@@ -1754,6 +1761,7 @@ function api(key, name, body) {
   if (!world) return err('The galaxy is still loading.', 503);
   const t = String(body.type).slice(4);
   const me = player(key, name);
+  pageHas = body.rk;
   if (on(2) && resolveDue()) save(); // before me.seen moves: a raid that landed while you were away is an away raid
   if (on(4) && now() - (me.seen || 0) > H) for (const id of me.colonies) if (world.planets[id] && world.planets[id].colony) settle(world.planets[id]);
   if (on(11) && me.home && me.seen && now() - me.seen >= CFG.awayReportHours * H) { // raids you missed: one report, kept until you have read it

@@ -2,7 +2,9 @@
 // The page only draws and asks; every rule and number lives on the server (civ.js).
 window.AeroCiv = function (A) {
   'use strict';
-  const { $, el, sv, api, toast, S, tone, petSVG, closeGalaxy } = A;
+  const { $, el, sv, toast, S, tone, petSVG, closeGalaxy } = A;
+  // rk: the newest battle report this page has, so the server doesn't send them all again (repKey in civ.js)
+  const api = (type, data = {}, opt) => { const r = me && me.reports; return A.api(type, r && r.length ? { ...data, rk: `${r[0].id}:${r[0].ts}:${r.length}` } : data, opt); };
   let ST = null;           // static catalogs from the server
   let me = null;           // { res, home, colonies, log }
   let colony = null;       // last colony view
@@ -462,7 +464,7 @@ window.AeroCiv = function (A) {
     const f = el('div', { class: 'cv-float', text, style: { left: x + 'px', top: y + 'px' } });
     document.body.appendChild(f); setTimeout(() => f.remove(), 1500);
   }
-  function setMe(m) { if (m) me = m; }
+  function setMe(m) { if (m) me = m.reports || !me ? m : { ...m, reports: me.reports }; }
 
   // ---------- planet art ----------
   const PLANET_ART = {
@@ -656,7 +658,7 @@ window.AeroCiv = function (A) {
     const r = await api('civ.state', { static: !ST });
     if (!r.ok) return false;
     if (r.body.static) ST = r.body.static;
-    me = r.body.me;
+    setMe(r.body.me);
     return true;
   }
 
