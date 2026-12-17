@@ -406,3 +406,9 @@ body:has(#app.on):not(:has(#galaxy.on)) .ph-music .mvid { top: 36px; bottom: aut
 /* the music bar tucks into just its disc when idle (menu.js adds .tuck) */
 .ph-music.tuck { gap: 0; padding: 0 4px; opacity: .85; }
 .ph-music.tuck > :not(.disc):not(.mvid) { display: none; }
+/* docked in the room titlebar (menu.js sets the position): slimmer, and the video drops below */
+.ph-music.docked { height: 22px; border-radius: 11px !important; padding: 0 4px 0 2px; }
+.ph-music.docked .disc { width: 16px; height: 16px; }
+.ph-music.docked .mbtn { height: 18px; }
+.ph-music.docked.tuck { padding: 0 2px; }
+.ph-music.docked .mvid { top: 28px; bottom: auto; left: auto; right: 0; margin-left: 0; }
