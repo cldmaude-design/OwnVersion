@@ -84,8 +84,8 @@ const CFG = {
   raidWalletShare: 0.25,    // of the owner's stockpile that's in reach
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
-  // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 13,
+  // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 14,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -151,6 +151,27 @@ const CFG = {
   packHours: 12, packMax: 3, packKeep: 3, // a pack every so many hours, up to this many of a kind, and only while the owner has this many times its price
   packPower: 0.15,          // what a pack adds to its side in one raid
   packBelow: 90,            // a standing order uses packs when the chance to hold is lower than this
+  // month 1, stage 14: the Hive Ark, a boss for the whole galaxy over several days
+  arkShields: 3,            // shields to break, each led by one kind of alien
+  arkShieldHours: 24,       // a new shield goes up at the earliest this long after the last one did: one shield a day at most
+  arkHealth: 2.5,           // a shield's health: × the strike power of every fleet of the players active in the last arkActiveDays
+  arkActiveDays: 2,
+  arkFloor: 200,            // a shield never has less health than this
+  arkCounter: 1.5,          // ships that counter the shield's aliens hit this much harder
+  arkStrikeHours: 8,        // each ship can strike once in so many hours
+  arkAwayMin: 90,           // ships that strike are away this long, so they can't guard a colony
+  arkHurt: [0.15, 0.15],    // ships come home hurt by this share of their health, plus up to the second number (never destroyed)
+  arkPackShips: 2,          // a pack sent to the Ark is worth the strike of this many of your average fighting ships
+  arkPackFloor: 20,         // the worth of an average ship when you have none
+  arkPackMax: 3,            // supplies, and repairs, each player can send per shield
+  arkFood: 1000, arkMetal: 2000, // what a supply or a repair costs without a pack (twice a pack's price)
+  arkAutoKeep: 1,           // sending packs by themselves keeps this many of each kind for raids
+  arkNextDays: 3,           // a new Ark comes this long after the last one fell
+  arkHeroShare: 0.25,       // the Hero rank needs this share of one player's share of the Ark
+  arkBubbles: [50, 300, 150], // Bubbles for helping: at least, at most, and for exactly an average helper's share
+  monChunk: { metal: 10000, money: 10000 }, // one gift to the monument
+  monFirst: 40000, monStep: 1.5, // its first tier needs this many points (metal + money), every next tier this many times more
+  monStatue: 40000,         // points given before your colony gets the Monument Flag
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -270,7 +291,8 @@ const THEMES = { day: { name: 'Sunny Day', tier: 0 }, sunset: { name: 'Sunset', 
   candy: { name: 'Cotton Candy', tier: 0, shop: 'sky:candy' }, sakura: { name: 'Petal Breeze', tier: 0, shop: 'sky:sakura' }, galaxy: { name: 'Galaxy', tier: 0, shop: 'sky:galaxy' },
   dawn: { name: 'Ember Dawn', tier: 0, shop: 'sky:dawn', stage: 11 },
   ion: { name: 'Ion Storm', tier: 0, shop: 'sky:ion', stage: 12 },
-  forge: { name: 'Forge Light', tier: 0, shop: 'sky:forge', stage: 13 } };
+  forge: { name: 'Forge Light', tier: 0, shop: 'sky:forge', stage: 13 },
+  starfall: { name: 'Starfall', tier: 0, shop: 'sky:starfall', stage: 14 } };
 
 // ---------- research ----------
 const BRANCHES = {
@@ -337,7 +359,7 @@ const SHIPS = {
   tourist: { name: 'Tourist Liner', icon: '🛳️', role: 'Takes up to 6 colonists on holiday to a friend’s colony. You earn fares, your friend earns what they spend.', atk: 0, def: 4, spd: 6, shd: 6, cargo: 0, cost: { metal: 150, energy: 60, money: 40 }, mins: 6, tour: true },
   cruiser: { name: 'Star Cruiser', icon: '🌟', role: 'Fights, explores and hauls.', atk: 24, def: 22, spd: 6, shd: 30, cargo: 150, cost: { metal: 400, crystal: 30, titanium: 40, quantum: 5 }, mins: 25, tech: 'cruiser', combat: true, explore: true },
 };
-const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', crimson: '#d8344c' };
+const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', hero: '#7a3cff', crimson: '#d8344c' };
 
 // ---------- aliens ----------
 const FACTIONS = {
@@ -413,14 +435,18 @@ const MONTH = { id: 'm1', name: 'From Rookie to Hero', weeks: [
     { level: 'hard', icon: '🎯', name: 'Know your weak spot', text: 'Win 3 raids against aliens that hit your colony’s role harder.', of: 'foewins', need: 3, bubbles: 100, item: 'flag:guild' },
     { level: 'heroic', icon: '🔥', name: 'Master of all trades', text: 'Do that in all 3 roles. Not at the same time: one colony can do it by changing its role.', of: 'foeroles', need: 3, bubbles: 200, item: 'sky:forge' },
   ] },
-  { stage: 14, rank: 'hero', name: 'The big one', desc: 'A fight for the whole galaxy.', goals: [] },
+  { stage: 14, rank: 'hero', name: 'The big one', desc: 'The Hive Ark comes for the whole galaxy. Bring it down together, one shield a day.', goals: [
+    { level: 'easy', icon: '⚔️', name: 'Into the breach', text: 'Hit the Hive Ark 3 times: a strike, supplies or repairs all count.', of: 'arkhits', need: 3, bubbles: 50 },
+    { level: 'hard', icon: '🎯', name: 'Right ships for the job', text: 'Strike 3 different shields of the Ark with ships that counter their aliens.', of: 'arkshields', need: 3, bubbles: 100, item: 'flag:ark' },
+    { level: 'heroic', icon: '🔥', name: 'All hands', text: 'Strike, send supplies and send repairs on the same day, on 2 different days.', of: 'allhands', need: 2, bubbles: 200, item: 'sky:starfall' },
+  ] },
 ] };
 // Ranks come from skill and are kept forever. of = what counts in p.deeds. Later ranks get their rule with their stage; there is room above Hero.
 const RANKS = [
   { id: 'rookie', name: 'Rookie', icon: '🎖️', stage: 11, needs: [{ of: 'prepared', need: 1, text: 'Win a raid you prepared for: choose a preparation, buy supplies or send ships during the warning.' }], item: 'flag:rookie', gives: 'Standing orders for your colonies' },
   { id: 'captain', name: 'Captain', icon: '⭐', stage: 12, needs: [{ of: 'tough', need: 2, text: 'Get 2 tough wins, on 2 different days.' }, { of: 'elite', need: 1, text: 'Win an elite raid. They start in week 2.' }], item: 'paint:crimson', gives: 'Level II elite raids' },
   { id: 'commander', name: 'Commander', icon: '🌟', stage: 13, needs: [{ of: 'foe', need: 2, text: 'Win raids against aliens that hit your colony’s role harder, on 2 different days.' }, { of: 'elite2', need: 1, text: 'Win a level II elite raid. Level II opens with the rank of Captain.' }], gives: 'A new role every day instead of every 2 days, and the look of any role on any colony' },
-  { id: 'hero', name: 'Hero', icon: '👑', stage: 14, needs: [] },
+  { id: 'hero', name: 'Hero', icon: '👑', stage: 14, needs: [{ of: 'ark', need: 1, text: 'Help bring down a Hive Ark: at least a quarter of one player’s share of it.' }, { of: 'arkday', need: 3, text: 'Strike the Ark with ships that counter its aliens, on 3 different days.' }], item: 'paint:hero', gives: 'your name in gold on the monument' },
 ];
 // the whole galaxy builds these together, in order. perks use the same keys as research (see mods()).
 const PROJECTS = [
@@ -698,10 +724,12 @@ function roleWork(planet, t) {
   if (!packDue(col, t)) return;
   const k = ROLES[col.role.id].pack; pay(p.res, PACKS[k].cost); p.packs[k]++; col.role.pack = t;
   logTo(col.owner, PACKS[k].icon, `${planet.name} made ${PACKS[k].name} for ${amtText(PACKS[k].cost)}. You have ${p.packs[k]} of ${CFG.packMax}.`);
+  if (on(14)) arkAuto(col.owner);
 }
-function takePack(p, inv, k) {
+function takePack(p, inv, k) { usePack(p, k); (inv.packs = inv.packs || {})[k] = 1; }
+function usePack(p, k) {
   if (packsOf(p)[k] >= CFG.packMax) for (const id of p.colonies) { const c = world.planets[id] && world.planets[id].colony; if (c && c.role && c.role.on && ROLES[c.role.id].pack === k) c.role.pack = Math.max(c.role.pack, now()); } // a full store: the clock waited
-  p.packs[k]--; (inv.packs = inv.packs || {})[k] = 1;
+  p.packs[k]--;
 }
 function derive(planet, fed = fedNow(planet.colony)) {
   const col = planet.colony, T = PTYPES[planet.type], m = modsOf(col.owner);
@@ -1525,6 +1553,173 @@ function nestView(key) {
       const sst = shipStats(s, m); return { id: s.id, eta: travelMs(dist(world.planets[s.at], pl), sst.spd), hit: Math.round(sst.power * ((f.counters || {})[s.cls] || 1) * (0.5 + 0.5 * s.hp / sst.maxHp)), cargo: sst.cargo };
     }) };
 }
+// ---------- the Hive Ark (stage 14): a boss for the whole galaxy, over several days ----------
+// It comes when the first player's week 4 opens, and stays until it is beaten: its damage never heals. It has arkShields shields, each led by one kind
+// of alien, and it can lose only one a day. A shield's health follows the fleets of the players active right now, so it shrinks when players drop out.
+// Strikes (fighting ships), supplies (Rations, or food) and repairs (Spare Parts, or metal) all count as points. Everything is in the card: no hidden rules.
+// world.ark = { n, planet, factions, shield, shields, faction, hp, dmg, at, up, by: { key: points }, sh: { key: { s, u, r } }, dead, fell, players }.
+// world.arkNext: the next Ark comes no sooner. world.monument = { planet, pts, tier, by }. world.signal: when the mystery signal came.
+const ARK_WEEK = MONTH.weeks.findIndex(w => w.stage === 14);
+// The ships that hit a shield harder (arkCounter), by the aliens who lead it. Every fighting ship is the answer to someone.
+const ARK_COUNTERS = { blob: ['interceptor', 'cruiser'], gremlin: ['defender', 'interceptor'], mushroom: ['cruiser', 'defender'], crystal: ['defender', 'interceptor'], robot: ['cruiser', 'interceptor'] };
+const arkCounters = f => (ARK_COUNTERS[f] || []).filter(k => SHIPS[k]);
+const combatShips = p => p.ships.filter(s => SHIPS[s.cls].combat);
+const fleetPower = p => { const m = mods(p); return combatShips(p).reduce((a, s) => a + shipStats(s, m).power, 0); };
+const avgShip = p => { const c = combatShips(p); return c.length ? fleetPower(p) / c.length : CFG.arkPackFloor; };
+const arkActive = (t = now()) => Object.keys(world.players).filter(k => { const p = world.players[k]; return p.home && t - (p.seen || 0) < CFG.arkActiveDays * 24 * H / CFG.speed; });
+const liveArk = () => (on(14) && world.ark && !world.ark.dead ? world.ark : null);
+const arkPack = p => Math.max(1, Math.round(avgShip(p) * CFG.arkPackShips));
+const arkReady = (s, t = now()) => (s.arkT || 0) + CFG.arkStrikeHours * H / CFG.speed;
+function arkOpensAt() { // the first player's week 4, but never before world.arkNext
+  let t = Infinity;
+  for (const p of Object.values(world.players)) if (p.home) t = Math.min(t, seasonOf(p).t + ARK_WEEK * weekMs());
+  return Math.max(t, world.arkNext || 0);
+}
+function arkWhen() { // the next moment the Ark changes by itself (tick, and the simulation)
+  if (!on(14)) return Infinity;
+  const a = world.ark;
+  return a && !a.dead ? a.up || Infinity : arkOpensAt();
+}
+function arkTick(t) {
+  if (!on(14)) return false;
+  const a = world.ark;
+  if (a && !a.dead) { if (a.up && a.up <= t) { raiseShield(a, a.up); return true; } return false; }
+  if (t < arkOpensAt()) return false;
+  openArk(t); return true;
+}
+function openArk(t) {
+  const n = (world.ark ? world.ark.n : 0) + 1, pick = rng(hashStr(`${world.seed}:ark${n}`));
+  const taken = [world.nest && world.nest.planet, world.monument && world.monument.planet, world.ark && world.ark.planet];
+  const free = Object.values(world.planets).filter(p => !p.colony && !p.home && !taken.includes(p.id));
+  if (!free.length) { world.arkNext = t + H / CFG.speed; return; }
+  const pl = free[Math.floor(pick() * free.length)];
+  const factions = Object.keys(FACTIONS).map(k => [pick(), k]).sort((x, y) => x[0] - y[0]).map(x => x[1]).slice(0, CFG.arkShields);
+  world.ark = { n, open: t, planet: pl.id, factions, shield: -1, shields: factions.length, faction: null, hp: 0, dmg: 0, at: t, up: t, by: {}, sh: {}, dead: false, fell: null, players: 0 };
+  broadcast(`⚔️ The Hive Ark has entered the galaxy! Break its ${factions.length} shields together, one a day. Open the 🌟 Hub in Star Colonies.`);
+  raiseShield(world.ark, t);
+}
+function raiseShield(a, t) {
+  const act = arkActive(t), pow = act.reduce((x, k) => x + fleetPower(world.players[k]), 0);
+  a.shield++; a.faction = a.factions[a.shield]; a.at = t; a.up = null; a.dmg = 0; a.sh = {}; a.players = act.length;
+  a.hp = Math.max(CFG.arkFloor, Math.round(pow * CFG.arkHealth));
+  if (a.shield > 0) broadcast(`⚔️ The Hive Ark raised shield ${a.shield + 1} of ${a.shields}, led by the ${FACTIONS[a.faction].name}.`);
+  for (const k of Object.keys(world.players)) arkAuto(k);
+  for (const k of arkActive(t)) notify(k, 'civ', { kind: 'ark' });
+}
+function arkHit(key, pts, kind, counter) { // kind: s = strike, u = supplies, r = repairs
+  const a = world.ark, p = world.players[key], t = now(), did = Math.max(0, Math.min(pts, a.hp - a.dmg)), add = (x, v) => { if (!x.includes(v)) x.push(v); };
+  a.dmg += did; a.by[key] = (a.by[key] || 0) + did;
+  const sh = a.sh[key] = a.sh[key] || { s: 0, u: 0, r: 0 }; sh[kind]++;
+  const s = seasonOf(p), day = dayKey(t);
+  if (weekOpen(s, ARK_WEEK)) {
+    const c = weekBox(s, ARK_WEEK);
+    c.arkhits = (c.arkhits || 0) + 1;
+    if (counter) add(c.arkshields = c.arkshields || [], `${a.n}:${a.shield}`);
+    const d = c.ahd && c.ahd.day === day ? c.ahd : (c.ahd = { day, s: 0, u: 0, r: 0 }); d[kind] = 1;
+    if (d.s && d.u && d.r) add(c.allhands = c.allhands || [], day);
+  }
+  if (counter && p.deeds.arkDay !== day) { p.deeds.arkDay = day; p.deeds.arkday = (p.deeds.arkday || 0) + 1; rankUp(key); }
+  if (a.dmg >= a.hp) shieldDown(a, t);
+  for (const k of arkActive(t)) notify(k, 'civ', { kind: 'ark' });
+  return did;
+}
+function shieldDown(a, t) {
+  if (a.shield + 1 >= a.shields) { arkFall(a, t); return; }
+  a.up = Math.max(t, a.at + CFG.arkShieldHours * H / CFG.speed);
+  broadcast(`⚔️ Shield ${a.shield + 1} of the Hive Ark is down! The next one goes up in ${fmtHours(a.up - t)}.`);
+  if (a.up <= t) raiseShield(a, t);
+}
+const fmtHours = ms => { const h = Math.round(ms * CFG.speed / H); return h < 1 ? 'under an hour' : `${h} hour${h === 1 ? '' : 's'}`; };
+function arkFall(a, t) {
+  a.dead = true; a.fell = t; a.up = null; world.arkNext = t + CFG.arkNextDays * 24 * H / CFG.speed;
+  const helpers = Object.keys(a.by).filter(k => a.by[k] > 0 && world.players[k]), total = helpers.reduce((x, k) => x + a.by[k], 0);
+  const share = total / Math.max(1, arkActive(t).length), avg = total / Math.max(1, helpers.length), [lo, hi, mid] = CFG.arkBubbles;
+  for (const k of helpers) {
+    const p = world.players[k], bub = Math.max(lo, Math.min(hi, Math.round(mid * a.by[k] / avg))), hero = a.by[k] >= CFG.arkHeroShare * share;
+    award(k, bub);
+    if (!p.cosmetics.includes('flag:ark')) p.cosmetics.push('flag:ark');
+    if (hero) { seasonOf(p); p.deeds.ark = (p.deeds.ark || 0) + 1; }
+    logTo(k, '⚔️', `The Hive Ark is down! You did ${fmtN(a.by[k])} of its ${fmtN(total)} points: 🫧 ${bub} Bubbles and the Ark Buster Flag.${hero ? ' It counts for the Hero rank.' : ` The Hero rank needs ${fmtN(Math.ceil(CFG.arkHeroShare * share))} points in one Ark.`}`, true);
+    rankUp(k);
+  }
+  if (!world.monument) world.monument = { planet: a.planet, pts: 0, tier: 0, by: {} };
+  broadcast(`⚔️ The Hive Ark is down, thanks to ${helpers.map(k => world.players[k].name).join(', ') || 'nobody'}! A monument can be built where it fell.`);
+  if (!world.signal) { world.signal = t; broadcast('📡 Something in the wreck of the Ark is still sending. A signal, from past the edge of the galaxy...'); }
+}
+const fmtN = n => Math.round(n).toLocaleString('en-US');
+function arkSend(key, kind, byRes) { // a supply (Rations) or a repair (Spare Parts) for the Ark, from your store or paid in resources
+  const a = liveArk(), p = world.players[key], letter = kind === 'rations' ? 'u' : 'r';
+  if (!a || a.up) return 'The Ark has no shield up right now.';
+  if ((a.sh[key] || {})[letter] >= CFG.arkPackMax) return `You already sent ${CFG.arkPackMax} ${kind === 'rations' ? 'supplies' : 'repairs'} for this shield.`;
+  if (byRes) { const cost = kind === 'rations' ? { food: CFG.arkFood } : { metal: CFG.arkMetal }; if (!canPay(p.res, cost)) return `That needs ${amtText(cost)}.`; pay(p.res, cost); }
+  else { if (packsOf(p)[kind] < 1) return `You have no ${PACKS[kind].name}.`; usePack(p, kind); }
+  const ap = p.arkp = p.arkp || {}, pts = arkPack(p);
+  if (kind === 'rations') ap.fed = (ap.fed || 0) + 1; else ap.fix = (ap.fix || 0) + 1;
+  arkHit(key, pts, letter, false);
+  logTo(key, PACKS[kind].icon, `You sent ${byRes ? 'a load' : PACKS[kind].name} to the Hive Ark: ${fmtN(pts)} points.`);
+  return null;
+}
+function arkAuto(key) { // spare packs go to the Ark by themselves, if you asked for that
+  const p = world.players[key];
+  if (!p || !(p.arkp || {}).auto || !p.packs) return;
+  for (const k of ['rations', 'parts']) while (liveArk() && !world.ark.up && p.packs[k] > CFG.arkAutoKeep && !arkSend(key, k, false)) { /* sends one each time */ }
+}
+function arkStrike(key, ids) {
+  const a = liveArk(), p = world.players[key], m = mods(p), t0 = now(), ships = [];
+  if (!a || a.up) return [null, 'The Ark has no shield up right now.'];
+  for (const id of new Set(ids)) {
+    const s = p.ships.find(x => x.id === id);
+    if (!s) return [null, 'That ship isn’t in your fleet.'];
+    if (!SHIPS[s.cls].combat) return [null, `${s.name} isn’t a fighting ship.`];
+    if (s.mission) return [null, `${s.name} is busy.`];
+    if (s.hp <= 0) return [null, `${s.name} needs repairs first.`];
+    if (arkReady(s) > t0) return [null, `${s.name} can strike again in ${fmtHours(arkReady(s) - t0)}.`];
+    ships.push(s);
+  }
+  if (!ships.length) return [null, 'Pick at least one fighting ship.'];
+  const ap = p.arkp = p.arkp || {}, fed = (ap.fed || 0) > 0, fix = (ap.fix || 0) > 0, best = arkCounters(a.faction);
+  let dealt = 0, counter = false;
+  for (const s of ships) {
+    const sst = shipStats(s, m), c = best.includes(s.cls); if (c) counter = true;
+    dealt += Math.max(1, Math.round(sst.power * (c ? CFG.arkCounter : 1) * (fed ? 1 + CFG.packPower : 1) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
+    if (!fix) s.hp = Math.max(1, Math.round(s.hp - sst.maxHp * (CFG.arkHurt[0] + rand() * CFG.arkHurt[1])));
+    s.hpT = t0; s.arkT = t0;
+    s.mission = { type: 'ark', from: s.at, to: s.at, depart: t0, arrive: t0, arrived: true, leave: t0, back: t0 + Math.round(CFG.arkAwayMin * 60000 / CFG.speed) };
+  }
+  if (fed) ap.fed--; if (fix) ap.fix--;
+  const did = arkHit(key, dealt, 's', counter);
+  logTo(key, '⚔️', `Your ships hit the Hive Ark for ${fmtN(did)} points${counter ? ' (the right ships for these aliens)' : ''}. They’ll be back in ${CFG.arkAwayMin} minutes.`);
+  return [{ dealt: did, counter, back: t0 + Math.round(CFG.arkAwayMin * 60000 / CFG.speed) }, null];
+}
+function arkView(key) {
+  const a = on(14) && world.ark; if (!a) return null;
+  const p = world.players[key], pl = world.planets[a.planet], F = FACTIONS[a.faction] || {}, ap = p.arkp || {}, t = now();
+  return { n: a.n, planet: a.planet, where: pl.explored ? pl.name : 'an unexplored planet', x: pl.x, y: pl.y, shield: a.shield + 1, shields: a.shields,
+    faction: a.faction, name: F.name, hp: a.hp, dmg: a.dmg, up: a.up, dead: a.dead, fell: a.fell, next: a.dead ? arkOpensAt() : null, players: a.players,
+    mine: a.by[key] || 0, helpers: Object.keys(a.by).filter(k => a.by[k] > 0).length, best: arkCounters(a.faction), sent: a.sh[key] || { s: 0, u: 0, r: 0 },
+    fed: ap.fed || 0, fix: ap.fix || 0, auto: !!ap.auto, pack: arkPack(p), packs: packsOf(p),
+    ready: combatShips(p).filter(s => !s.mission && s.hp > 0 && arkReady(s) <= t).length };
+}
+function monumentView(key) {
+  const M = on(14) && world.monument; if (!M) return null;
+  const pl = world.planets[M.planet], goal = Math.round(CFG.monFirst * CFG.monStep ** M.tier), name = k => (world.players[k] || {}).name;
+  return { planet: M.planet, where: pl.explored ? pl.name : 'an unexplored planet', x: pl.x, y: pl.y, tier: M.tier, pts: M.pts, goal, mine: M.by[key] || 0,
+    chunk: CFG.monChunk, statue: CFG.monStatue, heroes: Object.keys(world.players).filter(k => (world.players[k].ranks || {}).hero).map(name),
+    top: Object.entries(M.by).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => ({ name: name(k), pts: v })) };
+}
+function monumentGive(key) {
+  const M = world.monument, p = world.players[key];
+  if (!on(14) || !M) return 'There’s no monument yet. It is built where the first Hive Ark falls.';
+  if (!canPay(p.res, CFG.monChunk)) return `A gift is ${amtText(CFG.monChunk)}.`;
+  pay(p.res, CFG.monChunk);
+  const pts = Object.values(CFG.monChunk).reduce((x, v) => x + v, 0);
+  M.pts += pts; M.by[key] = (M.by[key] || 0) + pts;
+  let up = 0;
+  while (M.pts >= Math.round(CFG.monFirst * CFG.monStep ** M.tier)) { M.pts -= Math.round(CFG.monFirst * CFG.monStep ** M.tier); M.tier++; up++; }
+  if (M.by[key] >= CFG.monStatue && !p.cosmetics.includes('flag:monument')) { p.cosmetics.push('flag:monument'); logTo(key, '🏛️', 'You got the Monument Flag for your colonies.', true); }
+  if (up) broadcast(`🏛️ The monument where the Hive Ark fell grew to tier ${M.tier}, thanks to ${p.name}.`, p.name);
+  return null;
+}
 function addReport(key, r) {
   const p = world.players[key];
   p.reports.unshift(r);
@@ -1663,6 +1858,10 @@ const COSMETICS = {
   'sky:ion': { kind: 'sky', name: 'Ion Storm Sky', icon: '⚡', stage: 12, from: 'Heroic goal', desc: 'You asked for this weather.' },
   'flag:guild': { kind: 'flag', name: 'Guild Flag', icon: '🎯', stage: 13, from: 'Weekly goal', desc: 'You know your weak spot, and you held it.' },
   'sky:forge': { kind: 'sky', name: 'Forge Light Sky', icon: '🔥', stage: 13, from: 'Heroic goal', desc: 'The warm glow of a colony that can do every job.' },
+  'paint:hero': { kind: 'paint', name: 'Hero’s Violet', icon: '👑', stage: 14, from: 'Hero rank', desc: 'Worn by those who brought down the Hive Ark.' },
+  'flag:ark': { kind: 'flag', name: 'Ark Buster Flag', icon: '⚔️', stage: 14, from: 'The Hive Ark', desc: 'You helped bring down the Hive Ark.' },
+  'flag:monument': { kind: 'flag', name: 'Monument Flag', icon: '🏛️', stage: 14, from: 'The monument', desc: 'You helped build the monument where the Ark fell.' },
+  'sky:starfall': { kind: 'sky', name: 'Starfall Sky', icon: '🌠', stage: 14, from: 'Heroic goal', desc: 'The night the Ark came down.' },
   // earned in co-op events, not sold
   'flag:lantern': { kind: 'flag', name: 'Star Lantern Flag', icon: '🏮', desc: 'Earned by helping light the Great Star Lantern.' },
   'hat:helmet': { kind: 'hat', name: 'Mothership Buster Helmets', icon: '⛑️', desc: 'Earned by helping bring down the Harrower Mothership.' },
@@ -1962,6 +2161,7 @@ function playerView(key) {
     invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined, foodCap: on(8) ? foodCap(p) : undefined,
     ...(on(11) && p.home ? { rank: rankOf(p), seasonReady: seasonReady(p), away: p.away } : {}),
     ...(on(12) ? { elite: eliteView(key) } : {}),
+    ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
   };
 }
 const STATIC = {
@@ -2006,6 +2206,7 @@ function staticView() {
   S.PAINTS = Object.fromEntries(Object.entries(PAINTS).filter(([k]) => paintLive(k))); // a paint without its shop item would look free to everybody
   if (on(12)) Object.assign(S, { TWISTS, ELITE_PLANS, ELITE: { hours: CFG.eliteHours, max: CFG.eliteMax, mins: CFG.eliteMins, ships: CFG.eliteShips, two: CFG.eliteTwo, hurt: CFG.eliteHurt, bubbles: CFG.eliteBubbles } });
   if (on(13)) Object.assign(S, { ROLES, PACKS, ROLE: { settle: CFG.roleSettleHours, hours: CFG.roleHours, commander: CFG.roleHoursCommander, foe: CFG.roleFoe, packHours: CFG.packHours, packMax: CFG.packMax, packKeep: CFG.packKeep, below: CFG.packBelow } });
+  if (on(14)) S.ARK = { shieldHours: CFG.arkShieldHours, health: CFG.arkHealth, activeDays: CFG.arkActiveDays, counter: CFG.arkCounter, strikeHours: CFG.arkStrikeHours, awayMin: CFG.arkAwayMin, hurt: CFG.arkHurt, packShips: CFG.arkPackShips, packMax: CFG.arkPackMax, food: CFG.arkFood, metal: CFG.arkMetal, keep: CFG.arkAutoKeep, nextDays: CFG.arkNextDays, heroShare: CFG.arkHeroShare, bubbles: CFG.arkBubbles, packPower: CFG.packPower, monChunk: CFG.monChunk, monFirst: CFG.monFirst, monStep: CFG.monStep, monStatue: CFG.monStatue };
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
@@ -2036,7 +2237,7 @@ function api(key, name, body) {
     case 'map': {
       return {
         systems: world.systems, planets: Object.values(world.planets).map(p => planetView(p, key)), me: playerView(key),
-        traffic: Object.entries(world.players).flatMap(([k, p]) => p.ships.filter(s => s.mission && s.mission.type !== 'event' && s.mission.type !== 'elite' && world.planets[s.mission.from] && world.planets[s.mission.to]).map(s => { const ms = s.mission, f = world.planets[ms.from], to = world.planets[ms.to]; return { id: s.id, cls: s.cls, name: s.name, owner: p.name, mine: k === key, paint: s.paint, type: ms.type, pos: shipPos(s), from: { x: f.x, y: f.y }, to: { x: to.x, y: to.y }, depart: ms.depart, arrive: ms.arrive, leave: ms.leave, back: ms.back }; })),
+        traffic: Object.entries(world.players).flatMap(([k, p]) => p.ships.filter(s => s.mission && s.mission.type !== 'event' && s.mission.type !== 'elite' && s.mission.type !== 'ark' && world.planets[s.mission.from] && world.planets[s.mission.to]).map(s => { const ms = s.mission, f = world.planets[ms.from], to = world.planets[ms.to]; return { id: s.id, cls: s.cls, name: s.name, owner: p.name, mine: k === key, paint: s.paint, type: ms.type, pos: shipPos(s), from: { x: f.x, y: f.y }, to: { x: to.x, y: to.y }, depart: ms.depart, arrive: ms.arrive, leave: ms.leave, back: ms.back }; })),
       };
     }
     case 'found': {
@@ -2570,6 +2771,34 @@ function api(key, name, body) {
       save();
       return ok(key, planet, { cost });
     }
+    case 'arklook': { // the fighting ships that could strike the Ark now, and about how hard. Changes nothing
+      const a = liveArk(); if (!a) return err('There’s no Hive Ark right now.');
+      const m = mods(me), best = arkCounters(a.faction), ap = me.arkp || {};
+      return { ships: combatShips(me).map(s => { const sst = shipStats(s, m), c = best.includes(s.cls);
+        return { id: s.id, counter: c, ready: Math.max(now(), arkReady(s)), busy: !!s.mission, hit: Math.round(sst.power * (c ? CFG.arkCounter : 1) * ((ap.fed || 0) > 0 ? 1 + CFG.packPower : 1) * (0.5 + 0.5 * s.hp / sst.maxHp)) }; }) };
+    }
+    case 'arkstrike': { // strike the Hive Ark with fighting ships
+      if (!on(14)) return err('Unknown request.');
+      const ids = Array.isArray(body.ships) ? body.ships.map(String).slice(0, 40) : [];
+      const [r, e] = arkStrike(key, ids); if (e) return err(e);
+      save(); return ok(key, null, r);
+    }
+    case 'arksend': { // supplies (Rations) or repairs (Spare Parts), from the store or paid in food or metal
+      if (!on(14)) return err('Unknown request.');
+      const kind = body.kind === 'rations' || body.kind === 'parts' ? body.kind : null; if (!kind) return err('Send rations or parts.');
+      const e = arkSend(key, kind, body.pay === 'res'); if (e) return err(e);
+      save(); return ok(key, null);
+    }
+    case 'arkauto': { // send spare packs to the Ark by themselves (keeps arkAutoKeep of each for raids)
+      if (!on(14)) return err('Unknown request.');
+      (me.arkp = me.arkp || {}).auto = !!body.on; if (me.arkp.auto) arkAuto(key);
+      save(); return ok(key, null);
+    }
+    case 'monument': { // give one gift of metal and money to the monument
+      if (!on(14)) return err('Unknown request.');
+      const e = monumentGive(key); if (e) return err(e);
+      save(); return ok(key, null);
+    }
     case 'nestsend': { // strike the nest with fighting ships, or salvage its wreck with cargo ships
       if (!on(8)) return err('Unknown request.');
       const n = liveNest(), salvage = !!(n && n.dead), m = mods(me), t0 = now(), go = [];
@@ -3077,6 +3306,7 @@ function tick() {
     if (!n.dead) for (const k of Object.keys(n.by)) if (world.players[k]) logTo(k, '👾', `The ${FACTIONS[n.faction].name} moved their nest before it fell. Next time, bring more ships.`);
     for (const k of activePlayers(t)) notify(k, 'civ', { kind: 'nest' });
   }
+  if (arkTick(t)) changed = true; // stage 14: the Hive Ark
   // galaxy events
   if (world.event && world.event.status === 'on' && world.event.end <= t) { finishEvent(world.event.progress >= world.event.goal && EVENTS[world.event.kind].coop); changed = true; }
   if (!world.nextEventAt) { world.nextEventAt = t + Math.round(CFG.eventFirstMin * 60000 / CFG.speed); changed = true; }
@@ -3104,4 +3334,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k) };
+module.exports = { _odds: raidOdds, init, api, flush, summary, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS };
