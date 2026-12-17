@@ -33,4 +33,4 @@
 
 ## For stages 1 to 7, before going live
 - Done: Live's contracts fix (`9245e5a`) is merged into the branch, all 34 test files pass. If `aerochat` gets newer commits before going live, merge those too.
-- **Galaxy 2.0 changed on 2026-12-17:** a full reset of Star Colonies for every player, started by a button only the admin sees, with no refund. Not built yet; the code still has the old version. See "Galaxy 2.0" in `ULTRALIGHT-UPDATE.md`. Nobody is locked out of the new tier-5 partners, because all research goes.
+- **Galaxy 2.0 changed on 2026-12-17:** a full reset of Star Colonies for every player, Bubbles included, started by a button only the admin sees, with no refund. Not built yet; the code still has the old version. See "Galaxy 2.0" in `ULTRALIGHT-UPDATE.md`. Nobody is locked out of the new tier-5 partners, because all research goes.

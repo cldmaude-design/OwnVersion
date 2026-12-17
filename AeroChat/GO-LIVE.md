@@ -4,7 +4,7 @@ Branch `claude/aero-balance-fixes` (= `claude/aero-ultralight` plus the balance 
 All commands are PowerShell. **Ask the owner before each numbered step and wait for the yes.** Never push to `aerochat` or `aerochat-legacy` without the owner's yes. Don't start stage 9 or 10, or the glassing.
 
 ## STOP: Galaxy 2.0 has to be rebuilt first
-**On 2026-12-17 the owner changed Galaxy 2.0: a full reset of Star Colonies for every player, no refund, and a button that only the admin sees.**
+**On 2026-12-17 the owner changed Galaxy 2.0: a full reset of Star Colonies for every player, Bubbles included, no refund, and a button that only the admin sees.**
 The code still has the old version (buildings and research only, a quarter refunded, a button for everyone). Leave `galaxy2` off and don't start the old one.
 What to build: "Galaxy 2.0" in `ULTRALIGHT-UPDATE.md`. Once it is built and tested, replace this part with the steps for the admin's button.
 

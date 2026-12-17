@@ -44,7 +44,8 @@ What the owner wants:
 How this note reads it (check with the owner in the plan, before any code):
 - The admin's click starts the reset for everybody. It no longer runs by itself when the app starts.
 - AeroChat itself is untouched: accounts, friends, messages, rooms.
-- **Ask: do Bubbles reset too?** They are saved with the AeroChat account (`eco` in `server.js`), not in the Star Colonies world, so wiping the world leaves them.
+- **Bubbles reset too (owner, 2026-12-17).** They are saved with the AeroChat account (`eco(acc).points` in `server.js`), not in the Star Colonies world, so this is a separate step, for **every** account: also players who are offline or never opened Star Colonies. Set them to what a new account starts with (see `eco()`).
+- Only the Bubbles balance changes there. Pets and things bought in the AeroChat shop stay unless the owner says otherwise.
 
 What has to change:
 | Where | Now | To do |
@@ -53,10 +54,11 @@ What has to change:
 | `case 'migrate'` in `civ.js` | Any player collects a refund | Admin only, **checked on the server** (`s.key === ADMIN` in `server.js`), not just a hidden button |
 | `openMigrate()` and `.cv-migrate` in `civ-ui.js` | Shown to every player with a refund | Shown to the admin only. The window says that everything goes for everyone, and asks a second time |
 | Everyone else | Their own Migrate window | A news line, and the normal start for a new player |
-| `civ-galaxy2-test`, `ui-galaxy2-test` | Test the old rules | Rewrite: the world is empty, no refund, a player who isn't the admin is refused and sees no button, it can't run twice by accident |
+| `civ-galaxy2-test`, `ui-galaxy2-test` | Test the old rules | Rewrite: the world is empty, no refund, every account's Bubbles are back at the start, pets and shop items are untouched, a player who isn't the admin is refused and sees no button, it can't run twice by accident |
 
-Keep as it is: `world-before-galaxy2.json` is saved next to `world.json` first, and the reset doesn't run if that fails. With a full reset it is the only way back:
-quit the app and put that file back as `world.json`. New players get the 48 h shield and metal rich 2 at home anyway.
+**Back up `accounts.json` as well** before the reset, because the Bubbles are in there, and don't reset if either backup fails.
+Keep as it is: `world-before-galaxy2.json` is saved next to `world.json` first, and the reset doesn't run if that fails. With a full reset the backups are the only way back:
+quit the app and put that file back as `world.json` (and the accounts backup as `accounts.json`). New players get the 48 h shield and metal rich 2 at home anyway.
 
 ## Balance (2026-12-17, branch `claude/aero-balance-fixes`)
 Tuned with `tools/hybrid-sim.js` (branch `claude/hybrid-sim`). Every number is in `CFG`.
