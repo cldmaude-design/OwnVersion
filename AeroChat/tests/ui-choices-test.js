@@ -65,7 +65,7 @@ app.whenReady().then(async () => {
   const api = (t, d = {}) => civ.api('nova', 'Nova', { type: 'civ.' + t, ...d });
   civ.api('orin', 'Orin', { type: 'civ.found', ptype: 'ocean', name: 'Orinport' });
   const TECH = api('state', { static: true }).static.TECH;
-  Object.assign(pn.res, { money: 1e7, metal: 1e6, minerals: 1e6, energy: 1e6, food: 20000, crystal: 1e5, titanium: 1e4, quantum: 5000, alientech: 50, science: 1e6 });
+  Object.assign(pn.res, { money: 1e7, metal: 1e6, minerals: 1e6, energy: 1e6, food: 20000, crystal: 1e5, titanium: 1e4, quantum: 5000, alientech: 500, science: 1e6 });
   pn.tech = Object.keys(TECH).filter(id => !TECH[id].alt && TECH[id].t < 5).concat('orbital', 'emp');
   const set = list => { home.colony.buildings = list.map(([kind, level], i) => ({ id: 'b' + (i + 1), kind, level, done: null, started: Date.now(), dep: kind === 'mine' ? 0 : null })); };
   set([['dome', 5], ['solar', 5], ['solar', 5], ['farm', 5], ['storage', 5], ['oxygen', 5], ['climate', 5], ['water', 3], ['park', 5], ['lab', 3], ['mine', 4], ['market', 4], ['spaceport', 3], ['turret', 3]]); home.colony.pop = 60; home.colony.t = Date.now();

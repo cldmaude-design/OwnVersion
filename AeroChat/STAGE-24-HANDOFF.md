@@ -35,6 +35,16 @@ Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (not
 - **Alien Tech can't be bought** at the Market any more (`CFG.noBuy`); selling, mining, winning and player trades stay.
 - Levels bought in 28 days (small sims): no strategy mostly 0, some strategy 1 or 2, advanced 2 or 3, regular hours all 3.
 - The tables below are from BEFORE this change.
+- Measured, advanced casual players, 28 days, about 2 levels bought, against players who bought none (224 to 268 players a line): Industry +12% goods per hour on day 28. Military 91.0% against 90.1% of late raids won. Business +3% Money over the month, which is within chance. Building levels 612 to 631 against 630: no gain there.
+
+### Joey's instruction (2026-12-18, 13:33)
+"Push to repo as is, I'll patch whatever's left when you're done." So this was pushed before everything was checked. Left to patch:
+1. `ui-choices-test` (screen test of stage 24) has no finished pass since the Alien upgrades were added. The first run failed because its player had 50 Alien Tech and the price is 60 (now 500). Later runs timed out while test browsers left over from cut-off runs held a lock; that is the likely cause, not proven. Close leftover `electron` processes, then `node tests/run.js ui-choices`.
+2. The full screen set was not run after this change. Passed after it: all 38 rules tests, `civ-choices-test` (79 checks, 5 random games), ui-market, ui-light, ui-civ56.
+3. Stages 8 and 11 to 20 against `claude/hybrid-pets` were not compared again after this change (the new rules are behind `on(24)`).
+4. The three play styles were not run again in full with dearer ships and no Alien Tech to buy.
+5. Business is the weakest Alien line: raise its 5% a little, or leave it.
+6. Open questions: fix endless Money in the live game now or with stage 24? Is the Null Legion meant to be this hard?
 
 ## Endless Money: found and closed (stage 24 only)
 **The live game (stage 20) still has the first five. Ask the owner before fixing them there.**

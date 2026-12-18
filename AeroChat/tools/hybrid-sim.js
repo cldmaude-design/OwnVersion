@@ -473,8 +473,8 @@ function makeBots(G, opt, seed, bubbles, S) {
         const L = Object.keys(X.ALIEN), f = L.includes(b.pick.alien) ? L.indexOf(b.pick.alien) : hash(seed + ':alien:' + b.key) % 3, k = [f, (f + 1) % 3].map(j => L[j]).find(j => ((p.alien || {})[j] || 0) < CFG.alienMax);
         if (!k || Object.values(p.alien || {}).reduce((x, y) => x + y, 0) >= CFG.alienAll || !can(p, X.alienCost(p)) || !call(b, 'alien', { line: k })) break; S.s24.alien = (S.s24.alien || 0) + 1;
       }
-      const saved = !X.ALIEN || b.pick.alien === 'none' || process.env.UNSKILLED || Object.values(p.alien || {}).reduce((x, y) => x + y, 0) >= CFG.alienAll; // Alien Tech is kept for the next upgrade until they are all bought
-      if ((p.res.titanium || 0) < 100 && (p.res.alientech || 0) >= CFG.forgeAlien && saved && call(b, 'forge', { n: 1 })) S.s24.forged++;
+      const saved = !X.ALIEN || b.pick.alien === 'none' || process.env.UNSKILLED || Object.values(p.alien || {}).reduce((x, y) => x + y, 0) >= CFG.alienAll || (p.res.alientech || 0) > X.alienCost(p).alientech + 60; // Alien Tech is kept for the next upgrade until they are all bought
+      if ((p.res.titanium || 0) < 100 && (p.res.alientech || 0) >= CFG.forgeAlien && call(b, 'forge', { n: 1 })) S.s24.forged++;
       if (!process.env.UNSKILLED && !process.env.OLDBOTS && (p.res.alientech || 0) > 120 && saved && (p.res.titanium || 0) < 8000) { const n = Math.floor(((p.res.alientech || 0) - 100) / CFG.forgeAlien); if (n > 0 && call(b, 'forge', { n })) S.s24.forged += n; } // a pile of Alien Tech becomes Titanium
       if (!p.research) { // deep research: the cheapest level of the lines that are open, or one line only with DEEPLINE=x
         const open = Object.keys(X.DEEP).filter(k => (k !== 'xeno' || saved || b.pick.deep === 'xeno') && (!process.env.DEEPLINE || process.env.DEEPLINE === k) && (!b.pick.deep || b.pick.deep === 'mix' || b.pick.deep === k) && !X.deepLocked(p, k) && can(p, X.labCost(p, 'deep:' + k))).sort((x, y) => ((p.deep || {})[x] || 0) - ((p.deep || {})[y] || 0));
