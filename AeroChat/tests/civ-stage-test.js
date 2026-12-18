@@ -42,6 +42,7 @@ const both = (seed, f) => { const r = [A, B].map(g => { dice = seed; g.out.lengt
   const book = g => { dice = 7; return g.civ.api('nova', 'Nova', { type: 'civ.state', static: true }).static; }, a = book(A), b = book(B);
   check('the page gets stage 1', b.CFG.light.stage === 1); delete b.CFG.light;
   check('no preparations in the rule book', !Object.keys(b.PREPS).length); delete b.PREPS;
+  for (const k of ['enemy', 'market', 'alien', 'pets']) delete b.TUTORIAL[k]; // tutorial chapters added later (2026-12-18); the first eight must stay the same
   check('the rest of the rule book is word for word the old one', JSON.stringify(a) === JSON.stringify(b), diff(a, b, 'book'));
 }
 const BOOK = A.civ.api('nova', 'Nova', { type: 'civ.state', static: true }).static; dice = 1; B.civ.api('nova', 'Nova', { type: 'civ.state' });

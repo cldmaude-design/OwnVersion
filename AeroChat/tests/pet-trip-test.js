@@ -59,7 +59,7 @@ for (const s of Object.keys(FOOD)) for (const side of [0, 1]) {
 check('all eight forms can be reached', seen.size === 8);
 p = born(1); P.tick(p, T0 + 9 * D, rnd); check('an adult that never ate keeps the plain look until it does', P.view(p, T0 + 9 * D).stage === 'adult' && p.life.look === '');
 for (const form of ['scruffy', 'cheery', 'radiant']) {
-  const q = born(300); for (const k of ['look', 'canGrow', 'stats', 'statDay', 'did', 'trip', 'back', 'grew', 'pals']) delete q.life[k]; Object.assign(q.life, { form, keepForm: true, bond: 1 }); P.ensure(q, T0, rnd); p = q;
+  const q = born(300); for (const k of ['look', 'canGrow', 'stats', 'statDay', 'did', 'trip', 'back', 'grew', 'pals']) delete q.life[k]; Object.assign(q.life, { form, keepForm: true, bond: 1 }); P.ensure(q, T0, rnd); q.life.tastes = { fav: ['noodles', 'popcorn'], hate: 'cookie', toy: 'ball' }; p = q;
   for (let d = 0; d < 3; d++) eat('soup', T0 + d * D);
   check(`a ${form} adult from before keeps its form`, p.life.form === form && p.life.look === '' && P.view(p, T0 + 2 * D).canGrow);
   const L3 = { scruffy: 3, cheery: 4, radiant: 5 }; r = act(p, 'grow', null, T0 + 2 * D); check('it may grow into a new one once, and Star Colonies never gets less', r.ok && p.life.look === 'gamer' && L3[p.life.form] >= L3[form] && !!act(p, 'grow', null, T0 + 2 * D).error, JSON.stringify([r, p.life.form]));

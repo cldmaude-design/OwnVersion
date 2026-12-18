@@ -1,5 +1,5 @@
 // AeroChat virtual pet: a pocket-pet life simulation that runs on the server.
-// The pet keeps living while its owner is offline: needs drop, it sleeps at night (host PC's clock) and grows up.
+// The pet keeps living while its owner is offline: needs drop, it sleeps at night (midnight to 8:00 Eastern, see isNight) and grows up.
 // Since stage 22 it can't die and asks for nothing: see "Stage 22a" below. Before that it could get sick and die of neglect.
 // Everything is computed from timestamps in 5-minute steps, so nothing needs a timer.
 // All functions take `t` (ms) and an optional random source so tests can fast-forward.
@@ -69,7 +69,10 @@ const MAX_POOPS = 4;
 const HEAVY = 40;                // weight where sickness risk starts
 
 const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
-const isNight = t => { const h = new Date(t).getHours(); return h >= 21 || h < 8; };
+// Night is midnight to 8:00 Eastern (the owner's time, daylight saving included), whatever the server's own clock says: the live server runs on UTC
+const NIGHT_TZ = process.env.AEROCHAT_PET_TZ || 'America/New_York', NIGHT = [0, 8];
+const hourFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: NIGHT_TZ });
+const isNight = t => { const h = Number(hourFmt.format(t)) % 24; return h >= NIGHT[0] && h < NIGHT[1]; };
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const between = (rnd, a, b) => a + rnd() * (b - a);
 
