@@ -3451,7 +3451,7 @@ function api(key, name, body) {
       const a = liveArk(); if (!a) return err('There’s no Hive Ark right now.');
       const m = mods(me), best = arkCounters(a.faction), ap = me.arkp || {};
       return { ships: combatShips(me).map(s => { const sst = shipStats(s, m), c = best.includes(s.cls);
-        return { id: s.id, counter: c, ready: Math.max(now(), arkReady(s)), busy: !!s.mission, hit: Math.round(sst.power * (c ? CFG.arkCounter : 1) * ((ap.fed || 0) > 0 ? 1 + CFG.packPower : 1) * (0.5 + 0.5 * s.hp / sst.maxHp)) }; }) };
+        return { id: s.id, counter: c, ready: arkReady(s), busy: !!s.mission, hit: Math.round(sst.power * (c ? CFG.arkCounter : 1) * ((ap.fed || 0) > 0 ? 1 + CFG.packPower : 1) * (0.5 + 0.5 * s.hp / sst.maxHp)) }; }) };
     }
     case 'arkstrike': { // strike the Hive Ark with fighting ships
       if (!on(14)) return err('Unknown request.');
