@@ -692,7 +692,7 @@ function galaxy2() {
   catch (e) { return 'Galaxy 2.0 did not start, because the world backup could not be saved: ' + e.message; }
   const bad = resetBubbles(stamp);
   if (bad) return 'Galaxy 2.0 did not start: ' + bad;
-  const light = world.light, nextEv = world.nextEv;
+  const light = world.light, nextEv = world.nextEv, was = Object.keys(world.players);
   generateWorld();
   prepare();
   world.light = light; // the stages stay on, with their own clocks
@@ -700,6 +700,7 @@ function galaxy2() {
   world.galaxy2 = t;
   flush(true);
   broadcast('🌌 Galaxy 2.0 has begun! Everyone starts Star Colonies again from scratch, in a brand-new galaxy. Found your colony!');
+  for (const k of was) notify(k, 'civ', { kind: 'galaxy2' }); // open pages go to the start screen: pick a home world again
   return '';
 }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }

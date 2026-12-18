@@ -11,8 +11,8 @@ const w = src.world, p = w.players.nova, t0 = Date.now();
 p.tech = ['scanners', 'fortify']; for (const k of Object.keys(p.res)) p.res[k] = 5000;
 w.invasions = [{ id: 'i1', planet: p.home, faction: 'blob', owner: 'nova', strength: 50, spawn: t0, hitAt: t0 + H, status: 'coming' }];
 const start = JSON.stringify(w), put = () => fs.writeFileSync(WORLD, start);
-let bubbles = [], bubbleFail = '';
-const boot = () => civ.init({ dataDir: DATA, notify: () => {}, broadcast: () => {}, award: () => {}, spend: () => false, petOf: () => null,
+let bubbles = [], bubbleFail = '', told = [];
+const boot = () => civ.init({ dataDir: DATA, notify: (k, ev, d) => { if (d && d.kind === 'galaxy2') told.push(k); }, broadcast: () => {}, award: () => {}, spend: () => false, petOf: () => null,
   isAdmin: k => k === 'nova', resetBubbles: stamp => { if (bubbleFail) return bubbleFail; bubbles.push(stamp); return ''; } });
 const N = (t, b = {}, k = 'nova') => civ.api(k, k === 'nova' ? 'Nova' : 'Pip', { type: 'civ.' + t, ...b });
 const backups = () => fs.readdirSync(DATA).filter(f => f.startsWith('world-before-galaxy2-'));
@@ -43,6 +43,7 @@ check('no refund: a new player’s kit', Object.entries(CFG.startRes).every(([k,
 check('no colonies, raids, trades or contracts left', Object.values(W.planets).every(x => !x.colony) && !W.invasions.length && !W.trades.length && !W.contracts.length);
 check('the stages stay on with their clocks', !!W.light && !!W.light.start && Object.keys(W.light.start).length > 0);
 check('event numbers carry on', W.nextEv === 7);
+check('every player’s open page is sent to the start screen', ['nova', 'pip'].every(k => told.includes(k)), told);
 check('the news says so', JSON.stringify(W.news).includes('Galaxy 2.0 has begun'));
 check('the answer shows the admin the empty galaxy', r.me && !r.me.home && r.me.admin);
 r = N('galaxy2', { confirm: 'RESET', seed: seed0 });

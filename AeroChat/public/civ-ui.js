@@ -603,7 +603,7 @@ window.AeroCiv = function (A) {
       e.target.disabled = true;
       const r = await api('civ.galaxy2', { confirm: 'RESET', seed }); if (!r.ok) { e.target.disabled = false; return; }
       setMe(r.body.me); closeTutMenu(); ding([523, 659, 784, 1047]);
-      openMap();
+      openFound();
     } });
     go.style.display = 'none';
     const win = el('div', { class: 'win cv-tutmenu cv-g2' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: '🌌 Start Galaxy 2.0' }), el('button', { class: 'xbtn', text: '✕', onclick: closeTutMenu })),
@@ -3349,6 +3349,12 @@ window.AeroCiv = function (A) {
   // ---------- live events from the server ----------
   function desktop(text) { if (window.aero) window.aero.notify('alert', '🚀 Star Colonies', text); }
   function onEvent(dt) {
+    if (dt.kind === 'galaxy2') { // the admin started Galaxy 2.0: everyone starts again, like a new game
+      me = null; closeTutMenu();
+      toast('🌌 Galaxy 2.0 has begun! Pick a new home world to start again.', { ms: 9000 }); ding([523, 659, 784, 1047]);
+      if (current) { stopLive(); ensure().then(ok => { if (ok) openFound(); }); }
+      return;
+    }
     if (dt.kind === 'log') {
       if (me) me.log = [dt.entry, ...(me.log || [])].slice(0, 40);
       toast(`${dt.entry.icon} ${dt.entry.text}`, { ms: dt.entry.alert ? 9000 : 5000, err: dt.entry.alert && /heading for|got into|got past/.test(dt.entry.text) });

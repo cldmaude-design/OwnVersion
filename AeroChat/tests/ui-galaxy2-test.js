@@ -46,6 +46,7 @@ app.whenReady().then(async () => {
     return bad;`);
   const clean = async msg => { await wait(500); const o = await overlaps(); check(Array.isArray(o) && !o.length, 'nothing overlaps: ' + msg + (o && o.length ? ' ' + JSON.stringify(o) : '')); };
   const size = async (W, Hh) => { w.setContentSize(W, Hh); await wait(700); };
+  const until = async f => { for (let i = 0; i < 16; i++) { if (await f()) return true; await wait(250); } return false; };
   const colonyTab = async t => { await click('.cv-nav .btn', 'Colony'); if (t) await click('.cv-side .tabs .tab', t); };
 
   await w.loadURL(`${BASE}/?quiet`);
@@ -81,7 +82,9 @@ app.whenReady().then(async () => {
   const after = await eco();
   check(after.p === 100, 'Nova’s Bubbles are back to a new player’s: ' + after.p);
   check(after.pet === before.pet && after.owned === before.owned, 'pet and shop items are kept: ' + JSON.stringify([before, after]));
-  check(!(await has('.cv-g2')), 'the window closed'); await shot('3-after');
+  check(!(await has('.cv-g2')), 'the window closed');
+  check(await until(() => has('.cv-homes')), 'the admin lands on the start screen: pick a home world'); await shot('3-after');
+  check(/Galaxy 2\.0 has begun/.test(await text('#toasts')), 'a message says to pick a new home world');
   check(!!civ.api('nova', 'Nova', { type: 'civ.galaxy2', confirm: 'RESET', seed: 1 }).error, 'an old confirm does not reset again');
   const f = civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
   check(!f.error && civ._world().players.bolt.home, 'players can found a colony again');
