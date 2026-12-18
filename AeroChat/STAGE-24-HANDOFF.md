@@ -1,6 +1,6 @@
 # Stage 24: every resource useful, every choice real (handoff, 2026-12-18)
 
-Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (business deals included). **Not pushed by the chat that built it, not live, not merged.** `CFG.lightStage` is 24 here, so merging this branch into the live build turns it on. Every rule is behind `on(24)`, every number in CFG under "stage 24".
+Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (business deals included). **Pushed as its own branch. Not live, not merged.** `CFG.lightStage` is 24 here, so merging this branch into the live build turns it on. Every rule is behind `on(24)`, every number in CFG under "stage 24".
 
 ## Owner's requests (all from one chat)
 1. Every resource useful enough to exist; every choice a real one.
@@ -38,6 +38,32 @@ Tried and removed: hired building crews for Money. They added no growth, because
 - Without businesses: 54 fewer building levels (306 against 360).
 - 20,000 Money held 28 days: trading planet +53%, another player's level 1 business +165%. A level 1 business earns its owner about 120,000.
 - Terraforming against Orbital Assembly: no measurable difference in levels (was 58). **Forks, homes, roles and orders were last compared before land and cheaper businesses.**
+
+## STILL WEAK (fix, prove or remove these)
+Resources (share of what is earned that gets spent, some-strategy casual players, measured before land and cheaper businesses):
+| Resource | Spent | State |
+|---|---|---|
+| Alien Tech | 22% | WEAK. No specific fix planned yet |
+| Titanium | 25% | WEAK, and uneven: some players have almost none, others thousands. Stays out of the Market (owner's rule) |
+| Quantum | 27% | WEAK. No specific fix planned yet |
+| Crystal | 46% | Better (was 5%), not proven enough |
+| Science | 55% | Better (was 8%) |
+| Minerals, Energy, Metal, Money, Food | 73% to 96% | Good |
+
+Choices:
+| Choice | State |
+|---|---|
+| Farm role | WEAK. No measurable benefit over no role |
+| Deterrence Grid or EMP Grid | WEAK. Deterrence still wins about 4 fewer elite raids per player |
+| Rare Planet Detection or Long-Range Survey | NOT PROVEN. Both stronger, no clear difference measured |
+| Crystal home | Grows slower (about 26 levels), wins more elite raids. Check that it is a fair trade |
+| Four kinds of business | NOT TESTED against each other |
+| Six deep research lines | NOT TESTED against each other (`DEEPLINE=x` in the sim) |
+| Tourist Liner | NOT TESTED. The sim's players never use it |
+| Seal the stores, Shelter colonists | NOT TESTED as a choice during a raid. As standing orders they lose about twice as many raids |
+| Every building | Has a purpose, NOT PROVEN worth its cost |
+
+Strategy gap: raids were already like this before stage 24 (stage 20: 61 / 87 / 95% of late raids won by none / some / advanced; stage 24: 64 / 86 / 94%). What stage 24 changed is growth: building levels on day 28 were 219 / 208 / 199, then 201 / 278 / 247. With land and cheaper businesses some has 360 and advanced 387; **none was not run again, so the final gap is not confirmed.**
 
 ## Tests
 - `run.js node`: 38 of 38 files pass. New: `civ-choices-test` (52 checks, with 9,000 random moves; `SEED=n` for another game; 25 seeds had no crash, NaN or negative stock), `ui-choices-test` (port 8843).
