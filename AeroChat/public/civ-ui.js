@@ -3387,7 +3387,7 @@ window.AeroCiv = function (A) {
       el('p', { class: 'miss', text: s.none || 'That isn’t on screen right now. Press Next to keep going.' }),
       el('div', { class: 'ft' },
         el('div', { class: 'dots' }, tut.ch.steps.map((_, k) => el('i', { class: k < tut.i ? 'done' : k === tut.i ? 'on' : '' }))),
-        tut.i > 0 ? el('button', { class: 'btn tiny silver', text: '◀', title: 'Back', onclick: () => { do { tut.i--; } while (tut.i > 0 && tut.ch.steps[tut.i].skip && tut.ch.steps[tut.i].skip()); runStep(); } }) : null,
+        tut.i > 0 ? el('button', { class: 'btn tiny silver', text: '‹ Back', title: 'Back', onclick: () => { do { tut.i--; } while (tut.i > 0 && tut.ch.steps[tut.i].skip && tut.ch.steps[tut.i].skip()); runStep(); } }) : null,
         el('button', { class: 'btn tiny ' + (act ? 'silver' : 'green') + ' next', text: act ? 'Skip step ▶' : tut.i === n - 1 ? 'Finish ✓' : 'Next ▶', onclick: () => advance() })),
       ...(act ? [el('div', { class: 'hint', text: '👆 Do it on the highlighted spot' })] : []));
   }
