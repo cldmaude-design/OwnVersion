@@ -1,5 +1,7 @@
 # Hybrid (live build): handoff for the next chat (2026-12-18)
 
+> **OUTDATED since 2026-12-18 13:49 ET.** Live is now `claude/tutorial-update` (stage 24 and later). Read `AeroChat/LIVE-NOW.md`. Business deals below went live with stage 24.
+
 Repo mickyy212/TestBuild, branch `claude/hybrid-pets`. This branch is what the live server runs (Star Colonies stages 1-21, pets 22a/22b/23, Galaxy 2.0 admin button). Read `AeroChat/DEVELOPING.md` first (file map, tests, "Live server" section).
 
 ## State
