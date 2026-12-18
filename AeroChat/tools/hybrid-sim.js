@@ -18,7 +18,9 @@
 //   twist rule (TWIST_RULE), smart bots (SMART_PREP) a faction-and-twist table (KNOWN, the best plan on average in 1,900 stage 17 elite raids).
 //   Standing orders come from the counter chart: the order made for the largest share of likely raiders.
 //   From stage 19 every bot that leaves standing orders also turns on Hired guards while away; a bot that answers a raid card hires guards
-//   when the chance to hold is under 90% (smart: under 100%). A colony that lost a raid outright can't be raided until its time to recover ends.
+//   when the chance to hold is under 90% (smart: under 100%). From stage 20 (the living market) unskilled bots don't invest, plain ones spread
+//   spare Money over random businesses with a sell order 25% under the price, smart ones (SMART_PREP) act on rumours and bargains; plain and
+//   smart ones start and grow businesses first. A colony that lost a raid outright can't be raided until its time to recover ends.
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
@@ -85,7 +87,7 @@ function cropYield(planet, crop) {
 function cropYield0(planet, crop) {`);
     swap('function logTo(key, icon, text, alert = false) {', 'function logTo() {}\nfunction logTo0(key, icon, text, alert = false) {');
   }
-  src += '\nmodule.exports._x = { roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, ORDERS: typeof ORDERS === "object" ? ORDERS : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], liveArk: typeof liveArk === "function" ? liveArk : null, arkWhen: typeof arkWhen === "function" ? arkWhen : null, arkReady: typeof arkReady === "function" ? arkReady : null, devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
+  src += '\nmodule.exports._x = { buildCost: typeof buildCost === "function" ? buildCost : null, goods: typeof goods === "function" ? goods : null, goodsPrice: typeof goodsPrice === "function" ? goodsPrice : null, exCap: typeof exCap === "function" ? exCap : null, growCost: typeof growCost === "function" ? growCost : null, mkUsual: typeof mkUsual === "function" ? mkUsual : null, roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, ORDERS: typeof ORDERS === "object" ? ORDERS : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], liveArk: typeof liveArk === "function" ? liveArk : null, arkWhen: typeof arkWhen === "function" ? arkWhen : null, arkReady: typeof arkReady === "function" ? arkReady : null, devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
   const SIM = { t: T0, random: Math.random, roll: null };
   const fakeFs = { readFileSync: () => { if (!worldJson) throw new Error('none'); return worldJson; }, existsSync: () => false, writeFileSync() {}, writeFile() {}, renameSync() {}, rename() {} };
   const mod = { exports: {} };
@@ -254,7 +256,7 @@ function makeBots(G, opt, seed, bubbles, S) {
         const wide = !B.unique && !B.decor && ['mine', 'farm', 'turret', 'solar', 'dome', 'lab', 'market'].includes(kind) && d.slotsUsed < d.slots - 1;
         const fresh = (B.tier || 0) <= d.tier && d.slotsUsed < d.slots && (!lv[kind] || (wide && (!up || up.level >= 2)) || (!up && !B.unique && !B.decor));
         if (!fresh && !up) return 0;
-        const cost = X.scaleCost(B.cost, fresh ? 1 : up.level + 1);
+        const cost = (X.buildCost || X.scaleCost)(B.cost, fresh ? 1 : up.level + 1);
         if (!can(p, cost)) return -1;
         if (!spend) return 1;
         return call(b, fresh ? 'build' : 'upgrade', fresh ? { planet: pl.id, kind } : { planet: pl.id, building: up.id }) ? 1 : 0;
@@ -336,6 +338,37 @@ function makeBots(G, opt, seed, bubbles, S) {
     if (W.monument && (p.res.metal || 0) > 60000 && (p.res.money || 0) > 60000 && b.r() < b.k.prep) { if (call(b, 'monument', {})) S.ark.gifts++; } // spare metal and money
     if (ev && ev.kind === 'mothership' && !threatened) { const list = able().filter(s => !ev.attacked.includes(b.key + ':' + s.id)); if (list.length) call(b, 'eventattack', { ships: list.map(s => s.id) }); }
   }
+  function market20(b, p) { // stage 20: the same shopping list at today's prices, but nothing that is more than 35% over its usual price
+    const keep = 30000, G = X.goods(), px = r => Math.round(G[r][1] * X.goodsPrice(r)), tried = new Set();
+    if ((p.res.metal || 0) > 80000) for (let i = 0; i < 3; i++) { if (call(b, 'market', { res: 'metal', sell: true })) S.mkt.sold++; else break; }
+    for (let n = 0; n < 4 && b.r() < b.k.prep + 0.3; n++) {
+      const pick = ['science', 'crystal', 'quantum', 'alientech'].filter(r => !tried.has(r) && X.goodsPrice(r) < 1.35 && (p.res.money || 0) - px(r) > keep).sort((x, y) => (p.res[x] || 0) / G[x][0] - (p.res[y] || 0) / G[y][0]);
+      let got = false;
+      for (const r of pick) { const m0 = p.res.money; tried.add(r); if (call(b, 'market', { res: r })) { S.mkt.bought++; S.mkt.spent += m0 - p.res.money; tried.delete(r); got = true; break; } }
+      if (!got) break;
+    }
+  }
+  function exchange20(b, p) { // stage 20: businesses first, then shares
+    if (process.env.UNSKILLED) return;
+    const E = civ._exch(), M = E.mk, all = Object.values(E.biz), mine = all.filter(z => z.owner === b.key), cash = () => p.res.money || 0, smart = !!process.env.SMART_PREP, kinds = ['cantina', 'yard', 'lab', 'post'];
+    if (!M) return;
+    if (mine.length < CFG.bizMax && cash() > 25000 && (p.res.metal || 0) > 15000 && b.r() < b.k.prep) { const id = p.colonies.find(c => all.filter(z => z.planet === c).length < CFG.bizPerColony); if (id && call(b, 'bizstart', { planet: id, kind: kinds[Math.floor(b.r() * 4)], name: (b.name + ' ' + kinds[mine.length]).slice(0, 24) })) S.ex.started++; }
+    const g = mine.filter(z => !z.broke && (z.lvl || 1) < CFG.bizLevels).sort((x, y) => (x.lvl || 1) - (y.lvl || 1))[0];
+    if (g && cash() > X.growCost(g).money + 8000 && b.r() < b.k.prep && call(b, 'bizgrow', { biz: g.id })) S.ex.grown = (S.ex.grown || 0) + 1;
+    for (const z of mine) if (z.broke && !z.broke.rescue && cash() > CFG.bizRescue.money + 20000 && call(b, 'exrescue', { biz: z.id })) S.ex.rescued++;
+    const held = () => (p.ex || {}).held || {}, sell = z => { const m0 = cash(); if (held()[z.id] > 0 && call(b, 'extrade', { biz: z.id, n: held()[z.id], sell: true })) { S.ex.sold++; S.ex.got += cash() - m0; } };
+    const buy = (z, money) => { let n = Math.floor(Math.min(money, cash() - 10000) / z.price / 1.12); for (let i = 0; i < 3 && n > 0; i++, n = Math.floor(n / 2)) { const m0 = cash(); if (call(b, 'extrade', { biz: z.id, n })) { S.ex.bought++; S.ex.spent += m0 - cash(); return true; } } return false; };
+    if (smart) {
+      const T = b.tips = b.tips || [];
+      for (const x of [...T]) if (M.d >= x.md) { const z = E.biz[x.biz]; if (z) sell(z); T.splice(T.indexOf(x), 1); }
+      for (let i = 0; i < CFG.bizTalks; i++) { if (!call(b, 'extalk')) break; const r = p.ex.rum[0]; if (!r.biz || r.md === undefined || p.ex.savvy < CFG.bizSavvyTiers[1]) continue; const z = E.biz[r.biz]; if (!r.up) sell(z); else if (!T.some(x => x.biz === r.biz) && buy(z, cash() * 0.6)) T.push({ biz: r.biz, md: r.md }); }
+      if (cash() > 20000) call(b, 'exround');
+      for (const z of all) if (held()[z.id] > 0 && !T.some(x => x.biz === z.id) && z.price > 0.98 * X.mkUsual(z)) sell(z);
+      const c = all.filter(z => !z.broke && !M.c[z.planet].bad && z.price < 0.88 * X.mkUsual(z)).sort((x, y) => x.price / X.mkUsual(x) - y.price / X.mkUsual(y))[0]; if (c && cash() > 20000) buy(c, cash() * 0.4);
+    } else if (cash() > 25000 && b.r() < b.k.prep + 0.2) { const z = all[Math.floor(b.r() * all.length)]; if (!z.broke && buy(z, 0.3 * cash())) call(b, 'exstop', { biz: z.id, at: z.price * 0.75 }); }
+    if (cash() < 5000) for (const id in held()) { sell(E.biz[id]); break; }
+    const w = E.war; if (w && !w.back[b.key]) { const own = [w.a, w.b].find(x => p.colonies.includes(x)); if (own || b.r() < 0.3) call(b, 'exside', { side: own || (b.r() < 0.5 ? w.a : w.b) }); }
+  }
   function market(b, p) { // stage 16: spare Money buys what's scarce, a pile of metal is sold. Keeps 30,000 Money for rushes and the monument
     const keep = 30000, tried = new Set();
     if ((p.res.metal || 0) > 80000) for (let i = 0; i < 3; i++) { if (call(b, 'market', { res: 'metal', sell: true })) S.mkt.sold++; else break; }
@@ -373,8 +406,8 @@ function makeBots(G, opt, seed, bubbles, S) {
     if (!(p.daily && p.daily.day === X.dayKey())) call(b, 'daily');
     for (const q of X.QUESTS) if (!p.quests.includes(q.id) && q.test(p)) call(b, 'quest', { quest: q.id });
     if (first && p.season) { month(b, p); roles(b, p); }
-    if (first && p.home && CFG.bizCost && CFG.lightStage >= 17 && civ._exch) exchange(b, p);
-    if (first && p.home && CFG.market && CFG.lightStage >= 16) market(b, p);
+    if (first && p.home && CFG.bizCost && CFG.lightStage >= 17 && civ._exch) (CFG.lightStage >= 20 ? exchange20 : exchange)(b, p);
+    if (first && p.home && CFG.market && CFG.lightStage >= 16) (CFG.lightStage >= 20 ? market20 : market)(b, p);
     if (p.season) elite(b, p);
     for (const id of [...p.colonies]) {
       const pl = W.planets[id]; if (!pl || !pl.colony) continue;
@@ -486,7 +519,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     if (tk <= a) { if (mode === 'fast') skipTo(k - 1); SIM.t = tk; last = k; S.ticks++; civ.tick(); }
     else { if (mode === 'fast') skipTo(Math.floor((a - T0) / TICK)); SIM.t = a; B.act(who); }
   }
-  if (civ._exch && CFG.bizCost && CFG.lightStage >= 17) { const L = Object.values(civ._exch().biz); S.ex.prices = L.map(z => z.price); S.ex.broke = L.filter(z => z.broke).length; }
+  if (civ._exch && CFG.bizCost && CFG.lightStage >= 17) { const L = Object.values(civ._exch().biz); S.ex.prices = L.map(z => z.price); S.ex.broke = L.filter(z => z.broke).length; if (civ._exch().mk) { S.ex.levels = L.filter(z => z.owner).map(z => z.lvl || 1); S.ex.people = Object.values(W.players).filter(p => p.ex).map(p => { const X = p.ex, l = X.life || { put: 0, got: 0, pay: 0 }; let v = 0; for (const [id, n] of Object.entries(X.held)) v += n * civ._exch().biz[id].price; return { worth: Math.round(v), profit: Math.round(v + l.got + l.pay - l.put), savvy: X.savvy, trips: p.trips || 0 }; }); } }
   const out = { seed, kinds: B.bots.map(b => b.kind), names: B.bots.map(b => b.name), daily, S, stats: B.bots.map(b => (W.players[b.key] || {}).stats), project: W.project ? [W.project.i, W.project.stage] : [0, 1], ark: W.ark ? { n: W.ark.n, open: W.ark.open, dead: W.ark.dead, shield: W.ark.shield, left: W.ark.hp - W.ark.dmg, hp: W.ark.hp } : null, monument: W.monument ? W.monument.tier : null };
   if (opt.print) { // everything that matters to the game, to compare modes; left out: lists that only the page shows
     const w = JSON.parse(JSON.stringify(W)); w.invasions = w.invasions.filter(i => i.status === 'coming'); delete w.news;
