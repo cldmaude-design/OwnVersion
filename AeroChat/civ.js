@@ -463,7 +463,7 @@ const TECH = {
 };
 // stage 24: what changes in the tree, so that both halves of a pair are worth it. effOf() and the page read these on top of TECH
 const TECH24 = {
-  detect: { eff: { detect: 1, eliteLoot: 0.5, income: 0.15 }, desc: 'See every unexplored planet’s type on the Star Map. Others pay for your charts: +15% Money from taxes and markets. Elite raids leave 50% more behind, Bubbles too.' },
+  detect: { eff: { detect: 1, eliteLoot: 0.5, income: 0.2 }, desc: 'See every unexplored planet’s type on the Star Map. Others pay for your charts: +20% Money from taxes and markets. Elite raids leave 50% more behind, Bubbles too.' },
   cruiser: { eff: { atk: 0.2 }, desc: 'Unlocks the mighty Star Cruiser, and +20% ship attack.' },
   survey: { eff: { exploreLoot: 0.6, survey: 1 }, desc: 'Explorers bring back 60% more. While docked, up to 2 per colony keep finding Crystal, Titanium and Quantum.' },
   perennial: { desc: 'Ripe crops never wilt, and harvests are 10% bigger. The Auto-Replanter brings crops in twice as soon, so you get more harvests while you’re away.' },

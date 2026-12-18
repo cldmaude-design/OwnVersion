@@ -316,7 +316,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     const known = []; for (const id in W.planets) { const q = W.planets[id]; if (q.explored && !q.colony && !q.home) known.push(q); }
     const liner = CFG.lightStage >= 24 && (b.pick.liner ? b.pick.liner === 'yes' : !process.env.UNSKILLED && !process.env.OLDBOTS);
     if (port && !p.yard && p.ships.length < X.fleetCap(p)) {
-      const want = !n.explorer ? 'explorer' : (n.defender || 0) < 1 ? 'defender' : p.colonies.length < X.maxColonies(p) && known.length && !n.colony && p.tech.includes('scanners') ? 'colony'
+      const want = !n.explorer ? 'explorer' : p.tech.includes('survey') && CFG.lightStage >= 24 && !process.env.UNSKILLED && !process.env.OLDBOTS && n.explorer < 4 && (n.defender || 0) > 3 ? 'explorer' : (n.defender || 0) < 1 ? 'defender' : p.colonies.length < X.maxColonies(p) && known.length && !n.colony && p.tech.includes('scanners') ? 'colony'
         : liner && !n.tourist && (n.defender || 0) >= 2 && p.ships.length < X.fleetCap(p) - 2 ? 'tourist' : (n.defender || 0) < 2 * p.colonies.length ? 'defender' : p.tech.includes('blasters') && (n.interceptor || 0) < 4 ? 'interceptor' : p.tech.includes('engines') && !n.cargo ? 'cargo' : p.tech.includes('deflectors') && (n.miner || 0) < 2 ? 'miner' : 'defender';
       let cls = want;
       if (CFG.lightStage >= 24 && (want === 'defender' && (n.defender || 0) >= 2 || want === 'interceptor') && p.tech.includes('blasters')) { // stage 24: a mix. Careful players fill the fleet with what their likely raiders fear
