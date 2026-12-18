@@ -29,6 +29,13 @@ Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (not
 | Money bought no growth | Land: up to 15 more spots per colony. Research, and buildings from level 3, cost Money |
 | Warships | Flame Corvette, Lance Frigate, Shield Tender |
 
+## Added 2026-12-18, afternoon (owner's request)
+- **Titanium in ships** (`CFG.shipTitanium`, by the tier of the research that opens the ship): Mining Vessel 20, Interceptor, Flame Corvette and Lance Frigate 60, Shield Tender 150, Star Cruiser 400. Ship upgrades scale with it. Explorer, Defender, Colony Pod, Cargo Ship and Tourist Liner need none, so nobody gets stuck.
+- **Alien upgrades** (`ALIEN`, `p.alien`, Research page), permanent: Military (+5% colony defense and ship attack), Business (+5% Money from businesses, taxes and markets), Industry (+5% from mines, labs and generators). Three levels in all, in one line or mixed, so 15% at most. They cost 60, 108 and 194 Alien Tech.
+- **Alien Tech can't be bought** at the Market any more (`CFG.noBuy`); selling, mining, winning and player trades stay.
+- Levels bought in 28 days (small sims): no strategy mostly 0, some strategy 1 or 2, advanced 2 or 3, regular hours all 3.
+- The tables below are from BEFORE this change.
+
 ## Endless Money: found and closed (stage 24 only)
 **The live game (stage 20) still has the first five. Ask the owner before fixing them there.**
 1. A trade moved the price by at most 30%, so buying a crashed business in bits and selling in one go made about 25% each round, alone or with a friend. Now one curve (`mkSlide`): 0 of 4,212 round trips make a profit.

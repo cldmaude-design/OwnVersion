@@ -281,6 +281,9 @@ const CFG = {
   waterPer: 0.03, waterMax: 0.3, waterRoom: 3, // a Water Purifier level: crops grow this much faster in its colony, up to this much, and it has room for so many more colonists
   labDef: 0.015, labDefMax: 0.2, // a Research Lab level: scientists study the raiders, this much more colony defense, up to this much
   perkPartner: [0, 0, 0.5, 0.75], perkMax: 0.4, // a Partner and a Co-owner get this share of a business's perk
+  shipTitanium: [0, 0, 20, 60, 150, 400], // Titanium in a ship, by the tier of the research that opens it. Starter ships, Colony Pods and Cargo Ships need none, so nobody gets stuck
+  noBuy: ['alientech'],     // the Market buys these from you but never sells them
+  alienFirst: 60, alienGrow: 1.8, alienMax: 3, alienAll: 3, // Alien upgrades: Alien Tech for the first level, times this for each level owned in any line; the most levels in one line, and in all lines together
   forgeAlien: 3, forgeTitanium: 60, // the Alien Forge: Alien Tech in, Titanium out
   surveyEach: { crystal: 16, titanium: 10, quantum: 3 }, surveyMax: 2, // Long-Range Survey: what an Explorer docked at a colony brings in an hour, and how many count there
   comfortPer: 10, comfortMax: 12, // habitability points past the cap (air, water, climate, parks, decorations): so many are one more building spot, up to this many
@@ -483,12 +486,23 @@ const DEEP = {
   clocks: { b: 'eng', name: 'Quantum Clocks', icon: '✨', cost: { science: 4000, quantum: 300, energy: 8000, money: 4000 }, mod: 'haste', step: 0.06, mod2: 'make', step2: 0.04, desc: 'Buildings, ships and research go 6% faster per level, and mines, labs and generators make 4% more.' },
   xeno: { b: 'defense', name: 'Xeno Armor', icon: '👾', cost: { science: 4000, alientech: 25, energy: 6000, money: 4000 }, mod: 'colonyDef', step: 0.03, desc: '+3% colony defense per level.' },
 };
+// stage 24: Alien upgrades, for good. p.alien = { line: levels }. Nobody can have them all, so they are a choice
+const ALIEN = {
+  war: { name: 'Alien Weapons', icon: '⚔️', kind: 'Military', mods: { colonyDef: 0.05, atk: 0.05 }, desc: '+5% colony defense and +5% ship attack per level.' },
+  biz: { name: 'Alien Contracts', icon: '🪙', kind: 'Business', mods: { bizMore: 0.05, income: 0.05 }, desc: '+5% Money from your businesses, taxes and markets per level.' },
+  make: { name: 'Alien Machines', icon: '⚙️', kind: 'Industry', mods: { make: 0.05 }, desc: 'Mines, labs and generators make 5% more per level.' },
+};
+const alienSum = p => Object.values(p.alien || {}).reduce((a, b) => a + b, 0);
+const alienCost = p => ({ alientech: Math.round(CFG.alienFirst * CFG.alienGrow ** alienSum(p)) });
 const deepOf = id => (String(id).startsWith('deep:') ? DEEP[id.slice(5)] : null);
 const labName = id => (deepOf(id) || TECH[id]).name;
 const deepLocked = (p, k) => (Object.keys(TECH).some(id => TECH[id].b === DEEP[k].b && TECH[id].t === 5 && p.tech.includes(id)) ? null : `Opens with the last research of ${BRANCHES[DEEP[k].b].name}.`);
 const deepCost = (p, k) => scaleAmt(DEEP[k].cost, CFG.deepGrow ** ((p.deep || {})[k] || 0) * CFG.deepAll ** Object.values(p.deep || {}).reduce((a, b) => a + b, 0));
 const labCost = (p, id) => { const c = deepOf(id) ? deepCost(p, id.slice(5)) : techCost(id), off = perkOf(p, 'lab'); return off ? scaleAmt(c, 1 - off) : c; };
-const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(SHIPS[cls].cost, 1 - off) : SHIPS[cls].cost; };
+const shipBase = cls => { // stage 24: the more advanced a ship, the more Titanium it takes
+  const c = SHIPS[cls], ti = on(24) && c.tech ? CFG.shipTitanium[TECH[c.tech].t] : 0; return ti ? { ...c.cost, titanium: ti } : c.cost;
+};
+const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(shipBase(cls), 1 - off) : shipBase(cls); };
 const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship); return off ? scaleAmt(c, 1 - off) : c; };
 const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0)));
 const PT24 = { crystal: { spots: 3, bonus: '+50% crystal mining, +10% science, 3 more building spots in its caves' }, lush: { room: 0.15, bonus: '+30% crop yields, 15% more room for colonists' }, ocean: { income: 0.4, bonus: 'Grows Bubble Kelp, +40% Money from taxes and markets, Water Purifiers count double' } };
@@ -838,6 +852,7 @@ function mods(p) {
   const m = on(7) ? { ...(world.perks || {}) } : {}; // finished galaxy projects
   for (const id of (p && p.tech) || []) for (const [k, v] of Object.entries(effOf(id))) m[k] = (m[k] || 0) + v;
   if (on(24) && p && p.deep) for (const [k, n] of Object.entries(p.deep)) if (DEEP[k]) { const D = DEEP[k]; m[D.mod] = (m[D.mod] || 0) + D.step * n; if (D.mod2) m[D.mod2] = (m[D.mod2] || 0) + D.step2 * n; }
+  if (on(24) && p && p.alien) for (const [k, n] of Object.entries(p.alien)) if (ALIEN[k]) for (const [x, v] of Object.entries(ALIEN[k].mods)) m[x] = (m[x] || 0) + v * n;
   const ev = activeEvent();
   if (ev && EVENTS[ev.kind].eff) for (const [k, v] of Object.entries(EVENTS[ev.kind].eff)) m[k] = (m[k] || 0) + v;
   return m;
@@ -2032,13 +2047,14 @@ function marketView(key) {
   const p = world.players[key]; if (!on(16) || !p.home) return null;
   const m = marketFill(p), t = now();
   return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(goods()).map(([res, [amt, price, perDay]]) => ({
-    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
+    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, ...(on(24) && CFG.noBuy.includes(res) ? { noBuy: true } : {}), buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
     buyNext: marketNext(m, 'buy', res, t), sellNext: marketNext(m, 'sell', res, t) })) };
 }
 function marketTrade(key, r, side) {
   const p = world.players[key], G = goods(), L = Object.hasOwn(G, r) && G[r];
   if (!L) return 'The market doesn’t trade that.';
   if (!p.home) return 'Settle a home colony first.';
+  if (side === 'buy' && on(24) && CFG.noBuy.includes(r)) return `${RES[r].name} can’t be bought. It is won from aliens, mined and found.`;
   const m = marketFill(p), amt = L[0], price = buyPrice(p, r), back = Math.round(L[1] * CFG.marketSell * goodsPrice(r));
   if (m[side][r] < 1) return `No ${RES[r].name} left to ${side} for now. Another lot comes in about ${Math.max(1, Math.round((marketNext(m, side, r) - now()) / H))} h.`;
   if (side === 'buy') {
@@ -3139,7 +3155,7 @@ function playerView(key) {
     ...(on(12) ? { elite: eliteView(key) } : {}),
     ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
     ...(on(16) && p.home ? { market: marketView(key) } : {}),
-    ...(on(24) ? { deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
+    ...(on(24) ? { alien: { have: p.alien || {}, all: alienSum(p), cost: alienCost(p) }, deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
     ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
   };
 }
@@ -3208,6 +3224,8 @@ function staticView() {
     for (const k of ['oxygen', 'water', 'climate', 'park']) add(k, 'In a Paradise it adds Comfort, which opens more building spots.');
     for (const k of Object.keys(BUILD)) if (BUILD[k].decor) add(k, 'Takes no building spot and adds Comfort.');
     S.SHIPS = { ...SHIPS, cargo: { ...SHIPS.cargo, role: `Docked at a colony, adds 250 storage there and ${pc(CFG.cargoBiz)} to the takings of your businesses there. Hauls salvage.` } };
+    for (const k of Object.keys(S.SHIPS)) S.SHIPS[k] = { ...S.SHIPS[k], cost: shipBase(k) };
+    S.ALIEN = { max: CFG.alienMax, all: CFG.alienAll, lines: Object.fromEntries(Object.entries(ALIEN).map(([k, { name, icon, kind, desc }]) => [k, { name, icon, kind, desc }])) };
     S.ROLES = { ...ROLES, farm: { ...ROLES.farm, gives: `+${pc(CFG.roleMore)} harvests, which also sell for ${CFG.farmSell} Money per Food, and ${pc(CFG.farmRoom)} more room for colonists. Packs Rations.` }, factory: { ...ROLES.factory, gives: `+${pc(CFG.roleMore)} from mines and markets, ${pc(CFG.factoryCap)} more storage, ${pc(CFG.factoryBiz)} more from the businesses there, and one more construction at once. Packs Spare Parts.` } };
     S.DEEP = Object.fromEntries(Object.entries(DEEP).map(([k, { name, icon, desc, step, step2, b }]) => [k, { name, icon, desc, step, step2, b }]));
     S.S24 = { forge: [CFG.forgeAlien, CFG.forgeTitanium], comfortPer: CFG.comfortPer, comfortMax: CFG.comfortMax, fixSlow: CFG.fixSlow, wipe: CFG.wipeStrength, tourHours: CFG.tourHours, tourHost: CFG.tourHost };
@@ -3223,7 +3241,7 @@ const techCost = id => { const t = TECH[id].t, c = TIER_COST[t].cost, m = on(24)
 const techMs = id => Math.round(TIER_COST[TECH[id].t].mins * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }
 const shipUpgradeCost = s => {
-  const c = scaleAmt(SHIPS[s.cls].cost, 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));
+  const c = scaleAmt(shipBase(s.cls), 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));
   if (on(20) && s.lvl >= CFG.shipMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.shipMoney * (c.metal || 0));
   return c;
 };
@@ -3394,6 +3412,18 @@ function api(key, name, body) {
     case 'autobuild': { // Orbital Assembly: let the crews go on by themselves, or not
       if (!on(24)) return err('Unknown request.');
       if (body.on === false) me.noAuto = true; else delete me.noAuto;
+      save();
+      return ok(key, null);
+    }
+    case 'alien': { // a permanent Alien upgrade
+      const k = String(body.line || ''); if (!on(24) || !me.home || !has(ALIEN, k)) return err('Unknown upgrade.');
+      const n = (me.alien || {})[k] || 0, cost = alienCost(me);
+      if (n >= CFG.alienMax) return err('Already at the top level!');
+      if (alienSum(me) >= CFG.alienAll) return err(`All ${CFG.alienAll} Alien upgrades are in use. They are for good.`);
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      for (const id of me.colonies) if (world.planets[id]) settle(world.planets[id]); // what was made until now counts at the old rate
+      pay(me.res, cost); me.alien = { ...(me.alien || {}), [k]: n + 1 };
+      logTo(key, ALIEN[k].icon, `${ALIEN[k].name} level ${n + 1}, for good. ${ALIEN[k].desc}`);
       save();
       return ok(key, null);
     }
@@ -3644,7 +3674,7 @@ function api(key, name, body) {
     case 'shipscrap': {
       [ship, e] = ownShip(me, body.ship); if (e) return e;
       if (ship.mission) return err('Wait until the ship is home.');
-      const refund = scaleAmt(SHIPS[ship.cls].cost, 0.25);
+      const refund = scaleAmt(shipBase(ship.cls), 0.25);
       gain(me.res, refund);
       me.ships.splice(me.ships.indexOf(ship), 1);
       save();
@@ -4471,4 +4501,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };
+module.exports = { _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };

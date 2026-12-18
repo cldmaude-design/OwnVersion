@@ -133,6 +133,17 @@ m0 = { ...pa.res }; r = A('forge', { n: 2 }); check('the Alien Forge makes Titan
 { setB(ha, [['dome', 5], ['turret', 5]]); const d0 = view(A, ha).derived.defense; setB(ha, [['dome', 5], ['turret', 5], ['lab', 5]]); check('labs help the defense', view(A, ha).derived.defense > d0); }
 { const l = view(A, ha).land; check('land costs Crystal too', l.cost.crystal > 0 && l.cost.money > 0, l.cost); }
 
+// ---- Alien upgrades, and Titanium by how advanced a ship is
+{ const T = CFG.shipTitanium, ti = k => civ._shipBase(k).titanium || 0; check('starter ships, Colony Pods and Cargo Ships need no Titanium', ['explorer', 'defender', 'colony', 'cargo'].every(k => !ti(k)));
+  check('the more advanced a ship, the more Titanium', ti('miner') === T[2] && ti('interceptor') === T[3] && ti('burner') === T[3] && ti('lancer') === T[3] && ti('tender') === T[4] && ti('cruiser') === T[5] && T[2] < T[3] && T[3] < T[4] && T[4] < T[5]);
+  const al = pa.alien; pa.alien = {}; rich(pa); const c0 = pa.res.alientech; check('an unknown line is refused', !!A('alien', { line: 'nope' }).error && !!A('alien', { line: 'constructor' }).error && !!A('alien', {}).error);
+  const d0 = view(A, ha).derived, t0 = civ._bizTakes(z); const x = A('alien', { line: 'war' }); check('a level costs Alien Tech', !x.error && c0 - pa.res.alientech === CFG.alienFirst && pa.alien.war === 1, x.error); check('and helps the defense', civ._mods(pa).colonyDef >= 0.05);
+  const c1 = pa.res.alientech; A('alien', { line: 'biz' }); check('the next one costs more, in any line', c1 - pa.res.alientech === Math.round(CFG.alienFirst * CFG.alienGrow), c1 - pa.res.alientech); check('a business takes in more', civ._bizTakes(z) > t0);
+  rich(pa); A('alien', { line: 'make' }); check('three in all, then they are used up', Object.values(pa.alien).reduce((a, b) => a + b, 0) === CFG.alienAll && /in use/.test(A('alien', { line: 'war' }).error || ''), pa.alien);
+  pa.alien = {}; for (let i = 0; i < 5; i++) { rich(pa); A('alien', { line: 'make' }); } check('or all in one line, 15% at most', pa.alien.make === CFG.alienMax && Math.abs(civ._mods({ ...pa, deep: {}, tech: [] }).make - 0.15) < 1e-9, pa.alien);
+  rich(pa); const a0 = pa.res.alientech; check('Alien Tech can’t be bought', /can’t be bought/.test(A('market', { res: 'alientech' }).error || '') && pa.res.alientech === a0); check('but still be sold', !A('market', { res: 'alientech', sell: true }).error && pa.res.alientech < a0);
+  pa.alien = {}; pa.res.alientech = 3; check('not without the Alien Tech', /more/.test(A('alien', { line: 'war' }).error || '') && !pa.alien.war); pa.alien = al; rich(pa); }
+
 // ---- every resource is asked for somewhere
 { const S = A('state', { static: true }).static, need = {}, add = c => { for (const k in c) need[k] = (need[k] || 0) + 1; };
   for (const k of ['BUILD', 'SHIPS', 'FARM_UP']) for (const x of Object.values(S[k])) add(x.cost); for (const t of S.TIER_COST) if (t) add(t.cost); for (const x of Object.values(me().deepNext)) add(x.cost);

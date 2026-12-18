@@ -88,6 +88,9 @@ app.whenReady().then(async () => {
   // ---------- research ----------
   await clicks('open research', '.cv-nav .btn', 'Research', 1500);
   t = await js(`return [...document.querySelectorAll('.cv-deep .cv-row')].map(r => r.textContent).join('|');`); check(t.split('|').length === 6 && /Opens with the last research of Exploration/.test(t), 'six lines, some still shut: ' + t.slice(0, 300));
+  t = await js(`return [...document.querySelectorAll('.cv-alien .cv-row')].map(r => r.textContent).join('|');`); check(t.split('|').length === 3 && /Military/.test(t) && /Business/.test(t) && /Industry/.test(t), 'three Alien upgrades: ' + t.slice(0, 300));
+  await clicks('buy an Alien upgrade', '[data-alien=war] .btn', 'Level 1', 1200); check(/level 1 of 3/.test(await text('[data-alien=war]')) && /1 of 3/.test(await text('.cv-alien h4')), 'it is there for good: ' + await text('.cv-alien h4'));
+  await js(`document.querySelector('.cv-alien').scrollIntoView({ block: 'start' });`); await shot('3-alien');
   await js(`document.querySelector('.cv-deep').scrollIntoView({ block: 'end' });`); await shot('3-research');
   await clicks('start a deep level', '[data-deep=clocks] .btn', 'Level 1', 1300); check(pn.research && pn.research.id === 'deep:clocks' && /Researching Quantum Clocks/.test(await text('.cv-rhead')), 'it is running: ' + await text('.cv-rhead'));
   await clicks('cancel it', '.cv-rhead .btn', 'Cancel', 1000); check(!pn.research, 'and can be stopped');

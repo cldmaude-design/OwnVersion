@@ -2017,7 +2017,7 @@ window.AeroCiv = function (A) {
         el('div', { class: 'ti', text: done ? '✅' : (avail || busy) && !shut ? t.icon : '🔒' }), el('div', { class: 'tn', text: t.name }));
       tree.appendChild(node);
     }
-    const scroller = el('div', { class: 'body cv-tscroll' }, tree, ST.DEEP ? deepBox() : null);
+    const scroller = el('div', { class: 'body cv-tscroll' }, tree, ST.ALIEN ? alienBox() : null, ST.DEEP ? deepBox() : null);
     wrap.append(el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `Technology Tree · ${me.tech.length} / ${Object.values(ST.TECH).filter(t => !t.alt).length} researched` })), head, scroller);
     root.appendChild(wrap);
     scroller.scrollLeft = sx; scroller.scrollTop = sy;
@@ -2039,6 +2039,17 @@ window.AeroCiv = function (A) {
   }
 
   // stage 24: endless research, one line per branch. Each opens with the last research of its branch
+  function alienBox() { // stage 24: permanent upgrades for Alien Tech, not all of them
+    const A = ST.ALIEN, X = me.alien, full = X.all >= A.all;
+    const box = el('div', { class: 'cv-alien', style: { padding: '8px 10px' } }, el('h4', { style: { margin: '0 0 4px' }, text: `👾 Alien upgrades · ${X.all} of ${A.all}` }),
+      el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: `For good, and they can’t be changed. Only ${A.all} levels in all: put them in one line or mix them. Each one makes the next cost more. Alien Tech can’t be bought: win it from aliens, mine it on mysterious planets, or find it exploring.` }));
+    for (const [k, D] of Object.entries(A.lines)) {
+      const n = X.have[k] || 0, top = n >= A.max;
+      box.appendChild(el('div', { class: 'cv-row', 'data-alien': k }, el('div', { class: 'ic', text: D.icon }), el('div', { class: 'grow' }, el('b', { text: `${D.kind}: ${D.name} · level ${n} of ${A.max}` }), el('div', { text: D.desc })),
+        el('div', { class: 'acts' }, top || full ? el('span', { style: { fontSize: '11px', fontWeight: 700 }, text: top ? 'Top level' : 'All in use' }) : [el('button', { class: 'btn tiny green', disabled: !canPay(X.cost), text: `Level ${n + 1}`, onclick: async () => { const x = await api('civ.alien', { line: k }); if (x.ok) { setMe(x.body.me); ding([440, 660, 990]); drawResearch(); } } }), costEl(X.cost)])));
+    }
+    return box;
+  }
   function deepBox() {
     const box = el('div', { class: 'cv-deep', style: { padding: '8px 10px' } }, el('h4', { style: { margin: '0 0 4px' }, text: '🔬 Deep research' }),
       el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: 'Endless levels, one at a time. Every level makes the next one cost more, in its own line most of all. Pick what fits your plan.' }));
@@ -2687,7 +2698,7 @@ window.AeroCiv = function (A) {
       const lot = amtList({ [it.res]: it.amt });
       tb.appendChild(el('div', { class: 'cv-mrow', 'data-res': it.res },
         el('span', { class: 'lot', title: `${R(it.res).name}: ${fmtN(it.perDay)} lots a day` }, `${lot} ${R(it.res).name}`, it.usual ? el('small', { class: 'cv-goods', style: { color: it.price > it.usual ? '#b3301a' : it.price < it.usual ? '#2f7d14' : '#51657a' }, text: it.price === it.usual ? ' usual price' : ` ${pctTxt(100 * (it.price / it.usual - 1))}` }) : null),
-        el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
+        it.noBuy ? el('span', { class: 'nobuy', style: { fontSize: '12px', color: '#51657a' }, text: 'Can’t be bought' }) : el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
           onclick: () => hubAct('market', { res: it.res }, () => { ding([660, 880]); toast(`🪙 Bought ${lot}.`); }) }),
           el('small', { text: ` ${it.buyLeft} left · ${when(it.buyNext)}` })),
         el('span', {}, el('button', { class: 'btn tiny sell', disabled: !it.sellLeft || !canPay({ [it.res]: it.amt }), text: `Sell · ${amtList({ money: it.sell })}`,
@@ -3152,9 +3163,9 @@ window.AeroCiv = function (A) {
     metal: 'Dug by mines. The main building material for buildings and ships.',
     minerals: 'Dug by mines. Used for buildings, upgrades and research.',
     crystal: 'A rare gem from crystal deposits (needs a level 2 mine). For fancy buildings and research.',
-    titanium: 'Rare, tough metal (needs a level 2 mine). For bigger ships and later research.',
+    get titanium() { return 'Rare, tough metal (needs a level 2 mine). For bigger ships and later research.' + (ST.ALIEN ? ' The more advanced a ship, the more it takes, and upgrades take more each level.' : ''); },
     quantum: 'Very rare. Found by exploring, deep mining, raids and events. For top research.',
-    alientech: 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.',
+    get alientech() { return 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.' + (ST.ALIEN ? ' Buys permanent Alien upgrades on the Research page.' : ''); },
     science: 'Made by Research Labs and Moonberries, and found by exploring. Spent on Research.',
     get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: ' + (lit(6) ? `those are for chat, your pet, cosmetics, the Emergency Shield${lit(7) ? ', ship repairs and galaxy projects' : ' and ship repairs'}.` : 'those stay for chat, your pet and cosmetics.'); },
   };
