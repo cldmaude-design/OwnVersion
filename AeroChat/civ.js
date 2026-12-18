@@ -237,6 +237,9 @@ const CFG = {
   mkPorts: [['port1', 'Haven Port', 'HAVN', 'lush'], ['port2', 'Cinder Station', 'CNDR', 'volcanic'], ['port3', 'Frostrim', 'FROS', 'frozen']], // trading planets that nobody owns
   mkPortCap: [160000, 120000, 80000], mkCap: [20000, 50000, 100000, 160000], mkCapOwn: 2, // Money's worth of shares one player can hold: on a trading planet; on a colony by its tier, times this on your own (and more with business levels)
   bizGrow: 20000, bizGrowX: 1.5, bizGrowTake: 0.6, bizLevels: 5, // a business's next level: first cost, growth, what a level adds to the takings (share of level 1's), top level
+  // business deals (owner, 2026-12-18): a new business takes over one of the AI businesses (it closes, its shareholders are paid out); once none are
+  // left, a new one costs bizFoundX times as much, or you buy one: an offer the owner accepts, or a bidding war over one real day
+  bizFoundX: 3, bizOfferDays: 7, bizBidHours: 24, bizBidMul: 2, bizBidBack: 0.5, bizBidCool: 7, // offers expire after; war length; the attacker needs this many times the owner's stake; the loser gets this back; days before the attacker can try again
   bizBack: 0.1, bizBackPer: 10000, bizBackMax: 0.5, // other players' shares add this to the owner's takings per this much Money, at most this
   bizCut: [0, 0, 0.1, 0.2], // Partners and Co-owners get this share of the takings on top, every day
   goodsStep: 0.06, goodsHome: 0.25, goodsTop: 1.5, goodsLow: 0.7, // Galaxy Market prices: a lot moves one by this / (1 + players), it drifts home by this a day, and stays between these
@@ -1945,17 +1948,123 @@ function uniqTick(name, taken) { // 4 letters from the name; on a clash a number
   return base;
 }
 function exRaid(planetId, won) { const E = exch(); if (!bizIn(planetId).length) return; if (on(20)) return mkRaid(planetId, won); const r = E.raids[planetId] = E.raids[planetId] || [0, 0]; r[won ? 0 : 1]++; }
-function bizStart(key, planetId, name, kind) {
+// ---------- business deals: takeovers, offers, bidding wars ----------
+// E.offers = { id: { id, biz, from, money, at } } (the Money is held until answered); E.bw = { business id: { by, at, end, a, o } } (stakes)
+const aiBiz = () => on(20) ? Object.values(exch().biz).filter(b => !b.owner) : [];
+const bizFull = () => on(20) && !!exch().mk && !aiBiz().length; // every AI business has been taken over: buy one, or pay bizFoundX times
+const bizCostNow = () => bizFull() ? Object.fromEntries(Object.entries(CFG.bizCost).map(([k, v]) => [k, v * CFG.bizFoundX])) : CFG.bizCost;
+const bizMinBid = b => Math.round(CFG.bizCost.money * Math.max(1, b.price / CFG.bizStart));
+const bizCount = key => Object.values(exch().biz).filter(b => b.owner === key).length;
+function bizClose(b) { // an AI business is taken over: everybody holding its shares is paid out, its traders and fund cash out, it leaves its planet
+  const E = exch(), M = E.mk, id = b.planet, L = bizIn(id), i = L.indexOf(b), c = M && M.c[id], ci = colIndex(id);
+  for (const [k, p] of Object.entries(world.players)) {
+    const X = p.ex; if (!X) continue;
+    const n = X.held[b.id] || 0, cs = ci !== null ? X.cs[id] || 0 : 0, got = Math.floor(n * b.price) + Math.floor(cs * ci);
+    delete X.held[b.id]; delete X.lock[b.id]; if (X.stop) { delete X.stop[b.id]; if (cs) delete X.stop['c:' + id]; } if (cs) delete X.cs[id];
+    if (got) { gain(p.res, { money: got }); life(X).got += got; logTo(k, '🎩', `${b.name} was taken over and closed: your ${n ? `${n} shares` : ''}${n && cs ? ' and ' : ''}${cs ? `${cs} ${exName(id)} planet shares` : ''} were bought out for ${amtText({ money: got })}.`, true); }
+  }
+  if (c && i >= 0) {
+    for (const t of M.T) if (t.c === id) { t.g = Math.round(t.g + (t.h[i] || 0) * b.price); t.R = Math.round(t.R + (t.r[i] || 0) * b.price); t.h.splice(i, 1); t.r.splice(i, 1); if (t.like >= t.h.length) t.like = 0; if (t.hate >= t.h.length) t.hate = -1; }
+    c.cash = Math.round(c.cash + (c.sh[i] || 0) * b.price); c.sh.splice(i, 1);
+    M.Q = M.Q.filter(q => !(q.c === id && q.i === i)).map(q => q.c === id && q.i > i ? { ...q, i: q.i - 1 } : q);
+  }
+  for (const [oid, o] of Object.entries(E.offers || {})) if (o.biz === b.id) bizOfferEnd(oid, true);
+  delete E.biz[b.id];
+  if (c && !bizIn(id).length) { delete M.c[id]; M.T = M.T.filter(t => t.c !== id); M.Q = M.Q.filter(q => q.c !== id); exNews(`🪐 ${exName(id)} has no businesses left and closes its market.`); }
+}
+function bizOfferEnd(oid, refund) {
+  const E = exch(), o = E.offers[oid]; if (!o) return; delete E.offers[oid];
+  const p = world.players[o.from]; if (refund && p) gain(p.res, { money: o.money });
+}
+function bizOffer(key, bizId, money) {
+  const p = world.players[key], E = exch(), b = get(E.biz, bizId); money = Math.floor(Number(money) || 0);
+  if (!bizFull()) return 'Players can buy each other’s businesses once every AI business has been taken over.';
+  if (!b || !b.owner || b.owner === key) return 'Pick another player’s business.';
+  if (bizCount(key) >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
+  if (money < 1) return 'Offer some Money.';
+  if (Object.values(E.offers = E.offers || {}).some(o => o.biz === b.id && o.from === key)) return 'You already have an offer on it: take that one back first.';
+  if (!canPay(p.res, { money })) return `You don’t have ${amtText({ money })}.`;
+  pay(p.res, { money });
+  const id = 'o' + (++E.n); E.offers[id] = { id, biz: b.id, from: key, money, at: now() };
+  logTo(b.owner, '💼', `${p.name} offers ${amtText({ money })} for ${b.name}. Answer on the Exchange (Business deals).`, true);
+  return null;
+}
+function bizAnswer(key, oid, yes) {
+  const E = exch(), o = (E.offers || {})[oid], b = o && E.biz[o.biz];
+  if (!o || !b || b.owner !== key) return 'That offer is gone.';
+  const buyer = world.players[o.from];
+  if (!yes) { bizOfferEnd(oid, true); logTo(o.from, '💼', `${world.players[key].name} said no to your offer for ${b.name}. Your ${amtText({ money: o.money })} is back.`, true); return null; }
+  if ((E.bw || {})[b.id]) return 'A bidding war is on for it: wait until it ends.';
+  if (!buyer || bizCount(o.from) >= CFG.bizMax) { bizOfferEnd(oid, true); return `${buyer ? buyer.name : 'They'} already run${buyer ? 's' : ''} ${CFG.bizMax} businesses. The offer was taken back.`; }
+  bizOfferEnd(oid, false); gain(world.players[key].res, { money: o.money });
+  b.owner = o.from;
+  for (const [id2, o2] of Object.entries(E.offers)) if (o2.biz === b.id && o2.from === o.from) bizOfferEnd(id2, true);
+  exNews(`💼 ${buyer.name} buys ${b.name} (${b.tick}) from ${world.players[key].name}.`, 'good');
+  logTo(o.from, '💼', `${world.players[key].name} accepted: ${b.name} is yours for ${amtText({ money: o.money })}.`, true);
+  return null;
+}
+function bizOfferBack(key, oid) {
+  const o = (exch().offers || {})[oid]; if (!o || o.from !== key) return 'That offer is gone.';
+  bizOfferEnd(oid, true); return null;
+}
+function bizBid(key, bizId, money) { // start a bidding war, or add to your side of one
+  const p = world.players[key], X = exMe(p), E = exch(), b = get(E.biz, bizId); money = Math.floor(Number(money) || 0);
+  if (!b || !b.owner) return 'Pick another player’s business.';
+  E.bw = E.bw || {}; const w = E.bw[b.id];
+  if (w) {
+    const side = w.by === key ? 'a' : b.owner === key ? 'o' : null;
+    if (!side) return 'A bidding war is already on for it.';
+    if (money < 1) return 'Put in some Money.';
+    if (!canPay(p.res, { money })) return `You don’t have ${amtText({ money })}.`;
+    pay(p.res, { money }); w[side] += money;
+    logTo(side === 'a' ? b.owner : w.by, '⚔️', `${p.name} puts ${amtText({ money })} more into the bidding war for ${b.name}.`, true);
+    return null;
+  }
+  if (!bizFull()) return 'Bidding wars open once every AI business has been taken over.';
+  if (b.owner === key) return 'That’s already yours.';
+  if (X.bwNext > now()) return `You can start another bidding war in ${Math.ceil((X.bwNext - now()) / H)} h.`;
+  if (Object.values(E.bw).some(x => x.by === key)) return 'You already have a bidding war going.';
+  if (bizCount(key) >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
+  const min = bizMinBid(b); if (money < min) return `To start a bidding war for ${b.name} put in at least ${amtText({ money: min })}.`;
+  if (!canPay(p.res, { money })) return `You don’t have ${amtText({ money })}.`;
+  pay(p.res, { money }); E.bw[b.id] = { by: key, at: now(), end: now() + CFG.bizBidHours * H, a: money, o: 0 };
+  exNews(`⚔️ HOSTILE TAKEOVER: ${p.name} starts a bidding war for ${b.name} (${b.tick}). ${world.players[b.owner].name} has ${CFG.bizBidHours} hours to hold on.`, 'war');
+  logTo(b.owner, '⚔️', `${p.name} started a bidding war for ${b.name} with ${amtText({ money })}! To keep it, put in more than half of what they put in, within ${CFG.bizBidHours} hours (Exchange, Business deals).`, true);
+  return null;
+}
+function bizDeals(t) { // offers run out, bidding wars end; how many things changed
+  const E = exch(); let ch = 0;
+  for (const [oid, o] of Object.entries(E.offers || {})) if (t - o.at >= CFG.bizOfferDays * 24 * H) { ch++; bizOfferEnd(oid, true); logTo(o.from, '💼', `Your offer ran out after ${CFG.bizOfferDays} days; the Money is back.`); }
+  for (const [id, w] of Object.entries(E.bw || {})) {
+    if (t < w.end) continue; delete E.bw[id]; ch++;
+    const b = E.biz[id], A = world.players[w.by], O = b && world.players[b.owner];
+    if (!b || !O) { if (A) gain(A.res, { money: w.a }); if (O) gain(O.res, { money: w.o }); continue; }
+    const aWins = w.a >= CFG.bizBidMul * w.o, wk = aWins ? w.by : b.owner, lk = aWins ? b.owner : w.by, ws = aWins ? w.a : w.o, ls = aWins ? w.o : w.a, W = world.players[wk], Lp = world.players[lk];
+    const back = Math.floor(ls * CFG.bizBidBack), n = Math.floor(ws / b.price);
+    if (back && Lp) gain(Lp.res, { money: back });
+    if (n && W) { const X = exMe(W); X.held[b.id] = (X.held[b.id] || 0) + n; life(X).put += ws; }
+    if (aWins) b.owner = w.by;
+    if (A) exMe(A).bwNext = t + CFG.bizBidCool * 24 * H;
+    exNews(`⚔️ ${aWins ? `${A.name} wins the bidding war: ${b.name} (${b.tick}) is theirs.` : `${O.name} holds on to ${b.name} (${b.tick}).`}`, 'war');
+    if (W) logTo(wk, '⚔️', `You won the bidding war for ${b.name}${aWins ? ': it’s yours now' : ''}. Your ${amtText({ money: ws })} went into ${n} of its shares.`, true);
+    if (Lp) logTo(lk, '⚔️', `You lost the bidding war for ${b.name}. You get half of your stake back: ${amtText({ money: back })}.`, true);
+  }
+  return ch;
+}
+function bizStart(key, planetId, name, kind, target) {
   const p = world.players[key], pl = world.planets[planetId], E = exch();
   if (!pl || !pl.colony || pl.colony.owner !== key) return 'Pick one of your colonies.';
   if (!BIZ_KINDS[kind]) return 'Pick a kind of business.';
   name = String(name || '').replace(/[^\w '&.-]/g, '').trim().slice(0, 24);
   if (name.length < 3) return 'Give it a name of 3 letters or more.';
-  if (Object.values(E.biz).some(b => b.name.toLowerCase() === name.toLowerCase())) return 'That name is taken.';
+  if (Object.values(E.biz).some(b => b.name.toLowerCase() === name.toLowerCase() && !(on(20) && !b.owner && b.id === String(target || '')))) return 'That name is taken.';
   if (bizIn(planetId).length >= CFG.bizPerColony) return `A colony has room for ${CFG.bizPerColony} businesses.`;
   if (Object.values(E.biz).filter(b => b.owner === key).length >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
-  if (!canPay(p.res, CFG.bizCost)) return `A business costs ${amtText(CFG.bizCost)}.`;
-  pay(p.res, CFG.bizCost);
+  const AI = aiBiz(), tgt = AI.length ? AI.find(b => b.id === String(target || '')) : null, cost = bizCostNow();
+  if (AI.length && !tgt) return 'Pick the AI business your new one takes over.';
+  if (!canPay(p.res, cost)) return `A business costs ${amtText(cost)}${bizFull() ? ` now: every AI business is taken, so a new one costs ${CFG.bizFoundX}×` : ''}.`;
+  pay(p.res, cost);
+  if (tgt) { exNews(`🦈 Hostile takeover: ${p.name} takes over ${tgt.name} (${tgt.tick}) on ${exName(tgt.planet)}. It closes, and its shareholders are paid out.`, 'war'); bizClose(tgt); }
   const id = 'z' + (++E.n), b = E.biz[id] = { id, owner: key, planet: planetId, name, kind, tick: uniqTick(name, Object.values(E.biz).map(x => x.tick)), price: CFG.bizStart, p0: CFG.bizStart, hist: [CFG.bizStart], next: (rand() * 2 - 1) * CFG.bizMove, mood: null, broke: null, made: E.day };
   if (on(20)) mkJoin(b);
   exNews(`🎩 New on the Exchange: ${b.name} (${b.tick}), a ${BIZ_KINDS[kind].name} on ${pl.name}, at ${b.price}.`, 'good');
@@ -2108,7 +2217,8 @@ function exTick(t) {
   while (E.day < to && n++ < 60) { if (on(20)) m += mkCatchUp(exAt(E.day + 1)); exSettle(); }
   if (E.day < to) E.day = to;
   if (on(20)) m += mkCatchUp(t);
-  return n + m > 0;
+  const dl = on(20) ? bizDeals(t) : 0;
+  return n + m + dl > 0;
 }
 // ---------- the living market (stage 20) ----------
 // world.exch.mk = { d: market day, c: { planet: city }, T: [traders], Q: [planned news] }. Prices sit on the businesses themselves:
@@ -2353,7 +2463,15 @@ function exchView(key) {
       backA: Math.round(warBack(w, w.a)), backB: Math.round(warBack(w, w.b)), mine: { [w.a]: Math.round(heldIn(p, w.a) / 10), [w.b]: Math.round(heldIn(p, w.b) / 10) } } : null,
     warNext: w ? null : exAt(E.warNext),
     room: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && bizIn(id).length < CFG.bizPerColony).map(id => ({ id, name: world.planets[id].name })),
-    mineN: Object.values(E.biz).filter(b => b.owner === key).length };
+    mineN: Object.values(E.biz).filter(b => b.owner === key).length, ...(on(20) ? dealsView(key) : {}) };
+}
+function dealsView(key) { // the takeover picker, the cost of a new business, offers and bidding wars
+  const E = exch(), X = exMe(world.players[key]), nm = k => (world.players[k] || {}).name || '?', bn = id => E.biz[id] ? E.biz[id].name : '?', full = bizFull();
+  return { ai: aiBiz().map(b => ({ id: b.id, name: b.name, tick: b.tick, where: exName(b.planet), price: b.price })).sort((x, y) => x.price - y.price), full, startCost: bizCostNow(),
+    minBid: full ? Object.fromEntries(Object.values(E.biz).filter(b => b.owner && b.owner !== key).map(b => [b.id, bizMinBid(b)])) : {}, bwNext: X.bwNext > now() ? X.bwNext : null,
+    offersIn: Object.values(E.offers || {}).filter(o => E.biz[o.biz] && E.biz[o.biz].owner === key).map(o => ({ id: o.id, biz: o.biz, name: bn(o.biz), from: nm(o.from), money: o.money, ends: o.at + CFG.bizOfferDays * 24 * H })),
+    offersOut: Object.values(E.offers || {}).filter(o => o.from === key).map(o => ({ id: o.id, biz: o.biz, name: bn(o.biz), owner: nm((E.biz[o.biz] || {}).owner), money: o.money, ends: o.at + CFG.bizOfferDays * 24 * H })),
+    bw: Object.entries(E.bw || {}).filter(([id]) => E.biz[id]).map(([id, w]) => ({ biz: id, name: bn(id), by: nm(w.by), owner: nm(E.biz[id].owner), a: w.a, o: w.o, end: w.end, side: w.by === key ? 'a' : E.biz[id].owner === key ? 'o' : null })) };
 }
 function addReport(key, r) {
   const p = world.players[key];
@@ -2863,6 +2981,7 @@ function staticView() {
   if (on(17)) S.EXCH = { kinds: BIZ_KINDS, portKinds: BIZ_PORT_KINDS, cost: CFG.bizCost, perColony: CFG.bizPerColony, max: CFG.bizMax, take: CFG.bizTake, start: CFG.bizStart, move: CFG.bizMove, raidWin: CFG.bizRaidWin, raidLoss: CFG.bizRaidLoss, sell: CFG.bizSell, sellBoom: CFG.bizSellBoom, cap: CFG.bizCap, tiers: CFG.bizTiers, tierOff: CFG.bizTierOff, tierNames: BIZ_TIER, dividend: CFG.bizDividend, dividendDays: CFG.bizDividendDays, boom: CFG.bizBoom, bust: CFG.bizBust, status: CFG.bizStatus, broke: CFG.bizBroke, rescue: CFG.bizRescue, rescueDays: CFG.bizRescueDays, rescuePrice: CFG.bizRescuePrice, rescueBonus: CFG.bizRescueBonus, rescueLock: CFG.bizRescueLock, selfDays: CFG.bizSelfDays, selfPrice: CFG.bizSelfPrice, talks: CFG.bizTalks, savvyTiers: CFG.bizSavvyTiers, truth: CFG.bizTruth, roundCost: CFG.bizRoundCost, round: CFG.bizRound, paper: CFG.bizPaper, warEvery: CFG.bizWarEvery, warDays: CFG.bizWarDays, warChest: CFG.bizWarChest, warWin: CFG.bizWarWin, warLose: CFG.bizWarLose, rally: CFG.bizRally };
   if (on(20)) {
     S.CFG.upMoney = { build: CFG.buildMoney, buildFrom: CFG.buildMoneyFrom, ship: CFG.shipMoney, shipFrom: CFG.shipMoneyFrom };
+    S.EXCH.deals = { foundX: CFG.bizFoundX, offerDays: CFG.bizOfferDays, bidHours: CFG.bizBidHours, bidMul: CFG.bizBidMul, bidBack: CFG.bizBidBack, bidCool: CFG.bizBidCool };
     S.EXCH.mk = { start: since(20), hours: CFG.mkHours, levels: CFG.bizLevels, growTake: CFG.bizGrowTake, back: CFG.bizBack, backPer: CFG.bizBackPer, backMax: CFG.bizBackMax, cut: CFG.bizCut, reach: CFG.mkReach, goods: [CFG.goodsLow, CFG.goodsTop], goodsHome: CFG.goodsHome };
   }
   if (on(16)) S.MARKET = { items: goods(), days: CFG.marketDays, sell: CFG.marketSell };
@@ -3473,7 +3592,7 @@ function api(key, name, body) {
     }
     case 'bizstart': { // open a business on one of your colonies
       if (!on(17)) return err('Unknown request.');
-      const e = bizStart(key, String(body.planet || ''), body.name, String(body.kind || '')); if (e) return err(e);
+      const e = bizStart(key, String(body.planet || ''), body.name, String(body.kind || ''), body.target); if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'extrade': { // buy or sell shares: { biz | col, n, sell }
@@ -3484,6 +3603,13 @@ function api(key, name, body) {
     case 'bizgrow': { // stage 20: spend Money on your business's next level
       if (!on(20)) return err('Unknown request.');
       const e = bizGrow(key, String(body.biz || '')); if (e) return err(e);
+      save(); return ok(key, null);
+    }
+    case 'bizoffer': case 'bizanswer': case 'bizofferback': case 'bizbid': { // business deals: { biz, money } / { offer, yes } / { offer } / { biz, money }
+      if (!on(20)) return err('Unknown request.');
+      const e = t === 'bizoffer' ? bizOffer(key, String(body.biz || ''), body.money) : t === 'bizanswer' ? bizAnswer(key, String(body.offer || ''), !!body.yes)
+        : t === 'bizofferback' ? bizOfferBack(key, String(body.offer || '')) : bizBid(key, String(body.biz || ''), body.money);
+      if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'exstop': { // stage 20: sell all of these shares if the price falls to `at` (0 takes the order back): { biz | col, at }

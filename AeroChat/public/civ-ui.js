@@ -2717,12 +2717,16 @@ window.AeroCiv = function (A) {
     // ---- start a business
     if (X.room.length && X.mineN < K.max) {
       const pick = el('select', { 'aria-label': 'Colony' }, X.room.map(r => el('option', { value: r.id, text: r.name }))), kind = el('select', { 'aria-label': 'Kind' }, Object.entries(K.kinds).map(([k, v]) => el('option', { value: k, text: `${v.icon} ${v.name}` })));
-      const name = el('input', { type: 'text', maxlength: '24', placeholder: 'Its name', 'aria-label': 'Business name', class: 'cv-bizname' });
+      const name = el('input', { type: 'text', maxlength: '24', placeholder: 'Its name', 'aria-label': 'Business name', class: 'cv-bizname' }), cost = X.startCost || K.cost, AI = X.ai || [];
+      const tgt = AI.length ? el('select', { 'aria-label': 'Business to take over', class: 'cv-takeover' }, AI.map(a => el('option', { value: a.id, text: `🦈 ${a.name} (${a.tick}) on ${a.where} · ${a.price.toFixed(1)}` }))) : null;
+      const deal = AI.length ? `Hostile takeover: your new business takes over one of the ${AI.length} AI business${AI.length === 1 ? '' : 'es'} left. It closes, and everybody holding its shares is paid out. ` : X.full ? `Every AI business has been taken over, so a new one costs ${K.deals.foundX}×. Or buy a player's business: make an offer, or start a bidding war (open a planet card below). ` : '';
       body.appendChild(el('div', { class: 'cv-sec cv-bizstart' }, el('h4', { text: '🏗️ Start a business' }),
-        el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Costs ${amtList(K.cost)}. It starts at ${K.start} a share and pays you 🪙 ${fmtN(K.take)} a day at that price (more when it's up, less when it's down, nothing while bust), also while you're away. Up to ${K.perColony} a colony, ${K.max} in all (you run ${X.mineN}). ${X.mk ? `Traders move in and set its price. Other players' shares in it add up to ${Math.round(K.mk.backMax * 100)}% to your takings, and Money takes it up to level ${K.mk.levels}.` : `Its price moves up to ${Math.round(K.move * 100)}% a day.`} A raid your colony wins adds ${K.raidWin * 100}%, one it loses takes ${K.raidLoss * 100}%. At ${K.broke} it goes bust.` }),
-        el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } }, pick, kind, name,
-          el('button', { class: 'btn small', disabled: !canPay(K.cost), text: `Open it · ${amtList(K.cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) }))));
+        deal ? el('p', { class: 'cv-dealnote', style: { fontSize: '12px', margin: '2px 0 4px' }, text: deal }) : null,
+        el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Costs ${amtList(cost)}. It starts at ${K.start} a share and pays you 🪙 ${fmtN(K.take)} a day at that price (more when it's up, less when it's down, nothing while bust), also while you're away. Up to ${K.perColony} a colony, ${K.max} in all (you run ${X.mineN}). ${X.mk ? `Traders move in and set its price. Other players' shares in it add up to ${Math.round(K.mk.backMax * 100)}% to your takings, and Money takes it up to level ${K.mk.levels}.` : `Its price moves up to ${Math.round(K.move * 100)}% a day.`} A raid your colony wins adds ${K.raidWin * 100}%, one it loses takes ${K.raidLoss * 100}%. At ${K.broke} it goes bust.` }),
+        el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } }, pick, kind, name, tgt,
+          el('button', { class: 'btn small', disabled: !canPay(cost), text: `${tgt ? 'Take over' : 'Open it'} · ${amtList(cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value, ...(tgt ? { target: tgt.value } : {}) }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) }))));
     }
+    if (X.mk) dealsBox(body, X, K);
     // ---- the spaceport bar and the paper
     const tiers = K.savvyTiers, bar = el('div', { class: 'cv-sec cv-bar2' }, el('h4', { text: `🛰️ Spaceport bar · Savvy ${X.savvy}` }),
       el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${K.talks} rumours a day about ${X.mk ? 'news that is on its way: the more Savvy, the earlier you hear it' : `tomorrow's moves`}. At your Savvy about ${Math.round(X.truth * 100)}% of them are true. ${X.savvy < tiers[1] ? `At ${tiers[1]} you hear which business moves.` : X.savvy < tiers[3] ? `At ${tiers[3]} you hear how much.` : 'You hear which business and how much.'} Savvy grows by 1 each day you trade, and by ${K.round} with a round for the bar.` }),
@@ -2743,6 +2747,29 @@ window.AeroCiv = function (A) {
     if (!X.feed.length) feed.appendChild(el('small', { text: 'Nothing yet.' }));
     if (!X.war && X.warNext) feed.appendChild(el('small', { text: `The next price war can start in ${fmtDur(X.warNext - now())}, between the two biggest planet tickers.` }));
     body.appendChild(feed);
+  }
+  function dealsBox(body, X, K) { // offers and bidding wars over players' businesses
+    const I = X.offersIn || [], O = X.offersOut || [], B = X.bw || [], D = K.deals; if (!I.length && !O.length && !B.length && !X.full) return;
+    const box = el('div', { class: 'cv-sec cv-deals' }, el('h4', { text: '💼 Business deals' }),
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: X.full ? `Buy a player's business: make an offer (any price; the Money is held until they answer, ${D.offerDays} days at most), or start a bidding war. A bidding war lasts ${D.bidHours} hours: the attacker wins with at least ${D.bidMul}× what the owner put in. The winner's Money goes into the business's shares; the loser gets ${Math.round(D.bidBack * 100)}% back. After a bidding war you wait ${D.bidCool} days to start another.${X.bwNext ? ` You can start one again in ${fmtDur(X.bwNext - now())}.` : ''}` : 'Offers and bidding wars open once every AI business has been taken over.' }));
+    const money = (v, cls) => el('input', { type: 'number', min: '1', step: '1000', value: String(v), class: 'cv-qty ' + cls, 'aria-label': 'Money' });
+    for (const o of I) box.appendChild(el('div', { class: 'cv-deal in', 'data-offer': o.id }, el('span', { text: `💼 ${o.from} offers 🪙 ${fmtN(o.money)} for ${o.name} (runs out in ${fmtDur(o.ends - now())}) ` }),
+      el('button', { class: 'btn tiny green yes', text: '✓ Accept', onclick: () => hubAct('bizanswer', { offer: o.id, yes: true }, () => { ding([523, 784]); toast(`💼 Sold ${o.name} to ${o.from}.`); }) }),
+      el('button', { class: 'btn tiny no', text: '✕ Decline', onclick: () => hubAct('bizanswer', { offer: o.id, yes: false }) })));
+    for (const o of O) box.appendChild(el('div', { class: 'cv-deal out', 'data-offer': o.id }, el('span', { text: `📨 Your offer: 🪙 ${fmtN(o.money)} to ${o.owner} for ${o.name} ` }),
+      el('button', { class: 'btn tiny back', text: 'Take it back', onclick: () => hubAct('bizofferback', { offer: o.id }) })));
+    for (const w of B) {
+      const q = money(Math.max(1000, w.side === 'o' ? Math.ceil(w.a / D.bidMul) - w.o + 1 : D.bidMul * w.o - w.a), 'cv-bwadd'), lead = w.a >= D.bidMul * w.o;
+      box.appendChild(el('div', { class: 'cv-deal war', 'data-bw': w.biz }, el('span', { text: `⚔️ ${w.by} vs ${w.owner} for ${w.name}: 🪙 ${fmtN(w.a)} vs 🪙 ${fmtN(w.o)} (${lead ? `${w.by} is winning` : `${w.owner} holds on`}) · ends in ${fmtDur(w.end - now())} ` }),
+        ...(w.side ? [q, el('button', { class: 'btn tiny add', text: 'Put in more', onclick: () => hubAct('bizbid', { biz: w.biz, money: +q.value || 0 }, () => toast('⚔️ More Money is in.')) })] : [])));
+    }
+    body.appendChild(box);
+  }
+  function dealRow(b, X, K) { // under a player's business when every AI business is gone: an offer, or a bidding war
+    const min = (X.minBid || {})[b.id]; if (!X.full || !min || b.mine || !b.owner) return null;
+    const busy = (X.bw || []).some(w => w.biz === b.id), off = el('input', { type: 'number', min: '1', step: '1000', value: String(min), class: 'cv-qty cv-offer', 'aria-label': 'Offer' }), bid = el('input', { type: 'number', min: String(min), step: '1000', value: String(min), class: 'cv-qty cv-bid', 'aria-label': 'Bidding war stake' });
+    return el('div', { class: 'act deal' }, off, el('button', { class: 'btn tiny offer', text: '💼 Make an offer', onclick: () => hubAct('bizoffer', { biz: b.id, money: +off.value || 0 }, () => toast(`💼 Offer sent to ${b.owner}.`)) }),
+      bid, el('button', { class: 'btn tiny bidwar', disabled: busy || !!X.bwNext, title: `At least 🪙 ${fmtN(min)} to start.`, text: busy ? '⚔️ Bidding war on' : '⚔️ Bidding war', onclick: () => hubAct('bizbid', { biz: b.id, money: +bid.value || 0 }, () => { ding([392, 523]); toast(`⚔️ Bidding war for ${b.name} started.`); }) }));
   }
   let exOpen = null; // the planet whose card is open ('-': none)
   function bigLine(h) { // a planet's last week, with its highest and lowest point
@@ -2791,6 +2818,7 @@ window.AeroCiv = function (A) {
             const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
             if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
             r.appendChild(a);
+            const dr = dealRow(b, X, K); if (dr) r.appendChild(dr);
           }
           box.appendChild(r);
         }

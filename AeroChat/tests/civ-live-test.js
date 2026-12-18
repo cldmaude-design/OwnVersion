@@ -21,10 +21,10 @@ const hours = h => { clock += h * H; quiet(); civ.tick(); }, near = (a, b, d = 1
 civ.tick(); let x = X();
 check('three trading planets are open from the start', x.cols.length === 3 && x.cols.every(c => x.mk.cities[c.planet].port && c.tick) && x.biz.length === 13, x.cols.length);
 check('with traders on each', x.mk.traders === 3 * CFG.mkTraders);
-A('bizstart', { planet: ha, name: 'Rusty Comet', kind: 'cantina' });
+A('bizstart', { planet: ha, name: 'Rusty Comet', kind: 'cantina', target: 'port32' });
 let rc = Object.values(E.biz).find(b => b.name === 'Rusty Comet');
 check('a business brings traders to its planet', X().mk.traders === 4 * CFG.mkTraders && !!E.mk.c[ha]);
-A('bizstart', { planet: ha, name: 'Nova Yards', kind: 'yard' });
+A('bizstart', { planet: ha, name: 'Nova Yards', kind: 'yard', target: 'port33' });
 check('a second one is traded too, and the planet gets its ticker', E.mk.T.filter(t => t.c === ha).every(t => t.h.length === 2 && t.r.length === 2) && !!X().cols.find(c => c.planet === ha).tick);
 // market days
 const d0 = E.mk.d, p0 = E.biz.port10.price; hours(CFG.mkHours);
