@@ -293,7 +293,7 @@ const CFG = {
   farmSell: 0.04,           // harvests on a Farm colony are sold too: this much Money per Food
   farmRoom: 0.1,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
-  // stage 25: the research tree lasts about a month (owner, 2026-12-18). Deep research goes on after it
+  // stage 25B: the research tree lasts about a month (owner, 2026-12-18). Deep research goes on after it
   techMins25: [0, 5, 15, 40, 480, 3000], // minutes by tier, without labs. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
   techScience25: [0, 30, 90, 200, 1200, 8000], // Science by tier: the top tiers need Research Labs
   deepScience25: 9000, deepRare25: 0.7, // deep research, level 1: this much Science, and this share of its rare resources
@@ -511,7 +511,7 @@ const shipBase = cls => { // stage 24: the more advanced a ship, the more Titani
 const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(shipBase(cls), 1 - off) : shipBase(cls); };
 const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship); return off ? scaleAmt(c, 1 - off) : c; };
 const labLevels = p => p.colonies.reduce((n, id) => n + (world.planets[id] && world.planets[id].colony ? kindLevels(world.planets[id], 'lab') : 0), 0);
-const labFast = p => on(25) ? Math.min(CFG.labSpeedMax, CFG.labSpeed * labLevels(p)) : 0; // stage 25
+const labFast = p => on(25) ? Math.min(CFG.labSpeedMax, CFG.labSpeed * labLevels(p)) : 0; // stage 25B
 const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0) + labFast(p)));
 const PT24 = { crystal: { spots: 3, bonus: '+50% crystal mining, +10% science, 3 more building spots in its caves' }, lush: { room: 0.15, bonus: '+30% crop yields, 15% more room for colonists' }, ocean: { income: 0.4, bonus: 'Grows Bubble Kelp, +40% Money from taxes and markets, Water Purifiers count double' } };
 for (const [id, t] of Object.entries(TECH)) if (t.alt) { t.excludes = [t.alt]; TECH[t.alt].excludes = [id]; }
@@ -3257,9 +3257,9 @@ function staticView() {
   return S;
 }
 const techCost = id => { const t = TECH[id].t, c = tierCost(t), m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
-// stage 25: what a tier costs and how long it takes
+// stage 25B: what a tier costs and how long it takes
 const tierCost = t => on(25) ? { ...TIER_COST[t].cost, science: CFG.techScience25[t] } : TIER_COST[t].cost;
-const tierMins = t => on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stage 25
+const tierMins = t => on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stage 25B
 const techMs = id => Math.round(tierMins(TECH[id].t) * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }
 const shipUpgradeCost = s => {

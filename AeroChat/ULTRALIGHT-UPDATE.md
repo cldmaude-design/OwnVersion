@@ -254,7 +254,8 @@ Left out from the mod: guards, bribes, NPC buyers, real-time prices and anything
 
 Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 20,000 Metal, put spare Money above 40,000 into shares, rescue their own, back their side; stage 16 → 17): raids won from day 15 casual:3 89.7% → 89.0%, regular:1 95.7% → 95.5%, group 96.3% → 96.2%. Bots opened about 3 businesses each by day 28 and bought 12,000 to 47,000 Money in shares. Day-28 Money 44,000 to 46,000 (was 49,000 to 54,000), the rest sits in shares. Stages 8 and 11 to 16 play exactly as at `d2bdbee`. Tests: `civ-exchange-test` (50 checks), `ui-exchange-test` (port 8830), `civ-stage-test`.
 
-## Stage 25: research lasts about a month and runs on labs (2026-12-18, branch `claude/research-month`)
+## Stage 25B: research lasts about a month and runs on labs (2026-12-18, branch `claude/research-month`)
+Stage 25 has two halves behind one switch, `on(25)`: 25 = paced exploring and settling (`claude/explore-pacing`), 25B = this. They go live together.
 Status: built, **not live, not merged**. Owner's wishes: new unlocks for 28 to 30 days; Science must not pile up; building Research Labs must pay. Deep research (stage 24) goes on after the tree.
 On top of stage 24 and `claude/tutorial-update`. `CFG.lightStage` is 25 there, so merging turns it on; 24 gives the old research back.
 | | Before | Now | Dial |
