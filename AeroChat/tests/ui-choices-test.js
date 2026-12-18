@@ -78,7 +78,7 @@ app.whenReady().then(async () => {
   await clean('damaged colony'); await shot('1-damaged');
   await clicks('repair it', '.cv-fix .btn', 'Repair it now', 1300);
   check(!home.colony.fix && !(await has('.cv-fix')), 'the box goes away after the repairs');
-  t = await text('.cv-comfort'); check(/Comfort \d+: \d extra building spot/.test(t), 'comfort is explained: ' + t);
+  t = await text('.cv-comfort'); check(/Comfort \d+: \d+ extra building spot/.test(t), 'comfort is explained: ' + t);
 
   // ---------- land and Orbital Assembly ----------
   await colonyTab('Build'); t = await text('.cv-land'); check(/Buy land/.test(t) && /0 of 10/.test(t), 'land for sale: ' + t);

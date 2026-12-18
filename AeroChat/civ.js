@@ -250,7 +250,7 @@ const CFG = {
   bizWarEvery: 7, bizWarDays: 3, bizWarChest: 100000, bizWarWin: 0.08, bizWarLose: 0.07, bizRally: 0.1, // price wars: every 7 days, 3 contests; each side's chest; winner and loser moves; the rhythm game's most
   // stage 24: every resource has a use, every choice is a real one, and a lost raid hurts (STAGE-24-PLAN.md). 21 to 23 are the art and pet stages: they have no rules here.
   // Lost raids. severity = how far the winning side was ahead, 0 to 1. Everything below grows with it
-  raidSq24: 0.0012,         // [raidSq18] normal raids from week 3: warships that fit the enemy are worth more now, so the enemy is stronger
+  raidSq24: 0.00095,        // [raidSq18] normal raids from week 3: warships that fit the enemy are worth more now, so the enemy is stronger
   mercy24: 24,              // [mercyHours] the owner not seen for this long: half the damage, and the colony can't be wiped out. A night or a workday away is no shelter
   wipeStrength: 200,        // a raid at least this strong is a high level raid: it can destroy a colony (never your home), also one with ships on guard...
   wipe24: 0.5,              // ...when it was at least this one-sided, and no wave was held
@@ -281,11 +281,11 @@ const CFG = {
   waterPer: 0.03, waterMax: 0.3, waterRoom: 3, // a Water Purifier level: crops grow this much faster in its colony, up to this much, and it has room for so many more colonists
   perkPartner: [0, 0, 0.5, 0.75], perkMax: 0.4, // a Partner and a Co-owner get this share of a business's perk
   forgeAlien: 3, forgeTitanium: 60, // the Alien Forge: Alien Tech in, Titanium out
-  surveyEach: { crystal: 8, titanium: 5, quantum: 1.5 }, surveyMax: 2, // Long-Range Survey: what an Explorer docked at a colony brings in an hour, and how many count there
-  comfortPer: 12, comfortMax: 5, // habitability points past the cap (air, water, climate, parks, decorations): so many are one more building spot, up to this many
+  surveyEach: { crystal: 16, titanium: 10, quantum: 3 }, surveyMax: 2, // Long-Range Survey: what an Explorer docked at a colony brings in an hour, and how many count there
+  comfortPer: 10, comfortMax: 12, // habitability points past the cap (air, water, climate, parks, decorations): so many are one more building spot, up to this many
   perennialWait: 0.5,       // Perennial Strains: the Auto-Replanter brings a crop in after this share of its usual window
   factoryBiz: 0.35, factoryCap: 0.5, // a Factory colony holds this much more between visits; businesses on a Factory colony take in this much more
-  landFirst: 5000, landCrystal: 120, landGrow: 1.35, landMax: 10, // Money and Crystal buy land: one more building spot in a colony for good, the first for this much, each next one this much more, up to so many
+  landFirst: 5000, landCrystal: 120, landGrow: 1.35, landMax: 15, // Money and Crystal buy land: one more building spot in a colony for good, the first for this much, each next one this much more, up to so many
   farmSell: 0.05,           // harvests on a Farm colony are sold too: this much Money per Food
   farmRoom: 0.15,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
@@ -463,23 +463,24 @@ const TECH = {
 };
 // stage 24: what changes in the tree, so that both halves of a pair are worth it. effOf() and the page read these on top of TECH
 const TECH24 = {
-  detect: { eff: { detect: 1, eliteLoot: 0.5 }, desc: 'See every unexplored planet’s type on the Star Map, and elite raids leave 50% more behind, Bubbles too.' },
+  detect: { eff: { detect: 1, eliteLoot: 0.5, income: 0.15 }, desc: 'See every unexplored planet’s type on the Star Map. Others pay for your charts: +15% Money from taxes and markets. Elite raids leave 50% more behind, Bubbles too.' },
+  cruiser: { eff: { atk: 0.2 }, desc: 'Unlocks the mighty Star Cruiser, and +20% ship attack.' },
   survey: { eff: { exploreLoot: 0.6, survey: 1 }, desc: 'Explorers bring back 60% more. While docked, up to 2 per colony keep finding Crystal, Titanium and Quantum.' },
   perennial: { desc: 'Ripe crops never wilt, and harvests are 10% bigger. The Auto-Replanter brings crops in twice as soon, so you get more harvests while you’re away.' },
   excavators: { eff: { mineRate: 0.3, rareRate: 0.6 }, desc: '+30% mining, and another 60% for Crystal, Titanium, Quantum and Alien Tech.' },
   orbital: { eff: { builders: 1, buildTime: -0.25, autoBuild: 1, colonyDef: 0.15, fixFast: 0.5 }, desc: 'One more construction at once in every colony, 25% faster, and the crew goes on with a building’s next level by itself for a day after your last visit. +15% colony defense, and repairs after a lost raid take half as long.' },
-  emp: { eff: { colonyDef: 0.25, vs_robot: 0.3 }, desc: '+25% colony defense, and 30% more against the Null Legion.' },
+  emp: { eff: { colonyDef: 0.2, vs_robot: 0.3 }, desc: '+20% colony defense, and 30% more against the Null Legion.' },
   beacon: { eff: { invFreq: -0.3, alienAtk: 0.45 }, desc: 'Raids are 30% rarer, and ships fight 45% better against aliens, elite raids too.' },
 };
 const effOf = id => (on(24) && TECH24[id] && TECH24[id].eff) || (TECH[id] || {}).eff || {};
 // stage 24: deep research. p.deep = { line: levels done }. mod = the key in mods(), step = what a level adds to it
 const DEEP = {
-  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 4000, quantum: 250, energy: 6000, money: 1500 }, mod: 'bizMore', step: 0.04, mod2: 'eliteLoot', step2: 0.12, desc: 'New trade contacts: your businesses take in 4% more per level, and elite raids leave 12% more behind, Bubbles too.' },
-  soil: { b: 'agri', name: 'Living Soil', icon: '🪱', cost: { science: 4000, food: 3000, minerals: 8000, money: 1500 }, mod: 'room', step: 0.06, desc: '+6% room for colonists in every colony per level. More colonists pay more taxes.' },
-  optics: { b: 'mining', name: 'Crystal Optics', icon: '💎', cost: { science: 4000, crystal: 1000, minerals: 8000, money: 1500 }, mod: 'income', step: 0.08, desc: '+8% Money from taxes and markets per level.' },
-  frames: { b: 'ships', name: 'Titan Frames', icon: '🔷', cost: { science: 4000, titanium: 900, metal: 6000, money: 1500 }, mod: 'elitePow', step: 0.06, desc: '+6% ship power in elite raids and against the Hive Ark per level.' },
-  clocks: { b: 'eng', name: 'Quantum Clocks', icon: '✨', cost: { science: 4000, quantum: 300, energy: 8000, money: 1500 }, mod: 'haste', step: 0.06, mod2: 'make', step2: 0.04, desc: 'Buildings, ships and research go 6% faster per level, and mines, labs and generators make 4% more.' },
-  xeno: { b: 'defense', name: 'Xeno Armor', icon: '👾', cost: { science: 4000, alientech: 25, energy: 6000, money: 1500 }, mod: 'colonyDef', step: 0.03, desc: '+3% colony defense per level.' },
+  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 4000, quantum: 250, energy: 6000, money: 4000 }, mod: 'bizMore', step: 0.04, mod2: 'eliteLoot', step2: 0.12, desc: 'New trade contacts: your businesses take in 4% more per level, and elite raids leave 12% more behind, Bubbles too.' },
+  soil: { b: 'agri', name: 'Living Soil', icon: '🪱', cost: { science: 4000, food: 3000, minerals: 8000, money: 4000 }, mod: 'room', step: 0.06, desc: '+6% room for colonists in every colony per level. More colonists pay more taxes.' },
+  optics: { b: 'mining', name: 'Crystal Optics', icon: '💎', cost: { science: 4000, crystal: 1000, minerals: 8000, money: 4000 }, mod: 'income', step: 0.08, desc: '+8% Money from taxes and markets per level.' },
+  frames: { b: 'ships', name: 'Titan Frames', icon: '🔷', cost: { science: 4000, titanium: 900, metal: 6000, money: 4000 }, mod: 'elitePow', step: 0.06, desc: '+6% ship power in elite raids and against the Hive Ark per level.' },
+  clocks: { b: 'eng', name: 'Quantum Clocks', icon: '✨', cost: { science: 4000, quantum: 300, energy: 8000, money: 4000 }, mod: 'haste', step: 0.06, mod2: 'make', step2: 0.04, desc: 'Buildings, ships and research go 6% faster per level, and mines, labs and generators make 4% more.' },
+  xeno: { b: 'defense', name: 'Xeno Armor', icon: '👾', cost: { science: 4000, alientech: 25, energy: 6000, money: 4000 }, mod: 'colonyDef', step: 0.03, desc: '+3% colony defense per level.' },
 };
 const deepOf = id => (String(id).startsWith('deep:') ? DEEP[id.slice(5)] : null);
 const labName = id => (deepOf(id) || TECH[id]).name;

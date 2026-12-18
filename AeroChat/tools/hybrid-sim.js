@@ -118,6 +118,7 @@ const PLAN0 = [ // what a sensible player builds, in order: kind and total level
 ];
 if (process.env.EXTRA) for (const x of process.env.EXTRA.split(',')) { const [k, n] = x.split(':'); PLAN0.push([k, +n]); }
 const PLAN = process.env.UNSKILLED ? (() => { let x = 7; const r = () => (x = (x * 16807) % 2147483647) / 2147483647; const a = PLAN0.map(e => [...e]); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })() : process.env.DEF_FIRST ? PLAN0.map(([k, n]) => k === 'turret' || k === 'shield' ? [k, Math.ceil(n * 1.5)] : [k, n]) : PLAN0;
+if (!process.env.OLDBOTS) PLAN.push(...[['climate', 5], ['oxygen', 5], ['park', 5], ['water', 5], ['market', 12], ['storage', 10], ['spaceport', 5], ['shield', 10], ['turret', 30], ['mine', 30], ['farm', 15]].map(([k, n]) => [k, process.env.DEF_FIRST && (k === 'turret' || k === 'shield') ? Math.ceil(n * 1.5) : n])); // stage 24: goes on after the list, and raises the habitability buildings for Comfort. Not shuffled: thirty turrets first is no 'random' player
 const RESEARCH = ['soil', 'drills', 'solar', 'scanners', 'radar', 'silos', 'planetshield', 'irrigation', 'deepcore', 'engines', 'construction', 'autoturret', 'hydro', 'deflectors', 'sensors', 'thrusters', 'fortify', 'drones',
   'discovery', 'genetic', 'automine', 'deepspace', 'blasters', 'cargobays', 'emp', 'orbital', 'perennial', 'cleanmine', 'survey', 'swarm', 'beacon', 'terraform', 'alienbotany', 'excavators', 'detect', 'cruiser'];
 const GOAL = { metal: 1500, minerals: 900, crystal: 200, titanium: 200, quantum: 30, alientech: 8 }; // about how much of it feels like enough
@@ -128,6 +129,7 @@ const WORTH = { food: 1, energy: 1, metal: 1.2, minerals: 1, science: 3, crystal
 const STUDY = { home: ['lush', 'crystal', 'ocean', 'desert'], f1: ['detect', 'survey', 'neither'], f2: ['alienbotany', 'perennial', 'neither'], f3: ['excavators', 'cleanmine', 'neither'], f4: ['terraform', 'orbital', 'neither'], f5: ['cruiser', 'swarm', 'neither'], f6: ['beacon', 'emp', 'neither'],
   role: ['none', 'farm', 'factory', 'fortress'], biz: ['cantina', 'yard', 'lab', 'post', 'mix', 'none'], deep: ['signals', 'soil', 'optics', 'frames', 'clocks', 'xeno', 'mix', 'none'], liner: ['yes', 'no'], prep: ['best', 'divert', 'evacuate', 'shelter', 'none'],
   skip: ['nothing', 'nothing', 'storage', 'water', 'oxygen', 'climate', 'park', 'market', 'lab', 'turret', 'shield', 'farm', 'decor'], land: ['yes', 'yes', 'yes', 'no'], order: ['fit', 'seal', 'shelter'], ship: ['mix', 'interceptor', 'burner', 'lancer', 'tender'] };
+for (const o of (process.env.OPTIONS || '').split(',').filter(Boolean)) { const [f, v] = o.split('='); STUDY[f] = v.split('/'); } // OPTIONS=skip=nothing/park/water: only these, so each gets more players
 const ONLY = process.env.STUDY && process.env.STUDY !== '1' ? process.env.STUDY.split(',') : null; // STUDY=role,biz: only those; the rest stays as the style has it
 function makeBots(G, opt, seed, bubbles, S) {
   const { civ, X, SIM } = G, { CFG } = X, W = civ._world();
@@ -402,11 +404,15 @@ function makeBots(G, opt, seed, bubbles, S) {
     const buy = (z, money) => { let n = Math.floor(Math.min(money, cash() - 10000) / z.price / 1.12); for (let i = 0; i < 3 && n > 0; i++, n = Math.floor(n / 2)) { const m0 = cash(); if (call(b, 'extrade', { biz: z.id, n })) { S.ex.bought++; S.ex.spent += m0 - cash(); return true; } } return false; };
     if (smart) {
       const T = b.tips = b.tips || [];
-      for (const x of [...T]) if (M.d >= x.md) { const z = E.biz[x.biz]; if (z) sell(z); T.splice(T.indexOf(x), 1); }
-      for (let i = 0; i < CFG.bizTalks; i++) { if (!call(b, 'extalk')) break; const r = p.ex.rum[0]; if (!r.biz || r.md === undefined || p.ex.savvy < CFG.bizSavvyTiers[1]) continue; const z = E.biz[r.biz]; if (!r.up) sell(z); else if (!T.some(x => x.biz === r.biz) && buy(z, cash() * 0.6)) T.push({ biz: r.biz, md: r.md }); }
+      for (const x of [...T]) if (M.d >= x.md) { const z = E.biz[x.biz]; if (z && !(s24 && z.owner && z.owner !== b.key)) sell(z); T.splice(T.indexOf(x), 1); }
+      for (let i = 0; i < CFG.bizTalks; i++) { if (!call(b, 'extalk')) break; const r = p.ex.rum[0]; if (!r.biz || r.md === undefined || p.ex.savvy < CFG.bizSavvyTiers[1]) continue; const z = E.biz[r.biz]; if (!r.up) { if (!(s24 && z.owner && z.owner !== b.key)) sell(z); } else if (!T.some(x => x.biz === r.biz) && (!s24 || process.env.OLDBOTS || cash() > 80000) && buy(z, cash() * (s24 ? 0.25 : 0.6))) T.push({ biz: r.biz, md: r.md }); }
+      if (s24 && !process.env.OLDBOTS) { // stage 24: backing friends pays best, so that comes first and stays. Tips and bargains are for the rest
+        let keep = 15000; for (const id of p.colonies) { const pl = W.planets[id], L = pl && pl.colony && X.landPrice(pl.colony); if (L) keep += L.money * 1.1; } if (p.colonies.length < X.maxColonies(p)) keep += (CFG.landCost[p.colonies.length] || 0) * 1.2; // land and new colonies come first
+        if (cash() > keep + 5000) for (const z of all.filter(z => z.owner && z.owner !== b.key && !z.broke).sort((x, y) => (y.lvl || 1) - (x.lvl || 1))) { if (cash() < keep + 5000) break; buy(z, Math.min(cash() - keep, cash() * 0.4)); }
+      }
       if (cash() > 20000) call(b, 'exround');
-      for (const z of all) if (held()[z.id] > 0 && !T.some(x => x.biz === z.id) && z.price > 0.98 * X.mkUsual(z)) sell(z);
-      const c = all.filter(z => !z.broke && !M.c[z.planet].bad && z.price < 0.88 * X.mkUsual(z)).sort((x, y) => x.price / X.mkUsual(x) - y.price / X.mkUsual(y))[0]; if (c && cash() > 20000) buy(c, cash() * 0.4);
+      for (const z of all) if (held()[z.id] > 0 && !(s24 && !process.env.OLDBOTS && z.owner && z.owner !== b.key) && !T.some(x => x.biz === z.id) && z.price > 0.98 * X.mkUsual(z)) sell(z);
+      const c = all.filter(z => !z.broke && !M.c[z.planet].bad && z.price < 0.88 * X.mkUsual(z)).sort((x, y) => x.price / X.mkUsual(x) - y.price / X.mkUsual(y))[0]; if (c && cash() > (s24 && !process.env.OLDBOTS ? 80000 : 20000)) buy(c, cash() * (s24 ? 0.2 : 0.4));
     } else if (cash() > 25000 && b.r() < b.k.prep + 0.2) { const pool = s24 && b.r() < 0.75 ? all.filter(z => z.owner && z.owner !== b.key) : all, z = (pool.length ? pool : all)[Math.floor(b.r() * (pool.length || all.length))]; if (!z.broke && buy(z, 0.3 * cash())) call(b, 'exstop', { biz: z.id, at: z.price * 0.75 }); }
     if (cash() < 5000) for (const id in held()) { sell(E.biz[id]); break; }
     const w = E.war; if (w && !w.back[b.key]) { const own = [w.a, w.b].find(x => p.colonies.includes(x)); if (own || b.r() < 0.3) call(b, 'exside', { side: own || (b.r() < 0.5 ? w.a : w.b) }); }
