@@ -317,7 +317,7 @@ Numbers are in `CFG` under "the ultralight update".
 - Cloud session: `node tools/cloud-setup.js` once, then use the line it prints. Put its `NODE_OPTIONS` in front of **every** run: "Cannot find module C:/Users/…" means it was missing.
 
 ## Stage 25: paced exploring and settling, selling any amount (2026-12-18, branch `claude/explore-pacing`)
-Status: done, not live. From `claude/tutorial-update` (a08e817), so it holds stage 24 too. The old slow exploring (`claude/aero-pacing`, also called stage 15) was never merged; only its exploring part came over.
+Status: done, not live, on top of the live build (`LIVE-NOW.md`, stage 24). Stage 25 = this + slower research (`claude/research-month`, its numbers are still being worked out in another chat, so it is NOT merged here). Both use `on(25)`. A trial merge of 124de47 clashed in one spot, the end of `staticView` in civ.js (keep both sides); all 39 rules tests passed. Sim of the trial merge, regular:1, 60 galaxies, 28 days: raids won from day 15 85.2% → 84.7%, building levels 505 → 500. The old slow exploring (`claude/aero-pacing`, also called stage 15) was never merged; only its exploring part came over.
 
 | Rule | Numbers | Where |
 |---|---|---|

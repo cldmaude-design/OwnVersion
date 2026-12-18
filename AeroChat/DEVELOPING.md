@@ -197,6 +197,13 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Never shuffle a build list with big targets for the random player: thirty turrets first is not a random player (39 levels instead of 280).
 - When the sim skips time, every new clock in the game needs a line in `wake()`. `--verify --runs 4` shows it in 15 seconds.
 
+### Stage 25 (paced exploring and settling, selling any amount)
+- A long mission needs `mission.there` (reached the planet) next to `arrive` (done), or the ship crawls across the map for a day.
+- Splitting a sale into tiny bits must never pay more: round Money down, and keep the moving price unrounded (4 digits hid a sale of 1).
+- Simulated players keep one or two Explorers, so they barely feel slower exploring. Don't judge exploring pace by them alone.
+- Two chats can build the same stage number. Fetch and look for a branch with the same stage before starting, and again before pushing.
+- Group sims (`casual:3`, `regular:6`) take many times longer than solo ones. Start with solo.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
