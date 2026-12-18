@@ -195,9 +195,10 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Never shuffle a build list with big targets for the random player: thirty turrets first is not a random player (39 levels instead of 280).
 - When the sim skips time, every new clock in the game needs a line in `wake()`. `--verify --runs 4` shows it in 15 seconds.
 
-### Stage 25 (research lasts a month)
+### Stage 25 (research lasts a month and runs on labs)
 - To compare pacing, copy civ.js once per variant and change one table; 80 galaxies x 28 days x 2 player kinds take about 3 minutes a variant. Tech count per day is in `daily[].tech`.
 - With 24 galaxies the difference between variants was inside the margin of chance. Compute that margin (resample the galaxies) before choosing.
+- Dearer research alone makes labs needed, but extra labs stay worthless while time is the limit: they also have to make research faster. Test a choice with none, normal and extra (`PICK=skip=lab`, a copy of the sim with more labs in PLAN).
 - Check an old branch for a finished idea before building it: the slow research was already on `claude/aero-pacing`, never merged.
 
 ## How a stage runs (Joey's rule, always)

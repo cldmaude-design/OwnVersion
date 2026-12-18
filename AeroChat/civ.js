@@ -294,7 +294,10 @@ const CFG = {
   farmRoom: 0.1,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
   // stage 25: the research tree lasts about a month (owner, 2026-12-18). Deep research goes on after it
-  techMins25: [0, 5, 15, 40, 480, 2400], // minutes by tier. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
+  techMins25: [0, 5, 15, 40, 480, 3000], // minutes by tier, without labs. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
+  techScience25: [0, 30, 90, 200, 1200, 8000], // Science by tier: the top tiers need Research Labs
+  deepScience25: 9000, deepRare25: 0.7, // deep research, level 1: this much Science, and this share of its rare resources
+  labSpeed: 0.015, labSpeedMax: 0.6, // [0] every Research Lab level, in all colonies, speeds up research by this much, up to this much
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
   // social
@@ -499,14 +502,17 @@ const alienCost = p => ({ alientech: Math.round(CFG.alienFirst * CFG.alienGrow *
 const deepOf = id => (String(id).startsWith('deep:') ? DEEP[id.slice(5)] : null);
 const labName = id => (deepOf(id) || TECH[id]).name;
 const deepLocked = (p, k) => (Object.keys(TECH).some(id => TECH[id].b === DEEP[k].b && TECH[id].t === 5 && p.tech.includes(id)) ? null : `Opens with the last research of ${BRANCHES[DEEP[k].b].name}.`);
-const deepCost = (p, k) => scaleAmt(DEEP[k].cost, CFG.deepGrow ** ((p.deep || {})[k] || 0) * CFG.deepAll ** Object.values(p.deep || {}).reduce((a, b) => a + b, 0));
+const deepBase = k => on(25) ? Object.fromEntries(Object.entries(DEEP[k].cost).map(([r, n]) => [r, r === 'science' ? CFG.deepScience25 : RES[r].rare ? Math.round(n * CFG.deepRare25) : n])) : DEEP[k].cost;
+const deepCost = (p, k) => scaleAmt(deepBase(k), CFG.deepGrow ** ((p.deep || {})[k] || 0) * CFG.deepAll ** Object.values(p.deep || {}).reduce((a, b) => a + b, 0));
 const labCost = (p, id) => { const c = deepOf(id) ? deepCost(p, id.slice(5)) : techCost(id), off = perkOf(p, 'lab'); return off ? scaleAmt(c, 1 - off) : c; };
 const shipBase = cls => { // stage 24: the more advanced a ship, the more Titanium it takes
   const c = SHIPS[cls], ti = on(24) && c.tech ? CFG.shipTitanium[TECH[c.tech].t] : 0; return ti ? { ...c.cost, titanium: ti } : c.cost;
 };
 const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(shipBase(cls), 1 - off) : shipBase(cls); };
 const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship); return off ? scaleAmt(c, 1 - off) : c; };
-const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0)));
+const labLevels = p => p.colonies.reduce((n, id) => n + (world.planets[id] && world.planets[id].colony ? kindLevels(world.planets[id], 'lab') : 0), 0);
+const labFast = p => on(25) ? Math.min(CFG.labSpeedMax, CFG.labSpeed * labLevels(p)) : 0; // stage 25
+const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0) + labFast(p)));
 const PT24 = { crystal: { spots: 3, bonus: '+50% crystal mining, +10% science, 3 more building spots in its caves' }, lush: { room: 0.15, bonus: '+30% crop yields, 15% more room for colonists' }, ocean: { income: 0.4, bonus: 'Grows Bubble Kelp, +40% Money from taxes and markets, Water Purifiers count double' } };
 for (const [id, t] of Object.entries(TECH)) if (t.alt) { t.excludes = [t.alt]; TECH[t.alt].excludes = [id]; }
 
@@ -3158,6 +3164,7 @@ function playerView(key) {
     ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
     ...(on(16) && p.home ? { market: marketView(key) } : {}),
     ...(on(24) ? { alien: { have: p.alien || {}, all: alienSum(p), cost: alienCost(p) }, deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
+    ...(on(25) ? { labFast: round(labFast(p), 3), labHaste: round((mods(p).haste || 0) + labFast(p), 3) } : {}), // how much faster research goes: from labs, and in all
     ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
   };
 }
@@ -3235,12 +3242,15 @@ function staticView() {
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
-  if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { ...x, mins: tierMins(t) });
+  if (on(25)) S.BUILD = { ...S.BUILD, lab: { ...S.BUILD.lab, desc: S.BUILD.lab.desc + ` Every level, in any colony, also makes your research ${Math.round(1000 * CFG.labSpeed) / 10}% faster (up to ${pc(CFG.labSpeedMax)}).` } };
+  if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { cost: { ...x.cost, science: CFG.techScience25[t] }, mins: tierMins(t) });
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
-const techCost = id => { const t = TECH[id].t, c = TIER_COST[t].cost, m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
+const techCost = id => { const t = TECH[id].t, c = tierCost(t), m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
+// stage 25: what a tier costs and how long it takes
+const tierCost = t => on(25) ? { ...TIER_COST[t].cost, science: CFG.techScience25[t] } : TIER_COST[t].cost;
 const tierMins = t => on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stage 25
 const techMs = id => Math.round(tierMins(TECH[id].t) * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }

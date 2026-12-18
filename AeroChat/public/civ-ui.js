@@ -2033,7 +2033,7 @@ window.AeroCiv = function (A) {
           t.req.length ? el('div', { style: { fontSize: '12px', marginBottom: '6px' } }, 'Needs: ', t.req.flatMap((x, i) => [i ? ', ' : '', el('b', { style: { color: me.tech.includes(x) ? '#2f7d14' : '#b3301a' }, text: (me.tech.includes(x) ? '✓ ' : '') + ST.TECH[x].name })])) : null,
           pair && !done ? el('div', { class: 'cv-hint', text: pairBusy ? `Closed: your scientists are working on ${ST.TECH[pair].name}.` : shut ? `Closed: you chose ${ST.TECH[pair].name}.` : `One or the other: researching this closes ${ST.TECH[pair].name} for good.` }) : null,
           done ? el('div', { style: { color: '#2f7d14', fontWeight: 700 }, text: '✅ Researched' }) : shut ? null : [
-            el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, 'Costs ', costEl(cost), ` · takes ${fmtDur(mins * 60000 / ST.CFG.speed)}`),
+            el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, 'Costs ', costEl(cost), ` · takes ${fmtDur(mins * 60000 / ST.CFG.speed / (1 + (me.labHaste || 0)))}${me.labFast ? `. Your Research Labs make it ${Math.round(me.labFast * 100)}% faster` : ''}`),
             el('button', { class: 'btn small green', disabled: !!missing.length || !!me.research || !canPay(cost), text: me.research ? 'Scientists busy' : missing.length ? '🔒 Locked' : '🔬 Research', onclick: async () => { const x = await api('civ.research', { tech: id }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } })])));
     }
   }
@@ -3293,7 +3293,7 @@ window.AeroCiv = function (A) {
       { el: () => q('.cv-tree'), place: 'center', t: 'The tech tree', text: 'Six branches of upgrades that last forever. Green ones are done, glowing ones are ready, and 🔒 ones need earlier research first.' },
       { stage: 5, el: () => q('.cv-or'), t: 'One or the other 🔀', text: 'At the bottom of each branch, two upgrades are joined by “or”. You can only have one of them: researching one closes the other for good. Click both to compare them before you choose.' },
       { el: () => q('.cv-tech.avail') || q('.cv-tech.busy'), t: 'Take a look', text: 'Click a glowing one to see what it does.', wait: () => !!q('.cv-tcard') },
-      { el: () => q('.cv-tcard'), t: 'Start researching', get text() { return 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' + (lit(24) ? ' From tier 3 on, research costs Money too.' : ''); } },
+      { el: () => q('.cv-tcard'), t: 'Start researching', get text() { return 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' + (lit(24) ? ' From tier 3 on, research costs Money too.' : '') + (lit(25) ? ' The top two tiers need a lot of Science, so build more Research Labs: every level also makes research faster.' : ''); } },
     ] },
     { id: 'ships', icon: '🚀', name: 'Ships & exploring', desc: 'The Hangar and the Star Map.', steps: [
       { go: toCiv, el: () => navBtn('Hangar'), t: 'The Hangar', text: 'Click Hangar.', wait: () => current === 'hangar' },
