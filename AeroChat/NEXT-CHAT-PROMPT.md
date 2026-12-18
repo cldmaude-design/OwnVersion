@@ -7,6 +7,12 @@ Repo: mickyy212/TestBuild. Stages 14 to 20 of Star Colonies are built, tested an
 - Sim branch `claude/hybrid-sim-month1`: bots play stage 20 (unskilled don't invest, plain spread their Money, smart use rumours and bargains).
 - Expected heads: both branches at the stage 20 commits (the one that adds this file on `claude/aero-month1`). Fetch first; if anything is newer, tell me.
 
+## Check this first: the Co-owner share bug
+- The bug (stages 17 to 19): a Co-owner buys shares 5% off (`bizTierOff`) and sells them at 97% or 98% (`bizSell`, `bizSellBoom`), so buying and selling over and over makes endless Money.
+- The fix: from stage 20 trades go through `mkTrade` in `civ.js`, which has no stake discount and moves the price against you. `exTrade` must hand over to it (`if (on(20)) return mkTrade(...)`) before its own discount line.
+- Check that it's in: `lightStage` is 20 or more in `civ.js`, stage 20 isn't in `stagesOff`, and `node tests/run.js civ-live` passes "a Co-owner can't buy cheap and sell dear" and "two friends can't pump a price for profit". Tell me the result in one line before anything else.
+- The old rule is still there for stages 17 to 19. Never release 17, 18 or 19 without 20, or ask me to fix it there first. Keep both checks when you change the market.
+
 ## Pick the next stage with me
 Show me a short list with sizes and what each does for the goal, then wait for my choice:
 1. Neighbour bonuses for buildings (idea 5 in STAGE-19-PLAN.md): needs an output target and a "where does it go" choice.
