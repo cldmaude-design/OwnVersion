@@ -60,7 +60,7 @@ async function user(name) {
   const minsLeft = (mk.done - Date.now()) / 60000;
   r = await A.api('civ.rush', { planet: home, building: mk.id });
   check('rush finishes the construction now', r.status === 200 && r.body.colony.buildings.find(b => b.id === mk.id).level === 1 && !r.body.colony.buildings.find(b => b.id === mk.id).done);
-  check('rush cost scales with time left', r.body.cost.money === Math.max(5, Math.ceil(minsLeft * 2)) && pa.res.money === 1000 - r.body.cost.money, `${r.body.cost.money} for ${minsLeft.toFixed(2)} min`);
+  check('rush cost scales with time left', r.body.cost.money === Math.max(civ._cfg.rushMin24, Math.ceil(minsLeft * civ._cfg.rushPerMin24)) && pa.res.money === 1000 - r.body.cost.money, `${r.body.cost.money} for ${minsLeft.toFixed(2)} min`);
   r = await A.api('civ.rush', { planet: home, building: mk.id });
   check('nothing to rush', r.status === 400);
   r = await A.api('civ.colony', { planet: home });

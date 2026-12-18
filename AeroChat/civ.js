@@ -30,9 +30,10 @@ const CFG = {
   marketPerLevel: 6,        // Trade Market Money per hour per level, +5% per colonist
   rushPerMin: 2,            // Money to finish a construction right now, per minute left
   rushMin: 5,               // the cheapest rush
+  rushPerMin24: 30, rushMin24: 100, // [rushPerMin, rushMin] from stage 24 (2026-12-18): rushing was nearly free next to a day's Money
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
   // visits (stage C): walking your president around a friend's colony. Flavour + a tiny reward, never harms anyone.
-  visit: { greetShare: 0.1, hostMoney: 5 }, // greet = shake hands with the owner's president: 10% of that president's hourly Money income (new money, not taken from them), once per president per day
+  visit: { greetShare: 0.1, greetHours: 1, greetMin: 100, greetMax: 1000, greetEveryH: 24, hostMoney: 5 }, // before stage 24: greetShare of the hourly Money, once per president per day. // greet = the Handshake button next to the owner's president: that president's Money income for greetHours (new money, not taken from them), between greetMin and greetMax, once per president every greetEveryH hours
   // tourist ships (stage D): a Tourist Liner takes some colonists on holiday to a friend's colony. Fares for the sender, spending for the host.
   tour: { seats: 6, keepHome: 2, stayMin: 20, farePer: 3, spendPer: 5, tierBonus: 0.25, paidTrips: 4, hostDailyCap: 150 },
   // president outfits (stage B): Money price of each style; 0 = free. Colours and hair are always free.
@@ -884,7 +885,7 @@ const builders = m => CFG.builders + (m.builders || 0);
 const landPrice = col => ((col.land || 0) >= CFG.landMax ? null : { money: Math.round(CFG.landFirst * CFG.landGrow ** (col.land || 0)), crystal: Math.round(CFG.landCrystal * CFG.landGrow ** (col.land || 0)) }); // stage 24: the next building spot that Money can buy here
 const crewsOf = (col, m) => (damaged(col) ? 0 : builders(m) + (on(24) && roleOf(col) === 'factory' ? 1 : 0));
 const damaged = col => !!(on(24) && col.fix);
-const rushCost = (b, t = now()) => Math.max(CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * CFG.rushPerMin));
+const rushCost = (b, t = now()) => Math.max(on(24) ? CFG.rushMin24 : CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * (on(24) ? CFG.rushPerMin24 : CFG.rushPerMin)));
 // owner's ships sitting at this planet (not flying, not broken)
 function dockedAt(planet) {
   const p = planet.colony && world.players[planet.colony.owner];
@@ -3133,8 +3134,10 @@ function presLoc(k) {
   return p ? p.home : null;
 }
 function visitView(p, planetId) {
-  const v = (p.visits || {})[planetId], pay = p.visitPay && p.visitPay.day === dayKey() ? p.visitPay.got : 0;
-  return { greeted: !!(v && v.greeted), paidToday: pay, share: CFG.visit.greetShare };
+  const pay = p.visitPay && p.visitPay.day === dayKey() ? p.visitPay.got : 0, pl = world.planets[planetId], host = pl && pl.colony && pl.colony.owner;
+  if (!on(24)) { const v = (p.visits || {})[planetId]; return { greeted: !!(v && v.greeted), paidToday: pay, share: CFG.visit.greetShare }; }
+  const shakeAt = host ? ((p.shakes || {})[host] || 0) + CFG.visit.greetEveryH * H : 0; // when the Handshake button comes back
+  return { greeted: shakeAt > now(), shakeAt, paidToday: pay };
 }
 // a player's Money per hour right now: colony taxes + markets, plus Money contracts coming in, minus the ones going out
 function moneyPerHour(k) {
@@ -3254,6 +3257,13 @@ function staticView() {
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
+  }
+  if (on(5)) { // descriptions that were no longer true (2026-12-18)
+    S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
+    if (on(24)) { S.CFG.rushPerMin = CFG.rushPerMin24; S.CFG.rushMin = CFG.rushMin24; }
+    S.BUILD.mine = { ...S.BUILD.mine, desc: S.BUILD.mine.desc + ` Industry: each level takes away ${CFG.industryHab.mine} habitability, as much as it adds, until you research Clean Extraction.` };
+    S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
+    S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
   }
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
@@ -4167,18 +4177,29 @@ function api(key, name, body) {
       for (const k of who) notify(k, 'civ', { kind: 'pact', planet: pid, act: kind, from: k === key ? 'me' : key, fromName: me.name, to: to && (k === to ? 'me' : to), text });
       return { ok: true };
     }
-    case 'greet': { // shake hands with a friend's president (walk up to them): a small Money tip, once per colony per day
+    case 'greet': { // the Handshake button next to a friend's president: Money, once per president every greetEveryH hours
       planet = get(world.planets, body.planet);
       const v = planet && (me.visits || {})[planet.id];
       if (!v || v.day !== dayKey()) return err('Start a visit first.');
-      if (v.greeted) return err('You already said hello here today.');
-      v.greeted = true;
+      const host = planet.colony.owner, t = now(), K = CFG.visit;
+      if (!on(24)) { // the old handshake: walking up, greetShare of an hour, once per colony and president a day
+        if (v.greeted) return err('You already said hello here today.');
+        v.greeted = true;
+        const today = dayKey();
+        if (!me.visitPay || me.visitPay.day !== today) me.visitPay = { day: today, got: 0, from: [] };
+        me.visitPay.from = me.visitPay.from || [];
+        const first = !me.visitPay.from.includes(host), money = first ? Math.max(1, Math.round(moneyPerHour(host) * K.greetShare)) : 0, got = money ? { money } : {};
+        if (first) me.visitPay.from.push(host);
+        me.visitPay.got += money; gain(me.res, got); save();
+        return { me: playerView(key), visit: visitView(me, planet.id), got };
+      }
+      me.shakes = me.shakes || {};
+      const next = (me.shakes[host] || 0) + K.greetEveryH * H;
+      if (t < next) return err(`You already shook hands with President ${world.players[host].name}. Again in ${Math.ceil((next - t) / H)} h.`);
+      const money = Math.max(K.greetMin, Math.min(K.greetMax, Math.round(moneyPerHour(host) * K.greetHours))), got = { money };
+      me.shakes[host] = t; v.greeted = true;
       const today = dayKey();
       if (!me.visitPay || me.visitPay.day !== today) me.visitPay = { day: today, got: 0, from: [] };
-      me.visitPay.from = me.visitPay.from || [];
-      const host = planet.colony.owner, first = !me.visitPay.from.includes(host);
-      const money = first ? Math.max(1, Math.round(moneyPerHour(host) * CFG.visit.greetShare)) : 0, got = money ? { money } : {};
-      if (first) me.visitPay.from.push(host);
       me.visitPay.got += money;
       gain(me.res, got);
       save();

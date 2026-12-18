@@ -1301,16 +1301,18 @@ window.AeroCiv = function (A) {
     sc.classList.add('cv-visiting');
     sc.mine = { n: walker, f: () => W.f };
     const say = t => { label.textContent = t; label.classList.add('on'); };
+    sc.greet = greet;
     // tell the server we're here (tips the owner once a day); cached per colony per day so redraws don't ask again
     if (!c.own && !(visitData && visitData.planet === P.id && visitData.day === dayNow()))
       api('civ.visit', { planet: P.id }).then(r => { if (!r.ok) return; setMe(r.body.me); visitData = { planet: P.id, day: dayNow(), v: r.body.visit }; });
-    async function greet(t) {
-      if (c.own || greeting || !visitData || visitData.v.greeted) return;
+    async function greet(near) { // the Handshake button (guestLayer): only next to the owner's president
+      if (c.own || greeting || !visitData || visitData.v.shakeAt > now()) return;
+      if (!near) return toast(`Walk up to President ${c.owner} first.`, { ms: 2500 });
       greeting = true;
       const r = await api('civ.greet', { planet: P.id }, { quiet: true });
       greeting = false;
       if (!r.ok) return;
-      setMe(r.body.me); visitData.v = r.body.visit;
+      setMe(r.body.me); visitData.v = r.body.visit; if (sc.showShake) sc.showShake();
       const got = r.body.got || {}, txt = Object.entries(got).map(([k, n]) => `+${n} ${R(k).icon}`).join(' ');
       if (window.AeroScene) { const b = walker.getBoundingClientRect(); AeroScene.float('🤝 ' + (txt || 'Nice to meet you!'), { x: b.left + b.width / 2, y: b.top }, '#1f8a3a'); }
       ding([660, 990]);
@@ -1368,7 +1370,7 @@ window.AeroCiv = function (A) {
           const stop = atPres ? 'pres' : b;
           if (stop && lastStop !== stop) {
             lastStop = stop;
-            if (atPres) { say(`🤝 Hello, President ${c.owner}!`); waveUntil = t + 1800; greet(t); }
+            if (atPres) { say(`👋 Hello, President ${c.owner}!`); waveUntil = t + 1800; }
             else say(bldSign(b));
           } else if (!stop) lastStop = null;
           const close = spots.cols.filter(s => Math.abs(s.f - W.f) * g.area < 60 && !s.waved && !s.busy);
@@ -1469,8 +1471,12 @@ window.AeroCiv = function (A) {
     };
     const sayIn = el('input', { class: 'cv-psay', maxlength: 60, placeholder: 'Say something…', onkeydown: e => { if (e.key === 'Enter' && sayIn.value.trim()) { emote('say', sayIn.value.trim()); sayIn.value = ''; } e.stopPropagation(); } });
     const aim = el('span', { class: 'aim' });
+    // shake hands with the owner's president: Money once every 24 hours. The button is gone until then (press Enter to say something)
+    const shakeBtn = el('button', { class: 'btn tiny green cv-shake', title: `Shake hands with President ${c.owner}: Money for you, once every 24 hours`, text: '🤝 Handshake', onclick: () => sc.greet && sc.greet(target() === c.ownerKey) });
+    const showShake = () => { shakeBtn.style.display = !c.own && visitData && visitData.planet === P.id && !(visitData.v.shakeAt > now()) ? '' : 'none'; };
+    sc.showShake = showShake; showShake();
     const bar = el('div', { class: 'cv-pbar' }, aim, sayIn,
-      el('button', { class: 'btn tiny', title: 'Say it', text: '💬 Talk', onclick: () => { if (sayIn.value.trim()) { emote('say', sayIn.value.trim()); sayIn.value = ''; } else sayIn.focus(); } }),
+      shakeBtn,
       el('button', { class: 'btn tiny', title: 'Flirt with the president next to you', text: '😘 Flirt', onclick: () => emote('flirt') }),
       el('button', { class: 'btn tiny', title: 'Slap the president next to you (just for fun, nobody gets hurt)', text: '🖐 Slap', onclick: () => emote('slap') }));
     sc.appendChild(bar);
@@ -1479,6 +1485,7 @@ window.AeroCiv = function (A) {
     let last = performance.now();
     const step = t => {
       if (!sc.isConnected) return;
+      showShake();
       const dt = Math.min(.05, (t - last) / 1000); last = t;
       const g0 = sc.geo;
       if (g0) for (const [id, g] of guests) {
@@ -1738,8 +1745,9 @@ window.AeroCiv = function (A) {
     if (b.science) parts.push(`🧪 ${Math.round(b.science * L * T.science)} Science/h`);
     if (kind === 'storage') parts.push(`📦 +${300 * L} storage`);
     if (kind === 'mine') parts.push('⛏️ digs a deposit');
-    const hab = Object.values(b.hab || {}).reduce((a, v) => a + v, 0) * L * (T.doubleHab === kind ? 2 : 1);
-    if (hab) parts.push(`💖 +${hab} habitability`);
+    const ind = ST.CFG.industryHab && !me.tech.includes('cleanmine') ? (ST.CFG.industryHab[kind] || 0) * L : 0; // mines and the Spaceport cost habitability too (stage 5)
+    const hab = Object.values(b.hab || {}).reduce((a, v) => a + v, 0) * L * (T.doubleHab === kind ? 2 : 1) - ind;
+    if (hab || ind) parts.push(`💖 ${hab >= 0 ? '+' : ''}${hab} habitability${ind ? ' after industry' : ''}`);
     if (b.power) parts.push(`uses ${b.power * L} power`);
     if (b.crew) parts.push(`${b.crew * L} jobs`);
     return parts.join(' · ');
@@ -3177,28 +3185,28 @@ window.AeroCiv = function (A) {
     energy: 'Made by Energy Generators. Most buildings, research and ships need some.',
     metal: 'Dug by mines. The main building material for buildings and ships.',
     minerals: 'Dug by mines. Used for buildings, upgrades and research.',
-    crystal: 'A rare gem from crystal deposits (needs a level 2 mine). For fancy buildings and research.',
+    get crystal() { return 'A rare gem from crystal deposits (needs a level 2 mine). For fancy buildings and research.' + (ST.ALIEN ? ' The top building levels, new land and turret ammo need it too.' : ''); },
     get titanium() { return 'Rare, tough metal (needs a level 2 mine). For bigger ships and later research.' + (ST.ALIEN ? ' The more advanced a ship, the more it takes, and upgrades take more each level.' : ''); },
-    quantum: 'Very rare. Found by exploring, deep mining, raids and events. For top research.',
-    get alientech() { return 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.' + (ST.ALIEN ? ' Buys permanent Alien upgrades on the Research page.' : ''); },
+    get quantum() { return 'Very rare. Found by exploring, deep mining, raids and events. For top research.' + (ST.ALIEN ? ' The highest building levels need it too.' : ''); },
+    get alientech() { return 'The rarest thing in the galaxy. Won from aliens and the mothership, mined on Mysterious planets, and found by lucky explorers.' + (ST.ALIEN ? ' It can’t be bought at the Market.' : '') + (ST.ALIEN ? ' Buys permanent Alien upgrades on the Research page.' : ''); },
     science: 'Made by Research Labs and Moonberries, and found by exploring. Spent on Research.',
-    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: ' + (lit(6) ? `those are for chat, your pet, cosmetics, the Emergency Shield${lit(7) ? ', ship repairs and galaxy projects' : ' and ship repairs'}.` : 'those stay for chat, your pet and cosmetics.'); },
+    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. ' + (lit(20) ? 'Spent on research, building upgrades, ships, exploring and new colonies, the Market and the Exchange, hired guards, quick repairs and president outfits.' : 'Spent on rushing construction, quick repairs and some late buildings.') + ' Not Bubbles: ' + (lit(6) ? `those are for chat, your pet, cosmetics, the Emergency Shield${lit(7) ? ', ship repairs and galaxy projects' : ' and ship repairs'}.` : 'those stay for chat, your pet and cosmetics.'); },
   };
   const NAV_TIP = {
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
     colony: 'Your colony: build, farm, mine and collect.', research: 'The technology tree: permanent upgrades for everything you do.',
-    hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, trading, the shop, events and the leaderboard.',
+    hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, the month, elite raids, the Market and Exchange, trading, the shop, events and the leaderboard.',
     logi: 'Total output of every colony per hour, what is stored, and what contracts send or bring in.',
     pres: 'Dress up your president: the little leader who stands in your colony. Fancy outfits cost Money.',
   };
   const FACT_TIP = {
     planet: 'How friendly the planet itself is. Lush and Ocean worlds start higher; Volcanic and Frozen ones start low.',
     housing: 'Habitat Domes give colonists room. A crowded colony is a grumpy colony.',
-    food: 'Farming Stations and their upgrades. Well-fed colonists are happy colonists.',
+    food: 'Farming Stations and Water Purifiers. Well-fed colonists are happy colonists.',
     energy: 'Having more power than your buildings use. Build Energy Generators.',
-    env: 'Gardens, parks, decorations and the Climate Stabilizer make the planet nicer.',
-    tech: 'Research Labs and smart buildings make life easier.',
-    infra: 'Storage, the Spaceport and other useful buildings.',
+    env: 'Oxygen Gardens, Water Purifiers, the Climate Stabilizer and the Environment Shield make the planet nicer.',
+    tech: 'Research Labs and the Spaceport make life easier.',
+    infra: 'Storage, Trade Markets, parks, turrets, the Environment Shield and decorations. Mines add 1 here too, but take 1 away as Industry.',
     pet: 'Your pet lives in one colony and cheers it up. A happy, grown pet helps more; a sick one can’t help.',
     industry: 'Mines and the Spaceport make the planet less pleasant, 1 point per level. The Clean Extraction research removes this.',
   };
