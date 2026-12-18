@@ -84,7 +84,8 @@ async function user(name) {
   r = await A.api('civ.colony', { planet: home });
   const built = r.body.colony.buildings.find(b => b.id === dId);
   check('construction finishes from server clock', built.level === 1 && !built.done);
-  check('dome raises housing', r.body.colony.derived.housing === 4 + 12, r.body.colony.derived.housing);
+  check('dome raises housing', r.body.colony.derived.housing === (civ._cfg.lightStage >= 24 ? 18 : 4 + 12), // stage 24: 15% more room on a Lush world
+    r.body.colony.derived.housing);
   check('finish is logged', r.body.me.log.some(l => /Habitat Dome finished/.test(l.text)));
 
   // ---- production & idempotent collect ----

@@ -215,7 +215,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
     const pad = { id: 'sg2', cls: 'cargo', name: 'Pad Hauler', lvl: 1, hp: 50, hpT: Date.now(), at: out.id, owner: 'bolt', mission: null, paint: 'aqua' };
     pc.ships.push(guard, pad);
     civ._setRand(() => 0.2);
-    const i3 = civ._spawn(out.id, 'robot'); i3.strength = 2000; i3.hitAt = Date.now() - 1;
+    const i3 = civ._spawn(out.id, 'robot'); i3.strength = civ._cfg.lightStage >= 24 ? 190 : 2000; i3.hitAt = Date.now() - 1; // from stage 24 a raid of 200 or more that overruns a colony destroys it
     r = await B.api('civ.state');
     const rp3 = r.body.me.reports[0];
     check('lost battle destroys a beaten defender', !pc.ships.some(s => s.id === 'sg1') && rp3.ships.some(s => s.destroyed), JSON.stringify(rp3.ships));
@@ -231,7 +231,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
     // owner away: no wipe, softer
     W.planets[out.id].colony = { owner: 'bolt', ownerName: 'Bolt', founded: Date.now() - 9e6, t: Date.now(), pop: 10, nextB: 1, theme: 'day', plots: [], buf: {}, farmUp: [], buildings: [{ id: 'b1', kind: 'dome', level: 2, done: null, started: 0 }] };
     pc.colonies.push(out.id);
-    const seen0 = pc.seen; pc.seen = Date.now() - 20 * 3600000;
+    const seen0 = pc.seen; pc.seen = Date.now() - (civ._cfg.lightStage >= 24 ? 30 : 20) * 3600000;
     const i5 = civ._spawn(out.id, 'robot'); i5.strength = 5000; i5.hitAt = Date.now() - 1;
     civ.tick();
     pc.seen = seen0;

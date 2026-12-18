@@ -259,7 +259,7 @@ const CFG = {
   fixHours: [8, 28],        // a colony that lost a raid is damaged for so many hours: the first always, the second x severity
   fixSlow: 0.5,             // what a damaged colony still makes. Nothing new can be built there either, until it is repaired
   fixCost: 20,              // Minerals, and as much Energy, per point of raid strength x (0.25 + severity): repairs everything at once
-  // Deep research: four endless lines for after the tech tree. A level always takes this long, and costs this much more than the one before
+  // Deep research: six endless lines, one per branch, for after the tech tree. A level always takes this long, and costs this much more than the one before
   deepMins: 360, deepGrow: 1.22, deepAll: 1.04, // each line opens with the last research of its branch; the second growth counts the levels of all lines together
   // Money and businesses. What pays best: your own business, then shares in other players' businesses, then the trading planets
   techMoney: [0, 0, 0, 200, 800, 2500], // Money a research costs too, by its tier
@@ -271,7 +271,7 @@ const CFG = {
   bizTake24: 2500, bizGrowX24: 1.35, bizBackMax24: 1, // [bizTake, bizGrowX, bizBackMax]
   bizNeed: [0, 0, 0, 0, 10000, 25000], // a business needs this much Money in shares from other players to reach this level (not when you're the only player)
   bizYield: 0.008,          // [0] what other players' shares in a player's business pay, every day, on top of the cut for Partners and Co-owners
-  capOwn24: 0.25, capFriend24: 1.5, // [mkCapOwn, 1] the cap on shares: on your own colony, and on another player's
+  capOwn24: 0.25, capFriend24: 1.5, // [mkCapOwn, 1] the cap on shares: in your own businesses and colonies, and in another player’s
   // ships and buildings
   tenderAura: 0.15, tenderMax: 2, tenderGuard: 0.25, // a Shield Tender: what it adds to every fighting ship beside it, how many count, and the share of their damage it takes away
   cargoBiz: 0.05,           // a docked Cargo Ship (at most 3) adds this to the takings of your businesses there
@@ -4431,4 +4431,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };
+module.exports = { _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };

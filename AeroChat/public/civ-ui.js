@@ -482,8 +482,13 @@ window.AeroCiv = function (A) {
   const costEl = (cost, res = me && me.res) => el('span', { class: 'cv-cost' }, Object.entries(cost).map(([k, v]) => el('span', { class: res && (res[k] || 0) < v ? 'short' : '', title: R(k).name, text: `${R(k).icon} ${fmtN(v)}` })));
   const canPay = cost => Object.entries(cost).every(([k, v]) => (me.res[k] || 0) >= v);
   const buildCost = (cost, L) => { // stage 20: upper levels take Money too (the same rule as buildCost in civ.js)
-    const c = scaleCost(cost, L), U = ST.CFG.upMoney; if (U && L >= U.buildFrom) c.money = (c.money || 0) + Math.round(U.build * Math.max(c.metal || 0, c.food || 0, c.minerals || 0)); return c;
+    const c = scaleCost(cost, L), U = ST.CFG.upMoney; if (U && L >= U.buildFrom) c.money = (c.money || 0) + Math.round(U.build * Math.max(c.metal || 0, c.food || 0, c.minerals || 0));
+    const Q = ST.CFG.upRare; if (Q && L >= Q.from) { const top = Math.max(c.metal || 0, c.food || 0, c.minerals || 0); c.crystal = (c.crystal || 0) + Math.round(Q.crystal * top); if (L >= ST.CFG.maxLevel) c.quantum = (c.quantum || 0) + Math.max(1, Math.round(Q.quantum * top)); } // stage 24
+    return c;
   };
+  const cutCost = (cost, off) => (off ? Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, Math.max(1, Math.round(v * (1 - off)))])) : cost); // what a business perk takes off (like scaleAmt in civ.js)
+  const perkOff = k => (me && me.off && me.off[k]) || 0;
+  const labOf = id => (String(id).startsWith('deep:') ? ST.DEEP[id.slice(5)] : ST.TECH[id]);
   const scaleCost = (cost, L) => Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, Math.round(v * ST.CFG.costGrowth ** (L - 1))]));
   const buildMs = (kind, L) => (colony && colony.buildMs ? colony.buildMs[kind][L - 1] : Math.round(ST.BUILD[kind].mins * 60000 * ST.CFG.timeGrowth ** (L - 1) / ST.CFG.speed));
   const amtList = obj => Object.entries(obj).filter(([, v]) => v).map(([k, v]) => `${R(k).icon} ${fmtN(v)}`).join('  ');
@@ -1591,7 +1596,8 @@ window.AeroCiv = function (A) {
     const empty = c.plots.filter(p => !p.crop).length;
     if (empty) out.push({ k: 'empty', icon: '🌱', text: `${empty} empty plot${empty > 1 ? 's' : ''}`, tab: 'farm' });
     const busy = c.buildings.filter(b => b.done && b.done > t).length;
-    if (busy < (d.builders || 1)) out.push({ k: 'idle', icon: '🔨', text: 'Builders are free', tab: 'build' });
+    if (c.fix) out.push({ k: 'fix', icon: '🔧', text: 'Damaged: repairs needed', tab: 'overview', hot: true, red: true });
+    if (busy < (d.builders ?? 1)) out.push({ k: 'idle', icon: '🔨', text: 'Builders are free', tab: 'build' });
     return out;
   }
   function reopen(c) {
@@ -1619,10 +1625,18 @@ window.AeroCiv = function (A) {
   }
 
   const FACT = [['housing', '🏠', 'Housing'], ['food', '🌱', 'Food'], ['energy', '⚡', 'Energy'], ['env', '🌿', 'Environment'], ['tech', '🧪', 'Technology'], ['infra', '🏗️', 'Infrastructure'], ['pet', '🐾', 'Your pet'], ['industry', '⛏️', 'Industry']];
+  function fixBox(c) { // stage 24: after a lost raid. Wait, or pay for the repairs
+    const left = el('b'), upd = () => { left.textContent = c.fix.until > now() ? fmtDur(c.fix.until - now()) : 'a moment'; }; upd(); live.push(upd);
+    return el('div', { class: 'cv-sec cv-fix', style: { background: '#fff0ec', border: '2px solid #d0523a', padding: '8px' } }, el('h4', { text: '🔧 Damaged after a raid' }),
+      el('div', { style: { fontSize: '12px' } }, `Everything runs at ${Math.round(ST.S24.fixSlow * 100)}% and nothing new can be built. Repaired by itself in `, left, '.'),
+      el('div', { style: { margin: '6px 0' } }, costEl(c.fix.cost)),
+      el('button', { class: 'btn small green', disabled: !canPay(c.fix.cost), text: '🔧 Repair it now', onclick: () => act('repair') }));
+  }
   const FACT_CAP = { housing: 20, food: 20, energy: 10, env: 32, tech: 12, infra: 20, pet: 5, industry: 20 };
   function overview(body, c) {
     const d = c.derived, tiers = ST.CFG.tiers, tier = tiers[d.tier], next = tiers[d.tier + 1];
     if (c.invasion) body.appendChild(invasionBanner(c.invasion, c.own));
+    if (c.fix) body.appendChild(fixBox(c));
     const hab = el('div', { class: 'cv-hab', title: 'Habitability, from 0 to 100. Settled at 40, Thriving at 65, Paradise at 85. Each tier adds building spots and production, and unlocks new buildings and skies.' }, el('i', { style: { width: d.habTotal + '%' } }), tiers.slice(1).map(t => el('b', { style: { left: t.min + '%' }, text: `${t.emoji} ${t.name}` })));
     const sec = el('div', { class: 'cv-sec' }, el('h4', {}, `💖 Habitability: ${d.habTotal} / 100`, el('span', { style: { fontWeight: 400, color: '#3d6584' }, text: `· ${tier.emoji} ${tier.name}` })), hab);
     if (next) {
@@ -1637,6 +1651,7 @@ window.AeroCiv = function (A) {
       fac.append(el('span', { text: ic }), el('span', { text: label, title: FACT_TIP[k] }), el('div', { class: 'cv-bar' + (v < 0 ? ' neg' : '') }, el('i', { style: { width: Math.min(100, Math.abs(v) / FACT_CAP[k] * 100) + '%' } })), el('span', { text: (v >= 0 ? '+' : '') + v }));
     }
     sec.appendChild(fac);
+    if (d.comfort != null && d.tier === tiers.length - 1) { const K = ST.S24, next = (d.spots + 1) * K.comfortPer; sec.appendChild(el('p', { class: 'cv-comfort', style: { fontSize: '12px', margin: '6px 0 0' }, text: `🌷 Comfort ${d.comfort}: ${d.spots} extra building spot${d.spots === 1 ? '' : 's'}${d.spots < K.comfortMax ? `, the next one at ${next}` : ' (the most there is)'}. It comes from air, water, climate, parks and decorations beyond what a Paradise needs.` })); }
     body.appendChild(sec);
 
     const pp = el('div', { class: 'cv-sec' }, el('h4', { text: '👾 Colonists & ⚡ Power' }));
@@ -1729,7 +1744,11 @@ window.AeroCiv = function (A) {
   }
   function build(body, c) {
     const d = c.derived, P = c.planet, busy = c.buildings.filter(b => b.done).length >= d.builders;
-    body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584', marginTop: 0 }, text: `${d.slotsUsed} of ${d.slots} building spots used. Raise habitability for more spots. Your builders work on one thing at a time.` }));
+    body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584', marginTop: 0 }, text: `${d.slotsUsed} of ${d.slots} building spots used. Raise habitability for more spots. Your builders work on ${d.builders > 1 ? `${d.builders} things` : 'one thing'} at a time.` }));
+    if (c.fix) body.appendChild(fixBox(c));
+    if (c.land) body.appendChild(el('div', { class: 'cv-row cv-land' }, el('div', { class: 'ic', text: '🪐' }), el('div', { class: 'grow' }, el('b', { text: 'Buy land' }), el('div', { text: `One more building spot here, for good. Bought so far: ${c.land.n} of ${c.land.max}.` })),
+      el('div', { class: 'acts' }, c.land.cost ? [el('button', { class: 'btn tiny green', disabled: !canPay(c.land.cost), text: '🪐 Buy', onclick: () => act('land') }), costEl(c.land.cost)] : el('span', { style: { fontSize: '11px', fontWeight: 700 }, text: 'All bought ✨' }))));
+    if (c.autoBuild !== undefined) { const box = el('input', { type: 'checkbox', checked: c.autoBuild, onchange: () => act('autobuild', { on: box.checked }) }); body.appendChild(el('label', { class: 'cv-auto', style: { fontSize: '12px', display: 'block', margin: '0 0 6px' } }, box, ' Orbital Assembly: crews go on with the next level by themselves.')); }
     for (const b of c.buildings.filter(x => x.done)) {
       const def = ST.BUILD[b.kind], bar = el('i'), left = el('span');
       const rushCost = () => Math.max(ST.CFG.rushMin || 5, Math.ceil(Math.max(0, b.done - now()) / 60000 * ST.CFG.speed * (ST.CFG.rushPerMin || 2)));
@@ -1772,8 +1791,8 @@ window.AeroCiv = function (A) {
       if (def.trophy && !(me.trophies || {})[def.trophy]) why = `🏆 Beat the ${ST.FACTIONS[def.trophy].name}`;
       else if (tierLock) why = `🔒 ${ST.CFG.tiers[def.tier].name} colony`;
       else if (have) why = 'Built ✓';
-      else if (d.slotsUsed >= d.slots) why = 'No spots left';
-      else if (busy) why = 'Builders busy';
+      else if (d.slotsUsed >= d.slots && !(lit(24) && def.decor)) why = 'No spots left';
+      else if (busy) why = c.fix ? 'Repairs first' : 'Builders busy';
       grid.appendChild(el('div', { class: 'item' + (tierLock || (def.trophy && !(me.trophies || {})[def.trophy]) ? ' locked' : ''), title: def.desc },
         PX() ? el('div', { class: 'prev' }, pxImg('px-b-' + k, 56)) : el('div', { class: 'prev', text: def.icon }), el('div', { class: 'nm', text: def.name }),
         el('div', { class: 'ds', text: def.desc }), costEl(def.cost),
@@ -1972,7 +1991,7 @@ window.AeroCiv = function (A) {
     const wrap = el('div', { class: 'win cv-rpanel' });
     const head = el('div', { class: 'cv-rhead' });
     if (me.research) {
-      const t = ST.TECH[me.research.id], bar = el('i'), left = el('span');
+      const t = labOf(me.research.id), bar = el('i'), left = el('span');
       head.append(el('span', { class: 'ic', text: t.icon }), el('div', { class: 'grow' }, el('b', { text: `Researching ${t.name}` }), el('div', { class: 'cv-bar', style: { margin: '3px 0' } }, bar), left),
         el('button', { class: 'btn tiny red', text: 'Cancel', title: 'Stop and get everything back', onclick: async () => { const x = await api('civ.cancelresearch'); if (x.ok) { setMe(x.body.me); drawResearch(); } } }));
       const upd = () => { const p = Math.min(1, (now() - me.research.started) / (me.research.done - me.research.started)); bar.style.width = p * 100 + '%'; left.textContent = me.research.done > now() ? fmtDur(me.research.done - now()) + ' left' : 'finishing…'; if (me.research.done <= now() - 3000 && !upd.asked) { upd.asked = true; openResearch(); } };
@@ -1998,12 +2017,12 @@ window.AeroCiv = function (A) {
         el('div', { class: 'ti', text: done ? '✅' : (avail || busy) && !shut ? t.icon : '🔒' }), el('div', { class: 'tn', text: t.name }));
       tree.appendChild(node);
     }
-    const scroller = el('div', { class: 'body cv-tscroll' }, tree);
+    const scroller = el('div', { class: 'body cv-tscroll' }, tree, ST.DEEP ? deepBox() : null);
     wrap.append(el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `Technology Tree · ${me.tech.length} / ${Object.values(ST.TECH).filter(t => !t.alt).length} researched` })), head, scroller);
     root.appendChild(wrap);
     scroller.scrollLeft = sx; scroller.scrollTop = sy;
     if (techSel) {
-      const t = ST.TECH[techSel], id = techSel, done = me.tech.includes(id), cost = ST.TIER_COST[t.t].cost, mins = ST.TIER_COST[t.t].mins;
+      const t = ST.TECH[techSel], id = techSel, done = me.tech.includes(id), cost = cutCost(ST.TIER_COST[t.t].cost, perkOff('lab')), mins = ST.TIER_COST[t.t].mins;
       const missing = t.req.filter(x => !me.tech.includes(x)), pair = (t.excludes || [])[0], pairBusy = pair && me.research && me.research.id === pair, shut = !done && pair && (pairBusy || me.tech.includes(pair));
       root.appendChild(el('div', { class: 'win cv-card cv-tcard' },
         el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: t.name }), el('button', { class: 'xbtn', text: '✕', onclick: () => { techSel = null; drawResearch(); } })),
@@ -2017,6 +2036,18 @@ window.AeroCiv = function (A) {
             el('div', { style: { fontSize: '12px', marginBottom: '8px' } }, 'Costs ', costEl(cost), ` · takes ${fmtDur(mins * 60000 / ST.CFG.speed)}`),
             el('button', { class: 'btn small green', disabled: !!missing.length || !!me.research || !canPay(cost), text: me.research ? 'Scientists busy' : missing.length ? '🔒 Locked' : '🔬 Research', onclick: async () => { const x = await api('civ.research', { tech: id }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } })])));
     }
+  }
+
+  // stage 24: endless research, one line per branch. Each opens with the last research of its branch
+  function deepBox() {
+    const box = el('div', { class: 'cv-deep', style: { padding: '8px 10px' } }, el('h4', { style: { margin: '0 0 4px' }, text: '🔬 Deep research' }),
+      el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: 'Endless levels, one at a time. Every level makes the next one cost more, in its own line most of all. Pick what fits your plan.' }));
+    for (const [k, D] of Object.entries(ST.DEEP)) {
+      const N = me.deepNext[k], n = me.deep[k] || 0;
+      box.appendChild(el('div', { class: 'cv-row', 'data-deep': k }, el('div', { class: 'ic', text: D.icon }), el('div', { class: 'grow' }, el('b', { text: `${D.name} · level ${n}` }), el('div', { text: `${D.desc}${n ? ` Now ${Math.round(n * D.step * 100)}%.` : ''}` })),
+        el('div', { class: 'acts' }, N.lock ? el('span', { style: { fontSize: '11px', fontWeight: 700 }, text: `🔒 ${N.lock}` }) : [el('button', { class: 'btn tiny green', disabled: !!me.research || !canPay(N.cost), text: me.research ? 'Scientists busy' : `Level ${n + 1} · ${fmtDur(N.ms)}`, onclick: async () => { const x = await api('civ.research', { tech: 'deep:' + k }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } }), costEl(N.cost)])));
+    }
+    return box;
   }
 
   // ---------- hangar ----------
@@ -2040,7 +2071,7 @@ window.AeroCiv = function (A) {
       const upd = () => { status.textContent = shipStatus(s); }; upd(); live.push(upd);
       const acts = el('div', { class: 'cv-sacts' });
       if (!s.mission) {
-        if (s.lvl < ST.CFG.maxLevel) { const cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])), U = ST.CFG.upMoney; if (U && s.lvl >= U.shipFrom) cost.money = (cost.money || 0) + Math.round(U.ship * (cost.metal || 0)); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
+        if (s.lvl < ST.CFG.maxLevel) { let cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])), U = ST.CFG.upMoney; if (U && s.lvl >= U.shipFrom) cost.money = (cost.money || 0) + Math.round(U.ship * (cost.metal || 0)); cost = cutCost(cost, perkOff('ship')); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
         const miss = Math.ceil(st.maxHp - s.hp);
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
         if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
@@ -2076,8 +2107,8 @@ window.AeroCiv = function (A) {
     for (const [k, c] of Object.entries(ST.SHIPS)) {
       const lock = c.tech && !me.tech.includes(c.tech) ? `🔒 Needs ${ST.TECH[c.tech].name}` : me.ships.length >= me.fleetCap ? 'Fleet full' : me.yard ? 'Shipyard busy' : '';
       yard.appendChild(el('div', { class: 'cv-row', style: lock.startsWith('🔒') ? { opacity: .6 } : {} }, el('div', { class: 'ic', style: { width: '62px' } }, shipSVG(k, 'aqua', 58)),
-        el('div', { class: 'grow' }, el('b', { text: c.name }), el('div', { text: c.role }), el('div', { style: { color: '#3d6584' }, text: `ATK ${c.atk} · DEF ${c.def} · SPD ${c.spd} · SHD ${c.shd}${c.cargo ? ' · CARGO ' + c.cargo : ''} · ⏱ ${fmtDur(c.mins * 60000 / ST.CFG.speed)}` }), costEl(c.cost)),
-        el('div', { class: 'acts' }, lock ? el('span', { style: { fontSize: '11px', fontWeight: 700, maxWidth: '90px', textAlign: 'right' }, text: lock }) : el('button', { class: 'btn tiny green', disabled: !canPay(c.cost), text: '🔨 Build', onclick: () => shipAct('shipbuild', { cls: k, planet: yardAt }) }))));
+        el('div', { class: 'grow' }, el('b', { text: c.name }), el('div', { text: c.role }), el('div', { style: { color: '#3d6584' }, text: `ATK ${c.atk} · DEF ${c.def} · SPD ${c.spd} · SHD ${c.shd}${c.cargo ? ' · CARGO ' + c.cargo : ''} · ⏱ ${fmtDur(c.mins * 60000 / ST.CFG.speed)}` }), costEl(cutCost(c.cost, perkOff('ship')))),
+        el('div', { class: 'acts' }, lock ? el('span', { style: { fontSize: '11px', fontWeight: 700, maxWidth: '90px', textAlign: 'right' }, text: lock }) : el('button', { class: 'btn tiny green', disabled: !canPay(cutCost(c.cost, perkOff('ship'))), text: '🔨 Build', onclick: () => shipAct('shipbuild', { cls: k, planet: yardAt }) }))));
     }
     const right = el('div', { class: 'win' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: '🛠 Shipyard' })), yard);
     grid.append(left, right);
@@ -2131,7 +2162,7 @@ window.AeroCiv = function (A) {
   }
   function riskLine(inv) { // the most that losing this raid can cost right now
     const k = inv.plan.risk, parts = [Object.keys(k.take).length ? amtList(k.take) : '', k.pop ? `${k.pop} colonist${k.pop === 1 ? '' : 's'}` : '', k.levels ? `${k.levels} building level${k.levels === 1 ? '' : 's'}` : ''].filter(Boolean);
-    return el('div', { class: 'cv-risk', style: { fontSize: '12px', margin: '4px 0' }, text: `If they break through, you lose at most: ${parts.join(', ') || 'very little'}.${inv.plan.ships ? ' Ships here can be destroyed.' : ''}${k.wipe ? ' ☠️ With no ships here, the whole colony can fall.' : ''}` });
+    return el('div', { class: 'cv-risk', style: { fontSize: '12px', margin: '4px 0' }, text: `If they break through, you lose at most: ${parts.join(', ') || 'very little'}.${inv.plan.ships ? ' Ships here can be destroyed.' : ''}${k.fix ? ` The colony is then damaged for up to ${k.fix.hours} hours: half production and no building, or repairs for ${amtList(k.fix.cost)}.` : ''}${k.wipe ? (lit(24) ? ' ☠️ This raid is strong enough to destroy the whole colony.' : ' ☠️ With no ships here, the whole colony can fall.') : ''}` });
   }
   function supplyBox(box, inv) { // paid boosts, each once per raid
     for (const [k, u] of Object.entries(ST.SUPPLIES || {})) {
@@ -2270,7 +2301,7 @@ window.AeroCiv = function (A) {
     sec.append(el('div', { class: 'kv' },
       el('b', { text: 'Colony' }), el('span', { text: !lit(3) ? `${d.defense} (turrets, shields and colonists)` : d.def ? [['base', d.def.core], ['turrets', d.def.turret], ['shields', d.def.shield], ['research', d.def.tech]].filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} ${k}`).join(' + ') + ` = ${d.defense}` : String(d.defense) }),
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
-    if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
+    if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: lit(24) ? '☠️ Raiders hit growing colonies. A lost raid costs supplies, colonists and building levels, and stops all building until the repairs are done. A strong raid that overruns you destroys the colony. Build Defense Turrets and station warships.' : '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
     if (c.own && c.calmTo > now()) sec.appendChild(el('div', { class: 'cv-warn cv-calm', style: { background: '#e6f6ff' }, text: `⏱️ Time to recover after a heavy loss: no raids here for ${fmtDur(c.calmTo - now())}.` }));
     if (c.own && me.protectedUntil > now()) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e6f6ff' }, text: `🛡️ New-arrival protection: no raids for ${fmtDur(me.protectedUntil - now())}. Use it to build defenses.` }));
     if (c.own && c.role) sec.appendChild(roleBox(c));
@@ -2400,8 +2431,9 @@ window.AeroCiv = function (A) {
             rp.killed && !rp.wiped ? el('div', { text: `Colonists killed: ${rp.killed}` }) : null,
             rp.damaged && rp.damaged.length ? el('div', { text: 'Wrecked: ' + rp.damaged.map(d => `${d.icon} ${d.name} → ${d.level ? 'L' + d.level : 'destroyed'}`).join(', ') }) : null,
             rp.shipsLost && rp.shipsLost.length ? el('div', { text: 'Ships lost: ' + rp.shipsLost.map(x => `${x.name} (${x.owner})`).join(', ') }) : null,
-            rp.partial ? el('div', { style: { color: '#3d6584' }, text: 'You held part of the attack, so losses were halved, no building was hit and no ship was destroyed.' }) : null,
-            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: lit(2) ? 'You were away, so losses were halved and no buildings were hit.' : 'You were away, so the damage was limited.' }) : null,
+            rp.partial ? el('div', { style: { color: '#3d6584' }, text: lit(24) ? 'You held part of the attack, so losses were halved and no ship was destroyed.' : 'You held part of the attack, so losses were halved, no building was hit and no ship was destroyed.' }) : null,
+            rp.mercy ? el('div', { style: { color: '#3d6584' }, text: lit(24) ? 'You were away for a day or more, so losses were halved and the colony could not be destroyed.' : lit(2) ? 'You were away, so losses were halved and no buildings were hit.' : 'You were away, so the damage was limited.' }) : null,
+            rp.fix ? el('div', { text: `Damaged for ${rp.fix.hours} hours: half production and no building. Repairs at once cost ${amtList(rp.fix.cost)}.` }) : null,
             rp.calm ? el('div', { class: 'cv-calmrep', style: { color: '#3d6584' }, text: `⏱️ ${rp.planet} gets ${rp.calm} hours to recover: no new raid there until then.` }) : null,
             rp.hint ? el('div', { style: { color: '#3d6584' }, text: 'Next time: ' + rp.hint }) : null),
         el('small', { text: new Date(rp.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })));
@@ -2663,6 +2695,8 @@ window.AeroCiv = function (A) {
           el('small', { text: ` ${it.sellLeft} left` }))));
     }
     sec.appendChild(tb);
+    if (ST.S24) { const [a, t] = ST.S24.forge; sec.appendChild(el('div', { class: 'cv-row cv-forge', style: { marginTop: '6px' } }, el('div', { class: 'ic', text: '👾' }), el('div', { class: 'grow' }, el('b', { text: 'Alien Forge' }), el('div', { text: `Melts Alien Tech into Titanium, which the Market doesn’t sell: ${amtList({ alientech: a })} gives ${amtList({ titanium: t })}.` })),
+      el('div', { class: 'acts' }, el('button', { class: 'btn tiny', disabled: !canPay({ alientech: a }), text: '🔥 Melt', onclick: () => hubAct('forge', { n: 1 }, () => { ding([330, 660]); toast(`🔷 ${t} Titanium from the forge.`); }) })))); }
     body.appendChild(sec);
   }
   // ---------- the Galaxy Exchange (stage 17): businesses, tickers, shares, rumours, the paper, price wars ----------
@@ -2717,17 +2751,27 @@ window.AeroCiv = function (A) {
           el('button', { class: 'btn tiny sell', disabled: !c.held, text: 'Sell', onclick: () => hubAct('extrade', { col: c.planet, n: +q.value || 1, sell: true }) }))));
     }
     if (!X.mk) body.appendChild(tb);
+    if (K.perks) { // stage 24: which Money goes where, and the perks you have now
+      const on = Object.entries(X.perks).filter(([, v]) => v > 0).map(([k, v]) => `${K.kinds[k].icon} ${Math.round(v * 100)}% ${K.perks[k].text}`);
+      body.appendChild(el('div', { class: 'cv-sec cv-perks' }, el('h4', { text: '🪙 Where your Money works' }),
+        el('p', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next: they pay you ${(K.yield * 100).toFixed(1)}% of their worth every day, and Partners and Co-owners get a cut and a part of the perk. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` }),
+        el('p', { style: { fontSize: '12px', margin: 0, fontWeight: 700 }, text: on.length ? `Your perks: ${on.join(' · ')}` : 'No perks yet: open a business, or become a Partner in one.' })));
+    }
     // ---- start a business
     if (X.room.length && X.mineN < K.max) {
       const pick = el('select', { 'aria-label': 'Colony' }, X.room.map(r => el('option', { value: r.id, text: r.name }))), kind = el('select', { 'aria-label': 'Kind' }, Object.entries(K.kinds).map(([k, v]) => el('option', { value: k, text: `${v.icon} ${v.name}` })));
       const name = el('input', { type: 'text', maxlength: '24', placeholder: 'Its name', 'aria-label': 'Business name', class: 'cv-bizname' }), cost = X.startCost || K.cost, AI = X.ai || [];
       const tgt = AI.length ? el('select', { 'aria-label': 'Business to take over', class: 'cv-takeover' }, AI.map(a => el('option', { value: a.id, text: `🦈 ${a.name} (${a.tick}) on ${a.where} · ${a.price.toFixed(1)}` }))) : null;
+      const info = el('p', { class: 'cv-kindinfo', style: { fontSize: '12px', margin: '6px 0 0' } }), tell = () => { // stage 24: what this kind is good for, here
+        if (!K.perks) return; const k = kind.value, P = K.perks[k], site = (X.sites[pick.value] || {})[k] || 1;
+        info.textContent = `${K.kinds[k].icon} ${K.kinds[k].name}: ${K.sites[k]} On this colony it would take in ${Math.round(site * 100)}%. Its perk: ${P.text.startsWith('Money') ? '+' : ''}${Math.round(P.step * 100)}% ${P.text} per level, for you. Partners get ${Math.round(K.perkPart[2] * 100)}% of the perk and Co-owners ${Math.round(K.perkPart[3] * 100)}%. Levels 4 and 5 need other players’ Money in its shares.`; };
+      pick.onchange = kind.onchange = tell; tell();
       const deal = AI.length ? `Hostile takeover: your new business takes over one of the ${AI.length} AI business${AI.length === 1 ? '' : 'es'} left. It closes, and everybody holding its shares is paid out. ` : X.full ? `Every AI business has been taken over, so a new one costs ${K.deals.foundX}×. Or buy a player's business: make an offer, or start a bidding war (open a planet card below). ` : '';
       body.appendChild(el('div', { class: 'cv-sec cv-bizstart' }, el('h4', { text: '🏗️ Start a business' }),
         deal ? el('p', { class: 'cv-dealnote', style: { fontSize: '12px', margin: '2px 0 4px' }, text: deal }) : null,
         el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Costs ${amtList(cost)}. It starts at ${K.start} a share and pays you 🪙 ${fmtN(K.take)} a day at that price (more when it's up, less when it's down, nothing while bust), also while you're away. Up to ${K.perColony} a colony, ${K.max} in all (you run ${X.mineN}). ${X.mk ? `Traders move in and set its price. Other players' shares in it add up to ${Math.round(K.mk.backMax * 100)}% to your takings, and Money takes it up to level ${K.mk.levels}.` : `Its price moves up to ${Math.round(K.move * 100)}% a day.`} A raid your colony wins adds ${K.raidWin * 100}%, one it loses takes ${K.raidLoss * 100}%. At ${K.broke} it goes bust.` }),
         el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } }, pick, kind, name, tgt,
-          el('button', { class: 'btn small', disabled: !canPay(cost), text: `${tgt ? 'Take over' : 'Open it'} · ${amtList(cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value, ...(tgt ? { target: tgt.value } : {}) }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) }))));
+          el('button', { class: 'btn small', disabled: !canPay(cost), text: `${tgt ? 'Take over' : 'Open it'} · ${amtList(cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value, ...(tgt ? { target: tgt.value } : {}) }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) })), K.perks ? info : null));
     }
     if (X.mk) dealsBox(body, X, K);
     // ---- the spaceport bar and the paper
@@ -2815,11 +2859,12 @@ window.AeroCiv = function (A) {
           const r = el('div', { class: 'cv-tick live' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
             el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name}${b.owner && !b.mine ? ` · ${b.owner}` : ''}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
             el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: cls(db), text: ` ${pctTxt(db)}` }), el('small', { text: ` · week ${pctTxt(wb)}` }), spark(z.h, wb >= 0)),
-            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}` : b.owner && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
+            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}` : b.owner && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
           if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny rescue', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => toast(`🚀 Help is on its way to ${b.name}.`)) })));
           else {
             const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
-            if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
+            if (z.grow && z.need) a.appendChild(el('small', { class: 'cv-need', text: `Level ${z.lvl + 1} needs backers: ${amtList({ money: z.need })} more in shares held by other players.` }));
+            else if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
             r.appendChild(a);
             const dr = dealRow(b, X, K); if (dr) r.appendChild(dr);
           }
@@ -3225,7 +3270,7 @@ window.AeroCiv = function (A) {
       { el: () => secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Colonists & power', text: 'Buildings need workers and power. If you run short, everything slows down, so build domes and generators as you grow.' },
       { stage: 8, el: () => q('.cv-meals') || secOf('.cv-side .cv-sec h4', 'Colonists'), t: 'Dinner time 🍲', text: 'Colonists eat a little Food from your stockpile every hour. A well fed colony makes 15% more of everything and grows 25% faster. The nicer the colony, the more they eat. They never touch your last 50 Food, and nobody starves: without meals you only miss the bonus. Your food store has a limit too: harvests stop filling it when it’s full, and Resource Storage makes it bigger.' },
       { el: () => secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Raiders ☠️', text: 'Growing colonies get raided, but never in your first 48 hours. After that you get a warning first. If they break through they steal supplies, kill colonists and wreck buildings, and an undefended outpost can be wiped out. Your home colony always survives. Defense Turrets, shields and fighting ships keep you alive.' },
-      { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', text: 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what. Away for 12 hours or more? Then losses are halved and no buildings are hit.' },
+      { stage: 2, el: () => q('.cv-preps') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Be there for a raid 🛡️', get text() { return 'Open Star Colonies while raiders are on their way and that colony defends 30% better. You can also pick one preparation per raid: seal the stores, divert power or shelter your colonists. Each one costs you something, and its button says what.' + (lit(24) ? ' A lost raid hurts: supplies, colonists, building levels, and no building until the repairs are done. A strong raid that overruns a colony destroys it, but never your home. Away for a day or more? Then losses are halved.' : ' Away for 12 hours or more? Then losses are halved and no buildings are hit.'); } },
       { stage: 3, el: () => q('.cv-inv .cv-hint') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your enemy 👾', text: 'Every kind of raider has its own strengths and weak spots, so one kind of defense won’t stop them all. When a raid is coming, its card has a tip about that kind. For example, shields work best against the Gloom Swarm, and turrets against the Shard Hive.' },
       { stage: 8, el: () => q('.cv-odds') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Know your odds 🎲', text: 'A raid’s card shows your chance to hold, the most you can lose, and how each choice changes your chance. Turret ammo and Hull plating are extra boosts you pay for with resources. You can use each once per raid, on top of your one preparation.' },
       { stage: 6, el: () => q('.cv-preps .btn', 'Emergency Shield') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Emergency Shield 🫧', text: 'Not ready for a raid? While raiders are on their way, 120 Bubbles turns them all back. Each colony can do this once a day. But winning a raid earns you 20 to 80 Bubbles, so fight when you can!' },
