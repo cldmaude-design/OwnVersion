@@ -2,6 +2,12 @@
 
 Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (business deals included). **Pushed as its own branch. Not live, not merged.** `CFG.lightStage` is 24 here, so merging this branch into the live build turns it on. Every rule is behind `on(24)`, every number in CFG under "stage 24".
 
+## CHECKPOINT (2026-12-18, 03:45, work in progress)
+Done: all 37 screen tests pass (ui-light and ui-civ56 were outdated tests); stages 8 and 11 to 20 give the same sim output as `claude/hybrid-pets`, checked before the first tuning round, so check again; `--verify` is exact (the sim slept through market days); endless Money on the Exchange closed for stage 24 (the live game, stage 20, still has it: buy a crashed business in bits, sell in one go, about +25% each time).
+First tuning round is in: dearer rares and cheaper Money for deep research, land costs Crystal, plating costs Titanium, 3 more spots on Crystal worlds, EMP Grid +25%, water makes room, a Farm sells part of its harvest.
+Still to do: Farm is too strong and Factory too weak, the Tourist Liner earns nothing, deep lines and raid preparations not settled; final sims, before and after table, ten insights, full tests, docs. Compare choices with `STUDY=1 node tools/hybrid-sim.js ... --json x.json && node tools/sim-study.js x.json`.
+The sections below are from BEFORE this work.
+
 ## Owner's requests (all from one chat)
 1. Every resource useful enough to exist; every choice a real one.
 2. Losing raids should hurt a lot. A high level raid that fails completely can wipe out a colony; otherwise damage in proportion to how badly the defense failed.

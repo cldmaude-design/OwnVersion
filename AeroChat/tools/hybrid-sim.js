@@ -88,8 +88,9 @@ function cropYield(planet, crop) {
 function cropYield0(planet, crop) {`);
     swap('function logTo(key, icon, text, alert = false) {', 'function logTo() {}\nfunction logTo0(key, icon, text, alert = false) {');
   }
-  src += '\nmodule.exports._x = { exWhen: typeof exAt === "function" ? () => { if (!on(17) || !since(17)) return Infinity; const E = exch(); return Math.min(exAt(E.day + 1), on(20) && E.mk ? mkAt(E.mk.d + 1) : Infinity); } : null, landPrice: typeof landPrice === "function" ? landPrice : null, perkOf: typeof perkOf === "function" ? perkOf : null, labCost: typeof labCost === "function" ? labCost : null, shipCost: typeof shipCost === "function" ? shipCost : null, shipUpCost: typeof shipUpCost === "function" ? shipUpCost : null, DEEP: typeof DEEP === "object" ? DEEP : null, deepLocked: typeof deepLocked === "function" ? deepLocked : null, bizCostNow: typeof bizCostNow === "function" ? bizCostNow : null, bizFull: typeof bizFull === "function" ? bizFull : null, bizMinBid: typeof bizMinBid === "function" ? bizMinBid : null, backNeed: typeof backNeed === "function" ? backNeed : null, shipVs: typeof shipVs === "function" ? shipVs : null, tierIn, buildCost: typeof buildCost === "function" ? buildCost : null, goods: typeof goods === "function" ? goods : null, goodsPrice: typeof goodsPrice === "function" ? goodsPrice : null, exCap: typeof exCap === "function" ? exCap : null, growCost: typeof growCost === "function" ? growCost : null, mkUsual: typeof mkUsual === "function" ? mkUsual : null, roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, ORDERS: typeof ORDERS === "object" ? ORDERS : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], liveArk: typeof liveArk === "function" ? liveArk : null, arkWhen: typeof arkWhen === "function" ? arkWhen : null, arkReady: typeof arkReady === "function" ? arkReady : null, devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
-  const SIM = { t: T0, random: Math.random, roll: null };
+  swap('function pay(res, cost) {', 'function pay(res, cost) { SIM.paid(res, cost);');
+  src += '\nmodule.exports._x = { raidPlan: typeof raidPlan === "function" ? raidPlan : null, worstSev: typeof worstSev === "function" ? worstSev : null, exWhen: typeof exAt === "function" ? () => { if (!on(17) || !since(17)) return Infinity; const E = exch(); return Math.min(exAt(E.day + 1), on(20) && E.mk ? mkAt(E.mk.d + 1) : Infinity); } : null, landPrice: typeof landPrice === "function" ? landPrice : null, perkOf: typeof perkOf === "function" ? perkOf : null, labCost: typeof labCost === "function" ? labCost : null, shipCost: typeof shipCost === "function" ? shipCost : null, shipUpCost: typeof shipUpCost === "function" ? shipUpCost : null, DEEP: typeof DEEP === "object" ? DEEP : null, deepLocked: typeof deepLocked === "function" ? deepLocked : null, bizCostNow: typeof bizCostNow === "function" ? bizCostNow : null, bizFull: typeof bizFull === "function" ? bizFull : null, bizMinBid: typeof bizMinBid === "function" ? bizMinBid : null, backNeed: typeof backNeed === "function" ? backNeed : null, shipVs: typeof shipVs === "function" ? shipVs : null, tierIn, buildCost: typeof buildCost === "function" ? buildCost : null, goods: typeof goods === "function" ? goods : null, goodsPrice: typeof goodsPrice === "function" ? goodsPrice : null, exCap: typeof exCap === "function" ? exCap : null, growCost: typeof growCost === "function" ? growCost : null, mkUsual: typeof mkUsual === "function" ? mkUsual : null, roleLook: typeof roleLook === "function" ? roleLook : null, roleDue: typeof roleDue === "function" ? roleDue : null, rolesOpen: typeof rolesOpen === "function" ? rolesOpen : null, ROLES: typeof ROLES === "object" ? ROLES : null, PACKS: typeof PACKS === "object" ? PACKS : null, roleOf: typeof roleOf === "function" ? roleOf : null, eliteView: typeof eliteView === "function" ? eliteView : null, eliteLook: typeof eliteLook === "function" ? eliteLook : null, holding: typeof holding === "function" ? holding : null, ordersView: typeof ordersView === "function" ? ordersView : null, ORDERS: typeof ORDERS === "object" ? ORDERS : null, seasonView: typeof seasonView === "function" ? seasonView : null, petCache, CFG, RES, BUILD, CROPS, FARM_UP, TECH, TIER_COST, SHIPS, FACTIONS, PROJECTS, EV_POINTS, QUESTS, EVENTS, PTYPES, TUTORIAL, scaleCost, dist, travelMs, shipStats, liveNest, nestWhere: n => world.planets[n.planet], liveArk: typeof liveArk === "function" ? liveArk : null, arkWhen: typeof arkWhen === "function" ? arkWhen : null, arkReady: typeof arkReady === "function" ? arkReady : null, devOf, mods, maxColonies, fleetCap, derive, oddsOf, supplyCost, activeInvasion, activeEvent, activePlayers, dayKey, bestTier, shipUpgradeCost, defenders, cropLocked, spaceportLevel, project };';
+  const paidBy = new WeakMap(), SIM = { t: T0, random: Math.random, roll: null, paid: (res, cost) => { let x = paidBy.get(res); if (!x) paidBy.set(res, x = {}); for (const k in cost) x[k] = (x[k] || 0) + cost[k]; }, paidOf: res => paidBy.get(res) || {} };
   const fakeFs = { readFileSync: () => { if (!worldJson) throw new Error('none'); return worldJson; }, existsSync: () => false, writeFileSync() {}, writeFile() {}, renameSync() {}, rename() {} };
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', '__dirname', 'SIM', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', src)(
@@ -122,6 +123,12 @@ const RESEARCH = ['soil', 'drills', 'solar', 'scanners', 'radar', 'silos', 'plan
 const GOAL = { metal: 1500, minerals: 900, crystal: 200, titanium: 200, quantum: 30, alientech: 8 }; // about how much of it feels like enough
 const WORTH = { food: 1, energy: 1, metal: 1.2, minerals: 1, science: 3, crystal: 8, titanium: 8, quantum: 30, alientech: 40, money: 1.5 };
 
+// STUDY=1: every player gets, at random, one option of each choice below and sticks to it. One big run then answers all the questions at once
+// (tools/sim-study.js makes the table). Works with any play style. Without it the bots choose as they always did.
+const STUDY = { home: ['lush', 'crystal', 'ocean', 'desert'], f1: ['detect', 'survey', 'neither'], f2: ['alienbotany', 'perennial', 'neither'], f3: ['excavators', 'cleanmine', 'neither'], f4: ['terraform', 'orbital', 'neither'], f5: ['cruiser', 'swarm', 'neither'], f6: ['beacon', 'emp', 'neither'],
+  role: ['none', 'farm', 'factory', 'fortress'], biz: ['cantina', 'yard', 'lab', 'post', 'mix', 'none'], deep: ['signals', 'soil', 'optics', 'frames', 'clocks', 'xeno', 'mix', 'none'], liner: ['yes', 'no'], prep: ['best', 'divert', 'evacuate', 'shelter', 'none'],
+  skip: ['nothing', 'nothing', 'storage', 'water', 'oxygen', 'climate', 'park', 'market', 'lab', 'turret', 'shield', 'farm', 'decor'], land: ['yes', 'yes', 'yes', 'no'], ship: ['mix', 'interceptor', 'burner', 'lancer', 'tender'] };
+const ONLY = process.env.STUDY && process.env.STUDY !== '1' ? process.env.STUDY.split(',') : null; // STUDY=role,biz: only those; the rest stays as the style has it
 function makeBots(G, opt, seed, bubbles, S) {
   const { civ, X, SIM } = G, { CFG } = X, W = civ._world();
   const bots = [];
@@ -129,6 +136,13 @@ function makeBots(G, opt, seed, bubbles, S) {
   const can = (p, cost) => { for (const k in cost) if ((p.res[k] || 0) < cost[k]) return false; return true; };
   const free = s => !s.mission && s.hp > 0;
 
+  // Stage 24: which preparation loses the least on average. Levels, deaths, theft and repairs in one number (food = 1), times the chance to lose
+  function bestPrep(inv, pl, p, plain, div) {
+    if (plain >= (process.env.SMART_SUPPLY ? 100 : 97)) return null;
+    const cost = k => { const was = inv.prep; inv.prep = k; const x = X.raidPlan(inv).risk; inv.prep = was; let v = 0; for (const r in x.take) v += x.take[r] * (WORTH[r] || 1) * 0.7; for (const r in x.fix.cost) v += x.fix.cost[r] * (WORTH[r] || 1) * 0.6; return v + x.pop * 150 + x.levels * 2500 + x.fix.hours * 400 + (x.wipe ? 60000 : 0); };
+    const L = [['divert', (1 - div / 100) * cost('divert')], ['evacuate', (1 - plain / 100) * cost('evacuate') + 300], ['shelter', (1 - plain / 100) * cost('shelter') + 300]].sort((x, y) => x[1] - y[1]);
+    return L[0][0];
+  }
   function raid(b, p) {
     for (const inv of W.invasions) {
       if (inv.status !== 'coming' || inv.hitAt <= SIM.t) continue;
@@ -141,7 +155,9 @@ function makeBots(G, opt, seed, bubbles, S) {
         const win = (q, s) => X.oddsOf(inv, q, s).win, plain = win(undefined, {}), div = win('divert', {}), ammo = win('divert', { ammo: 1 });
         if (Math.max(div, ammo) < 35 && bubbles[b.key] >= CFG.shieldBubbles && (pl.colony.shieldUsed || '') !== X.dayKey()) { if (call(b, 'bubbleshield', { planet: pl.id })) { S.shields++; continue; } }
         let prep = plain >= (process.env.SMART_SUPPLY ? 100 : 97) ? null : ammo >= 30 ? 'divert' : pl.colony.pop > 12 && b.r() < 0.5 ? 'shelter' : 'evacuate';
-        if (prep) call(b, 'prep', { planet: pl.id, prep });
+        const style = b.pick.prep || (CFG.lightStage >= 24 && !process.env.OLDBOTS ? 'best' : 0);
+        if (style === 'none') prep = null; else if (style === 'best') prep = bestPrep(inv, pl, p, plain, Math.max(div, ammo)); else if (style && prep) prep = style;
+        if (prep) { inv.simPrep = prep; S.s24['prep_' + prep] = (S.s24['prep_' + prep] || 0) + 1; call(b, 'prep', { planet: pl.id, prep }); }
         if (prep === 'divert' && (process.env.SMART_SUPPLY ? ammo > div : div < 90 && ammo > div) && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
         if (X.PACKS && CFG.lightStage >= 13 && p.packs) for (const k in X.PACKS) if (p.packs[k] > 0 && X.oddsOf(inv).win < 90 && (k !== 'rations' || X.defenders(inv).length)) { if (call(b, 'pack', { planet: pl.id, pack: k })) S.packs.hand++; }
         if (X.defenders(inv).length && can(p, X.supplyCost(inv, 'plating'))) call(b, 'supply', { planet: pl.id, supply: 'plating' });
@@ -155,13 +171,13 @@ function makeBots(G, opt, seed, bubbles, S) {
   // Colony roles (stage 13). A third of the players stays all-round. Careful ones keep their home all-round until another colony can be the fortress, and take for each colony the
   // production role with the best chance to hold, if it costs less than 12 points; careless ones pick at random. --role farm (factory, fortress, none) = everybody, everywhere.
   function roles(b, p) {
-    if (!X.rolesOpen || CFG.lightStage < 13 || opt.role === 'none' || !X.rolesOpen(b.key)) return;
+    const all = b.pick.role || opt.role; if (!X.rolesOpen || CFG.lightStage < 13 || all === 'none' || !X.rolesOpen(b.key)) return;
     const mind = hash(seed + ':role:' + b.key) % 3, cols = p.colonies.map(id => W.planets[id]).filter(x => x && x.colony), has = k => cols.filter(x => x.colony.role && x.colony.role.id === k).length;
-    if (!opt.role && !mind) return;
+    if (!all && !mind) return;
     for (const pl of cols) {
       const c = pl.colony; if (X.activeInvasion(pl.id)) continue;
       if (c.role && (c.role.id || SIM.t < c.role.t + CFG.roleHours * H)) continue;
-      let id = opt.role;
+      let id = all;
       if (!id && b.r() > b.k.prep) id = ['farm', 'factory', 'fortress'][Math.floor(b.r() * 3)];
       if (!id) {
         const avg = X.roleLook(pl).avg, open = ['farm', 'factory', 'fortress'].filter(k => !has(k) && (k !== 'fortress' || cols.length > 1));
@@ -169,7 +185,7 @@ function makeBots(G, opt, seed, bubbles, S) {
       }
       if (id) call(b, 'role', { planet: pl.id, role: id });
     }
-    if (opt.role || mind === 1) return;
+    if (all || mind === 1) return;
     for (const pl of cols) { // and some farmers trade a late building for shields, the answer to the Gloom Swarm
       const c = pl.colony; if (!c.role || c.role.id !== 'farm' || c.buildings.some(x => x.kind === 'shield') || X.derive(pl).tier < 2 || !can(p, X.BUILD.shield.cost)) continue;
       const out = c.buildings.filter(x => !x.done && ['market', 'lab', 'flowers', 'fountain'].includes(x.kind)).sort((a, z) => a.level - z.level)[0];
@@ -210,7 +226,7 @@ function makeBots(G, opt, seed, bubbles, S) {
       let best = null;
       for (const o of how === 'picky' ? V.list : V.list.slice(0, 1)) for (const pl of cols) for (const level of V.two ? [2, 1] : [1]) {
         const pw = look(o, pl, all, {}, 1).power, ships = [...all].sort((a, z) => pw[z.id] - pw[a.id]).slice(0, CFG.eliteShips), sup = {};
-        const cost = X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'ammo'); if (can(p, scale(cost, 2))) { sup.ammo = 1; if (ships.length) sup.plating = 1; }
+        const cost = X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'ammo'); if (can(p, scale(cost, 2))) { sup.ammo = 1; if (ships.length && can(p, scale(X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'plating'), 2))) sup.plating = 1; }
         const L = look(o, pl, ships, sup, level), v = SCOUT[L.rating] * 10 + (level === 2 && L.rating === 'easy' ? 5 : 0);
         if (!best || v > best.v) best = { v, rating: L.rating, o, pl, ships, sup, level, plan: planOf(o) };
       }
@@ -222,7 +238,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     let best = null;
     for (const o of how === 'picky' ? V.list : V.list.slice(0, 1)) for (const pl of cols) for (const level of V.two ? [2, 1] : [1]) {
       const pw = look(o, pl, all, {}, 1).power, ships = [...all].sort((a, z) => pw[z.id] - pw[a.id]).slice(0, CFG.eliteShips), sup = {};
-      const cost = X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'ammo'); if (can(p, scale(cost, 2))) { sup.ammo = 1; if (ships.length) sup.plating = 1; }
+      const cost = X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'ammo'); if (can(p, scale(cost, 2))) { sup.ammo = 1; if (ships.length && can(p, scale(X.supplyCost({ planet: pl.id, faction: o.faction, strength: look(o, pl, [], {}, level).strength }, 'plating'), 2))) sup.plating = 1; }
       const L = look(o, pl, ships, sup, level);
       for (const plan in L.plans) { const win = L.plans[plan].win, v = win + (level === 2 && win >= 70 ? 100 : 0); if (!best || v > best.v) best = { v, win, o, pl, ships, sup, level, plan }; }
     }
@@ -267,7 +283,7 @@ function makeBots(G, opt, seed, bubbles, S) {
       if (d.demand > d.supply) need = 'solar'; else if (d.housing <= d.crew + 1 && col.pop >= d.housing - 1) need = 'dome';
       let did = 0, waits = 0;
       if (need) { const r = tryKind(need); if (r === 1) did = 1; else if (r === -1) return; }
-      if (!did) for (const [kind, want] of PLAN) {
+      if (!did) for (const [kind, want] of b.plan) {
         if ((lv[kind] || 0) >= want) continue;
         const B = X.BUILD[kind];
         if (B.power && d.supply < d.demand + B.power) { const r = tryKind('solar'); if (r === 1) { did = 1; break; } if (r === -1 && ++waits > 2) break; if (r === -1) continue; }
@@ -294,12 +310,13 @@ function makeBots(G, opt, seed, bubbles, S) {
     const m = X.mods(p), n = {}; for (const s of p.ships) n[s.cls] = (n[s.cls] || 0) + 1; if (p.yard) n[p.yard.cls] = (n[p.yard.cls] || 0) + 1;
     const port = p.colonies.find(id => W.planets[id].colony && X.spaceportLevel(W.planets[id]) > 0), threatened = p.colonies.some(id => X.activeInvasion(id));
     const known = []; for (const id in W.planets) { const q = W.planets[id]; if (q.explored && !q.colony && !q.home) known.push(q); }
+    const liner = CFG.lightStage >= 24 && (b.pick.liner ? b.pick.liner === 'yes' : !process.env.UNSKILLED && !process.env.OLDBOTS);
     if (port && !p.yard && p.ships.length < X.fleetCap(p)) {
       const want = !n.explorer ? 'explorer' : (n.defender || 0) < 1 ? 'defender' : p.colonies.length < X.maxColonies(p) && known.length && !n.colony && p.tech.includes('scanners') ? 'colony'
-        : (n.defender || 0) < 2 * p.colonies.length ? 'defender' : p.tech.includes('blasters') && (n.interceptor || 0) < 4 ? 'interceptor' : p.tech.includes('engines') && !n.cargo ? 'cargo' : p.tech.includes('deflectors') && (n.miner || 0) < 2 ? 'miner' : 'defender';
+        : liner && !n.tourist && (n.defender || 0) >= 2 && p.ships.length < X.fleetCap(p) - 2 ? 'tourist' : (n.defender || 0) < 2 * p.colonies.length ? 'defender' : p.tech.includes('blasters') && (n.interceptor || 0) < 4 ? 'interceptor' : p.tech.includes('engines') && !n.cargo ? 'cargo' : p.tech.includes('deflectors') && (n.miner || 0) < 2 ? 'miner' : 'defender';
       let cls = want;
       if (CFG.lightStage >= 24 && (want === 'defender' && (n.defender || 0) >= 2 || want === 'interceptor') && p.tech.includes('blasters')) { // stage 24: a mix. Careful players fill the fleet with what their likely raiders fear
-        if (process.env.WARSHIP) cls = process.env.WARSHIP;
+        const only = process.env.WARSHIP || (b.pick.ship !== 'mix' && b.pick.ship); if (only) cls = only !== 'tender' ? only : !p.tech.includes('cargobays') || (n.tender || 0) >= 2 ? 'interceptor' : 'tender';
         else if (b.r() < b.k.prep) { const list = ['interceptor', 'burner', 'lancer'].sort((x, y) => (n[x] || 0) - (n[y] || 0)); cls = list[0]; if (p.tech.includes('cargobays') && (n.tender || 0) < 2 && p.ships.length > 10) cls = 'tender'; if (p.tech.includes('cruiser')) cls = b.r() < 0.5 ? 'cruiser' : cls; }
       }
       const pay = k => (X.shipCost ? X.shipCost(p, k) : X.SHIPS[k].cost);
@@ -316,6 +333,9 @@ function makeBots(G, opt, seed, bubbles, S) {
         let best = null, bd = m.deepSpace ? 1e9 : CFG.exploreRange;
         for (const id in W.planets) { const q = W.planets[id]; if (q.explored || q.colony) continue; const d = X.dist(at, q); if (d < bd && !p.ships.some(z => z.mission && z.mission.to === id)) { bd = d; best = q; } }
         if (best) call(b, 'send', { ship: s.id, mission: 'explore', planet: best.id });
+      } else if (s.cls === 'tourist' && !threatened && !((p.tourPay || {}).day === X.dayKey() && p.tourPay.trips >= CFG.tour.paidTrips)) { // a holiday on the friend's colony that makes the most Money
+        let best = null, top = 0; for (const id in W.planets) { const q = W.planets[id]; if (!q.colony || q.colony.owner === b.key || X.activeInvasion(id)) continue; const v = X.derive(q).rates.money || 0; if (v > top) { top = v; best = q; } }
+        if (best) { const r = call(b, 'send', { ship: s.id, mission: 'tour', planet: best.id }); if (r) S.s24.tours = (S.s24.tours || 0) + 1; }
       } else if (s.cls === 'colony' && known.length && p.colonies.length < X.maxColonies(p)) {
         let best = null, top = -1; for (const q of known) { const v = q.habBase + 4 * q.deposits.length + (q.deposits.some(d => d.res === 'titanium') ? 8 : 0) + (q.deposits.some(d => d.res === 'crystal') ? 8 : 0) - X.dist(at, q) / 60; if (v > top) { top = v; best = q; } }
         call(b, 'send', { ship: s.id, mission: 'colonize', planet: best.id });
@@ -350,6 +370,7 @@ function makeBots(G, opt, seed, bubbles, S) {
   function market20(b, p) { // stage 20: the same shopping list at today's prices, but nothing that is more than 35% over its usual price
     const keep = 30000, G = X.goods(), px = r => Math.round(G[r][1] * X.goodsPrice(r)), tried = new Set();
     if ((p.res.metal || 0) > 80000) for (let i = 0; i < 3; i++) { if (call(b, 'market', { res: 'metal', sell: true })) S.mkt.sold++; else break; }
+    if (CFG.lightStage >= 24 && !process.env.UNSKILLED && !process.env.OLDBOTS) for (const r of ['quantum', 'alientech', 'crystal', 'science', 'minerals', 'energy']) if (G[r]) for (let i = 0; i < 6 && (p.res[r] || 0) > ({ quantum: 1500, alientech: 150, crystal: 8000, science: 40000, minerals: 60000, energy: 60000 })[r]; i++) { if (call(b, 'market', { res: r, sell: true })) { S.mkt.sold++; tried.add(r); } else break; } // stage 24: what piles up is sold
     for (let n = 0; n < 4 && b.r() < b.k.prep + 0.3; n++) {
       const pick = ['science', 'crystal', 'quantum', 'alientech'].filter(r => !tried.has(r) && X.goodsPrice(r) < 1.35 && (p.res.money || 0) - px(r) > keep).sort((x, y) => (p.res[x] || 0) / G[x][0] - (p.res[y] || 0) / G[y][0]);
       let got = false;
@@ -362,8 +383,8 @@ function makeBots(G, opt, seed, bubbles, S) {
     const E = civ._exch(), M = E.mk; let all = Object.values(E.biz); const mine = all.filter(z => z.owner === b.key), cash = () => p.res.money || 0, smart = !!process.env.SMART_PREP, kinds = ['cantina', 'yard', 'lab', 'post'];
     if (!M) return;
     const s24 = CFG.lightStage >= 24;
-    if (!process.env.NOBIZ && mine.length < CFG.bizMax && (s24 ? can(p, X.bizCostNow(b.key)) : cash() > 25000 && (p.res.metal || 0) > 15000) && b.r() < b.k.prep) { const id = p.colonies.find(c => all.filter(z => z.planet === c).length < CFG.bizPerColony); const tgt = all.filter(z => !z.owner).sort((x, y) => x.price - y.price)[0]; // business deals: a new business takes over the cheapest AI one
-      let kind = kinds[Math.floor(b.r() * 4)]; if (s24 && b.r() < b.k.prep) kind = kinds.find(k => !mine.some(z => z.kind === k)) || kind; // stage 24: one of each, for the perks
+    if (!process.env.NOBIZ && b.pick.biz !== 'none' && mine.length < CFG.bizMax && (s24 ? can(p, X.bizCostNow(b.key)) : cash() > 25000 && (p.res.metal || 0) > 15000) && b.r() < b.k.prep) { const id = p.colonies.find(c => all.filter(z => z.planet === c).length < CFG.bizPerColony); const tgt = all.filter(z => !z.owner).sort((x, y) => x.price - y.price)[0]; // business deals: a new business takes over the cheapest AI one
+      let kind = kinds[Math.floor(b.r() * 4)]; if (s24 && b.r() < b.k.prep) kind = kinds.find(k => !mine.some(z => z.kind === k)) || kind; if (kinds.includes(b.pick.biz)) kind = b.pick.biz; // stage 24: one of each, for the perks
       if (id && call(b, 'bizstart', { planet: id, kind, target: tgt && tgt.id, name: (b.name + ' ' + kind + ' ' + (E.n + 1)).slice(0, 24) })) S.ex.started++; }
     all = Object.values(E.biz); // a takeover closes one
     if (X.bizFull && X.bizFull() && smart) { // every AI business is gone: defend your own in a bidding war, start one for a good business now and then
@@ -373,7 +394,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     }
     for (const o of Object.values(E.offers || {})) if (E.biz[o.biz] && E.biz[o.biz].owner === b.key) call(b, 'bizanswer', { offer: o.id, yes: false });
     const g = mine.filter(z => !z.broke && (z.lvl || 1) < CFG.bizLevels).sort((x, y) => (x.lvl || 1) - (y.lvl || 1))[0];
-    if (g && !process.env.NOBIZ && cash() > X.growCost(g).money + (s24 ? 2000 : 8000) && (!s24 || can(p, X.growCost(g)) && !X.backNeed(g)) && b.r() < b.k.prep && call(b, 'bizgrow', { biz: g.id })) S.ex.grown = (S.ex.grown || 0) + 1;
+    if (g && !process.env.NOBIZ && b.pick.biz !== 'none' && cash() > X.growCost(g).money + (s24 ? 2000 : 8000) && (!s24 || can(p, X.growCost(g)) && !X.backNeed(g)) && b.r() < b.k.prep && call(b, 'bizgrow', { biz: g.id })) S.ex.grown = (S.ex.grown || 0) + 1;
     for (const z of mine) if (z.broke && !z.broke.rescue && cash() > CFG.bizRescue.money + 20000 && call(b, 'exrescue', { biz: z.id })) S.ex.rescued++;
     const held = () => (p.ex || {}).held || {}, sell = z => { const m0 = cash(); if (held()[z.id] > 0 && call(b, 'extrade', { biz: z.id, n: held()[z.id], sell: true })) { S.ex.sold++; S.ex.got += cash() - m0; } };
     const buy = (z, money) => { let n = Math.floor(Math.min(money, cash() - 10000) / z.price / 1.12); for (let i = 0; i < 3 && n > 0; i++, n = Math.floor(n / 2)) { const m0 = cash(); if (call(b, 'extrade', { biz: z.id, n })) { S.ex.bought++; S.ex.spent += m0 - cash(); return true; } } return false; };
@@ -431,7 +452,7 @@ function makeBots(G, opt, seed, bubbles, S) {
     for (const id of [...p.colonies]) {
       const pl = W.planets[id]; if (!pl || !pl.colony) continue;
       for (const k in pl.colony.buf) if (pl.colony.buf[k] >= 1) { call(b, 'collect', { planet: id }); break; }
-      if (first && X.landPrice && CFG.lightStage >= 24 && X.landPrice(pl.colony) && X.derive(pl).slotsUsed >= X.derive(pl).slots && (p.res.money || 0) > X.landPrice(pl.colony).money + 3000 && call(b, 'land', { planet: id })) S.s24.crews = (S.s24.crews || 0) + 1;
+      if (first && X.landPrice && CFG.lightStage >= 24 && b.pick.land !== 'no' && X.landPrice(pl.colony) && X.derive(pl).slotsUsed >= X.derive(pl).slots && (p.res.money || 0) > X.landPrice(pl.colony).money + 3000 && can(p, X.landPrice(pl.colony)) && call(b, 'land', { planet: id })) S.s24.crews = (S.s24.crews || 0) + 1;
       farm(b, p, pl, gap); mines(b, p, pl); build(b, p, pl);
       for (const u of ['tools', 'sprinklers', 'replant', 'greenhouse']) { const U = X.FARM_UP[u]; if (!pl.colony.farmUp.includes(u) && Object.keys(U.cost).every(k => (p.res[k] || 0) > 1.6 * U.cost[k])) { const d = X.derive(pl); if ((U.need.farm || 0) <= d.farmLevel && (U.need.tier || 0) <= d.tier) call(b, 'farmup', { planet: id, up: u }); } }
       for (const x of pl.colony.buildings) if (x.done) { const c = Math.max(CFG.rushMin, Math.ceil((x.done - SIM.t) / MIN * CFG.speed * CFG.rushPerMin)); if (c < 0.3 * ((p.res.money || 0) - 120)) { call(b, 'rush', { planet: id, building: x.id }); break; } }
@@ -440,8 +461,9 @@ function makeBots(G, opt, seed, bubbles, S) {
     if (CFG.lightStage >= 24) {
       for (const id of p.colonies) { const pl = W.planets[id]; if (pl && pl.colony && pl.colony.fix && b.r() < b.k.prep && can(p, pl.colony.fix.cost) && call(b, 'repair', { planet: id })) S.s24.repairs++; }
       if ((p.res.titanium || 0) < 100 && (p.res.alientech || 0) >= CFG.forgeAlien && call(b, 'forge', { n: 1 })) S.s24.forged++;
+      if (!process.env.UNSKILLED && !process.env.OLDBOTS && (p.res.alientech || 0) > 120 && (p.res.titanium || 0) < 8000) { const n = Math.floor(((p.res.alientech || 0) - 100) / CFG.forgeAlien); if (n > 0 && call(b, 'forge', { n })) S.s24.forged += n; } // a pile of Alien Tech becomes Titanium
       if (!p.research) { // deep research: the cheapest level of the lines that are open, or one line only with DEEPLINE=x
-        const open = Object.keys(X.DEEP).filter(k => (!process.env.DEEPLINE || process.env.DEEPLINE === k) && !X.deepLocked(p, k) && can(p, X.labCost(p, 'deep:' + k))).sort((x, y) => ((p.deep || {})[x] || 0) - ((p.deep || {})[y] || 0));
+        const open = Object.keys(X.DEEP).filter(k => (!process.env.DEEPLINE || process.env.DEEPLINE === k) && (!b.pick.deep || b.pick.deep === 'mix' || b.pick.deep === k) && !X.deepLocked(p, k) && can(p, X.labCost(p, 'deep:' + k))).sort((x, y) => ((p.deep || {})[x] || 0) - ((p.deep || {})[y] || 0));
         if (open[0] && call(b, 'research', { tech: 'deep:' + open[0] })) S.s24.deep++;
       }
     }
@@ -470,7 +492,11 @@ function makeBots(G, opt, seed, bubbles, S) {
     at.sort((a, z) => a[0] - z[0]);
     const order = RESEARCH.map((id, n) => [id, n + r() * 5]).sort((a, z) => a[1] - z[1]).map(x => x[0]);
     const homes = ['lush', 'crystal', 'ocean', 'desert'];
-    bots.push({ key, name, kind, k, r, at, i: 0, extra: null, research: order, home: homes[Math.floor(r() * 4)], old });
+    const pick = {}; if (process.env.STUDY) for (const f in STUDY) if (!ONLY || ONLY.includes(f)) pick[f] = STUDY[f][hash(seed + ':study:' + f + ':' + i) % STUDY[f].length];
+    for (const s of (process.env.PICK || '').split(',').filter(Boolean)) { const [f, v] = s.split('='); pick[f] = v; } // PICK=role=farm,biz=lab: everybody the same
+    const lost = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].filter(f => pick[f]).flatMap(f => STUDY[f].filter(x => x !== pick[f]));
+    const plan = !pick.skip || pick.skip === 'nothing' ? PLAN : PLAN.filter(([k]) => k !== pick.skip && !(pick.skip === 'decor' && ['flowers', 'fountain'].includes(k)));
+    bots.push({ key, name, kind, k, r, at, i: 0, extra: null, research: order.filter(id => !lost.includes(id)), home: (x => pick.home || x)(homes[Math.floor(r() * 4)]), old, pick, plan });
   };
   if (opt.world) Object.entries(W.players).filter(([, p]) => p.home).forEach(([key, p], i) => addBot(key, p.name, list[i % list.length], i, true));
   else list.forEach((kind, i) => addBot(kind + i, kind[0].toUpperCase() + kind.slice(1) + (i + 1), kind, i));
@@ -549,7 +575,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     else { if (mode === 'fast') skipTo(Math.floor((a - T0) / TICK)); SIM.t = a; B.act(who); }
   }
   if (civ._exch && CFG.bizCost && CFG.lightStage >= 17) { const L = Object.values(civ._exch().biz); S.ex.prices = L.map(z => z.price); S.ex.broke = L.filter(z => z.broke).length; if (civ._exch().mk) { S.ex.levels = L.filter(z => z.owner).map(z => z.lvl || 1); S.ex.people = Object.values(W.players).filter(p => p.ex).map(p => { const X = p.ex, l = X.life || { put: 0, got: 0, pay: 0 }; let v = 0; for (const [id, n] of Object.entries(X.held)) v += n * civ._exch().biz[id].price; return { worth: Math.round(v), profit: Math.round(v + l.got + l.pay - l.put), savvy: X.savvy, trips: p.trips || 0 }; }); } }
-  const out = { seed, kinds: B.bots.map(b => b.kind), names: B.bots.map(b => b.name), daily, S, stats: B.bots.map(b => (W.players[b.key] || {}).stats), project: W.project ? [W.project.i, W.project.stage] : [0, 1], ark: W.ark ? { n: W.ark.n, open: W.ark.open, dead: W.ark.dead, shield: W.ark.shield, left: W.ark.hp - W.ark.dmg, hp: W.ark.hp } : null, monument: W.monument ? W.monument.tier : null };
+  const out = { seed, life: B.bots.map(b => ((W.players[b.key] || {}).ex || {}).life || {}), picks: B.bots.map(b => b.pick), techs: B.bots.map(b => (W.players[b.key] || {}).tech), deep: B.bots.map(b => (W.players[b.key] || {}).deep || {}), paid: B.bots.map(b => W.players[b.key] ? SIM.paidOf(W.players[b.key].res) : {}), kinds: B.bots.map(b => b.kind), names: B.bots.map(b => b.name), daily, S, stats: B.bots.map(b => (W.players[b.key] || {}).stats), project: W.project ? [W.project.i, W.project.stage] : [0, 1], ark: W.ark ? { n: W.ark.n, open: W.ark.open, dead: W.ark.dead, shield: W.ark.shield, left: W.ark.hp - W.ark.dmg, hp: W.ark.hp } : null, monument: W.monument ? W.monument.tier : null };
   if (opt.print) { // everything that matters to the game, to compare modes; left out: lists that only the page shows
     const w = JSON.parse(JSON.stringify(W)); w.invasions = w.invasions.filter(i => i.status === 'coming'); delete w.news;
     for (const p of Object.values(w.players)) { delete p.log; if (p.packs && !Object.values(p.packs).some(Boolean)) delete p.packs; if (p.ex && p.ex.life && !Object.values(p.ex.life).some(Boolean)) delete p.ex.life; } // empty records that only a view makes
