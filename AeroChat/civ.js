@@ -30,6 +30,7 @@ const CFG = {
   marketPerLevel: 6,        // Trade Market Money per hour per level, +5% per colonist
   rushPerMin: 2,            // Money to finish a construction right now, per minute left
   rushMin: 5,               // the cheapest rush
+  rushPerMin24: 30, rushMin24: 100, // [rushPerMin, rushMin] from stage 24 (2026-12-18): rushing was nearly free next to a day's Money
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
   // visits (stage C): walking your president around a friend's colony. Flavour + a tiny reward, never harms anyone.
   visit: { greetShare: 0.1, greetHours: 1, greetMin: 100, greetMax: 1000, greetEveryH: 24, hostMoney: 5 }, // before stage 24: greetShare of the hourly Money, once per president per day. // greet = the Handshake button next to the owner's president: that president's Money income for greetHours (new money, not taken from them), between greetMin and greetMax, once per president every greetEveryH hours
@@ -880,7 +881,7 @@ const builders = m => CFG.builders + (m.builders || 0);
 const landPrice = col => ((col.land || 0) >= CFG.landMax ? null : { money: Math.round(CFG.landFirst * CFG.landGrow ** (col.land || 0)), crystal: Math.round(CFG.landCrystal * CFG.landGrow ** (col.land || 0)) }); // stage 24: the next building spot that Money can buy here
 const crewsOf = (col, m) => (damaged(col) ? 0 : builders(m) + (on(24) && roleOf(col) === 'factory' ? 1 : 0));
 const damaged = col => !!(on(24) && col.fix);
-const rushCost = (b, t = now()) => Math.max(CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * CFG.rushPerMin));
+const rushCost = (b, t = now()) => Math.max(on(24) ? CFG.rushMin24 : CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * (on(24) ? CFG.rushPerMin24 : CFG.rushPerMin)));
 // owner's ships sitting at this planet (not flying, not broken)
 function dockedAt(planet) {
   const p = planet.colony && world.players[planet.colony.owner];
@@ -3237,6 +3238,7 @@ function staticView() {
   }
   if (on(5)) { // descriptions that were no longer true (2026-12-18)
     S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
+    if (on(24)) { S.CFG.rushPerMin = CFG.rushPerMin24; S.CFG.rushMin = CFG.rushMin24; }
     S.BUILD.mine = { ...S.BUILD.mine, desc: S.BUILD.mine.desc + ` Industry: each level takes away ${CFG.industryHab.mine} habitability, as much as it adds, until you research Clean Extraction.` };
     S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
     S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
