@@ -2171,7 +2171,7 @@ window.AeroCiv = function (A) {
         onMap ? null : own ? el('button', { class: 'btn tiny galaxy', style: { marginTop: '4px' }, text: '🛸 Go to Hangar', onclick: openHangar })
           : el('button', { class: 'btn tiny green', style: { marginTop: '4px' }, text: '🛡️ Send help', onclick: () => openMap(inv.planet) })));
   }
-  const LT = () => ST.CFG.light || {};
+  const LT = () => (ST && ST.CFG && ST.CFG.light) || {};
   const lit = stage => (LT().stage || 0) >= stage && !(LT().off || []).includes(stage); // is this stage of the ultralight update live? (CFG.lightStage in civ.js)
   const easeText = e => e < 1 ? 'The aliens go easy on small colonies' : 'They send more against a big empire';
   const setBubbles = b => { if (b && typeof b.bubbles === 'number' && S.me.eco) S.me.eco.points = b.bubbles; };
@@ -3206,7 +3206,7 @@ window.AeroCiv = function (A) {
     energy: 'Having more power than your buildings use. Build Energy Generators.',
     env: 'Oxygen Gardens, Water Purifiers, the Climate Stabilizer and the Environment Shield make the planet nicer.',
     tech: 'Research Labs and the Spaceport make life easier.',
-    infra: 'Storage, Trade Markets, parks, turrets, the Environment Shield and decorations.' + (lit(5) ? ' Mines add 1 here too, but take 1 away as Industry.' : ''),
+    get infra() { return 'Storage, Trade Markets, parks, turrets, the Environment Shield and decorations.' + (lit(5) ? ' Mines add 1 here too, but take 1 away as Industry.' : ''); },
     pet: 'Your pet lives in one colony and cheers it up. A happy, grown pet helps more; a sick one can’t help.',
     industry: 'Mines and the Spaceport make the planet less pleasant, 1 point per level. The Clean Extraction research removes this.',
   };

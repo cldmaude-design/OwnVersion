@@ -18,6 +18,7 @@ Every later change goes on top of `claude/tutorial-update` (or `claude/stage-24-
 | 15:47 | **Sell any amount at the Market** (was on(24) as a local commit fce1707; now the stage 25 version, on(25)) | fce1707, then 6549249 |
 | 15:57 | **Stage 25A** (`CFG.lightStage` 25): paced exploring (survey time, 2 trips at once) and settling (landing-site hours, one at a time), sell any amount. NOT the month-long research (7ddd721) | 6549249 |
 | 16:01 | **Stage 25B: research tree lasts a month** (tier 4: 8 h, tier 5: 40 h, `techMins25`; running research keeps its end time). Industry hint only from stage 5 | 7ddd721 |
+| 21:10 | **Fix sign-on hang** (25B): `LT()` and the FACT_TIP infra tip called `lit()` before ST loaded, so AeroCiv crashed on "Signing on…". `LT` now guards ST; infra is a getter. Hot-copied (page only) | this commit |
 
 Tests on the live build: `run.js all` 75/75 (stage 24), `run.js ui` 37/37 (tutorial), `run.js node` 38/38 after the last change. Screen tests can fail once by chance when run in parallel (a button "covered by" something, a timeout); `run.js` retries them.
 
