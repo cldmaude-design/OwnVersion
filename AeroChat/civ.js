@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 20,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 24,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -245,6 +245,38 @@ const CFG = {
   tripFirst: 50, tripGrow: 1.2, tripMax: 1500, // an exploring trip: the first is free, the second costs this, then it grows up to this
   landCost: [0, 500, 5000, 20000, 50000, 100000], // founding a colony, by how many you have
   bizWarEvery: 7, bizWarDays: 3, bizWarChest: 100000, bizWarWin: 0.08, bizWarLose: 0.07, bizRally: 0.1, // price wars: every 7 days, 3 contests; each side's chest; winner and loser moves; the rhythm game's most
+  // stage 24: every resource has a use, every choice is a real one, and a lost raid hurts (STAGE-24-PLAN.md). 21 to 23 are the art and pet stages: they have no rules here.
+  // Lost raids. severity = how far the winning side was ahead, 0 to 1. Everything below grows with it
+  mercy24: 24,              // [mercyHours] the owner not seen for this long: half the damage, and the colony can't be wiped out. A night or a workday away is no shelter
+  wipeStrength: 200,        // a raid at least this strong is a high level raid: it can destroy a colony (never your home), also one with ships on guard...
+  wipe24: 0.5,              // ...when it was at least this one-sided, and no wave was held
+  lossLevels: [0.04, 0.3],  // [raidBuildingHits] building levels lost: these shares of all the colony's levels, the first always, the second x severity
+  lossSteal: [300, 14],     // [raidStealCap] stolen per resource: up to a + b x strength
+  fixHours: [4, 20],        // a colony that lost a raid is damaged for so many hours: the first always, the second x severity
+  fixSlow: 0.5,             // what a damaged colony still makes. One builder is busy with the repairs too
+  fixCost: 12,              // Minerals, and as much Energy, per point of raid strength x (0.25 + severity): repairs everything at once
+  // Deep research: four endless lines for after the tech tree. A level always takes this long, and costs this much more than the one before
+  deepMins: 360, deepGrow: 1.22, deepAll: 1.04, // each line opens with the last research of its branch; the second growth counts the levels of all lines together
+  // Money and businesses. What pays best: your own business, then shares in other players' businesses, then the trading planets
+  techMoney: [0, 0, 0, 200, 800, 2500], // Money a research costs too, by its tier
+  buildMoneyFrom24: 3,      // [buildMoneyFrom] buildings cost Money too from this level
+  fixMoney: 5,              // Money per point of raid strength in the repairs, like fixCost
+  bizCost24: { money: 8000, metal: 5000 }, bizCostX: 1.8, // your first business; each next one costs this much more
+  bizTake24: 2000, bizGrowX24: 1.35, bizBackMax24: 1, // [bizTake, bizGrowX, bizBackMax]
+  bizNeed: [0, 0, 0, 0, 10000, 25000], // a business needs this much Money in shares from other players to reach this level (not when you're the only player)
+  bizYield: 0.008,          // [0] what other players' shares in a player's business pay, every day, on top of the cut for Partners and Co-owners
+  capOwn24: 0.25, capFriend24: 1.5, // [mkCapOwn, 1] the cap on shares: on your own colony, and on another player's
+  // ships and buildings
+  tenderAura: 0.15, tenderMax: 2, tenderGuard: 0.25, // a Shield Tender: what it adds to every fighting ship beside it, how many count, and the share of their damage it takes away
+  cargoBiz: 0.05,           // a docked Cargo Ship (at most 3) adds this to the takings of your businesses there
+  vaultPer: 0.03, vaultMax: 0.6, // a Resource Storage level, in any colony: this share of your stockpile is out of reach for raiders, up to this much
+  waterPer: 0.03, waterMax: 0.3, // a Water Purifier level: crops grow this much faster in its colony, up to this much
+  perkPartner: [0, 0, 0.5, 0.75], perkMax: 0.4, // a Partner and a Co-owner get this share of a business's perk
+  forgeAlien: 3, forgeTitanium: 60, // the Alien Forge: Alien Tech in, Titanium out
+  surveyEach: { crystal: 8, titanium: 5, quantum: 1.5 }, surveyMax: 2, // Long-Range Survey: what an Explorer docked at a colony brings in an hour, and how many count there
+  comfortPer: 12, comfortMax: 5, // habitability points past the cap (air, water, climate, parks, decorations): so many are one more building spot, up to this many
+  farmRoom: 0.25,           // a Farm colony has this much more room for colonists
+  tourHours: 1, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
   galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
@@ -419,6 +451,34 @@ const TECH = {
   swarm: { b: 'ships', t: 5, alt: 'cruiser', name: 'Swarm Doctrine', icon: '🚀', req: ['cargobays', 'drones'], eff: { fleet: 4 }, desc: '4 more ships in your fleet.' },
   emp: { b: 'defense', t: 5, alt: 'beacon', name: 'EMP Grid', icon: '⚡', req: ['fortify'], eff: { colonyDef: 0.15, vs_robot: 0.3 }, desc: '+15% colony defense, and 30% more against the Null Legion.' },
 };
+// stage 24: what changes in the tree, so that both halves of a pair are worth it. effOf() and the page read these on top of TECH
+const TECH24 = {
+  detect: { eff: { detect: 1, eliteLoot: 0.5 }, desc: 'See every unexplored planet’s type on the Star Map, and elite raids leave 50% more behind, Bubbles too.' },
+  survey: { eff: { exploreLoot: 0.6, survey: 1 }, desc: 'Explorers bring back 60% more. While docked, up to 2 per colony keep finding Crystal, Titanium and Quantum.' },
+  perennial: { desc: 'Ripe crops never wilt, and harvests are 10% bigger. The Auto-Replanter brings every crop in the moment it is ripe.' },
+  excavators: { eff: { mineRate: 0.3, rareRate: 0.6 }, desc: '+30% mining, and another 60% for Crystal, Titanium, Quantum and Alien Tech.' },
+  orbital: { eff: { builders: 1, buildTime: -0.25, autoBuild: 1 }, desc: 'One more construction at once in every colony, 25% faster. When one is done, the crew goes on with that building’s next level by itself, for a day after your last visit.' },
+  beacon: { eff: { invFreq: -0.3, alienAtk: 0.35 }, desc: 'Raids are 30% rarer, and ships fight 35% better against aliens, elite raids too.' },
+};
+const effOf = id => (on(24) && TECH24[id] && TECH24[id].eff) || (TECH[id] || {}).eff || {};
+// stage 24: deep research. p.deep = { line: levels done }. mod = the key in mods(), step = what a level adds to it
+const DEEP = {
+  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 1200, quantum: 25, energy: 3000, money: 2000 }, mod: 'eliteLoot', step: 0.08, desc: '+8% from elite raids per level, Bubbles too.' },
+  soil: { b: 'agri', name: 'Living Soil', icon: '🪱', cost: { science: 1200, food: 1500, minerals: 3000, money: 2000 }, mod: 'room', step: 0.04, desc: '+4% room for colonists in every colony per level. More colonists pay more taxes.' },
+  optics: { b: 'mining', name: 'Crystal Optics', icon: '💎', cost: { science: 1200, crystal: 150, minerals: 2500, money: 2000 }, mod: 'income', step: 0.05, desc: '+5% Money from taxes and markets per level.' },
+  frames: { b: 'ships', name: 'Titan Frames', icon: '🔷', cost: { science: 1200, titanium: 120, metal: 3000, money: 2000 }, mod: 'elitePow', step: 0.04, desc: '+4% ship power in elite raids and against the Hive Ark per level.' },
+  clocks: { b: 'eng', name: 'Quantum Clocks', icon: '✨', cost: { science: 1200, quantum: 30, energy: 3500, money: 2000 }, mod: 'haste', step: 0.06, desc: 'Buildings, ships and research go 6% faster per level.' },
+  xeno: { b: 'defense', name: 'Xeno Armor', icon: '👾', cost: { science: 1200, alientech: 6, energy: 2500, money: 2000 }, mod: 'colonyDef', step: 0.02, desc: '+2% colony defense per level.' },
+};
+const deepOf = id => (String(id).startsWith('deep:') ? DEEP[id.slice(5)] : null);
+const labName = id => (deepOf(id) || TECH[id]).name;
+const deepLocked = (p, k) => (Object.keys(TECH).some(id => TECH[id].b === DEEP[k].b && TECH[id].t === 5 && p.tech.includes(id)) ? null : `Opens with the last research of ${BRANCHES[DEEP[k].b].name}.`);
+const deepCost = (p, k) => scaleAmt(DEEP[k].cost, CFG.deepGrow ** ((p.deep || {})[k] || 0) * CFG.deepAll ** Object.values(p.deep || {}).reduce((a, b) => a + b, 0));
+const labCost = (p, id) => { const c = deepOf(id) ? deepCost(p, id.slice(5)) : techCost(id), off = perkOf(p, 'lab'); return off ? scaleAmt(c, 1 - off) : c; };
+const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(SHIPS[cls].cost, 1 - off) : SHIPS[cls].cost; };
+const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship); return off ? scaleAmt(c, 1 - off) : c; };
+const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0)));
+const PT24 = { ocean: { income: 0.25, bonus: 'Grows Bubble Kelp, +25% Money from taxes and markets, Water Purifiers count double' } };
 for (const [id, t] of Object.entries(TECH)) if (t.alt) { t.excludes = [t.alt]; TECH[t.alt].excludes = [id]; }
 
 // ---------- ships ----------
@@ -430,6 +490,10 @@ const SHIPS = {
   miner: { name: 'Mining Vessel', icon: '⛏️', role: 'Docked at a colony, adds 25% mining there.', atk: 2, def: 6, spd: 4, shd: 8, cargo: 60, cost: { metal: 160, crystal: 10, energy: 60 }, mins: 8, tech: 'deflectors' },
   interceptor: { name: 'Interceptor', icon: '⚡', role: 'Raider hunter: 1.5× power in battles.', atk: 16, def: 6, spd: 9, shd: 10, cargo: 0, cost: { metal: 180, titanium: 10, energy: 80 }, mins: 10, tech: 'blasters', combat: true, alien: 1.5 },
   tourist: { name: 'Tourist Liner', icon: '🛳️', role: 'Takes up to 6 colonists on holiday to a friend’s colony. You earn fares, your friend earns what they spend.', atk: 0, def: 4, spd: 6, shd: 6, cargo: 0, cost: { metal: 150, energy: 60, money: 40 }, mins: 6, tour: true },
+  // stage 24: warships for one job. vs = how much harder they hit those aliens
+  burner: { stage: 24, name: 'Flame Corvette', icon: '🔥', role: 'Burns swarms and spores: 2× against the Gloom Swarm and Blight Spores.', atk: 20, def: 8, spd: 7, shd: 8, cargo: 0, cost: { metal: 200, crystal: 15, energy: 160 }, mins: 10, tech: 'blasters', combat: true, vs: { blob: 2, mushroom: 2 } },
+  lancer: { stage: 24, name: 'Lance Frigate', icon: '🎯', role: 'Cracks armour and crystal: 2× against the Shard Hive and the Null Legion.', atk: 22, def: 8, spd: 4, shd: 6, cargo: 0, cost: { metal: 260, minerals: 120, crystal: 20 }, mins: 12, tech: 'blasters', combat: true, vs: { crystal: 2, robot: 2 } },
+  tender: { stage: 24, name: 'Shield Tender', icon: '🛡️', role: 'Weak alone, but up to 2 of them each make all fighting ships beside them 15% stronger and take a quarter off their damage.', atk: 3, def: 8, spd: 5, shd: 16, cargo: 0, cost: { metal: 220, minerals: 100, quantum: 3 }, mins: 12, tech: 'cargobays', combat: true, aura: true },
   cruiser: { name: 'Star Cruiser', icon: '🌟', role: 'Fights, explores and hauls.', atk: 24, def: 22, spd: 6, shd: 30, cargo: 150, cost: { metal: 400, crystal: 30, titanium: 40, quantum: 5 }, mins: 25, tech: 'cruiser', combat: true, explore: true },
 };
 const PAINTS = { aqua: '#4fc3f7', mint: '#5fe0a8', pink: '#ff8fc8', sunny: '#ffd34d', lilac: '#b39bff', coral: '#ff8a65', snow: '#eef6ff', rainbow: '#ff7eb6', gold: '#ffc83d', galaxy: '#6a4cff', hero: '#7a3cff', crimson: '#d8344c' };
@@ -589,7 +653,7 @@ const scaleCost = (cost, level, g = CFG.costGrowth) => Object.fromEntries(Object
 // stage 20: upper levels take Money too. Refunds of old levels use scaleCost, so nobody gets Money back that was never paid
 function buildCost(cost, level) {
   const c = scaleCost(cost, level);
-  if (on(20) && level >= CFG.buildMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.buildMoney * Math.max(c.metal || 0, c.food || 0, c.minerals || 0));
+  if (on(20) && level >= (on(24) ? CFG.buildMoneyFrom24 : CFG.buildMoneyFrom)) c.money = (c.money || 0) + Math.round(CFG.buildMoney * Math.max(c.metal || 0, c.food || 0, c.minerals || 0));
   return c;
 }
 function canPay(res, cost) { return Object.entries(cost).every(([k, v]) => (res[k] || 0) >= v); }
@@ -673,7 +737,7 @@ function load() {
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
   const month = since(11);
-  for (let i = 1; i <= 20; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 24; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
   if (on(11)) {
     for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
@@ -703,8 +767,8 @@ function galaxy2() {
       Object.assign(col, { buildings: [], plots: [], buf: {}, notifiedReady: 0, wiltWarned: 0, t });
     }
     for (const id of p.tech) if (TECH[id]) add(back, techCost(id));
-    if (p.research) add(back, techCost(p.research.id));
-    p.tech = []; p.research = null;
+    if (p.research) add(back, p.research.paid || labCost(p, p.research.id));
+    p.tech = []; p.research = null; delete p.deep;
     for (const k of Object.keys(back)) back[k] = Math.floor(back[k]);
     const extra = {}; // nobody restarts with less than a brand-new player
     for (const [k, v] of Object.entries(CFG.startRes)) { const short = Math.ceil(v - (p.res[k] || 0) - (back[k] || 0)); if (short > 0) extra[k] = short; }
@@ -782,7 +846,8 @@ function logTo(key, icon, text, alert = false) {
 // What a player's research adds up to.
 function mods(p) {
   const m = on(7) ? { ...(world.perks || {}) } : {}; // finished galaxy projects
-  for (const id of (p && p.tech) || []) for (const [k, v] of Object.entries((TECH[id] || {}).eff || {})) m[k] = (m[k] || 0) + v;
+  for (const id of (p && p.tech) || []) for (const [k, v] of Object.entries(effOf(id))) m[k] = (m[k] || 0) + v;
+  if (on(24) && p && p.deep) for (const [k, n] of Object.entries(p.deep)) if (DEEP[k]) m[DEEP[k].mod] = (m[DEEP[k].mod] || 0) + DEEP[k].step * n;
   const ev = activeEvent();
   if (ev && EVENTS[ev.kind].eff) for (const [k, v] of Object.entries(EVENTS[ev.kind].eff)) m[k] = (m[k] || 0) + v;
   return m;
@@ -804,8 +869,11 @@ const levelOf = b => b.level; // working level (an upgrade in progress keeps the
 function tierFor(hab) { let t = 0; CFG.tiers.forEach((x, i) => { if (hab >= x.min) t = i; }); return t; }
 const maxFarm = col => Math.max(0, ...col.buildings.filter(b => b.kind === 'farm').map(levelOf));
 const mineLevel = (res, m) => Math.max(1, MINE[res].level + (m.mineReq || 0));
-const buildMs = (kind, level, m = {}) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) / CFG.speed);
+const buildMs = (kind, level, m = {}) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) / (1 + (m.haste || 0)) / CFG.speed);
 const builders = m => CFG.builders + (m.builders || 0);
+// how many constructions at once here: a Factory has one builder more, repairs after a lost raid keep one busy (stage 24)
+const crewsOf = (col, m) => Math.max(0, builders(m) + (on(24) && roleOf(col) === 'factory' ? 1 : 0) - (damaged(col) ? 1 : 0));
+const damaged = col => !!(on(24) && col.fix);
 const rushCost = (b, t = now()) => Math.max(CFG.rushMin, Math.ceil((b.done - t) / 60000 * CFG.speed * CFG.rushPerMin));
 // owner's ships sitting at this planet (not flying, not broken)
 function dockedAt(planet) {
@@ -869,6 +937,10 @@ function derive(planet, fed = fedNow(planet.colony)) {
     if (dirty) hab.industry -= (CFG.industryHab[b.kind] || 0) * L;
     for (const [k, v] of Object.entries(d.hab || {})) hab[k] += v * L * (T.doubleHab === b.kind ? 2 : 1);
   }
+  if (on(24)) housing = Math.round(housing * (1 + (R.crop > 1 ? CFG.farmRoom : 0) + (m.room || 0)));
+  const airy = Math.max(0, hab.env - CFG.habCaps.env), over = Math.max(0, hab.infra - CFG.habCaps.infra); // stage 24: what the caps cut off
+  let nice = 0; if (on(24)) for (const b of col.buildings) if (b.kind === 'park' || BUILD[b.kind].decor) nice += (BUILD[b.kind].hab.infra || 0) * levelOf(b);
+  const comfort = on(24) ? airy + Math.min(nice, over) : 0, spots = Math.min(CFG.comfortMax, Math.floor(comfort / CFG.comfortPer));
   hab.env += m.hab || 0;
   const powerEff = demand ? Math.min(1, supply / demand) : 1;
   hab.energy = demand === 0 && supply === 0 ? 0 : powerEff >= 1 ? 6 + Math.min(4, (supply - demand) / 3) : -Math.round((1 - powerEff) * 20);
@@ -894,9 +966,13 @@ function derive(planet, fed = fedNow(planet.colony)) {
     if (d.money) rates.money = (rates.money || 0) + CFG.marketPerLevel * L * eff * (1 + 0.05 * pop) * (R.market || 1);
   }
   if (pop > 0) rates.money = (rates.money || 0) + pop * CFG.taxPerColonist * bonus; // colonist taxes
+  if (on(24)) {
+    if (rates.money) rates.money *= 1 + (m.income || 0) + perkOf(world.players[col.owner], 'cantina') + ((PT24[planet.type] || {}).income || 0);
+    if (m.survey) { const n = Math.min(CFG.surveyMax, docked.filter(s => s.cls === 'explorer').length); if (n) for (const [k, v] of Object.entries(CFG.surveyEach)) rates[k] = (rates[k] || 0) + v * n; }
+  }
   if (prep === 'divert') for (const r of [...planet.deposits.map(x => x.res), 'science']) delete rates[r];
   if (prep === 'evacuate') for (const k of Object.keys(rates)) delete rates[k];
-  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (fed ? 1 + CFG.mealBonus : 1) * (R.all || 1), 2);
+  for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (fed ? 1 + CFG.mealBonus : 1) * (R.all || 1) * (damaged(col) ? CFG.fixSlow : 1), 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
   const cd = 1 + (m.colonyDef || 0);
@@ -904,7 +980,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   const defense = Math.round(def.core + def.turret + def.shield + def.tech);
   return {
     supply: round(supply, 1), demand, powerEff: round(powerEff, 3), crew, crewEff: round(crewEff, 3), housing, plots, hab, habTotal, tier, rates, caps,
-    slots: CFG.tiers[tier].slots, slotsUsed: col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * CFG.mealPerColonist * CFG.mealTier[tier], 1) } : {}), builders: builders(m), cargoN, minerN,
+    slots: CFG.tiers[tier].slots + spots, ...(on(24) ? { comfort, spots } : {}), slotsUsed: on(24) ? col.buildings.filter(b => !BUILD[b.kind].decor).length : col.buildings.length, farmLevel: maxFarm(col), defense, def, ...(on(8) ? { fed, eats: round(pop * CFG.mealPerColonist * CFG.mealTier[tier], 1) } : {}), builders: crewsOf(col, m), cargoN, minerN,
   };
 }
 
@@ -914,15 +990,17 @@ function settle(planet, t = now()) {
   if (!col) return;
   for (let guard = 0; guard < 200 && col.t < t; guard++) {
     if (on(13) && col.role && col.role.id && !col.role.on && col.role.from <= col.t) roleWork(planet, col.t);
+    if (col.fix && col.fix.until <= col.t) repaired(planet);
     const next = col.buildings.filter(b => b.done && b.done > col.t && b.done <= t).sort((a, b) => a.done - b.done)[0];
     const turn = on(13) && col.role && col.role.id && !col.role.on && col.role.from > col.t && col.role.from < (next ? next.done : t); // a role that starts in between
-    const end = turn ? col.role.from : next ? next.done : t;
+    const stop = turn ? col.role.from : next ? next.done : t, mend = damaged(col) && col.fix.until < stop, end = mend ? col.fix.until : stop; // the repairs are done in between
     advance(planet, end - col.t);
     col.t = end;
-    if (next && !turn) finish(planet, next);
+    if (next && !turn && !mend) { finish(planet, next); goOn(planet, next, col.t); }
   }
   for (const b of col.buildings) if (b.done && b.done <= col.t) finish(planet, b);
   col.t = Math.max(col.t, t);
+  if (col.fix && col.fix.until <= t) repaired(planet);
   if (roleDue(col, t)) roleWork(planet, t);
   if (on(4) && col.farmUp.includes('replant')) autoHarvest(planet, t);
 }
@@ -966,6 +1044,15 @@ function finish(planet, b) {
   if (b.kind === 'farm') syncPlots(planet);
   if (b.kind === 'mine' && b.dep == null) b.dep = bestDeposit(planet, b);
   logTo(col.owner, d.icon, `${d.name} ${b.level > 1 ? `reached level ${b.level}` : 'finished'} on ${planet.name}.`);
+}
+function repaired(planet) { delete planet.colony.fix; logTo(planet.colony.owner, '🔧', `${planet.name} is repaired. Everything runs at full speed again.`); }
+// Orbital Assembly (stage 24): the crew goes on with the next level of what it just finished, unless you turned that off
+function goOn(planet, b, t) {
+  const col = planet.colony, p = world.players[col.owner];
+  if (!on(24) || !p || p.noAuto || b.done || BUILD[b.kind].decor || b.level >= CFG.maxLevel || t > (p.seen || 0) + CFG.offlineHours * H) return;
+  const m = mods(p); if (!m.autoBuild || col.buildings.filter(x => x.done).length >= crewsOf(col, m)) return;
+  const cost = buildCost(BUILD[b.kind].cost, b.level + 1); if (!canPay(p.res, cost)) return;
+  pay(p.res, cost); b.started = t; b.done = t + buildMs(b.kind, b.level + 1, m);
 }
 function syncPlots(planet) {
   const col = planet.colony, m = modsOf(col.owner);
@@ -1044,10 +1131,10 @@ function fitFood(p, got) {
 function autoHarvest(planet, t) {
   const col = planet.colony, owner = world.players[col.owner];
   if (!owner) return;
-  const until = Math.min(t, (owner.seen || 0) + CFG.offlineHours * H), got = {};
+  const until = Math.min(t, (owner.seen || 0) + CFG.offlineHours * H), got = {}, ripe = on(24) && modsOf(col.owner).noWilt; // Perennial Strains: nothing wilts, so they come in when they're ripe
   let n = 0;
-  for (const p of col.plots) for (let i = 0; i < 50 && p.crop; i++) {
-    const w = wiltAt(planet, p);
+  for (const p of col.plots) for (let i = 0; i < (ripe ? 500 : 50) && p.crop; i++) {
+    const w = ripe ? p.ready : wiltAt(planet, p);
     if (w > until) break;
     reap(planet, owner, p, w, got); n++;
   }
@@ -1056,7 +1143,7 @@ function autoHarvest(planet, t) {
   const lost = fitFood(owner, got);
   gain(owner.res, got);
   st(owner).harvests += n;
-  logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${n} crop${n === 1 ? '' : 's'} before ${n === 1 ? 'it' : 'they'} wilted: ${amtText(got) || 'nothing that fit'}.${lost ? ` ${RES.food.icon} ${lost} Food didn’t fit: your food store is full.` : ''}`);
+  logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${n} crop${n === 1 ? '' : 's'}${ripe ? '' : ` before ${n === 1 ? 'it' : 'they'} wilted`}: ${amtText(got) || 'nothing that fit'}.${lost ? ` ${RES.food.icon} ${lost} Food didn’t fit: your food store is full.` : ''}`);
 }
 function cropYield(planet, crop) {
   const c = CROPS[crop], T = PTYPES[planet.type], col = planet.colony, d = derive(planet), m = modsOf(col.owner);
@@ -1068,6 +1155,7 @@ function cropYield(planet, crop) {
 function growMs(planet, crop) {
   let f = 1 + (modsOf(planet.colony.owner).cropTime || 0);
   for (const [k, u] of Object.entries(FARM_UP)) if (planet.colony.farmUp.includes(k) && u.grow) f *= 1 - u.grow;
+  if (on(24)) f *= 1 - Math.min(CFG.waterMax, CFG.waterPer * kindLevels(planet, 'water'));
   return Math.round(CROPS[crop].mins * 60000 * f / CFG.speed);
 }
 function cropLocked(planet, crop) {
@@ -1137,9 +1225,13 @@ function settlePlayer(key, t = now()) {
   if (p.research && p.research.done <= t) {
     const id = p.research.id;
     p.research = null;
-    if (!p.tech.includes(id)) p.tech.push(id);
-    logTo(key, TECH[id].icon, `Research finished: ${TECH[id].name}! ${TECH[id].desc}`);
-    if (TECH[id].eff.plotsPerFarm) for (const cid of p.colonies) if (world.planets[cid] && world.planets[cid].colony) syncPlots(world.planets[cid]);
+    const deep = deepOf(id);
+    if (deep) { const k = id.slice(5); p.deep = p.deep || {}; p.deep[k] = (p.deep[k] || 0) + 1; logTo(key, deep.icon, `Deep research finished: ${deep.name} level ${p.deep[k]}. ${deep.desc}`); }
+    else {
+      if (!p.tech.includes(id)) p.tech.push(id);
+      logTo(key, TECH[id].icon, `Research finished: ${TECH[id].name}! ${(on(24) && TECH24[id] || TECH[id]).desc}`);
+    }
+    if (!deep && TECH[id].eff.plotsPerFarm) for (const cid of p.colonies) if (world.planets[cid] && world.planets[cid].colony) syncPlots(world.planets[cid]);
   }
   if (p.yard && p.yard.done <= t) {
     const y = p.yard;
@@ -1211,6 +1303,8 @@ function tourArrive(p, key, s, ms, target) {
   if (!col || col.owner === key) { ms.leave = now(); logTo(key, '🛳️', `${s.name} found nobody to visit at ${target ? target.name : 'that planet'} and is flying the tourists home.`); return; }
   settle(target);
   const host = world.players[col.owner], d = derive(target), pay = tourPay(ms.tourists, d.tier);
+  let hostCap = T.hostDailyCap;
+  if (on(24)) { const h = Math.round((d.rates.money || 0) * CFG.tourHours * Math.min(1, ms.tourists / T.seats)); pay.fare = Math.max(pay.fare, h); pay.spend = Math.max(pay.spend, Math.round(h * CFG.tourHost)); hostCap = Math.max(hostCap, pay.spend * T.paidTrips); } // stage 24: holidays follow what the colony earns
   if (!p.tourPay || p.tourPay.day !== today) p.tourPay = { day: today, trips: 0 };
   const paid = p.tourPay.trips < T.paidTrips;
   if (paid) p.tourPay.trips++;
@@ -1219,7 +1313,7 @@ function tourArrive(p, key, s, ms, target) {
   let spend = {};
   if (host) {
     if (!host.tourHost || host.tourHost.day !== today) host.tourHost = { day: today, got: 0 };
-    const m = Math.max(0, Math.min(pay.spend, T.hostDailyCap - host.tourHost.got));
+    const m = Math.max(0, Math.min(pay.spend, hostCap - host.tourHost.got));
     host.tourHost.got += m;
     if (m) spend = { money: m };
     gain(host.res, spend);
@@ -1338,13 +1432,15 @@ function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and s
     for (const b of planet.colony.buildings) parts.special += (on(3) && (f.buildDef || {})[b.kind] || 0) * levelOf(b);
     const raw = D.core + D.turret * jam + D.shield + D.tech;
     base = (on(3) ? Math.max(raw * CFG.defenseFloor, Object.values(parts).reduce((a, b) => a + b, 0)) : dv.defense) * (1 + (m['vs_' + inv.faction] || 0));
-    const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, v = on(2) && prep === 'divert' ? CFG.prepDivertBonus : 0;
+    const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, was = on(24) && ORDERS[inv.order || inv.was];
+    const v = on(2) && prep === 'divert' ? Math.max(CFG.prepDivertBonus, was && was.as === 'divert' && was.vs.includes(inv.faction) ? orderBonus()[0] : 0) : 0; // stage 24: diverting power by hand keeps what a fitting order gave
     const od = !prep && inv.order && ORDERS[inv.order].as === 'divert' ? (ORDERS[inv.order].vs.includes(inv.faction) ? orderBonus()[0] : orderBonus()[1]) : 0; // a choice of your own takes its place
     if (on(8)) base *= 1 + a + v + od + (inv.plan || 0) + (sup.ammo ? CFG.ammoDefenseBonus : 0) + (sup.guards ? CFG.guardsBonus : 0) + (inv.role && ROLES[inv.role].def ? CFG.roleDef : 0) + (pk.parts ? CFG.packPower : 0); // from stage 8 the bonuses add up instead of multiplying
     else { base *= 1 + a; base *= 1 + v; }
   }
-  let ships = 0, who, m;
-  for (const { p, s } of defenders(inv)) { if (p !== who) { who = p; m = mods(p); } const st = shipStats(s, m); ships += st.power * (ct[s.cls] || 1) * (0.5 + 0.5 * s.hp / st.maxHp); } // research is the same for a whole fleet
+  let ships = 0, who, m; const crew = defenders(inv);
+  for (const { p, s } of crew) { if (p !== who) { who = p; m = mods(p); } const st = shipStats(s, m); ships += st.power * shipVs(s.cls, inv.faction) * (0.5 + 0.5 * s.hp / st.maxHp); } // research is the same for a whole fleet
+  ships *= auraOf(crew.map(d => d.s));
   if (on(8) && (sup.plating || pk.rations)) ships *= 1 + (sup.plating ? CFG.platingPower : 0) + (pk.rations ? CFG.packPower : 0);
   return { base: Math.round(base), ships: Math.round(ships), total: Math.round(base + ships), parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])) };
 }
@@ -1357,6 +1453,9 @@ function standDown(inv, t = now()) {
     ms.arrived = true; ms.arrive = Math.min(ms.arrive, t); ms.leave = t; ms.back = t + out;
   }
 }
+const shipVs = (cls, faction) => (on(3) && (FACTIONS[faction].counters || {})[cls] || 1) * ((SHIPS[cls].vs || {})[faction] || 1);
+const tenders = list => Math.min(CFG.tenderMax, list.filter(s => SHIPS[s.cls].aura && s.hp > 0).length);
+const auraOf = list => 1 + CFG.tenderAura * tenders(list); // what Shield Tenders make of the whole group
 // the chance to hold, from the same rolls as resolveInvasion(): both sides ±15%, once per wave. part = some waves held, not all
 function raidOdds(total, strength, waves) {
   const n = 60, k = total / Math.max(1, strength);
@@ -1369,10 +1468,20 @@ const wavesOf = inv => on(3) && (FACTIONS[inv.faction].profile || {}).split || 1
 const oddsOf = (inv, prep = inv.prep, sup = inv.sup || {}) => raidOdds(defensePower(inv, prep, sup).total, attackPower(inv), wavesOf(inv));
 const supplyCost = (inv, id) => scaleAmt(id === 'guards' ? { money: CFG.guardsMoney } : SUPPLIES[id].cost, attackPower(inv));
 // for the owner's raid card: what each choice does to the odds, and the most that a lost raid can cost right now
+// stage 24: the share of a stockpile that raiders can reach. Every Resource Storage level puts a bit of it behind thick walls
+const reach = p => CFG.raidWalletShare * (on(24) ? 1 - Math.min(CFG.vaultMax, CFG.vaultPer * p.colonies.reduce((a, id) => a + (world.planets[id] && world.planets[id].colony ? kindLevels(world.planets[id], 'storage') : 0), 0)) : 1);
+const stealCap = inv => { const [a, b] = on(24) ? CFG.lossSteal : CFG.raidStealCap; return a + inv.strength * b; };
+// stage 24: what a lost raid breaks. sev and soft are already cut for a raid that was partly held, an owner who is away, and Fortified Domes
+const lossHits = (col, sev, soft = 1) => Math.max(1, Math.round(devOf(col) * (CFG.lossLevels[0] * soft + CFG.lossLevels[1] * sev)));
+const highLevel = strength => strength >= CFG.wipeStrength;
+function lossFix(inv, strength, sev, soft) { // { hours, cost } of the repairs. Colonists in shelters can start at once: half of both
+  const k = prepIs(inv) === 'shelter' ? 0.5 : 1, n = Math.round(CFG.fixCost * strength * (0.25 * soft + sev) * k);
+  return { hours: round((CFG.fixHours[0] * soft + CFG.fixHours[1] * sev) * k), cost: { minerals: n, energy: n, money: Math.round(n * CFG.fixMoney / CFG.fixCost) } };
+}
 function raidPlan(inv) {
   const pl = world.planets[inv.planet], col = pl.colony, o = world.players[inv.owner], soft = mods(o).fortify ? 0.5 : 1, sup = inv.sup || {}, take = {};
   if (prepIs(inv) !== 'evacuate') for (const r of FACTIONS[inv.faction].steals) {
-    const n = Math.floor(Math.min(CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1], (col.buf[r] || 0) + (o.res[r] || 0) * CFG.raidWalletShare) * soft);
+    const n = Math.floor(Math.min(stealCap(inv), (col.buf[r] || 0) + (o.res[r] || 0) * reach(o)) * soft);
     if (n > 0) take[r] = n;
   }
   return {
@@ -1381,12 +1490,15 @@ function raidPlan(inv) {
     ...(on(19) ? { guards: { has: !!sup.guards, cost: supplyCost(inv, 'guards'), win: oddsOf(inv, inv.prep, { ...sup, guards: 1 }).win } } : {}),
     ships: defenders(inv).length,
     ...(on(13) && rolesOpen(inv.owner) ? { packs: Object.fromEntries(Object.keys(PACKS).map(k => [k, { n: packsOf(o)[k], has: !!(inv.packs || {})[k], win: oddsOf({ ...inv, packs: { ...inv.packs, [k]: 1 } }).win }])) } : {}),
-    risk: { take, pop: prepIs(inv) === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && !defenders(inv).length },
+    risk: { take, pop: prepIs(inv) === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: on(24) ? lossHits(col, worstSev(inv) * soft, soft) : Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && (on(24) ? worstSev(inv) >= (highLevel(attackPower(inv)) ? CFG.wipe24 : defenders(inv).length ? 2 : CFG.wipeSeverity) : !defenders(inv).length),
+      ...(on(24) ? { fix: lossFix(inv, attackPower(inv), worstSev(inv) * soft, soft) } : {}) },
   };
 }
+// the worst that the dice can do: their best roll against your worst one
+const worstSev = inv => { const A = attackPower(inv) * 1.15, d = defensePower(inv).total * 0.85; return clamp((A - d) / Math.max(1, A), 0.05, 1); };
 function invasionView(inv) {
   const pl = world.planets[inv.planet], f = FACTIONS[inv.faction];
-  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), ...(on(8) ? { odds: oddsOf(inv), waves: wavesOf(inv) } : {}), ...(on(11) ? { order: inv.order || null, ease: inv.ease } : {}), ...(inv.role || inv.drawn ? { role: inv.role, foe: roleFoe(inv), drawn: inv.drawn } : {}), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
+  return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet && (!on(24) || pl.colony && raidPlan(inv).risk.wipe)), defense: defensePower(inv), ...(on(8) ? { odds: oddsOf(inv), waves: wavesOf(inv) } : {}), ...(on(11) ? { order: inv.order || null, ease: inv.ease } : {}), ...(inv.role || inv.drawn ? { role: inv.role, foe: roleFoe(inv), drawn: inv.drawn } : {}), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
 }
 // stage 19: the standing purchase. Hires guards for a raid nobody is there for, when it helps, if the Money is there, at most guardsPerDay a day
 function autoGuards(inv, col, owner) {
@@ -1419,12 +1531,12 @@ function resolveInvasion(inv) {
   inv.won = won;
   // Survival rules: ships take real damage and a ship at 0 health after a lost battle is destroyed.
   const severity = won ? 0 : clamp(lostSev, 0.05, 1);
-  const mercy = t => t - (owner.seen || 0) >= CFG.mercyHours * H; // owner away: softer raid, no wipe-out
+  const mercy = t => t - (owner.seen || 0) >= (on(24) ? CFG.mercy24 : CFG.mercyHours) * H; // owner away: softer raid, no wipe-out
   const away = mercy(inv.hitAt);
-  const shipsOut = [], destroyed = [];
+  const shipsOut = [], destroyed = [], calmer = 1 - CFG.tenderGuard * tenders(ds.map(d => d.s));
   for (const { key, p, s } of ds) {
     const sst = shipStats(s, mods(p));
-    const dmg = Math.round(sst.maxHp * clamp(strength / Math.max(1, dp.total), 0.15, 1.6) * (won ? 0.3 : part ? 0.5 : 0.7) * (0.6 + rand() * 0.6) * (plated ? CFG.platingDamage : 1));
+    const dmg = Math.round(sst.maxHp * clamp(strength / Math.max(1, dp.total), 0.15, 1.6) * (won ? 0.3 : part ? 0.5 : 0.7) * (0.6 + rand() * 0.6) * (plated ? CFG.platingDamage : 1) * calmer);
     s.hp = Math.max(0, s.hp - dmg);
     if ((won || part) && s.hp < 1) s.hp = 1; // a won battle never costs a ship, and neither does a half won one
     const lostShip = !won && s.hp <= 0;
@@ -1469,16 +1581,16 @@ function resolveInvasion(inv) {
     const soft = (m.fortify ? 0.5 : 1) * (away ? 0.5 : 1) * (part ? CFG.partialLoss : 1), sev = severity * (away ? 0.5 : 1) * (part ? CFG.partialLoss : 1);
     report.severity = Math.round(severity * 100); report.mercy = away;
     // 1) supplies stolen
-    const capAmt = CFG.raidStealCap[0] + inv.strength * CFG.raidStealCap[1];
+    const capAmt = stealCap(inv);
     if (prepIs(inv) !== 'evacuate') for (const r of f.steals) {
-      let want = Math.min(capAmt, (col.buf[r] || 0) + (owner.res[r] || 0) * CFG.raidWalletShare) * (0.5 + 0.5 * severity) * soft;
+      let want = Math.min(capAmt, (col.buf[r] || 0) + (owner.res[r] || 0) * reach(owner)) * (0.5 + 0.5 * severity) * soft;
       const fromBuf = Math.min(col.buf[r] || 0, want); col.buf[r] = round((col.buf[r] || 0) - fromBuf, 3); want -= fromBuf;
       const fromWallet = Math.min(owner.res[r] || 0, want); owner.res[r] = round((owner.res[r] || 0) - fromWallet, 3);
       if (fromBuf + fromWallet >= 1) lost[r] = Math.round(fromBuf + fromWallet);
     }
     report.lost = lost;
     // 2) would they wipe the colony out? only undefended, one-sided raids on an outpost whose owner was around recently
-    const wipe = !part && !isHome && !ds.length && !away && severity >= CFG.wipeSeverity;
+    const wipe = !part && !isHome && !away && (!ds.length && severity >= CFG.wipeSeverity || on(24) && highLevel(strength) && severity >= CFG.wipe24);
     if (wipe) {
       report.wiped = true; report.killed = Math.round(col.pop);
       for (const s of [...owner.ships]) {
@@ -1486,7 +1598,11 @@ function resolveInvasion(inv) {
         if (!s.mission) { owner.ships.splice(owner.ships.indexOf(s), 1); destroyed.push({ key: inv.owner, s }); continue; }
         s.at = owner.home; if (s.mission.from === planet.id) s.mission.from = owner.home;
       }
-      if (owner.yard && owner.yard.at === planet.id) { gain(owner.res, scaleAmt(SHIPS[owner.yard.cls].cost, 0.5)); owner.yard = null; }
+      if (on(24)) { // friends' ships that were parked here fly home, and the businesses here close their doors
+        for (const p of Object.values(world.players)) if (p !== owner) for (const s of p.ships) { if (s.at === planet.id) s.at = p.home; if (s.mission && s.mission.from === planet.id) s.mission.from = p.home; }
+        if (on(17)) for (const b of bizIn(planet.id)) if (!b.broke) { b.price = clampP(CFG.bizBroke); b.broke = { day: exch().day, rescue: null }; }
+      }
+      if (owner.yard && owner.yard.at === planet.id) { gain(owner.res, scaleAmt(owner.yard.paid || SHIPS[owner.yard.cls].cost, 0.5)); owner.yard = null; }
       planet.colony = null;
       owner.colonies = owner.colonies.filter(id => id !== planet.id);
     } else {
@@ -1495,7 +1611,7 @@ function resolveInvasion(inv) {
       col.pop = round(col.pop - killed, 3);
       report.killed = killed;
       // 4) buildings knocked down a level (outposts can lose them entirely; the home always keeps level 1)
-      const hits = (on(2) && away) || part ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
+      const hits = on(24) ? lossHits(col, sev * (m.fortify ? 0.5 : 1), soft) : (on(2) && away) || part ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
       const damaged = [];
       for (let i = 0; i < hits; i++) {
         const pool = col.buildings.filter(b => !b.done && b.level >= (isHome ? 2 : 1));
@@ -1509,6 +1625,11 @@ function resolveInvasion(inv) {
         if (b.level <= 0) col.buildings.splice(col.buildings.indexOf(b), 1);
       }
       report.damaged = damaged;
+      if (on(24)) {
+        const fx = lossFix(inv, strength, sev * (m.fortify ? 0.5 : 1), soft), until = inv.hitAt + Math.round(fx.hours * H / CFG.speed), old = col.fix;
+        col.fix = { until: Math.max(until, old ? old.until : 0), from: inv.hitAt, cost: Object.fromEntries(Object.entries(fx.cost).map(([k, v]) => [k, v + (old ? old.cost[k] || 0 : 0)])) };
+        report.fix = { hours: fx.hours, cost: fx.cost };
+      }
       if (on(19) && CFG.lossShieldHours && !part) { col.calmTo = inv.hitAt + CFG.lossShieldHours * H / CFG.speed; report.calm = CFG.lossShieldHours; } // time to recover: no new raid here for a while
       syncPlots(planet);
       // 5) unarmed ships docked here can be caught on the pad
@@ -1675,7 +1796,7 @@ function nestArrive(p, key, s, ms) { // one strike per flight
   const n = world.nest;
   if (!on(8) || !n || n.id !== ms.nest || n.dead || ms.arrive > n.end) { logTo(key, '👾', `${s.name} found the nest empty and is flying home.`); return; }
   const f = FACTIONS[n.faction], sst = shipStats(s, mods(p));
-  const hit = Math.max(1, Math.round(sst.power * ((f.counters || {})[s.cls] || 1) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
+  const hit = Math.max(1, Math.round(sst.power * shipVs(s.cls, n.faction) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
   s.hp = Math.max(1, Math.round(s.hp - sst.maxHp * (0.15 + rand() * 0.15))); s.hpT = ms.arrive; // it comes home hurt, never destroyed
   const did = Math.min(hit, n.hp - n.dmg);
   n.dmg += did; n.by[key] = (n.by[key] || 0) + did;
@@ -1712,7 +1833,7 @@ function nestView(key) {
   const f = FACTIONS[n.faction], pl = world.planets[n.planet], me = world.players[key], m = mods(me);
   return { id: n.id, faction: n.faction, name: f.name, planet: n.planet, where: pl.explored ? pl.name : 'an unexplored planet', x: pl.x, y: pl.y, hp: n.hp, dmg: n.dmg, mine: n.by[key] || 0, helpers: Object.keys(n.by).length, end: n.end, dead: n.dead, wreck: n.wreck, best: Object.keys(f.counters || {}).filter(k => SHIPS[k]),
     ships: me.ships.filter(s => !s.mission && s.hp > 0 && (n.dead ? SHIPS[s.cls].cargo >= 100 : SHIPS[s.cls].combat)).map(s => { // who could go now: flight time, and about how hard it would hit
-      const sst = shipStats(s, m); return { id: s.id, eta: travelMs(dist(world.planets[s.at], pl), sst.spd), hit: Math.round(sst.power * ((f.counters || {})[s.cls] || 1) * (0.5 + 0.5 * s.hp / sst.maxHp)), cargo: sst.cargo };
+      const sst = shipStats(s, m); return { id: s.id, eta: travelMs(dist(world.planets[s.at], pl), sst.spd), hit: Math.round(sst.power * shipVs(s.cls, n.faction) * (0.5 + 0.5 * s.hp / sst.maxHp)), cargo: sst.cargo };
     }) };
 }
 // ---------- the Hive Ark (stage 14): a boss for the whole galaxy, over several days ----------
@@ -1724,7 +1845,7 @@ function nestView(key) {
 const ARK_WEEK = MONTH.weeks.findIndex(w => w.stage === 14);
 // The ships that hit a shield harder (arkCounter), by the aliens who lead it. Every fighting ship is the answer to someone.
 const ARK_COUNTERS = { blob: ['interceptor', 'cruiser'], gremlin: ['defender', 'interceptor'], mushroom: ['cruiser', 'defender'], crystal: ['defender', 'interceptor'], robot: ['cruiser', 'interceptor'] };
-const arkCounters = f => (ARK_COUNTERS[f] || []).filter(k => SHIPS[k]);
+const arkCounters = f => [...(ARK_COUNTERS[f] || []), ...(on(24) ? Object.keys(SHIPS).filter(k => (SHIPS[k].vs || {})[f]) : [])].filter(k => SHIPS[k]);
 const combatShips = p => p.ships.filter(s => SHIPS[s.cls].combat);
 const fleetPower = p => { const m = mods(p); return combatShips(p).reduce((a, s) => a + shipStats(s, m).power, 0); };
 const avgShip = p => { const c = combatShips(p); return c.length ? fleetPower(p) / c.length : CFG.arkPackFloor; };
@@ -1841,11 +1962,11 @@ function arkStrike(key, ids) {
   }
   if (!ships.length) return [null, 'Pick at least one fighting ship.'];
   const ap = p.arkp = p.arkp || {}, fed = (ap.fed || 0) > 0, fix = (ap.fix || 0) > 0, best = arkCounters(a.faction);
-  let dealt = 0, counter = false;
+  let dealt = 0, counter = false; const aura = auraOf(ships), calm = 1 - CFG.tenderGuard * tenders(ships);
   for (const s of ships) {
     const sst = shipStats(s, m), c = best.includes(s.cls); if (c) counter = true;
-    dealt += Math.max(1, Math.round(sst.power * (c ? CFG.arkCounter : 1) * (fed ? 1 + CFG.packPower : 1) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
-    if (!fix) s.hp = Math.max(1, Math.round(s.hp - sst.maxHp * (CFG.arkHurt[0] + rand() * CFG.arkHurt[1])));
+    dealt += Math.max(1, Math.round(sst.power * (c ? CFG.arkCounter : 1) * (fed ? 1 + CFG.packPower : 1) * aura * (1 + (m.elitePow || 0)) * (0.85 + rand() * 0.3) * (0.5 + 0.5 * s.hp / sst.maxHp)));
+    if (!fix) s.hp = Math.max(1, Math.round(s.hp - sst.maxHp * calm * (CFG.arkHurt[0] + rand() * CFG.arkHurt[1])));
     s.hpT = t0; s.arkT = t0;
     s.mission = { type: 'ark', from: s.at, to: s.at, depart: t0, arrive: t0, arrived: true, leave: t0, back: t0 + Math.round(CFG.arkAwayMin * 60000 / CFG.speed) };
   }
@@ -1896,6 +2017,7 @@ function goodsMove(r, side) {
   const n = Object.values(world.players).filter(p => p.home).length, st = CFG.goodsStep / (1 + n), f = goodsPrice(r) * (side === 'buy' ? 1 + st : 1 - st);
   (world.goods = world.goods || {})[r] = { f: round(Math.max(CFG.goodsLow, Math.min(CFG.goodsTop, f)), 4), t: now() };
 }
+const buyPrice = (p, r, t = now()) => Math.round(goods()[r][1] * goodsPrice(r, t) * (1 - perkOf(p, 'post'))); // stage 24: a Trading Post of yours gets you better prices
 function marketFill(p, t = now()) {
   const m = p.mkt = p.mkt || { at: t, buy: {}, sell: {} }, days = Math.max(0, (t - m.at) / (24 * H));
   for (const [r, [, , n]] of Object.entries(goods())) for (const side of ['buy', 'sell']) {
@@ -1914,14 +2036,14 @@ function marketView(key) {
   const p = world.players[key]; if (!on(16) || !p.home) return null;
   const m = marketFill(p), t = now();
   return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(goods()).map(([res, [amt, price, perDay]]) => ({
-    res, amt, price: Math.round(price * goodsPrice(res, t)), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
+    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
     buyNext: marketNext(m, 'buy', res, t), sellNext: marketNext(m, 'sell', res, t) })) };
 }
 function marketTrade(key, r, side) {
   const p = world.players[key], G = goods(), L = Object.hasOwn(G, r) && G[r];
   if (!L) return 'The market doesn’t trade that.';
   if (!p.home) return 'Settle a home colony first.';
-  const m = marketFill(p), amt = L[0], price = Math.round(L[1] * goodsPrice(r)), back = Math.round(L[1] * CFG.marketSell * goodsPrice(r));
+  const m = marketFill(p), amt = L[0], price = buyPrice(p, r), back = Math.round(L[1] * CFG.marketSell * goodsPrice(r));
   if (m[side][r] < 1) return `No ${RES[r].name} left to ${side} for now. Another lot comes in about ${Math.max(1, Math.round((marketNext(m, side, r) - now()) / H))} h.`;
   if (side === 'buy') {
     if (!canPay(p.res, { money: price })) return `A lot of ${RES[r].name} costs ${amtText({ money: price })}.`;
@@ -1972,6 +2094,7 @@ function uniqTick(name, taken) { // 4 letters from the name; on a clash a number
   return base;
 }
 function exRaid(planetId, won) { const E = exch(); if (!bizIn(planetId).length) return; if (on(20)) return mkRaid(planetId, won); const r = E.raids[planetId] = E.raids[planetId] || [0, 0]; r[won ? 0 : 1]++; }
+const bizCostOf = key => { if (!on(24)) return CFG.bizCost; const n = Object.values(exch().biz).filter(b => b.owner === key).length; return scaleAmt(CFG.bizCost24, CFG.bizCostX ** n); };
 function bizStart(key, planetId, name, kind) {
   const p = world.players[key], pl = world.planets[planetId], E = exch();
   if (!pl || !pl.colony || pl.colony.owner !== key) return 'Pick one of your colonies.';
@@ -1981,13 +2104,13 @@ function bizStart(key, planetId, name, kind) {
   if (Object.values(E.biz).some(b => b.name.toLowerCase() === name.toLowerCase())) return 'That name is taken.';
   if (bizIn(planetId).length >= CFG.bizPerColony) return `A colony has room for ${CFG.bizPerColony} businesses.`;
   if (Object.values(E.biz).filter(b => b.owner === key).length >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
-  if (!canPay(p.res, CFG.bizCost)) return `A business costs ${amtText(CFG.bizCost)}.`;
-  pay(p.res, CFG.bizCost);
+  const cost = bizCostOf(key); if (!canPay(p.res, cost)) return `A business costs ${amtText(cost)}.`;
+  pay(p.res, cost);
   const id = 'z' + (++E.n), b = E.biz[id] = { id, owner: key, planet: planetId, name, kind, tick: uniqTick(name, Object.values(E.biz).map(x => x.tick)), price: CFG.bizStart, p0: CFG.bizStart, hist: [CFG.bizStart], next: (rand() * 2 - 1) * CFG.bizMove, mood: null, broke: null, made: E.day };
   if (on(20)) mkJoin(b);
   exNews(`🎩 New on the Exchange: ${b.name} (${b.tick}), a ${BIZ_KINDS[kind].name} on ${pl.name}, at ${b.price}.`, 'good');
   if (bizIn(planetId).length === 2) { const L = bizIn(planetId); pl.colony.exTick = uniqTick(pl.name, Object.values(world.planets).map(x => x.colony && x.colony.exTick).filter(Boolean)); exNews(`🎩 ${pl.name} now has its own planet ticker, ${pl.colony.exTick}, which follows ${L.map(z => z.name).join(' and ')}.`, 'good'); }
-  logTo(key, '🎩', `You opened ${b.name} on ${pl.name}. It pays you about ${amtText({ money: CFG.bizTake })} a day at its starting price.`);
+  logTo(key, '🎩', `You opened ${b.name} on ${pl.name}. It pays you about ${amtText({ money: on(24) ? bizTakes(b) : CFG.bizTake })} a day at its starting price.`);
   return null;
 }
 function exTrade(key, body) {
@@ -2276,7 +2399,7 @@ function mkRaid(id, won) { // a raid on a colony moves its businesses at once
 const exCap = (key, id) => { // Money's worth of shares one player can hold on a planet
   const P = CFG.mkPorts.findIndex(p => p[0] === id); if (P >= 0) return CFG.mkPortCap[P];
   const pl = world.planets[id]; if (!pl || !pl.colony) return CFG.mkCap[0];
-  return Math.round(CFG.mkCap[derive(pl).tier] * Math.max(1, ...bizIn(id).map(b => b.lvl || 1)) ** 0.5 * (pl.colony.owner === key ? CFG.mkCapOwn : 1));
+  return Math.round(CFG.mkCap[derive(pl).tier] * Math.max(1, ...bizIn(id).map(b => b.lvl || 1)) ** 0.5 * (pl.colony.owner === key ? (on(24) ? CFG.capOwn24 : CFG.mkCapOwn) : on(24) ? CFG.capFriend24 : 1));
 };
 // What a trade would do: [Money paid or got, what to move]. Planet shares spread over every business there
 function mkQuote(b, id, n, sell) {
@@ -2336,19 +2459,49 @@ function mkTalk(X) { // a rumour about news that is already on its way
   return { rumour: r };
 }
 const bizOutside = b => Object.entries(world.players).reduce((a, [k, p]) => a + (k !== b.owner && p.ex ? (p.ex.held[b.id] || 0) * b.price : 0), 0); // what other players hold in it
-const bizBonus = b => Math.min(CFG.bizBackMax, CFG.bizBack * bizOutside(b) / CFG.bizBackPer);
-const bizTakes = b => Math.round(CFG.bizTake * b.price / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b)));
+const bizBonus = b => Math.min(on(24) ? CFG.bizBackMax24 : CFG.bizBackMax, CFG.bizBack * bizOutside(b) / CFG.bizBackPer);
+// stage 24: what a business is follows from where it stands: 85% of its takings for sure, and up to 35% more from the colony around it
+const BIZ_SITE = {
+  cantina: { per: 0.005, text: 'Earns more with more colonists.', of: (pl, d) => pl.colony.pop },
+  yard: { per: 0.07, text: 'Earns more next to a big Spaceport.', of: pl => spaceportLevel(pl) },
+  lab: { per: 0.03, text: 'Earns more with more Research Lab levels.', of: pl => kindLevels(pl, 'lab') },
+  post: { per: 0.03, text: 'Earns more with more Trade Market levels.', of: pl => kindLevels(pl, 'market') },
+};
+const kindLevels = (pl, kind) => pl.colony.buildings.reduce((a, b) => a + (b.kind === kind ? levelOf(b) : 0), 0);
+const bizSite = (pl, kind) => { const S = BIZ_SITE[kind]; return S && pl && pl.colony ? round(0.85 + Math.min(0.35, S.per * S.of(pl)), 2) : 1; };
+const bizTakes = b => { // a business whose colony fell makes nothing until its owner lives there again
+  const base = (on(24) ? CFG.bizTake24 : CFG.bizTake) * b.price / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b)), pl = world.planets[b.planet];
+  if (!on(24) || !b.owner) return Math.round(base);
+  return pl && pl.colony && pl.colony.owner === b.owner ? Math.round(base * (bizSite(pl, b.kind) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length))) : 0;
+};
 function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners
   const o = world.players[b.owner]; if (!o) return;
   const v = bizTakes(b); gain(o.res, { money: v });
-  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * CFG.bizCut[tierIn(p, b)]); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
+  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * CFG.bizCut[tierIn(p, b)] + (on(24) && v ? CFG.bizYield * (p.ex.held[b.id] || 0) * b.price : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
 }
-const growCost = b => ({ money: Math.round(CFG.bizGrow * CFG.bizGrowX ** ((b.lvl || 1) - 1)) });
+const BIZ_GROW = { cantina: { money: 15000, food: 1500 }, yard: { money: 15000, metal: 8000, titanium: 80 }, lab: { money: 15000, science: 2500, crystal: 150 }, post: { money: 15000, minerals: 5000, energy: 5000 } }; // stage 24: every kind grows on something else
+const growCost = b => (on(24) ? scaleAmt(BIZ_GROW[b.kind] || BIZ_GROW.post, CFG.bizGrowX24 ** ((b.lvl || 1) - 1)) : { money: Math.round(CFG.bizGrow * CFG.bizGrowX ** ((b.lvl || 1) - 1)) });
+// what the next level still needs from other players' shares, or 0
+const backNeed = b => { const n = on(24) && CFG.bizNeed[(b.lvl || 1) + 1] || 0; return n && Object.entries(world.players).some(([k, p]) => k !== b.owner && p.home) ? Math.max(0, Math.ceil(n - bizOutside(b))) : 0; };
+// stage 24: every kind of business has a perk for its owner, and a part of it for Partners and Co-owners: the best one you own plus the best one you back
+const BIZ_PERK = { cantina: { step: 0.03, text: 'Money from your taxes and markets' }, yard: { step: 0.04, text: 'off building and upgrading ships' }, lab: { step: 0.04, text: 'off all research' }, post: { step: 0.03, text: 'off what you buy at the Galaxy Market' } };
+function perkOf(p, kind) {
+  if (!on(24) || !p || !world.exch) return 0;
+  let own = 0, part = 0;
+  for (const id in world.exch.biz) {
+    const b = world.exch.biz[id]; if (b.kind !== kind || b.broke || !b.owner) continue;
+    const pl = world.planets[b.planet]; if (!pl || !pl.colony || world.players[b.owner] === undefined || pl.colony.owner !== b.owner) continue;
+    if (world.players[b.owner] === p) own = Math.max(own, b.lvl || 1);
+    else if (p.ex && p.ex.held[id]) part = Math.max(part, (b.lvl || 1) * CFG.perkPartner[tierIn(p, b)]);
+  }
+  return own || part ? Math.min(CFG.perkMax, round(BIZ_PERK[kind].step * (own + part), 3)) : 0;
+}
 function bizGrow(key, id) {
   const p = world.players[key], b = get(exch().biz, id);
   if (!b || b.owner !== key) return 'That isn’t your business.';
   if (b.broke) return `${b.name} is bust: rescue it first.`;
   if ((b.lvl || 1) >= CFG.bizLevels) return 'It’s already at the top level.';
+  const need = backNeed(b); if (need) return `Level ${(b.lvl || 1) + 1} needs backers: other players have to hold ${amtText({ money: need })} more in shares of ${b.name}. They earn from it too.`;
   const cost = growCost(b); if (!canPay(p.res, cost)) return `Its next level costs ${amtText(cost)}.`;
   pay(p.res, cost); b.lvl = (b.lvl || 1) + 1;
   exNews(`🏗️ ${b.name} (${b.tick}) grows to level ${b.lvl}.`, 'good');
@@ -2360,7 +2513,7 @@ function mkView(key) { // what the living market adds to the Exchange screen
   return { md: M.d, next: mkAt(M.d + 1), start: since(20), traders: M.T.length, worth: Math.round(worth), life: { ...l, profit: Math.round(worth + l.got + l.pay - l.put) },
     cities: Object.fromEntries(ids.map(id => { const c = M.c[id], L = bizIn(id), n = Math.min(...L.map(b => b.h.length)), P = L.reduce((a, b) => a + b.p0, 0);
       return [id, { mood: c.ral ? 'rally' : c.bad ? 'panic' : c.hang > 0 ? 'cooling' : 'steady', wild: c.w, port: !!mkPort(id), type: mkPort(id) ? mkPort(id)[3] : world.planets[id].type, cap: exCap(key, id), stop: (X.stop || {})['c:' + id] || null, hist: Array.from({ length: n }, (_, i) => r1(100 * L.reduce((a, b) => a + b.h[b.h.length - n + i], 0) / P)) }]; })),
-    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(r1), usual: r1(mkUsual(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), stop: (X.stop || {})[b.id] || null }])) };
+    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(r1), usual: r1(mkUsual(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), stop: (X.stop || {})[b.id] || null, ...(on(24) && b.owner ? { need: backNeed(b), out: Math.round(bizOutside(b)) } : {}) }])) };
 }
 function exchView(key) {
   if (!on(17)) return undefined;
@@ -2380,7 +2533,7 @@ function exchView(key) {
       backA: Math.round(warBack(w, w.a)), backB: Math.round(warBack(w, w.b)), mine: { [w.a]: Math.round(heldIn(p, w.a) / 10), [w.b]: Math.round(heldIn(p, w.b) / 10) } } : null,
     warNext: w ? null : exAt(E.warNext),
     room: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && bizIn(id).length < CFG.bizPerColony).map(id => ({ id, name: world.planets[id].name })),
-    mineN: Object.values(E.biz).filter(b => b.owner === key).length };
+    mineN: Object.values(E.biz).filter(b => b.owner === key).length, ...(on(24) ? { cost: bizCostOf(key), perks: Object.fromEntries(Object.keys(BIZ_PERK).map(k => [k, perkOf(p, k)])), sites: Object.fromEntries(p.colonies.map(id => [id, Object.fromEntries(Object.keys(BIZ_KINDS).map(k => [k, bizSite(world.planets[id], k)]))])) } : {}) };
 }
 function addReport(key, r) {
   const p = world.players[key];
@@ -2411,7 +2564,7 @@ function eliteOf(key) { // null until week 2 is open. Chances build up while you
 }
 // What an elite raid comes down to with these ships, supplies and level: the same sums for the preview, the start and the report.
 function eliteLook(key, offer, planet, ships, sup = {}, level = 1) {
-  const p = world.players[key], m = mods(p), T = TWISTS[offer.twist], ct = FACTIONS[offer.faction].counters || {};
+  const p = world.players[key], m = mods(p), T = TWISTS[offer.twist];
   const inv = { id: 'elite', planet: planet.id, faction: offer.faction, owner: key, alert: true, strength: Math.round(raidStrength({ base: CFG.eliteBase }, biggest(p)) * raidEase(key) * (level === 2 ? CFG.eliteTwo : 1)) };
   const strength = attackPower(inv), plans = {}, power = {}, waves = T.split ? 2 : wavesOf(inv);
   for (const k of Object.keys(ELITE_PLANS)) {
@@ -2419,10 +2572,10 @@ function eliteLook(key, offer, planet, ships, sup = {}, level = 1) {
     const base = defensePower({ ...inv, jam: ease(T.turret == null ? 1 : T.turret), plan: all + (k === 'guns' ? CFG.elitePlan : 0) }, null, sup).base;
     let fl = 0;
     for (const s of ships) {
-      const st = shipStats(s, m), v = st.power * (ct[s.cls] || 1) * (0.5 + 0.5 * s.hp / st.maxHp) * ease(T.ships == null ? 1 : T.ships) * ease(T.fast ? T.fast[s.cls] || T.fast.rest : 1);
+      const st = shipStats(s, m), v = st.power * shipVs(s.cls, offer.faction) * (0.5 + 0.5 * s.hp / st.maxHp) * ease(T.ships == null ? 1 : T.ships) * ease(T.fast ? T.fast[s.cls] || T.fast.rest : 1);
       fl += v; if (k === 'guns') power[s.id] = Math.round(v);
     }
-    fl = Math.round(fl * (1 + all + (k === 'patrol' ? CFG.elitePlan : 0) + (sup.plating ? CFG.platingPower : 0)));
+    fl = Math.round(fl * auraOf(ships) * (1 + all + (k === 'patrol' ? CFG.elitePlan : 0) + (sup.plating ? CFG.platingPower : 0) + (m.elitePow || 0)));
     const fights = T.split ? [[base, strength * T.split], [fl, strength * T.split]] : Array.from({ length: waves }, () => [(base + fl) / waves, strength / waves]);
     const win = T.split ? Math.round(raidOdds(...fights[0], 1).win * raidOdds(...fights[1], 1).win / 100) : raidOdds(base + fl, strength, waves).win;
     plans[k] = { base, ships: fl, win, fights };
@@ -2465,18 +2618,18 @@ function resolveElite(key) {
   p.elite.run = null;
   let defRoll = 0, alienRoll = 0, held = 0;
   for (const [d, a] of r.fights) { const x = Math.round(d * (0.85 + rand() * 0.3)), y = Math.round(a * (0.85 + rand() * 0.3)); defRoll += x; alienRoll += y; if (x >= y) held++; }
-  const won = held === r.fights.length, ships = [];
+  const won = held === r.fights.length, ships = [], calm = 1 - CFG.tenderGuard * tenders(r.ships.map(id => p.ships.find(x => x.id === id)).filter(Boolean));
   for (const id of r.ships) {
     const s = p.ships.find(x => x.id === id); if (!s) continue;
-    const max = shipStats(s, m).maxHp, dmg = Math.min(Math.max(0, Math.floor(s.hp) - 1), Math.round(max * CFG.eliteHurt * (won ? 0.4 : 1) * (0.6 + rand() * 0.4) * (r.sup.plating ? CFG.platingDamage : 1)));
+    const max = shipStats(s, m).maxHp, dmg = Math.min(Math.max(0, Math.floor(s.hp) - 1), Math.round(max * CFG.eliteHurt * (won ? 0.4 : 1) * (0.6 + rand() * 0.4) * (r.sup.plating ? CFG.platingDamage : 1) * calm));
     s.hp -= dmg; s.hpT = r.hitAt; if (s.mission && s.mission.type === 'elite') s.mission = null;
     ships.push({ owner: p.name, name: s.name, cls: s.cls, dmg, hp: Math.floor(s.hp), maxHp: max, destroyed: false });
   }
   const report = { elite: true, id: r.id, ts: r.hitAt, planet: pl ? pl.name : '?', planetId: r.planet, owner: p.name, faction: r.faction, twist: r.twist, plan: r.plan, level: r.level, strength: r.strength, base: r.base, shipPower: r.shipPower,
     defRoll, alienRoll, won, held, waves: r.fights.length, chance: r.win, plans: r.could, sup: Object.keys(r.sup), ships, helpers: [], ...(r.rating ? { rating: r.rating } : {}) };
   if (won) {
-    const loot = scaleAmt(f.reward, CFG.eliteLoot * r.strength / f.base); gain(p.res, loot); award(key, CFG.eliteBubbles * r.level);
-    report.loot = loot; report.bubbles = CFG.eliteBubbles * r.level;
+    const more = 1 + (m.eliteLoot || 0), loot = scaleAmt(f.reward, CFG.eliteLoot * more * r.strength / f.base), bub = Math.round(CFG.eliteBubbles * more * r.level); gain(p.res, loot); award(key, bub);
+    report.loot = loot; report.bubbles = bub;
     const s = seasonOf(p), put = (c, k) => { c[k] = c[k] || []; if (!c[k].includes(r.twist)) c[k].push(r.twist); };
     weeksOf(s).forEach((w, i) => { if (w.stage < 12 || !weekOpen(s, i)) return; const c = weekBox(s, i); c.wins++; put(c, 'twists'); if (r.level === 2) put(c, 'twists2'); }); // week 1 and tough wins are for raids that come by themselves
     p.deeds.elite = (p.deeds.elite || 0) + 1;
@@ -2767,6 +2920,8 @@ function colonyView(planet, viewerKey) {
     if (on(19)) { v.guards = !!col.guards; if (col.calmTo > now()) v.calmTo = col.calmTo; }
     if (on(13)) v.role = { open: rolesOpen(col.owner), id: col.role && col.role.id || null, on: !!roleOf(col), from: col.role && col.role.id ? col.role.from : null, look: col.look || null, next: roleNext(world.players[col.owner], col), looks: !!world.players[col.owner].ranks && !!world.players[col.owner].ranks.commander, packs: packsOf(world.players[col.owner]), packAt: roleOf(col) && ROLES[col.role.id].pack ? col.role.pack + CFG.packHours * H / CFG.speed : null };
     v.buf = col.buf;
+    if (damaged(col)) v.fix = col.fix;
+    if (on(24) && modsOf(col.owner).autoBuild) v.autoBuild = !world.players[col.owner].noAuto;
     v.yields = Object.fromEntries(Object.keys(CROPS).map(k => [k, { yield: cropYield(planet, k), ms: growMs(planet, k), locked: cropLocked(planet, k) }]));
     v.buildMs = Object.fromEntries(Object.keys(BUILD).map(k => [k, [1, 2, 3, 4, 5].map(L => buildMs(k, L, modsOf(viewerKey)))]));
   }
@@ -2841,6 +2996,7 @@ function playerView(key) {
     ...(on(12) ? { elite: eliteView(key) } : {}),
     ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
     ...(on(16) && p.home ? { market: marketView(key) } : {}),
+    ...(on(24) ? { deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
     ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
   };
 }
@@ -2894,12 +3050,32 @@ function staticView() {
   }
   if (on(16)) S.MARKET = { items: goods(), days: CFG.marketDays, sell: CFG.marketSell };
   if (on(14)) S.ARK = { shieldHours: CFG.arkShieldHours, health: CFG.arkHealth, activeDays: CFG.arkActiveDays, counter: CFG.arkCounter, strikeHours: CFG.arkStrikeHours, awayMin: CFG.arkAwayMin, hurt: CFG.arkHurt, packShips: CFG.arkPackShips, packMax: CFG.arkPackMax, food: CFG.arkFood, metal: CFG.arkMetal, keep: CFG.arkAutoKeep, nextDays: CFG.arkNextDays, heroShare: CFG.arkHeroShare, bubbles: CFG.arkBubbles, packPower: CFG.packPower, monChunk: CFG.monChunk, monFirst: CFG.monFirst, monStep: CFG.monStep, monStatue: CFG.monStatue };
+  if (on(24)) {
+    S.TECH = Object.fromEntries(Object.entries(S.TECH).map(([k, t]) => [k, { ...t, ...(TECH24[k] || {}) }]));
+    S.PTYPES = Object.fromEntries(Object.entries(S.PTYPES).map(([k, t]) => [k, { ...t, ...(PT24[k] || {}) }]));
+    S.PREPS = { ...S.PREPS, divert: { ...PREPS.divert, desc: '+50% colony defense. If your standing order fits these aliens, you keep its higher bonus.' },
+      evacuate: { ...PREPS.evacuate, desc: 'Everything waiting is moved to safety and raiders can steal nothing. Best when your stockpile is big and the fight looks lost.' },
+      shelter: { ...PREPS.shelter, desc: 'Nobody dies if they break through, and the repairs take half as long and cost half as much.' } };
+    const add = (k, t) => { S.BUILD[k] = { ...S.BUILD[k], desc: S.BUILD[k].desc + ' ' + t }; }; S.BUILD = { ...S.BUILD };
+    add('storage', `Each level, in any colony, keeps ${pc(CFG.vaultPer)} more of your stockpile out of reach for raiders (up to ${pc(CFG.vaultMax)}).`);
+    add('water', `Crops here grow ${pc(CFG.waterPer)} faster per level (up to ${pc(CFG.waterMax)}).`);
+    for (const k of ['oxygen', 'water', 'climate', 'park']) add(k, 'In a Paradise it adds Comfort, which opens more building spots.');
+    for (const k of Object.keys(BUILD)) if (BUILD[k].decor) add(k, 'Takes no building spot and adds Comfort.');
+    S.SHIPS = { ...SHIPS, cargo: { ...SHIPS.cargo, role: `Docked at a colony, adds 250 storage there and ${pc(CFG.cargoBiz)} to the takings of your businesses there. Hauls salvage.` } };
+    S.ROLES = { ...ROLES, farm: { ...ROLES.farm, gives: `+${pc(CFG.roleMore)} harvests and ${pc(CFG.farmRoom)} more room for colonists. Packs Rations.` }, factory: { ...ROLES.factory, gives: `+${pc(CFG.roleMore)} from mines and markets, and one more construction at once. Packs Spare Parts.` } };
+    S.DEEP = Object.fromEntries(Object.entries(DEEP).map(([k, { name, icon, desc, step, b }]) => [k, { name, icon, desc, step, b }]));
+    S.S24 = { forge: [CFG.forgeAlien, CFG.forgeTitanium], comfortPer: CFG.comfortPer, comfortMax: CFG.comfortMax, fixSlow: CFG.fixSlow, wipe: CFG.wipeStrength, tourHours: CFG.tourHours, tourHost: CFG.tourHost };
+    S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
+    S.CFG.upMoney = { ...S.CFG.upMoney, buildFrom: CFG.buildMoneyFrom24 };
+    S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
+  }
+  if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
-const techCost = id => TIER_COST[TECH[id].t].cost;
+const techCost = id => { const t = TECH[id].t, c = TIER_COST[t].cost, m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
 const techMs = id => Math.round(TIER_COST[TECH[id].t].mins * 60000 / CFG.speed);
-function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / CFG.speed); }
+function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }
 const shipUpgradeCost = s => {
   const c = scaleAmt(SHIPS[s.cls].cost, 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));
   if (on(20) && s.lvl >= CFG.shipMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.shipMoney * (c.metal || 0));
@@ -2976,9 +3152,9 @@ function api(key, name, body) {
       const dv = derive(planet);
       if ((d.tier || 0) > dv.tier) return err(`Needs a ${CFG.tiers[d.tier].name} colony (habitability ${CFG.tiers[d.tier].min}+).`);
       if (d.trophy && !me.trophies[d.trophy]) return err(`Win a battle against the ${FACTIONS[d.trophy].name} to earn this trophy.`);
-      if (dv.slotsUsed >= dv.slots) return err('No room left. Raise habitability to unlock more building spots.');
+      if (dv.slotsUsed >= dv.slots && !(on(24) && d.decor)) return err('No room left. Raise habitability to unlock more building spots.');
       if ((d.decor || d.unique) && col.buildings.some(b => b.kind === kind)) return err('You already have one of those here.');
-      if (col.buildings.filter(b => b.done).length >= builders(m)) return err('Your builders are busy. Wait for the current construction to finish.');
+      if (col.buildings.filter(b => b.done).length >= crewsOf(col, m)) return err(damaged(col) ? 'Your builders are repairing the colony after the raid. Wait, or pay for the repairs.' : 'Your builders are busy. Wait for the current construction to finish.');
       const cost = buildCost(d.cost, 1);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
@@ -2995,7 +3171,7 @@ function api(key, name, body) {
       if (d.decor) return err('Decorations don’t have levels.');
       if (b.done) return err('It’s already being built.');
       if (b.level >= CFG.maxLevel) return err('Already at the top level!');
-      if (col.buildings.filter(x => x.done).length >= builders(m)) return err('Your builders are busy. Wait for the current construction to finish.');
+      if (col.buildings.filter(x => x.done).length >= crewsOf(col, m)) return err(damaged(col) ? 'Your builders are repairing the colony after the raid. Wait, or pay for the repairs.' : 'Your builders are busy. Wait for the current construction to finish.');
       const cost = buildCost(d.cost, b.level + 1);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
@@ -3047,9 +3223,32 @@ function api(key, name, body) {
       const cost = { money: rushCost(b) };
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
-      finish(planet, b);
+      finish(planet, b); goOn(planet, b, now());
       save();
       return ok(key, planet, { cost });
+    }
+    case 'repair': { // stage 24: pay for the repairs after a lost raid, so the colony runs at full speed again
+      if (!on(24)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const fx = planet.colony.fix; if (!fx) return err('Nothing needs repairs here.');
+      if (!canPay(me.res, fx.cost)) return err(`You need ${shortBy(me.res, fx.cost)} more.`);
+      pay(me.res, fx.cost); repaired(planet);
+      save();
+      return ok(key, planet, { cost: fx.cost });
+    }
+    case 'autobuild': { // Orbital Assembly: let the crews go on by themselves, or not
+      if (!on(24)) return err('Unknown request.');
+      if (body.on === false) me.noAuto = true; else delete me.noAuto;
+      save();
+      return ok(key, null);
+    }
+    case 'forge': { // the Alien Forge: Alien Tech into Titanium
+      if (!on(24) || !me.home) return err('Unknown request.');
+      const n = Number(body.n === undefined ? 1 : body.n); if (!Number.isInteger(n) || n < 1 || n > 1000) return err('That amount doesn’t look right.');
+      const cost = { alientech: CFG.forgeAlien * n }; if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      pay(me.res, cost); gain(me.res, { titanium: CFG.forgeTitanium * n });
+      save();
+      return ok(key, null, { got: { titanium: CFG.forgeTitanium * n } });
     }
     case 'demolish': {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
@@ -3182,24 +3381,34 @@ function api(key, name, body) {
     // ----- research -----
     case 'research': {
       const id = String(body.tech || ''), tc = get(TECH, id);
+      if (on(24) && id.startsWith('deep:') && has(DEEP, id.slice(5))) {
+        if (me.research) return err(`Your scientists are busy with ${labName(me.research.id)}.`);
+        const lock = deepLocked(me, id.slice(5)); if (lock) return err(lock);
+        const cost = labCost(me, id);
+        if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+        pay(me.res, cost);
+        me.research = { id, started: now(), done: now() + labMs(me, id), paid: cost };
+        save();
+        return ok(key, null);
+      }
       if (!tc || (tc.alt && !on(5))) return err('Unknown research.');
       if (me.tech.includes(id)) return err('Already researched.');
-      if (me.research) return err(`Your scientists are busy with ${TECH[me.research.id].name}.`);
+      if (me.research) return err(`Your scientists are busy with ${labName(me.research.id)}.`);
       const rival = (on(5) && tc.excludes || []).find(x => me.tech.includes(x));
       if (rival) return err(`You chose ${TECH[rival].name}, so ${tc.name} is closed to you.`);
       const missing = tc.req.filter(r => !me.tech.includes(r));
       if (missing.length) return err(`Research ${missing.map(r => TECH[r].name).join(' and ')} first.`);
-      const cost = techCost(id);
+      const cost = labCost(me, id);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       const t0 = now();
-      me.research = { id, started: t0, done: t0 + techMs(id) };
+      me.research = { id, started: t0, done: t0 + labMs(me, id), ...(on(24) ? { paid: cost } : {}) };
       save();
       return ok(key, null);
     }
     case 'cancelresearch': {
       if (!me.research) return err('Nothing is being researched.');
-      gain(me.res, techCost(me.research.id));
+      gain(me.res, me.research.paid || labCost(me, me.research.id));
       me.research = null;
       save();
       return ok(key, null);
@@ -3208,22 +3417,23 @@ function api(key, name, body) {
     // ----- ships -----
     case 'shipbuild': {
       const cls = String(body.cls || ''), c = get(SHIPS, cls), m = mods(me);
-      if (!c) return err('Unknown ship.');
+      if (!c || c.stage && !on(c.stage)) return err('Unknown ship.');
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       if (!spaceportLevel(planet)) return err('This colony needs a Spaceport to build ships.');
       if (c.tech && !me.tech.includes(c.tech)) return err(`Needs the ${TECH[c.tech].name} research.`);
       if (me.yard) return err('Your shipyard is already building something.');
       if (me.ships.length >= fleetCap(me)) return err(`Your fleet is full (${fleetCap(me)} ships). Upgrade a Spaceport for more room.`);
-      if (!canPay(me.res, c.cost)) return err(`You need ${shortBy(me.res, c.cost)} more.`);
-      pay(me.res, c.cost);
+      const cost = shipCost(me, cls);
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      pay(me.res, cost);
       const t0 = now();
-      me.yard = { cls, at: planet.id, started: t0, done: t0 + shipBuildMs(cls, planet, m) };
+      me.yard = { cls, at: planet.id, started: t0, done: t0 + shipBuildMs(cls, planet, m), ...(on(24) ? { paid: cost } : {}) };
       save();
       return ok(key, null);
     }
     case 'shipcancel': {
       if (!me.yard) return err('Nothing is being built.');
-      gain(me.res, SHIPS[me.yard.cls].cost);
+      gain(me.res, me.yard.paid || SHIPS[me.yard.cls].cost);
       me.yard = null;
       save();
       return ok(key, null);
@@ -3232,7 +3442,7 @@ function api(key, name, body) {
       [ship, e] = ownShip(me, body.ship); if (e) return e;
       if (ship.mission) return err('Wait until the ship is home.');
       if (ship.lvl >= CFG.maxLevel) return err('Already at the top level!');
-      const cost = shipUpgradeCost(ship);
+      const cost = shipUpCost(me, ship);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       const before = shipStats(ship, mods(me)).maxHp;
@@ -3369,6 +3579,7 @@ function api(key, name, body) {
       if (inv.prep) return err(`You already chose: ${PREPS[inv.prep].name}.`);
       if (prepIs(inv) !== id || id === 'evacuate') usePrep(planet, id); else settle(planet); // the fields fall behind only once
       inv.prep = id;
+      if (on(24) && inv.order) inv.was = inv.order;
       delete inv.order;
       logTo(key, pr.icon, `${planet.name}: ${pr.name}. ${pr.desc}`);
       save();
@@ -3479,7 +3690,7 @@ function api(key, name, body) {
       const a = liveArk(); if (!a) return err('There’s no Hive Ark right now.');
       const m = mods(me), best = arkCounters(a.faction), ap = me.arkp || {};
       return { ships: combatShips(me).map(s => { const sst = shipStats(s, m), c = best.includes(s.cls);
-        return { id: s.id, counter: c, ready: Math.max(now(), arkReady(s)), busy: !!s.mission, hit: Math.round(sst.power * (c ? CFG.arkCounter : 1) * ((ap.fed || 0) > 0 ? 1 + CFG.packPower : 1) * (0.5 + 0.5 * s.hp / sst.maxHp)) }; }) };
+        return { id: s.id, counter: c, ready: Math.max(now(), arkReady(s)), busy: !!s.mission, hit: Math.round(sst.power * (c ? CFG.arkCounter : 1) * ((ap.fed || 0) > 0 ? 1 + CFG.packPower : 1) * (1 + (m.elitePow || 0)) * (0.5 + 0.5 * s.hp / sst.maxHp)) }; }) };
     }
     case 'arkstrike': { // strike the Hive Ark with fighting ships
       if (!on(14)) return err('Unknown request.');

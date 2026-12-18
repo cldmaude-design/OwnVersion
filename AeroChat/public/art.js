@@ -309,10 +309,13 @@
     miner: 'M28 26H80Q90 26 92 34L106 40L92 46Q90 54 80 54H28Q20 54 20 40Q20 26 28 26Z',
     interceptor: 'M108 40L66 31L40 12L48 33L28 35L28 45L48 47L40 68L66 49Z',
     cruiser: 'M14 40C14 30 30 27 50 27H88Q110 30 112 40Q110 50 88 53H50C30 53 14 50 14 40Z',
+    burner: 'M26 40C28 24 52 20 72 24L102 34L110 40L102 46L72 56C52 60 28 56 26 40Z',
+    lancer: 'M22 32H62L74 36H114V44H74L62 48H22Q16 40 22 32Z',
+    tender: 'M28 40C28 22 44 18 62 18C84 18 98 28 98 40C98 52 84 62 62 62C44 62 28 58 28 40Z',
     tourist: 'M22 44Q22 30 40 30H92Q108 32 108 44Q104 54 90 54H34Q22 54 22 44Z',
   };
-  const ENGINE_X = { explorer: 30, defender: 28, colony: 26, cargo: 25, miner: 21, interceptor: 29, cruiser: 15, tourist: 24 };
-  const COCKPIT = { explorer: [84, 37, 7], defender: [82, 36, 8], colony: [84, 40, 7], cargo: [92, 38, 7], miner: [72, 36, 7], interceptor: [80, 38, 5.5], cruiser: [96, 38, 7], tourist: [96, 40, 6] };
+  const ENGINE_X = { explorer: 30, defender: 28, colony: 26, cargo: 25, miner: 21, interceptor: 29, cruiser: 15, tourist: 24, burner: 28, lancer: 21, tender: 30 };
+  const COCKPIT = { explorer: [84, 37, 7], defender: [82, 36, 8], colony: [84, 40, 7], cargo: [92, 38, 7], miner: [72, 36, 7], interceptor: [80, 38, 5.5], cruiser: [96, 38, 7], tourist: [96, 40, 6], burner: [78, 38, 7], lancer: [56, 39, 6], tender: [80, 38, 7] };
   function ship(cls = 'explorer', paint = 'aqua', size = 72, o = {}) {
     const u = uid(), c = HULL[cls] ? cls : 'explorer', d = HULL[c], ex = ENGINE_X[c];
     const accent = paint === 'snow' ? '#5cc0f6' : '#fff';
@@ -336,6 +339,9 @@
     if (c === 'colony') s += dome(u, 'gd', 58, 28, 13, '#b4f08a') + `<circle cx="53" cy="25" r="3.4" fill="#5cc22f"/><circle cx="61" cy="23" r="4" fill="#3fa61e"/><circle cx="66" cy="26" r="2.6" fill="#85dc4f"/>` + `<line x1="40" y1="30" x2="40" y2="14" stroke="#fff" stroke-width="1.3"/><path d="M40 14L49 17L40 20Z" fill="#5cc22f"/>`;
     if (c === 'cargo') s += `<path d="M40 40H86" stroke="#fff" stroke-width="1" opacity=".6" stroke-dasharray="5 3"/>`;
     if (c === 'miner') s += `<path d="M94 35L104 40L94 45" fill="none" stroke="#fff" stroke-width="1"/><path d="M93 36L98 44M97 35L101 41" stroke="${deep('#c0c8d4', .3)}" stroke-width="1"/><circle cx="46" cy="40" r="5" fill="#c0c8d4" stroke="#fff"/><circle cx="46" cy="40" r="1.8" fill="#7d8fa3"/>`;
+    if (c === 'burner') s += `<path d="M70 26H98M70 54H98" stroke="#c0c8d4" stroke-width="4" stroke-linecap="round"/><circle cx="102" cy="26" r="4" fill="#ff8a2a"/><circle cx="102" cy="54" r="4" fill="#ff8a2a"/>`;
+    if (c === 'lancer') s += `<path d="M66 40H116" stroke="#a8ecff" stroke-width="2.4" stroke-linecap="round"/>`;
+    if (c === 'tender') s += `<ellipse cx="62" cy="40" rx="46" ry="30" fill="none" stroke="#85dc4f" stroke-width="2" stroke-dasharray="5 4"/><path d="M48 32V48M40 40H56" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
     if (c === 'interceptor') s += `<path d="M40 14L52 33M40 66L52 47" stroke="#ff8a65" stroke-width="3" stroke-linecap="round"/><path d="M68 40H100" stroke="#fff" stroke-width="1.2" opacity=".6"/>`;
     if (c === 'cruiser') { s += `<ellipse cx="56" cy="40" rx="9" ry="27" fill="none" stroke="#fff" stroke-width="1" opacity=".7" stroke-dasharray="0 9 40 99"/>`; for (let i = 0; i < 4; i++) s += `<circle cx="${66 + i * 7}" cy="44" r="1.9" fill="#c9f3ff" stroke="#fff" stroke-width=".6"/>`; s += sparkle(34, 40, 5, '#ffe48a'); }
     // cockpit with the cute pilot face

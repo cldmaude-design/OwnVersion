@@ -87,6 +87,9 @@ function ship(cls, paint) {
   if (cls === 'explorer') { cv.line(15, 6, 15, 2, '#ffffff'); cv.line(12, 2, 18, 2, '#c6d8ec'); cv.set(12, 1, '#c6d8ec'); cv.set(18, 1, '#c6d8ec'); cv.set(15, 1, '#ffd34d'); }
   if (cls === 'colony') { cv.line(13, 6, 13, 0, '#ffffff'); cv.rect(14, 0, 4, 3, '#55c24a'); cv.rect(14, 0, 4, 1, '#8fe36a'); }
   if (cls === 'tourist') { for (let x = 10; x <= 20; x += 2) { cv.set(x, 12, '#ffffff'); cv.set(x, 13, '#9fdcff'); } cv.line(12, 6, 12, 1, '#ffffff'); cv.rect(13, 1, 4, 2, '#ff8fc8'); cv.set(16, 3, '#ffd34d'); }
+  if (cls === 'burner') { for (const y of [5, 16]) { cv.rect(16, y, 9, 2, '#7f96b4'); cv.rect(25, y, 2, 2, '#ffcf3f'); cv.rect(27, y, 3, 1, '#ff8a2a'); cv.set(28, y + 1, '#ff4d4d'); } shade(cv, mask(32, 22, m => m.disc(11, 11, 2.6)), PAL.orange); }
+  if (cls === 'lancer') { cv.rect(15, 11, 16, 1, '#ffffff'); cv.rect(15, 12, 16, 1, '#7f96b4'); cv.rect(29, 10, 2, 4, '#a8ecff'); shade(cv, mask(32, 22, m => m.rect(8, 9, 7, 5)), PAL.grey); }
+  if (cls === 'tender') { for (let a = 0; a < 6.28; a += .12) { const x = Math.round(16 + Math.cos(a) * 13), y = Math.round(11 + Math.sin(a) * 9.4); if (!cv.alpha(x, y)) cv.set(x, y, '#8fe36a', 230); } cv.rect(13, 8, 2, 6, '#ffffff'); cv.rect(11, 10, 6, 2, '#ffffff'); }
   if (cls === 'cargo') shade(cv, mask(32, 22, m => m.rect(9, 3, 8, 4)), { o: '#6e3c18', b: '#d9a066', hi: '#ffe0b0', sh: '#b07a40' });
   if (cls === 'defender') for (let a = 0; a < 6.28; a += .2) { const x = Math.round(16 + Math.cos(a) * 15), y = Math.round(11 + Math.sin(a) * 10); if (!cv.alpha(x, y) && Math.round(a * 5) % 2) cv.set(x, y, '#a8ecff', 220); }
   save(cv, `px-sh-${cls}-${paint}`);
@@ -292,7 +295,7 @@ function deco(k) { const [w, h, fn] = DECO[k], cv = new C(w, h); fn(cv); save(cv
 
 // ================= run =================
 for (const t of Object.keys(SURF)) planet(t);
-for (const cls of ['explorer', 'defender', 'colony', 'cargo', 'miner', 'interceptor', 'cruiser', 'tourist']) for (const p of Object.keys(PAINTS)) ship(cls, p);
+for (const cls of ['explorer', 'defender', 'colony', 'cargo', 'miner', 'interceptor', 'cruiser', 'tourist', 'burner', 'lancer', 'tender']) for (const p of Object.keys(PAINTS)) ship(cls, p);
 for (const f of Object.keys(ALIEN)) { const cv = alienCv(f); save(cv, 'px-al-' + f); mothership(f); }
 SUITS.forEach((_, i) => colonist(i));
 for (const [k, fn] of Object.entries(HATS)) { const cv = new C(13, 8); fn(cv); save(cv, 'px-hat-' + k); }

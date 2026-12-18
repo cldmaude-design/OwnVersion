@@ -1890,6 +1890,9 @@ window.AeroCiv = function (A) {
     if (cls === 'cargo') parts.push(sv('rect', { x: 18, y: 6, width: 12, height: 8, rx: 2, fill: '#d9a066', stroke: '#fff', 'stroke-width': 1 }));
     if (cls === 'miner') parts.push(sv('path', { d: 'M50 15 L58 20 L50 25 Z', fill: '#c0c8d4', stroke: '#fff', 'stroke-width': 1 }));
     if (cls === 'interceptor') parts.push(sv('path', { d: 'M22 20 L4 28 L18 22 Z M22 20 L4 12 L18 18 Z', fill: '#ff8a65', stroke: '#fff', 'stroke-width': .8 }));
+    if (cls === 'burner') parts.push(sv('path', { d: 'M34 9 H50 M34 31 H50', stroke: '#ff8a2a', 'stroke-width': 3 }));
+    if (cls === 'lancer') parts.push(sv('path', { d: 'M44 20 H59', stroke: '#a8ecff', 'stroke-width': 3 }));
+    if (cls === 'tender') parts.push(sv('ellipse', { cx: 31, cy: 20, rx: 27, ry: 16, fill: 'none', stroke: '#85dc4f', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }), sv('path', { d: 'M22 16 V24 M18 20 H26', stroke: '#fff', 'stroke-width': 2 }));
     if (cls === 'cruiser') parts.push(sv('text', { x: 20, y: 24, 'font-size': 9, fill: '#fff' }, '★'), sv('circle', { cx: 48, cy: 20, r: 3, fill: '#c9f3ff', stroke: '#fff' }));
     return sv('svg', { viewBox: '0 0 60 40', width: size, height: Math.round(size * 2 / 3), class: 'cv-ship' }, parts);
   }
