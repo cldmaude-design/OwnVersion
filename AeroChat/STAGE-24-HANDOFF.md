@@ -85,7 +85,7 @@ Leaving a building out costs (levels): Turret 268, Market 144, Storage 135, Shie
 - Small galaxies of 3 only; no lone player, no grinders, nothing past 49 days.
 
 ## Tests
-- `run.js node` 38 of 38, `run.js ui` 37 of 37. New: `civ-choices-test` (67 checks, 9,000 random moves; `SEED=n`), 37 different random games clean.
+- `run.js all`: 74 of 75 on the final build. `ui-voiceroom-test` (chat voice, not touched here) failed by chance: 3 of 3 passes on its own, and it stumbles on `claude/hybrid-pets` too. New: `civ-choices-test` (67 checks, 9,000 random moves; `SEED=n`), 37 different random games clean.
 - `ui-light-test` and `ui-civ56-test` failed on `claude/hybrid-pets` too: they looked for the owner's name in the star map label, which c67c2e3 moved to the hover text. The tests are fixed, the game was right.
 - Stages 8 and 11 to 20 give the same sim output as `claude/hybrid-pets` (md5, 6 galaxies each).
 - `hybrid-sim.js --verify` is exact again. The sim skipped the Exchange's market days; the old build had the same gap from stage 16 on.
@@ -97,3 +97,12 @@ Leaving a building out costs (levels): Turret 268, Market 144, Storage 135, Shie
 
 ## The sim
 `tools/hybrid-sim.js` players use every stage 24 feature. `STUDY=1` gives every player a random option of each choice, `tools/sim-study.js` compares them from one run; `STUDY=role,biz` only those; `OPTIONS=skip=nothing/lab`; `PICK=role=farm` everybody the same; `OLDBOTS=1` the old players; `sim-study.js --use` for resources.
+
+## Prompt for the next chat
+```
+Repo: mickyy212/TestBuild, branch claude/stage-24-choices (Star Colonies, stage 24, finished, NOT live).
+Read AeroChat/STAGE-24-HANDOFF.md, CLAUDE.md and AeroChat/DEVELOPING.md first.
+Job: take stage 24 live. Fetch; if claude/hybrid-pets is newer than b8872a3, tell me what changed and merge it into the stage 24 branch, then run the full tests.
+Show me in a few lines what players will notice, ask for my yes, and only then merge and deploy (AeroChat/GO-LIVE.md). Back up the server's data first.
+Until my yes: no other branch, no deploy.
+```
