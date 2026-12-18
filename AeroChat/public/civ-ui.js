@@ -419,6 +419,7 @@ window.AeroCiv = function (A) {
   .rg-pad { font-size: 22px; padding: 4px; } .rg-score { font-weight: 700; margin-bottom: 4px; }
   .cv-market { border: 2px solid #3c8f10; background: linear-gradient(#f4fff0, #e2f7d8); }
   .cv-mkt > div { display: grid; grid-template-columns: 1.1fr 1.3fr 1.1fr; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
+  .cv-sellbox { display: grid; gap: 3px; min-width: 0; } .cv-sellbox .r { display: flex; gap: 3px; } .cv-selln { flex: 1; min-width: 0; width: 60px; font: inherit; padding: 2px 4px; border: 2px solid #1b2033; box-sizing: border-box; }
   .cv-mkt > div.h { font-weight: 700; } .cv-mkt small { color: #5c7086; }
   .cv-pl .cv-arkmark { font-size: 20px; }
   /* month 1: ranks, weekly goals, standing orders, the away report */
@@ -831,7 +832,7 @@ window.AeroCiv = function (A) {
       for (const s of ships) {
         const from = mapPlanets.get(s.at), d = distP(from, p);
         const spd = s.stats.spd * (kind === 'explore' ? 1 + ((me.mods || {}).exploreSpeed || 0) : 1);
-        const eta = travelMs(d, spd);
+        const pace = ST.CFG.pace, eta = travelMs(d, spd) + (!pace ? 0 : kind === 'explore' ? Math.round((!(me.fares || {}).explore ? 0 : pace.base + Math.max(0, d - pace.from) * pace.per) / (1 + ((me.mods || {}).exploreSpeed || 0)) * 60000 / ST.CFG.speed) : kind === 'colonize' ? Math.round(pace.settle[Math.min(pace.settle.length - 1, me.colonies.length)] * 3600000 / ST.CFG.speed) : 0); // like surveyMs and settleMs in civ.js
         const late = inv && now() + eta > inv.hitAt;
         const far = kind === 'explore' && !(me.mods || {}).deepSpace && d > ST.CFG.exploreRange;
         const cb = el('input', { type: kind === 'defend' ? 'checkbox' : 'radio', name: 'pick', value: s.id, disabled: late || far });
@@ -840,6 +841,7 @@ window.AeroCiv = function (A) {
         box.appendChild(el('label', { style: late || far ? { opacity: .55 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · ${fmtDur(eta)}${late ? ' (too slow!)' : far ? ' (too far)' : ''}`));
       }
       const label = { explore: '🔭 Explore!', colonize: '🏳️ Send Colony Pod', defend: '🛡️ Send help', station: '⚓ Move here', guard: '🛡️ Fly here', tour: '🛳️ Bon voyage!' }[kind];
+      if (ST.CFG.pace && (kind === 'explore' || kind === 'colonize')) box.appendChild(el('div', { class: 'cv-pace', style: { fontSize: '12px', color: '#3d6584' }, text: kind === 'explore' ? `${(me.fares || {}).explore ? 'The ship surveys the planet first, and far ones take longer.' : 'Your first planet is quick. Later ones take hours, and far ones longest.'} You can explore ${ST.CFG.pace.max} at once.` : me.colonies.length < 2 ? 'Your first landing is quick. Later ones take hours.' : 'The pod builds a landing site first. Each new colony takes longer, and you can settle one at a time.' }));
       const fare = (me.fares || {})[kind];
       if (fare !== undefined) box.appendChild(el('div', { class: 'cv-fare', style: { fontSize: '12px', margin: '3px 0' }, text: fare ? `Costs 🪙 ${fmtN(fare)}${canPay({ money: fare }) ? '' : `: you have ${fmtN(Math.floor(me.res.money || 0))}`}. ${kind === 'explore' ? 'Each trip costs a little more than the last.' : 'Each new colony costs more. You get it back if the pod can’t land.'}` : 'Your first trip is free.' }));
       box.appendChild(el('button', { class: 'btn small green', disabled: !!fare && !canPay({ money: fare }), text: label, onclick: () => {
@@ -892,7 +894,7 @@ window.AeroCiv = function (A) {
       const at = () => {
         const t = now(), lerp = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
         let q, flip = false;
-        if (t < tr.arrive) q = lerp(tr.from, tr.to, Math.max(0, (t - tr.depart) / (tr.arrive - tr.depart)));
+        if (t < (tr.there || tr.arrive)) q = lerp(tr.from, tr.to, Math.max(0, (t - tr.depart) / ((tr.there || tr.arrive) - tr.depart)));
         else if (tr.back && t >= tr.leave && t < tr.back) { q = lerp(tr.to, tr.from, (t - tr.leave) / (tr.back - tr.leave)); flip = true; }
         else q = tr.to;
         const goingLeft = flip ? tr.from.x < tr.to.x : tr.to.x < tr.from.x;
@@ -1965,6 +1967,7 @@ window.AeroCiv = function (A) {
     if (m.type === 'event') return `🛸 Striking the mothership · back in ${fmtDur(Math.max(0, m.back - t))}`;
     if (m.type === 'ark') return `⚔️ Striking the Hive Ark · home in ${fmtDur(Math.max(0, m.back - t))}`;
     if ((m.type === 'nest' || m.type === 'salvage') && t < m.arrive) return `${m.type === 'nest' ? '💥 Flying to the raider nest' : '📦 Flying to the wreck'} · arrives in ${fmtDur(m.arrive - t)}`;
+    if (m.there && t >= m.there && t < m.arrive) return `${m.type === 'explore' ? '🔭 Surveying' : '🏗️ Building a landing site on'} ${planetName(m.to)} · done in ${fmtDur(m.arrive - t)}`;
     if (t < m.arrive) return `🚀 ${verb} ${planetName(m.to)} · arrives in ${fmtDur(m.arrive - t)}`;
     if (m.type === 'tour' && t < m.leave) return `📸 ${m.tourists} tourists on holiday at ${planetName(m.to)} · home in ${fmtDur(m.back - t)}`;
     if (m.type === 'elite') return `💥 Elite raid at ${planetName(m.to)} · battle in ${fmtDur(Math.max(0, m.leave - t))}`;
@@ -2687,10 +2690,22 @@ window.AeroCiv = function (A) {
 
   // ---------- trading ----------
   // ---------- the Galaxy Market (stage 16): Money buys a lot of a resource at a time ----------
+  const sellAmt = {}; // what is typed in the Market's sell boxes; it survives a redraw
+  function sellBox(it) { // stage 25: any amount, at one set rate
+    const have = Math.floor(me.res[it.res] || 0), most = Math.min(have, it.sellMax); if (sellAmt[it.res] === undefined) sellAmt[it.res] = String(it.amt);
+    const inp = el('input', { type: 'number', min: 1, step: 1, class: 'cv-selln', value: sellAmt[it.res], 'aria-label': `How much ${R(it.res).name} to sell` }), btn = el('button', { class: 'btn tiny sell' }), note = el('small', { class: 'cv-sellnote' });
+    const num = () => (/^\d+$/.test(inp.value) ? Number(inp.value) : 0);
+    const show = () => { const n = num(), pay = Math.floor(n * it.rate + 1e-6); btn.textContent = `Sell · ${amtList({ money: pay })}`; btn.disabled = !pay || n > most;
+      note.textContent = !n ? 'Type an amount' : n > have ? `You have ${fmtN(have)}` : n > it.sellMax ? `Takes ${fmtN(it.sellMax)} now` : !pay ? 'Too little to pay for' : `Takes up to ${fmtN(it.sellMax)}`; };
+    inp.addEventListener('input', () => { sellAmt[it.res] = inp.value; show(); }); inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !btn.disabled) btn.click(); });
+    btn.addEventListener('click', () => { const n = num(); hubAct('market', { res: it.res, sell: true, n }, b => { ding([520]); toast(`🪙 Sold ${amtList({ [it.res]: n })} for ${amtList({ money: b.money })}.`); }); });
+    const max = el('button', { class: 'btn tiny cv-sellset', disabled: !most, text: 'Max', onclick: () => { inp.value = sellAmt[it.res] = String(most); show(); } });
+    show(); return el('span', { class: 'cv-sellbox' }, el('span', { class: 'r' }, inp, max), btn, note);
+  }
   function hubMarket(body) {
     const M = me.market; if (!M) return;
     const sec = el('div', { class: 'cv-sec cv-market' }, el('h4', { text: '🪙 Galaxy Market' }),
-      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price. A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. ${lit(20) ? `Buying a lot lifts its price for everybody, selling one lowers it. Prices drift back about ${Math.round(ST.EXCH.mk.goodsHome * 100)}% a day and stay between ${Math.round((1 - ST.EXCH.mk.goods[0]) * 100)}% under and ${Math.round((ST.EXCH.mk.goods[1] - 1) * 100)}% over the usual.` : 'Prices never change.'} Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${lit(25) ? `Buy a lot with Money, or sell any amount at ${Math.round(M.sellShare * 100)}% of its price: twice as much pays twice as much.` : `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price.`} A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. ${lit(20) ? `Buying a lot lifts its price for everybody, selling one lowers it. Prices drift back about ${Math.round(ST.EXCH.mk.goodsHome * 100)}% a day and stay between ${Math.round((1 - ST.EXCH.mk.goods[0]) * 100)}% under and ${Math.round((ST.EXCH.mk.goods[1] - 1) * 100)}% over the usual.` : 'Prices never change.'} Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
     const tb = el('div', { class: 'cv-mkt' });
     tb.appendChild(el('div', { class: 'h' }, el('span', { text: 'Lot' }), el('span', { text: 'Buy' }), el('span', { text: 'Sell' })));
     const when = t => t ? `next in ${fmtDur(t - now())}` : 'full';
@@ -2701,7 +2716,7 @@ window.AeroCiv = function (A) {
         it.noBuy ? el('span', { class: 'nobuy', style: { fontSize: '12px', color: '#51657a' }, text: 'Can’t be bought' }) : el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
           onclick: () => hubAct('market', { res: it.res }, () => { ding([660, 880]); toast(`🪙 Bought ${lot}.`); }) }),
           el('small', { text: ` ${it.buyLeft} left · ${when(it.buyNext)}` })),
-        el('span', {}, el('button', { class: 'btn tiny sell', disabled: !it.sellLeft || !canPay({ [it.res]: it.amt }), text: `Sell · ${amtList({ money: it.sell })}`,
+        it.rate ? sellBox(it) : el('span', {}, el('button', { class: 'btn tiny sell', disabled: !it.sellLeft || !canPay({ [it.res]: it.amt }), text: `Sell · ${amtList({ money: it.sell })}`,
           onclick: () => hubAct('market', { res: it.res, sell: true }, () => { ding([520]); toast(`🪙 Sold ${lot} for ${amtList({ money: it.sell })}.`); }) }),
           el('small', { text: ` ${it.sellLeft} left` }))));
     }
@@ -3302,7 +3317,7 @@ window.AeroCiv = function (A) {
       { stage: 6, el: () => q('.cv-hangar .btn', 'Repair · 🫧') || q('.cv-hangar > .win'), t: 'Repair with Bubbles 🔧', text: 'Damaged ships have repair buttons for Metal, Money or Bubbles. It costs 1 Bubble for every 2 health, and the ship is as good as new right away.' },
       { el: () => navBtn('Star Map'), t: 'The Star Map', text: 'Now open the Star Map.', wait: () => current === 'map' },
       { el: () => [...document.querySelectorAll('.cv-pl')].find(x => vis(x) && /^Unexplored/.test(x.dataset.tip || x.title || '')), t: 'Unexplored planets ❓', text: 'Click a “?” planet, then send an Explorer to discover it. Everyone sees who found it first!' },
-      { el: () => q('.cv-pl.mine'), t: 'Your colony on the map', text: 'When raiders are inbound, a planet glows red and friends can send ships to help. A Colony Pod lets you settle an explored, empty planet.' },
+      { el: () => q('.cv-pl.mine'), t: 'Your colony on the map', text: 'When raiders are inbound, a planet glows red and friends can send ships to help. A Colony Pod lets you settle an explored, empty planet. Far planets and later colonies take hours, so send ships before you log off.' },
     ] },
     { id: 'hub', icon: '🌟', name: 'The Hub', desc: 'Daily crate, goals, trading, shop and events.', steps: [
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
@@ -3333,7 +3348,7 @@ window.AeroCiv = function (A) {
     { id: 'market', icon: '🪙', name: 'Money & the Market', desc: 'Buy and sell resources, and invest.', steps: [
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
       { stage: 16, el: () => hubTabBtn('Market'), t: 'The Market', text: 'Click Market.', wait: () => current === 'hub' && hubTab === 'market', none: 'The Market isn’t open for you yet. Press Next to keep going.' },
-      { stage: 16, el: () => q('.cv-market'), t: 'Galaxy Market 🪙', get text() { return 'Buy a lot of a resource with Money, or sell one back for less. A few lots come in every day and pile up for a few days, so there’s no need to come daily.' + (lit(20) ? ' Buying lifts a price for everybody, and selling lowers it.' : '') + (lit(24) ? ' Crystal and Titanium aren’t sold here, and Alien Tech can only be sold.' : ' Crystal and Titanium aren’t sold here.'); } },
+      { stage: 16, el: () => q('.cv-market'), t: 'Galaxy Market 🪙', get text() { return (lit(25) ? 'Buy a lot of a resource with Money, or sell any amount you like for less.' : 'Buy a lot of a resource with Money, or sell one back for less.') + ' A few lots come in every day and pile up for a few days, so there’s no need to come daily.' + (lit(20) ? ' Buying lifts a price for everybody, and selling lowers it.' : '') + (lit(24) ? ' Crystal and Titanium aren’t sold here, and Alien Tech can only be sold.' : ' Crystal and Titanium aren’t sold here.'); } },
       { stage: 17, el: () => hubTabBtn('Exchange'), t: 'The Exchange', text: 'Click Exchange.', wait: () => current === 'hub' && hubTab === 'exchange', none: 'The Exchange isn’t open for you yet. Press Next to keep going.' },
       { stage: 17, el: () => q('.cv-hub .cv-sec'), t: 'Shares and businesses 🎩', get text() { return lit(24) ? 'Buy shares in trading planets and businesses: they pay you for every full day you hold them. Backing another player’s business pays more, and owning one pays the most. A new business starts by taking over one of the AI businesses.' : 'Buy shares in trading planets and businesses, and sell them when the price is right.'; } },
     ] },

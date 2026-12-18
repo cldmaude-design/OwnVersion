@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 24,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 25,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -246,6 +246,10 @@ const CFG = {
   goodsExtra: { crystal: [200, 1600, 1] }, // joins the Galaxy Market. Titanium stays out
   buildMoney: 0.5, buildMoneyFrom: 5, shipMoney: 0.3, shipMoneyFrom: 2, // Money in upgrades: share of the main cost for buildings from this level, share of the metal for ships from this level
   tripFirst: 50, tripGrow: 1.2, tripMax: 1500, // an exploring trip: the first is free, the second costs this, then it grows up to this
+  // stage 25: exploring and settling take time, and the Market buys any amount
+  surveyBase: 60, surveyFrom: 200, surveyPer: 1.2, // an exploring ship also surveys the planet: minutes, and this many more for every map unit beyond surveyFrom. A player's first trip is only the flight
+  surveysAtOnce: 2,         // exploring trips one player can have out
+  settleHours: [0, 0, 12, 24, 36], // a Colony Pod builds its landing site first, by how many colonies you have: the first pod lands right away. One pod at a time
   landCost: [0, 500, 5000, 20000, 50000, 100000], // founding a colony, by how many you have
   bizWarEvery: 7, bizWarDays: 3, bizWarChest: 100000, bizWarWin: 0.08, bizWarLose: 0.07, bizRally: 0.1, // price wars: every 7 days, 3 contests; each side's chest; winner and loser moves; the rhythm game's most
   // stage 24: every resource has a use, every choice is a real one, and a lost raid hurts (STAGE-24-PLAN.md). 21 to 23 are the art and pet stages: they have no rules here.
@@ -771,7 +775,7 @@ function load() {
   prepare();
   if (!world.light || !world.light.start) world.light = { start: {} };
   const month = since(11);
-  for (let i = 1; i <= 24; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 25; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (on(11)) {
     for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
     if (!month) addNews('🎖️ Month 1 has begun! Earn ranks, take on weekly goals and leave standing orders behind. See the Month tab in the Hub.');
@@ -1200,6 +1204,8 @@ function shipStats(s, m) {
   return st;
 }
 const travelMs = (d, spd) => Math.round((CFG.travelBaseMin + d / (Math.max(1, spd) * CFG.travelUnit)) * 60000 / CFG.speed);
+const surveyMs = (p, d, m = {}) => (on(25) && p.trips ? Math.round((CFG.surveyBase + Math.max(0, d - CFG.surveyFrom) * CFG.surveyPer) / (1 + (m.exploreSpeed || 0)) * 60000 / CFG.speed) : 0); // Ion Thrusters help here too
+const settleMs = p => (on(25) ? Math.round(CFG.settleHours[Math.min(CFG.settleHours.length - 1, p.colonies.length)] * H / CFG.speed) : 0);
 function shipPos(s) {
   const at = world.planets[s.at];
   const ms = s.mission, t = now();
@@ -1207,7 +1213,8 @@ function shipPos(s) {
   const a = world.planets[ms.from] || at, b = world.planets[ms.to];
   if (!a || !b) return null;
   const lerp = (p, q, f) => ({ x: Math.round(p.x + (q.x - p.x) * f), y: Math.round(p.y + (q.y - p.y) * f) });
-  if (t < ms.arrive) return lerp(a, b, clamp((t - ms.depart) / (ms.arrive - ms.depart), 0, 1));
+  const there = ms.there || ms.arrive; // stage 25: a ship that surveys or prepares a landing waits at the planet
+  if (t < there) return lerp(a, b, clamp((t - ms.depart) / (there - ms.depart), 0, 1));
   if (ms.back && t < ms.back) return lerp(b, a, clamp((t - ms.leave) / (ms.back - ms.leave), 0, 1));
   return { x: b.x, y: b.y };
 }
@@ -2023,12 +2030,25 @@ function goodsPrice(r, t = now()) {
   const g = on(20) && world.goods && world.goods[r];
   return g ? 1 + (g.f - 1) * (1 - CFG.goodsHome) ** ((t - g.t) / (24 * H)) : 1;
 }
-function goodsMove(r, side) {
+function goodsMove(r, side, lots = 1) {
   if (!on(20)) return;
-  const n = Object.values(world.players).filter(p => p.home).length, st = CFG.goodsStep / (1 + n), f = goodsPrice(r) * (side === 'buy' ? 1 + st : 1 - st);
-  (world.goods = world.goods || {})[r] = { f: round(Math.max(CFG.goodsLow, Math.min(CFG.goodsTop, f)), 4), t: now() };
+  const n = Object.values(world.players).filter(p => p.home).length, st = CFG.goodsStep / (1 + n), f = goodsPrice(r) * (side === 'buy' ? 1 + st : (1 - st) ** lots);
+  (world.goods = world.goods || {})[r] = { f: round(Math.max(CFG.goodsLow, Math.min(CFG.goodsTop, f)), on(25) ? 9 : 4), t: now() };
 }
 const buyPrice = (p, r, t = now()) => Math.round(goods()[r][1] * goodsPrice(r, t) * (1 - perkOf(p, 'post'))); // stage 24: a Trading Post of yours gets you better prices
+// stage 25: any amount can be sold, at one set rate: twice as much pays twice as much. How much the Market takes stays the same: the lots left, counted in single pieces
+const goodsRate = r => { const [amt, price] = goods()[r]; return price * CFG.marketSell * goodsPrice(r) / amt; }; // Money for one piece
+const sellMax = (r, m) => Math.floor(m.sell[r] * goods()[r][0] + 1e-6);
+function marketSellAny(p, r, n) {
+  if (!Number.isSafeInteger(n) || n < 1) return 'Type how much you want to sell, in whole numbers.';
+  const m = marketFill(p), max = sellMax(r, m), back = Math.floor(n * goodsRate(r) + 1e-6);
+  if (!canPay(p.res, { [r]: n })) return `You don’t have ${amtText({ [r]: n })}.`;
+  if (n > max) return max ? `The Market takes ${amtText({ [r]: max })} from you right now. It takes more every hour.` : `The Market can’t take more ${RES[r].name} from you right now. It takes more every hour.`;
+  if (back < 1) return `${amtText({ [r]: n })} is worth less than 1 Money. Sell a bit more at once.`;
+  pay(p.res, { [r]: n }); gain(p.res, { money: back });
+  const x = n / goods()[r][0]; m.sell[r] = Math.max(0, m.sell[r] - x); goodsMove(r, 'sell', x);
+  return { sold: n, money: back };
+}
 function marketFill(p, t = now()) {
   const m = p.mkt = p.mkt || { at: t, buy: {}, sell: {} }, days = Math.max(0, (t - m.at) / (24 * H));
   for (const [r, [, , n]] of Object.entries(goods())) for (const side of ['buy', 'sell']) {
@@ -2047,14 +2067,15 @@ function marketView(key) {
   const p = world.players[key]; if (!on(16) || !p.home) return null;
   const m = marketFill(p), t = now();
   return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(goods()).map(([res, [amt, price, perDay]]) => ({
-    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, ...(on(24) && CFG.noBuy.includes(res) ? { noBuy: true } : {}), buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
+    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, ...(on(24) && CFG.noBuy.includes(res) ? { noBuy: true } : {}), buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]), ...(on(25) ? { rate: goodsRate(res), sellMax: sellMax(res, m) } : {}),
     buyNext: marketNext(m, 'buy', res, t), sellNext: marketNext(m, 'sell', res, t) })) };
 }
-function marketTrade(key, r, side) {
+function marketTrade(key, r, side, n) {
   const p = world.players[key], G = goods(), L = Object.hasOwn(G, r) && G[r];
   if (!L) return 'The market doesn’t trade that.';
   if (!p.home) return 'Settle a home colony first.';
   if (side === 'buy' && on(24) && CFG.noBuy.includes(r)) return `${RES[r].name} can’t be bought. It is won from aliens, mined and found.`;
+  if (side === 'sell' && on(25)) return marketSellAny(p, r, n === undefined ? L[0] : Number(n)); // no amount = one lot, as before
   const m = marketFill(p), amt = L[0], price = buyPrice(p, r), back = Math.round(L[1] * CFG.marketSell * goodsPrice(r));
   if (m[side][r] < 1) return `No ${RES[r].name} left to ${side} for now. Another lot comes in about ${Math.max(1, Math.round((marketNext(m, side, r) - now()) / H))} h.`;
   if (side === 'buy') {
@@ -3208,6 +3229,7 @@ function staticView() {
     S.EXCH.deals = { foundX: CFG.bizFoundX, offerDays: CFG.bizOfferDays, bidHours: CFG.bizBidHours, bidMul: CFG.bizBidMul, bidBack: CFG.bizBidBack, bidCool: CFG.bizBidCool };
     S.EXCH.mk = { start: since(20), hours: CFG.mkHours, levels: CFG.bizLevels, growTake: CFG.bizGrowTake, back: CFG.bizBack, backPer: CFG.bizBackPer, backMax: CFG.bizBackMax, cut: CFG.bizCut, reach: CFG.mkReach, goods: [CFG.goodsLow, CFG.goodsTop], goodsHome: CFG.goodsHome };
   }
+  if (on(25)) S.CFG.pace = { base: CFG.surveyBase, from: CFG.surveyFrom, per: CFG.surveyPer, max: CFG.surveysAtOnce, settle: CFG.settleHours };
   if (on(16)) S.MARKET = { items: goods(), days: CFG.marketDays, sell: CFG.marketSell };
   if (on(14)) S.ARK = { shieldHours: CFG.arkShieldHours, health: CFG.arkHealth, activeDays: CFG.arkActiveDays, counter: CFG.arkCounter, strikeHours: CFG.arkStrikeHours, awayMin: CFG.arkAwayMin, hurt: CFG.arkHurt, packShips: CFG.arkPackShips, packMax: CFG.arkPackMax, food: CFG.arkFood, metal: CFG.arkMetal, keep: CFG.arkAutoKeep, nextDays: CFG.arkNextDays, heroShare: CFG.arkHeroShare, bubbles: CFG.arkBubbles, packPower: CFG.packPower, monChunk: CFG.monChunk, monFirst: CFG.monFirst, monStep: CFG.monStep, monStatue: CFG.monStatue };
   if (on(24)) {
@@ -3269,7 +3291,7 @@ function api(key, name, body) {
     case 'map': {
       return {
         systems: world.systems, planets: Object.values(world.planets).map(p => planetView(p, key)), me: playerView(key),
-        traffic: Object.entries(world.players).flatMap(([k, p]) => p.ships.filter(s => s.mission && s.mission.type !== 'event' && s.mission.type !== 'elite' && s.mission.type !== 'ark' && world.planets[s.mission.from] && world.planets[s.mission.to]).map(s => { const ms = s.mission, f = world.planets[ms.from], to = world.planets[ms.to]; return { id: s.id, cls: s.cls, name: s.name, owner: p.name, mine: k === key, paint: s.paint, type: ms.type, pos: shipPos(s), from: { x: f.x, y: f.y }, to: { x: to.x, y: to.y }, depart: ms.depart, arrive: ms.arrive, leave: ms.leave, back: ms.back }; })),
+        traffic: Object.entries(world.players).flatMap(([k, p]) => p.ships.filter(s => s.mission && s.mission.type !== 'event' && s.mission.type !== 'elite' && s.mission.type !== 'ark' && world.planets[s.mission.from] && world.planets[s.mission.to]).map(s => { const ms = s.mission, f = world.planets[ms.from], to = world.planets[ms.to]; return { id: s.id, cls: s.cls, name: s.name, owner: p.name, mine: k === key, paint: s.paint, type: ms.type, pos: shipPos(s), from: { x: f.x, y: f.y }, to: { x: to.x, y: to.y }, depart: ms.depart, arrive: ms.arrive, leave: ms.leave, back: ms.back, there: ms.there }; })),
       };
     }
     case 'found': {
@@ -3695,12 +3717,15 @@ function api(key, name, body) {
         if (target.explored) return err('That planet has already been explored.');
         if (!m.deepSpace && d > CFG.exploreRange) return err('Too far for now. Research Deep-Space Charts, or explore from a closer colony.');
         if (Object.values(world.players).some(p => p.ships.some(s => s.mission && s.mission.type === 'explore' && s.mission.to === target.id && !s.mission.arrived) && p === me)) return err('One of your ships is already on its way there.');
+        if (on(25) && me.ships.filter(s => s.mission && s.mission.type === 'explore' && !s.mission.arrived).length >= CFG.surveysAtOnce) return err(`You can explore ${CFG.surveysAtOnce} planets at once. Wait until a ship is done.`);
         spd *= 1 + (m.exploreSpeed || 0);
       } else if (kind === 'colonize') {
         if (!c.colonize) return err('You need a Colony Pod to found a colony.');
         if (!target.explored) return err('Explore that planet first.');
         if (target.colony) return err('Someone already lives there.');
         if (me.colonies.length >= maxColonies(me)) return err(`You can run ${maxColonies(me)} colonies for now. Research Deep-Space Charts or Terraforming for more.`);
+        if (on(25) && me.ships.some(s => s.mission && s.mission.type === 'colonize' && !s.mission.arrived)) return err('You can settle one planet at a time. Wait until your Colony Pod is done.');
+        if (on(25)) for (const p of Object.values(world.players)) if (p.ships.some(s => s.mission && s.mission.type === 'colonize' && s.mission.to === target.id && !s.mission.arrived)) return err(`${p.name} is already settling there.`);
       } else if (kind === 'station') {
         if (!target.colony || target.colony.owner !== key) { // fighting ships fly anywhere you know about (and guard friends' colonies)
           if (!c.combat) return err('Only fighting ships can fly to other worlds. Other ships station at your own colonies.');
@@ -3712,7 +3737,7 @@ function api(key, name, body) {
         if (!from || !from.colony || from.colony.owner !== key) return err('Tourists board at one of your own colonies.');
         settle(from);
       } else return err('Unknown mission.');
-      const go = travelMs(d, spd), t0 = now(), fare = on(20) ? tripCost(me, kind) : 0;
+      const fly = travelMs(d, spd), go = fly + (kind === 'explore' ? surveyMs(me, d, m) : kind === 'colonize' ? settleMs(me) : 0), t0 = now(), fare = on(20) ? tripCost(me, kind) : 0;
       if (!canPay(me.res, { money: fare })) return err(`${kind === 'explore' ? 'This trip' : 'Landing there'} costs ${amtText({ money: fare })}.`);
       if (kind === 'tour') {
         const n = Math.min(CFG.tour.seats, Math.floor(from.colony.pop - CFG.tour.keepHome));
@@ -3724,8 +3749,7 @@ function api(key, name, body) {
         save();
         return ok(key, null, { eta: go, tourists: n });
       }
-      ship.mission = { type: kind, from: ship.at, to: target.id, depart: t0, arrive: t0 + go, leave: t0 + go, back: kind === 'station' ? null : (kind === 'colonize' ? t0 + 2 * go : t0 + 2 * go) };
-      if (kind === 'colonize') ship.mission.back = t0 + 2 * go; // only used if it can't land
+      ship.mission = { type: kind, from: ship.at, to: target.id, depart: t0, arrive: t0 + go, leave: t0 + go, back: kind === 'station' ? null : t0 + go + fly, ...(go > fly ? { there: t0 + fly } : {}) }; // the way back is only the flight; for a pod, only if it can't land
       if (on(20) && kind === 'explore') me.trips = (me.trips || 0) + 1;
       if (fare) { pay(me.res, { money: fare }); if (kind === 'colonize') ship.mission.paid = fare; } // paid back if it can't land
       save();
@@ -3950,10 +3974,10 @@ function api(key, name, body) {
       w.rally[key] = Math.max(0, Math.min(1, Number(body.score) || 0));
       save(); return ok(key, null);
     }
-    case 'market': { // buy or sell one lot at the Galaxy Market
+    case 'market': { // buy one lot at the Galaxy Market, or sell one (from stage 25: any amount, n)
       if (!on(16)) return err('Unknown request.');
-      const e = marketTrade(key, String(body.res || ''), body.sell ? 'sell' : 'buy'); if (e) return err(e);
-      save(); return ok(key, null);
+      const e = marketTrade(key, String(body.res || ''), body.sell ? 'sell' : 'buy', body.n); if (typeof e === 'string') return err(e);
+      save(); return ok(key, null, e || {});
     }
     case 'monument': { // give one gift of metal and money to the monument
       if (!on(14)) return err('Unknown request.');

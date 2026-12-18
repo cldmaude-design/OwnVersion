@@ -315,3 +315,16 @@ Numbers are in `CFG` under "the ultralight update".
   news line and Bubble must match. Then each stage's rules on, later ones off, and each grace. Delete the fixture and that part once Hybrid is live.
 - `ui-stage-test`: every screen at stage 1, fails on any control or word from a later stage. `civ-light-test`, `ui-light-test`: everything on, always stage 7.
 - Cloud session: `node tools/cloud-setup.js` once, then use the line it prints. Put its `NODE_OPTIONS` in front of **every** run: "Cannot find module C:/Users/…" means it was missing.
+
+## Stage 25: paced exploring and settling, selling any amount (2026-12-18, branch `claude/explore-pacing`)
+Status: done, not live. From `claude/tutorial-update` (a08e817), so it holds stage 24 too. The old slow exploring (`claude/aero-pacing`, also called stage 15) was never merged; only its exploring part came over.
+
+| Rule | Numbers | Where |
+|---|---|---|
+| Exploring | A player's first trip is only the flight. Later ones also survey: 1 hour, plus 1.2 minutes per map unit beyond 200, less with Ion Thrusters. The way back is only the flight. Two trips at once | `surveyBase`, `surveyFrom`, `surveyPer`, `surveysAtOnce`, `surveyMs` |
+| Settling | The first Colony Pod lands after its flight. The next ones build a landing site first: 12, 24, 36 hours. One pod at a time, and nobody else can aim at that planet meanwhile | `settleHours`, `settleMs` |
+| Selling | Any amount at one set rate (40% of today's price), up to the same daily amount as before. Buying is still by the lot | `goodsRate`, `sellMax`, `marketSellAny`; `civ.market` takes `n` |
+
+`mission.there` = when the ship reaches the planet; until `arrive` it waits there. Ships already flying keep their times.
+Sim (stage 24 → 25): planets explored on day 14, regular:1 33 → 26, grinder:1 37 → 32, casual:3 38 → 37 (of 37 to 39). Raids won from day 15: regular:1 86.0% → 84.3%, casual:3 81.3% → 78.5% (40 galaxies), grinder:1 86.8% → 90.8%, grinder:3 89.1% → 93.3% (12 galaxies). Groups of 6 were not measured. Bots keep one or two explorers, so players with many ships are slowed more than this shows.
+Tests: `civ-pace-test`, `ui-pace-test`.
