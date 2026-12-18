@@ -16,7 +16,7 @@ function players(file) {
   });
   return P;
 }
-const cols = [['levels', 0], ['goods', 0], ['money', 0], ['lost', 1], ['wiped', 2], ['elite', 1]], won = L => 100 * L.reduce((s, p) => s + p.held, 0) / Math.max(1, L.reduce((s, p) => s + p.raids, 0));
+const cols = [['levels', 0], ['goods', 0], ['money', 0], ['lost', 1], ['wiped', 2], ['elite', 1], ['bubbles', 0]], won = L => 100 * L.reduce((s, p) => s + p.held, 0) / Math.max(1, L.reduce((s, p) => s + p.raids, 0));
 const wonSe = L => { const w = won(L) / 100, n = L.reduce((s, p) => s + p.raids, 0); return 100 * Math.sqrt(w * (1 - w) / Math.max(1, n)); };
 if (use) for (const f of files) {
   const P = players(f), part = k => { const u = P.reduce((s, p) => s + (p.paid[k] || 0), 0), left = P.reduce((s, p) => s + (p.res[k] || 0), 0); return Math.round(100 * u / Math.max(1, u + left)) + '%'; }, med = L => [...L].sort((x, y) => x - y)[L.length >> 1];

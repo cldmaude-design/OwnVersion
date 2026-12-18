@@ -127,7 +127,7 @@ const WORTH = { food: 1, energy: 1, metal: 1.2, minerals: 1, science: 3, crystal
 // (tools/sim-study.js makes the table). Works with any play style. Without it the bots choose as they always did.
 const STUDY = { home: ['lush', 'crystal', 'ocean', 'desert'], f1: ['detect', 'survey', 'neither'], f2: ['alienbotany', 'perennial', 'neither'], f3: ['excavators', 'cleanmine', 'neither'], f4: ['terraform', 'orbital', 'neither'], f5: ['cruiser', 'swarm', 'neither'], f6: ['beacon', 'emp', 'neither'],
   role: ['none', 'farm', 'factory', 'fortress'], biz: ['cantina', 'yard', 'lab', 'post', 'mix', 'none'], deep: ['signals', 'soil', 'optics', 'frames', 'clocks', 'xeno', 'mix', 'none'], liner: ['yes', 'no'], prep: ['best', 'divert', 'evacuate', 'shelter', 'none'],
-  skip: ['nothing', 'nothing', 'storage', 'water', 'oxygen', 'climate', 'park', 'market', 'lab', 'turret', 'shield', 'farm', 'decor'], land: ['yes', 'yes', 'yes', 'no'], ship: ['mix', 'interceptor', 'burner', 'lancer', 'tender'] };
+  skip: ['nothing', 'nothing', 'storage', 'water', 'oxygen', 'climate', 'park', 'market', 'lab', 'turret', 'shield', 'farm', 'decor'], land: ['yes', 'yes', 'yes', 'no'], order: ['fit', 'seal', 'shelter'], ship: ['mix', 'interceptor', 'burner', 'lancer', 'tender'] };
 const ONLY = process.env.STUDY && process.env.STUDY !== '1' ? process.env.STUDY.split(',') : null; // STUDY=role,biz: only those; the rest stays as the style has it
 function makeBots(G, opt, seed, bubbles, S) {
   const { civ, X, SIM } = G, { CFG } = X, W = civ._world();
@@ -137,10 +137,11 @@ function makeBots(G, opt, seed, bubbles, S) {
   const free = s => !s.mission && s.hp > 0;
 
   // Stage 24: which preparation loses the least on average. Levels, deaths, theft and repairs in one number (food = 1), times the chance to lose
-  function bestPrep(inv, pl, p, plain, div) {
+  function bestPrep(inv, pl, p, plain) {
     if (plain >= (process.env.SMART_SUPPLY ? 100 : 97)) return null;
     const cost = k => { const was = inv.prep; inv.prep = k; const x = X.raidPlan(inv).risk; inv.prep = was; let v = 0; for (const r in x.take) v += x.take[r] * (WORTH[r] || 1) * 0.7; for (const r in x.fix.cost) v += x.fix.cost[r] * (WORTH[r] || 1) * 0.6; return v + x.pop * 150 + x.levels * 2500 + x.fix.hours * 400 + (x.wipe ? 60000 : 0); };
-    const L = [['divert', (1 - div / 100) * cost('divert')], ['evacuate', (1 - plain / 100) * cost('evacuate') + 300], ['shelter', (1 - plain / 100) * cost('shelter') + 300]].sort((x, y) => x[1] - y[1]);
+    const L = ['divert', 'evacuate', 'shelter'].map(k => [k, (1 - X.oddsOf(inv, k, can(p, X.supplyCost(inv, 'ammo')) ? { ammo: 1 } : {}).win / 100) * cost(k) + 300]).sort((x, y) => x[1] - y[1]);
+    (S.s24.ev = S.s24.ev || []).push([(1 - plain / 100) * cost(null), ...['divert', 'evacuate', 'shelter'].map(k => L.find(x => x[0] === k)[1])].map(Math.round)); // what each choice loses on average, for sim-study
     return L[0][0];
   }
   function raid(b, p) {
@@ -156,9 +157,9 @@ function makeBots(G, opt, seed, bubbles, S) {
         if (Math.max(div, ammo) < 35 && bubbles[b.key] >= CFG.shieldBubbles && (pl.colony.shieldUsed || '') !== X.dayKey()) { if (call(b, 'bubbleshield', { planet: pl.id })) { S.shields++; continue; } }
         let prep = plain >= (process.env.SMART_SUPPLY ? 100 : 97) ? null : ammo >= 30 ? 'divert' : pl.colony.pop > 12 && b.r() < 0.5 ? 'shelter' : 'evacuate';
         const style = b.pick.prep || (CFG.lightStage >= 24 && !process.env.OLDBOTS ? 'best' : 0);
-        if (style === 'none') prep = null; else if (style === 'best') prep = bestPrep(inv, pl, p, plain, Math.max(div, ammo)); else if (style && prep) prep = style;
+        if (style === 'none') prep = null; else if (style === 'best') prep = bestPrep(inv, pl, p, plain); else if (style && prep) prep = style;
         if (prep) { inv.simPrep = prep; S.s24['prep_' + prep] = (S.s24['prep_' + prep] || 0) + 1; call(b, 'prep', { planet: pl.id, prep }); }
-        if (prep === 'divert' && (process.env.SMART_SUPPLY ? ammo > div : div < 90 && ammo > div) && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
+        if ((prep === 'divert' || style) && prep && (process.env.SMART_SUPPLY ? ammo > div : div < 90 && ammo > div || style && X.oddsOf(inv).win < 90) && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
         if (X.PACKS && CFG.lightStage >= 13 && p.packs) for (const k in X.PACKS) if (p.packs[k] > 0 && X.oddsOf(inv).win < 90 && (k !== 'rations' || X.defenders(inv).length)) { if (call(b, 'pack', { planet: pl.id, pack: k })) S.packs.hand++; }
         if (X.defenders(inv).length && can(p, X.supplyCost(inv, 'plating'))) call(b, 'supply', { planet: pl.id, supply: 'plating' });
         if (CFG.lightStage >= 19 && X.oddsOf(inv).win < (process.env.SMART_SUPPLY ? 100 : 90) && can(p, X.supplyCost(inv, 'guards'))) call(b, 'supply', { planet: pl.id, supply: 'guards' });
@@ -201,6 +202,7 @@ function makeBots(G, opt, seed, bubbles, S) {
       const v = X.ordersView(pl); let best = null, top = -1; // the order that holds most of the raids to be expected here
       if (CFG.lightStage >= 18) { for (const o in X.ORDERS) if (X.ORDERS[o].as === 'divert') { let sum = 0; for (const x of v.raiders) if (X.ORDERS[o].vs.includes(x.faction)) sum += x.share; if (sum > top) { top = sum; best = o; } } } // stage 18: from the counter chart
       else for (const o in v.raiders[0].win) if (o !== 'none') { let sum = 0; for (const x of v.raiders) sum += x.share * x.win[o]; if (sum > top) { top = sum; best = o; } }
+      if (['seal', 'shelter'].includes(b.pick.order)) best = b.pick.order;
       if (best !== pl.colony.order) call(b, 'order', { planet: id, order: best });
       if (CFG.lightStage >= 19 && !pl.colony.guards) call(b, 'guards', { planet: id, on: true }); // stage 19: Hired guards while away
     }

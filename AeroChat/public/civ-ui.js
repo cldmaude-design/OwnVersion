@@ -2044,7 +2044,7 @@ window.AeroCiv = function (A) {
       el('p', { style: { fontSize: '12px', margin: '0 0 6px' }, text: 'Endless levels, one at a time. Every level makes the next one cost more, in its own line most of all. Pick what fits your plan.' }));
     for (const [k, D] of Object.entries(ST.DEEP)) {
       const N = me.deepNext[k], n = me.deep[k] || 0;
-      box.appendChild(el('div', { class: 'cv-row', 'data-deep': k }, el('div', { class: 'ic', text: D.icon }), el('div', { class: 'grow' }, el('b', { text: `${D.name} · level ${n}` }), el('div', { text: `${D.desc}${n ? ` Now ${Math.round(n * D.step * 100)}%.` : ''}` })),
+      box.appendChild(el('div', { class: 'cv-row', 'data-deep': k }, el('div', { class: 'ic', text: D.icon }), el('div', { class: 'grow' }, el('b', { text: `${D.name} · level ${n}` }), el('div', { text: `${D.desc}${n ? ` Now ${Math.round(n * D.step * 100)}%${D.step2 ? ` and ${Math.round(n * D.step2 * 100)}%` : ''}.` : ''}` })),
         el('div', { class: 'acts' }, N.lock ? el('span', { style: { fontSize: '11px', fontWeight: 700 }, text: `🔒 ${N.lock}` }) : [el('button', { class: 'btn tiny green', disabled: !!me.research || !canPay(N.cost), text: me.research ? 'Scientists busy' : `Level ${n + 1} · ${fmtDur(N.ms)}`, onclick: async () => { const x = await api('civ.research', { tech: 'deep:' + k }); if (x.ok) { setMe(x.body.me); ding([660, 880, 1100]); drawResearch(); } } }), costEl(N.cost)])));
     }
     return box;
@@ -2754,7 +2754,7 @@ window.AeroCiv = function (A) {
     if (K.perks) { // stage 24: which Money goes where, and the perks you have now
       const on = Object.entries(X.perks).filter(([, v]) => v > 0).map(([k, v]) => `${K.kinds[k].icon} ${Math.round(v * 100)}% ${K.perks[k].text}`);
       body.appendChild(el('div', { class: 'cv-sec cv-perks' }, el('h4', { text: '🪙 Where your Money works' }),
-        el('p', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next: they pay you ${(K.yield * 100).toFixed(1)}% of their worth every day, and Partners and Co-owners get a cut and a part of the perk. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` }),
+        el('p', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, and Partners and Co-owners get a cut and a part of the perk. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` }),
         el('p', { style: { fontSize: '12px', margin: 0, fontWeight: 700 }, text: on.length ? `Your perks: ${on.join(' · ')}` : 'No perks yet: open a business, or become a Partner in one.' })));
     }
     // ---- start a business

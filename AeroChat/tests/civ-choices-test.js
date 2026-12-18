@@ -119,7 +119,7 @@ m0 = { ...pa.res }; r = A('forge', { n: 2 }); check('the Alien Forge makes Titan
   check('shares pay once they were held a whole day', first === 0 && pb.ex.life.pay - m > 0, [first, pb.ex.life.pay - m]);
   z.broke = { day: E.day, rescue: null }; check('no new planet shares while a business there is bust', /bust/.test(B('extrade', { col: ha.id, n: 1 }).error || '')); z.broke = null;
   reset(); rich(pa); rich(pb); pa.ex.held = {}; pb.ex.held = { [z.id]: Math.ceil(30000 / z.price) }; }
-{ setB(ha, [['dome', 5], ['mine', 2]]); const b = ha.colony.buildings[1], s0 = W.light.start[24]; b.started = clock - H; b.done = clock + H; W.light.start[24] = clock; const m = pa.res.money, c = pa.res.crystal; A('cancel', { planet: ha.id, building: b.id }); check('an upgrade from before stage 24 gives back only what it cost then', pa.res.money === m && pa.res.crystal === c, [pa.res.money - m, pa.res.crystal - c]); W.light.start[24] = s0; }
+{ setB(ha, [['dome', 5], ['mine', 2]]); const b = ha.colony.buildings[1], s0 = W.light.start[24]; b.started = clock - H; b.done = clock + H; W.light.start[24] = clock; civ.tick(); A('hub'); const m = pa.res.money, c = pa.res.crystal; A('cancel', { planet: ha.id, building: b.id }); check('an upgrade from before stage 24 gives back only what it cost then', pa.res.money === m && pa.res.crystal === c, [pa.res.money - m, pa.res.crystal - c]); W.light.start[24] = s0; }
 
 // ---- every resource is asked for somewhere
 { const S = A('state', { static: true }).static, need = {}, add = c => { for (const k in c) need[k] = (need[k] || 0) + 1; };

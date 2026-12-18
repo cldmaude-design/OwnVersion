@@ -258,6 +258,8 @@ const CFG = {
   lossSteal: [300, 14],     // [raidStealCap] stolen per resource: up to a + b x strength
   fixHours: [8, 28],        // a colony that lost a raid is damaged for so many hours: the first always, the second x severity
   fixSlow: 0.5,             // what a damaged colony still makes. Nothing new can be built there either, until it is repaired
+  prepOther: 0.2,           // Seal the stores and Shelter colonists: their extra colony defense (Divert power gives 50%)
+  shelterHits: 0.5,         // Shelter colonists: this share of the building levels is lost. Seal the stores: nothing stolen, and the colony can't be destroyed
   fixCost: 20,              // Minerals, and as much Energy, per point of raid strength x (0.25 + severity): repairs everything at once
   // Deep research: six endless lines, one per branch, for after the tech tree. A level always takes this long, and costs this much more than the one before
   deepMins: 240, deepGrow: 1.22, deepAll: 1.04, // each line opens with the last research of its branch; the second growth counts the levels of all lines together
@@ -282,11 +284,11 @@ const CFG = {
   surveyEach: { crystal: 8, titanium: 5, quantum: 1.5 }, surveyMax: 2, // Long-Range Survey: what an Explorer docked at a colony brings in an hour, and how many count there
   comfortPer: 12, comfortMax: 5, // habitability points past the cap (air, water, climate, parks, decorations): so many are one more building spot, up to this many
   perennialWait: 0.5,       // Perennial Strains: the Auto-Replanter brings a crop in after this share of its usual window
-  factoryBiz: 0.2,          // businesses on a Factory colony take in this much more
+  factoryBiz: 0.35, factoryCap: 0.5, // a Factory colony holds this much more between visits; businesses on a Factory colony take in this much more
   landFirst: 5000, landCrystal: 120, landGrow: 1.35, landMax: 10, // Money and Crystal buy land: one more building spot in a colony for good, the first for this much, each next one this much more, up to so many
-  farmSell: 0.1,            // harvests on a Farm colony are sold too: this much Money per Food
-  farmRoom: 0.35,           // a Farm colony has this much more room for colonists
-  tourHours: 2, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
+  farmSell: 0.05,           // harvests on a Farm colony are sold too: this much Money per Food
+  farmRoom: 0.15,           // a Farm colony has this much more room for colonists
+  tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
   // social
@@ -472,7 +474,7 @@ const TECH24 = {
 const effOf = id => (on(24) && TECH24[id] && TECH24[id].eff) || (TECH[id] || {}).eff || {};
 // stage 24: deep research. p.deep = { line: levels done }. mod = the key in mods(), step = what a level adds to it
 const DEEP = {
-  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 4000, quantum: 250, energy: 6000, money: 1500 }, mod: 'eliteLoot', step: 0.12, desc: '+12% from elite raids per level, Bubbles too.' },
+  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 4000, quantum: 250, energy: 6000, money: 1500 }, mod: 'bizMore', step: 0.04, mod2: 'eliteLoot', step2: 0.12, desc: 'New trade contacts: your businesses take in 4% more per level, and elite raids leave 12% more behind, Bubbles too.' },
   soil: { b: 'agri', name: 'Living Soil', icon: '🪱', cost: { science: 4000, food: 3000, minerals: 8000, money: 1500 }, mod: 'room', step: 0.06, desc: '+6% room for colonists in every colony per level. More colonists pay more taxes.' },
   optics: { b: 'mining', name: 'Crystal Optics', icon: '💎', cost: { science: 4000, crystal: 1000, minerals: 8000, money: 1500 }, mod: 'income', step: 0.08, desc: '+8% Money from taxes and markets per level.' },
   frames: { b: 'ships', name: 'Titan Frames', icon: '🔷', cost: { science: 4000, titanium: 900, metal: 6000, money: 1500 }, mod: 'elitePow', step: 0.06, desc: '+6% ship power in elite raids and against the Hive Ark per level.' },
@@ -961,7 +963,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   if (prep === 'divert') for (const r of [...planet.deposits.map(x => x.res), 'science']) delete rates[r];
   if (prep === 'evacuate') for (const k of Object.keys(rates)) delete rates[k];
   for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (fed ? 1 + CFG.mealBonus : 1) * (R.all || 1) * (damaged(col) ? CFG.fixSlow : 1), 2);
-  const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0))) + 250 * cargoN;
+  const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0) + (on(24) && R.mine > 1 ? CFG.factoryCap : 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
   const cd = 1 + (m.colonyDef || 0);
   const def = { core: CFG.baseColonyDefense * cd, turret: turrets * CFG.turretDefense * (1 + (m.turret || 0)) * cd, shield: guards * CFG.shieldDefense * cd, tech: (m.planetDef || 0) * cd };
@@ -1424,8 +1426,9 @@ function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and s
     base = (on(3) ? Math.max(raw * CFG.defenseFloor, Object.values(parts).reduce((a, b) => a + b, 0)) : dv.defense) * (1 + (m['vs_' + inv.faction] || 0));
     const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, was = on(24) && ORDERS[inv.order || inv.was];
     const v = on(2) && prep === 'divert' ? Math.max(CFG.prepDivertBonus, was && was.as === 'divert' && was.vs.includes(inv.faction) ? orderBonus()[0] : 0) : 0; // stage 24: diverting power by hand keeps what a fitting order gave
+    const ot = on(24) && ['evacuate', 'shelter'].includes(prep || (inv.order && ORDERS[inv.order].as)) ? CFG.prepOther : 0; // Seal and Shelter help the defense a little too
     const od = !prep && inv.order && ORDERS[inv.order].as === 'divert' ? (ORDERS[inv.order].vs.includes(inv.faction) ? orderBonus()[0] : orderBonus()[1]) : 0; // a choice of your own takes its place
-    if (on(8)) base *= 1 + a + v + od + (inv.plan || 0) + (sup.ammo ? CFG.ammoDefenseBonus : 0) + (sup.guards ? CFG.guardsBonus : 0) + (inv.role && ROLES[inv.role].def ? CFG.roleDef : 0) + (pk.parts ? CFG.packPower : 0); // from stage 8 the bonuses add up instead of multiplying
+    if (on(8)) base *= 1 + a + v + od + ot + (inv.plan || 0) + (sup.ammo ? CFG.ammoDefenseBonus : 0) + (sup.guards ? CFG.guardsBonus : 0) + (inv.role && ROLES[inv.role].def ? CFG.roleDef : 0) + (pk.parts ? CFG.packPower : 0); // from stage 8 the bonuses add up instead of multiplying
     else { base *= 1 + a; base *= 1 + v; }
   }
   let ships = 0, who, m; const crew = defenders(inv);
@@ -1463,7 +1466,7 @@ const supplyCost = (inv, id) => scaleAmt(id === 'guards' ? { money: CFG.guardsMo
 const reach = p => CFG.raidWalletShare * (on(24) ? 1 - Math.min(CFG.vaultMax, CFG.vaultPer * p.colonies.reduce((a, id) => a + (world.planets[id] && world.planets[id].colony ? kindLevels(world.planets[id], 'storage') : 0), 0)) : 1);
 const stealCap = inv => { const [a, b] = on(24) ? CFG.lossSteal : CFG.raidStealCap; return a + inv.strength * b; };
 // stage 24: what a lost raid breaks. sev and soft are already cut for a raid that was partly held, an owner who is away, and Fortified Domes
-const lossHits = (col, sev, soft = 1) => Math.max(1, Math.round(devOf(col) * (CFG.lossLevels[0] * soft + CFG.lossLevels[1] * sev)));
+const lossHits = (inv, col, sev, soft = 1) => Math.max(1, Math.round(devOf(col) * (CFG.lossLevels[0] * soft + CFG.lossLevels[1] * sev) * (prepIs(inv) === 'shelter' ? CFG.shelterHits : 1))); // sheltered crews put out the fires at once
 const highLevel = strength => strength >= CFG.wipeStrength;
 function lossFix(inv, strength, sev, soft) { // { hours, cost } of the repairs. Colonists in shelters can start at once: half of both
   const k = prepIs(inv) === 'shelter' ? 0.5 : 1, fast = 1 - (mods(world.players[inv.owner]).fixFast || 0), n = Math.round(CFG.fixCost * strength * (0.25 * soft + sev) * k);
@@ -1481,7 +1484,7 @@ function raidPlan(inv) {
     ...(on(19) ? { guards: { has: !!sup.guards, cost: supplyCost(inv, 'guards'), win: oddsOf(inv, inv.prep, { ...sup, guards: 1 }).win } } : {}),
     ships: defenders(inv).length,
     ...(on(13) && rolesOpen(inv.owner) ? { packs: Object.fromEntries(Object.keys(PACKS).map(k => [k, { n: packsOf(o)[k], has: !!(inv.packs || {})[k], win: oddsOf({ ...inv, packs: { ...inv.packs, [k]: 1 } }).win }])) } : {}),
-    risk: { take, pop: prepIs(inv) === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: on(24) ? lossHits(col, worstSev(inv) * soft, soft) : Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && (on(24) ? worstSev(inv) >= (highLevel(attackPower(inv)) ? CFG.wipe24 : defenders(inv).length ? 2 : CFG.wipeSeverity) : !defenders(inv).length),
+    risk: { take, pop: prepIs(inv) === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: on(24) ? lossHits(inv, col, worstSev(inv) * soft, soft) : Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && (on(24) ? prepIs(inv) !== 'evacuate' && worstSev(inv) >= (highLevel(attackPower(inv)) ? CFG.wipe24 : defenders(inv).length ? 2 : CFG.wipeSeverity) : !defenders(inv).length),
       ...(on(24) ? { fix: lossFix(inv, attackPower(inv), worstSev(inv) * soft, soft) } : {}) },
   };
 }
@@ -1581,7 +1584,7 @@ function resolveInvasion(inv) {
     }
     report.lost = lost;
     // 2) would they wipe the colony out? only undefended, one-sided raids on an outpost whose owner was around recently
-    const wipe = !part && !isHome && !away && (!ds.length && severity >= CFG.wipeSeverity || on(24) && highLevel(strength) && severity >= CFG.wipe24);
+    const wipe = !part && !isHome && !away && !(on(24) && prepIs(inv) === 'evacuate') && (!ds.length && severity >= CFG.wipeSeverity || on(24) && highLevel(strength) && severity >= CFG.wipe24);
     if (wipe) {
       report.wiped = true; report.killed = Math.round(col.pop);
       for (const s of [...owner.ships]) {
@@ -1602,7 +1605,7 @@ function resolveInvasion(inv) {
       col.pop = round(col.pop - killed, 3);
       report.killed = killed;
       // 4) buildings knocked down a level (outposts can lose them entirely; the home always keeps level 1)
-      const hits = on(24) ? lossHits(col, sev * (m.fortify ? 0.5 : 1), soft) : (on(2) && away) || part ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
+      const hits = on(24) ? lossHits(inv, col, sev * (m.fortify ? 0.5 : 1), soft) : (on(2) && away) || part ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
       const damaged = [];
       for (let i = 0; i < hits; i++) {
         const pool = col.buildings.filter(b => !b.done && b.level >= (isHome ? 2 : 1));
@@ -2592,7 +2595,7 @@ const BIZ_SITE = {
   cantina: { per: 0.005, text: 'Earns more with more colonists.', of: (pl, d) => pl.colony.pop },
   yard: { per: 0.07, text: 'Earns more next to a big Spaceport.', of: pl => spaceportLevel(pl) },
   lab: { per: 0.03, text: 'Earns more with more Research Lab levels.', of: pl => kindLevels(pl, 'lab') },
-  post: { per: 0.03, text: 'Earns more with more Trade Market levels.', of: pl => kindLevels(pl, 'market') },
+  post: { per: 0.04, text: 'Earns more with more Trade Market levels.', of: pl => kindLevels(pl, 'market') },
 };
 const kindLevels = (pl, kind) => pl.colony.buildings.reduce((a, b) => a + (b.kind === kind ? levelOf(b) : 0), 0);
 const bizSite = (pl, kind) => { const S = BIZ_SITE[kind]; return S && pl && pl.colony ? round(0.85 + Math.min(0.35, S.per * S.of(pl)), 2) : 1; };
@@ -2600,7 +2603,7 @@ const bizTakes = (b, due) => { // due = today's payday: only what was held all d
   // a business whose colony fell makes nothing until somebody lives there again. Its owner can live somewhere else (business deals)
   const base = (on(24) ? CFG.bizTake24 : CFG.bizTake) * payPrice(b) / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b, due)), pl = world.planets[b.planet];
   if (!on(24) || !b.owner) return Math.round(base);
-  return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length))) : 0;
+  return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (mods(world.players[b.owner]).bizMore || 0) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length))) : 0;
 };
 function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners
   const o = world.players[b.owner]; if (!o) return;
@@ -2612,7 +2615,7 @@ const growCost = b => (on(24) ? scaleAmt(BIZ_GROW[b.kind] || BIZ_GROW.post, CFG.
 // what the next level still needs from other players' shares, or 0
 const backNeed = b => { const n = on(24) && CFG.bizNeed[(b.lvl || 1) + 1] || 0; return n && Object.entries(world.players).some(([k, p]) => k !== b.owner && p.home) ? Math.max(0, Math.ceil(n - bizOutside(b))) : 0; };
 // stage 24: every kind of business has a perk for its owner, and a part of it for Partners and Co-owners: the best one you own plus the best one you back
-const BIZ_PERK = { cantina: { step: 0.03, text: 'Money from your taxes and markets' }, yard: { step: 0.04, text: 'off building and upgrading ships' }, lab: { step: 0.04, text: 'off all research' }, post: { step: 0.03, text: 'off what you buy at the Galaxy Market' } };
+const BIZ_PERK = { cantina: { step: 0.03, text: 'Money from your taxes and markets' }, yard: { step: 0.04, text: 'off building and upgrading ships' }, lab: { step: 0.04, text: 'off all research' }, post: { step: 0.04, text: 'off what you buy at the Galaxy Market' } };
 function perkOf(p, kind) {
   if (!on(24) || !p || !world.exch) return 0;
   let own = 0, part = 0;
@@ -3193,16 +3196,17 @@ function staticView() {
     S.TECH = Object.fromEntries(Object.entries(S.TECH).map(([k, t]) => [k, { ...t, ...(TECH24[k] || {}) }]));
     S.PTYPES = Object.fromEntries(Object.entries(S.PTYPES).map(([k, t]) => [k, { ...t, ...(PT24[k] || {}) }]));
     S.PREPS = { ...S.PREPS, divert: { ...PREPS.divert, desc: '+50% colony defense. If your standing order fits these aliens, you keep its higher bonus.' },
-      evacuate: { ...PREPS.evacuate, desc: 'Everything waiting is moved to safety and raiders can steal nothing. Best when your stockpile is big and the fight looks lost.' },
-      shelter: { ...PREPS.shelter, desc: 'Nobody dies if they break through, and the repairs take half as long and cost half as much.' } };
+      evacuate: { ...PREPS.evacuate, desc: `+${pc(CFG.prepOther)} colony defense, raiders can steal nothing, and they can’t destroy the colony. Best for a young colony or a big stockpile when the fight looks lost.` },
+      shelter: { ...PREPS.shelter, desc: `+${pc(CFG.prepOther)} colony defense, nobody dies if they break through, half as many building levels are lost, and the repairs take half as long and cost half as much. Best for a big colony when the fight looks lost.` } };
+    S.ORDERS = { ...ORDERS, seal: { ...ORDERS.seal, desc: `+${pc(CFG.prepOther)} colony defense. If they win, they can steal nothing and can’t destroy the colony.` }, shelter: { ...ORDERS.shelter, desc: `+${pc(CFG.prepOther)} colony defense. If they win, nobody dies and half as much is wrecked.` } };
     const add = (k, t) => { S.BUILD[k] = { ...S.BUILD[k], desc: S.BUILD[k].desc + ' ' + t }; }; S.BUILD = { ...S.BUILD };
     add('storage', `Each level, in any colony, keeps ${pc(CFG.vaultPer)} more of your stockpile out of reach for raiders (up to ${pc(CFG.vaultMax)}).`);
     add('water', `Crops here grow ${pc(CFG.waterPer)} faster per level (up to ${pc(CFG.waterMax)}), and there is room for ${CFG.waterRoom} more colonists per level.`);
     for (const k of ['oxygen', 'water', 'climate', 'park']) add(k, 'In a Paradise it adds Comfort, which opens more building spots.');
     for (const k of Object.keys(BUILD)) if (BUILD[k].decor) add(k, 'Takes no building spot and adds Comfort.');
     S.SHIPS = { ...SHIPS, cargo: { ...SHIPS.cargo, role: `Docked at a colony, adds 250 storage there and ${pc(CFG.cargoBiz)} to the takings of your businesses there. Hauls salvage.` } };
-    S.ROLES = { ...ROLES, farm: { ...ROLES.farm, gives: `+${pc(CFG.roleMore)} harvests, which also sell for ${CFG.farmSell} Money per Food, and ${pc(CFG.farmRoom)} more room for colonists. Packs Rations.` }, factory: { ...ROLES.factory, gives: `+${pc(CFG.roleMore)} from mines and markets, ${pc(CFG.factoryBiz)} more from the businesses there, and one more construction at once. Packs Spare Parts.` } };
-    S.DEEP = Object.fromEntries(Object.entries(DEEP).map(([k, { name, icon, desc, step, b }]) => [k, { name, icon, desc, step, b }]));
+    S.ROLES = { ...ROLES, farm: { ...ROLES.farm, gives: `+${pc(CFG.roleMore)} harvests, which also sell for ${CFG.farmSell} Money per Food, and ${pc(CFG.farmRoom)} more room for colonists. Packs Rations.` }, factory: { ...ROLES.factory, gives: `+${pc(CFG.roleMore)} from mines and markets, ${pc(CFG.factoryCap)} more storage, ${pc(CFG.factoryBiz)} more from the businesses there, and one more construction at once. Packs Spare Parts.` } };
+    S.DEEP = Object.fromEntries(Object.entries(DEEP).map(([k, { name, icon, desc, step, step2, b }]) => [k, { name, icon, desc, step, step2, b }]));
     S.S24 = { forge: [CFG.forgeAlien, CFG.forgeTitanium], comfortPer: CFG.comfortPer, comfortMax: CFG.comfortMax, fixSlow: CFG.fixSlow, wipe: CFG.wipeStrength, tourHours: CFG.tourHours, tourHost: CFG.tourHost };
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
