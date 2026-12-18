@@ -1,4 +1,5 @@
 # Rules for this repo
+- FIRST read AeroChat/LIVE-NOW.md: which branch and commit the live server runs, and what to know before changing it.
 - ALWAYS check for efficiencies before beginning a new stage. How: "Before every new stage" in AeroChat/DEVELOPING.md.
 - Read AeroChat/DEVELOPING.md before changing anything.
 - One task at a time, each done in the most efficient way. Keep output and chat context small.

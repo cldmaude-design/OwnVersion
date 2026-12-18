@@ -53,6 +53,8 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Pre-move PC data: `%APPDATA%\AeroChat` and data-backup-2026-12-17-preserver (frozen, no longer live).
 
 ## Gotchas that cost time before
+- Tests `require('C:/Users/Fekre/aero-chat/...')`: on Joey's PC that is the deploy copy, not your branch. Point them at your worktree first (see `LIVE-NOW.md`), or you test the wrong code.
+- The live server's clock is UTC: `new Date().getHours()` and `dayKey()` there are UTC. Pet night is pinned to Eastern in `pet.js`.
 - Electron tests can hang: always run with a time limit (`tests/run.js` does). If you stop one, kill only its own `electron.exe` (match the test name in the command line).
 - `civ` (the AeroCiv object) is not reachable from tests: open screens by clicking (`.cv-nav .btn`, Star Map planet `.cv-pl .tag`, "Visit" button).
 - In a **visitor's** colony scene the ground spans the full width, but the side panel still covers the right part: clamp anything that walks to the left of `.cv-side`.

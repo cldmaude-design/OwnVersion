@@ -108,6 +108,7 @@ Leaving a building out costs (levels): Turret 268, Market 144, Storage 135, Shie
 - `hybrid-sim.js --verify` is exact again. The sim skipped the Exchange's market days; the old build had the same gap from stage 16 on.
 
 ## Before it can go live
+**Done: stage 24 is live since 2026-12-18 13:49 ET** (Joey's yes; the endless Money fixes went with it). Live state and what came after: `AeroChat/LIVE-NOW.md`.
 1. The owner's yes: merging turns stage 24 on for everyone.
 2. `sync.js server` from the PC: civ.js and the page change together, the chat restarts for a few seconds.
 3. Decide whether the live game gets the endless Money fix sooner.
