@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
   check(await js(`return !!document.querySelector('.cv-scene .cv-walker .pres-spr');`), 'your president walks in');
   check(await js(`return !!document.querySelector('.cv-scene .cv-pres-in');`), 'the host president is still there');
   check(await js(`return !document.querySelector('.cv-tv') && !document.querySelector('.cv-wander');`), 'visitor gets no news TV and no aliens');
-  check(await js(`return !!document.querySelector('.cv-pbar') && /Talk/.test(document.querySelector('.cv-pbar').textContent);`), 'talk / flirt / slap bar for the visitor');
+  check(await js(`return !!document.querySelector('.cv-pbar') && /Handshake/.test(document.querySelector('.cv-pbar').textContent) && !/Talk/.test(document.querySelector('.cv-pbar').textContent);`), 'handshake / flirt / slap bar for the visitor, no Talk button');
   check(pb.res.money === bMoney0 + civ._cfg.visit.hostMoney, 'host got the tourist tip');
   await shot('1-arrive');
 
@@ -80,14 +80,17 @@ app.whenReady().then(async () => {
   check(await js(`return document.querySelector('.cv-walker .body').style.transform.includes('-1');`), 'president faces left after walking left');
 
   // talk: a bubble over your own president
-  await js(`const i = document.querySelector('.cv-psay'); i.value = 'Hello Boltburg!'; [...document.querySelectorAll('.cv-pbar button')].find(b => /Talk/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 700)); return true;`);
-  check(await js(`const b = document.querySelector('.cv-walker:not(.cv-guest) .cv-pbub'); return b && b.textContent;`) === 'Hello Boltburg!', 'talk shows a speech bubble');
+  await js(`const i = document.querySelector('.cv-psay'); i.value = 'Hello Boltburg!'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await new Promise(r => setTimeout(r, 700)); return true;`);
+  check(await js(`const b = document.querySelector('.cv-walker:not(.cv-guest) .cv-pbub'); return b && b.textContent;`) === 'Hello Boltburg!', 'Enter shows a speech bubble');
   // walk up to the owner's president: handshake + Money
   const pr = await js(`const r = document.querySelector('.cv-pres-in').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 4 };`);
   w.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
   w.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(pr.x + 20), y: Math.round(pr.y), button: 'left', clickCount: 1 });
   await wait(4000);
-  check(pn.res.money > nMoney0, `handshake paid Money ${nMoney0} -> ${pn.res.money}`);
+  check(pn.res.money === nMoney0, `walking up alone pays nothing ${nMoney0} -> ${pn.res.money}`);
+  await js(`document.querySelector('.cv-shake').click(); await new Promise(r => setTimeout(r, 1200)); return true;`);
+  check(pn.res.money >= nMoney0 + civ._cfg.visit.greetMin, `Handshake button paid Money ${nMoney0} -> ${pn.res.money}`);
+  check(await js(`return document.querySelector('.cv-shake').style.display === 'none';`), 'Handshake button gone after use');
   check(await js(`return /Hello, President Bolt/.test(document.querySelector('.cv-walk-say').textContent);`), 'says hello to the owner');
   check(await js(`return /Bolt/.test(document.querySelector('.cv-pbar .aim').textContent);`), 'buttons aim at the owner president');
   await js(`[...document.querySelectorAll('.cv-pbar button')].find(b => /Slap/.test(b.textContent)).click(); await new Promise(r => setTimeout(r, 300)); return true;`);

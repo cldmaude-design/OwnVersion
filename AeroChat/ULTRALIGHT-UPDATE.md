@@ -274,7 +274,15 @@ Sim, 80 galaxies, 28 days (guessed players; +- is the margin of chance), stage 2
 | Raids won, week 4 | 85.0 / 84.6% (+-3.0) | 78.3 / 75.9% (+-2.4) |
 | Building levels, day 28 | 536 / 509 (+-23) | 572 / 547 (+-22) |
 | Science held, day 28 | 71k / 28k | 122k / 112k |
-LABS
+Do labs pay? 40 galaxies. Tree done by day 28, and building levels then:
+| | Regular | Casual |
+|---|---|---|
+| No labs, before | 98%, 534 | 28%, 570 |
+| No labs, now | 15%, 497 | 2%, 406 |
+| Usual labs, now | 98%, 520 | 74%, 591 |
+| About half again as many labs, now | 95%, 526 (a day sooner) | 76%, 568 (no sooner) |
+
+Tests after the last change: all 38 rules and chat tests. The full `run.js all` was NOT run on the final version: do it before going live.
 
 - Science at 2,500 for tier 4 cost a lone regular player 6.6 points of raids in week 2. Keep tier 4 cheap.
 - `claude/aero-pacing`'s times (x3, x8, x12 on tiers 3 to 5) cost 3 to 4 points in week 2: Auto-Turrets and the warships came later. Its slower building levels and planet surveys are NOT in this.
