@@ -13,6 +13,7 @@ All commands are PowerShell. **Ask the owner before each numbered step and wait 
 | 11 to 17 (Month 1 weeks 1 to 4, patrol weeks, Galaxy Market, Galaxy Exchange) | `claude/aero-month1` | Yes (quick tests pass at stage 17) | No |
 | 18 | Another session is building it on `claude/aero-month1` | Not yet | No |
 | 19, 20 | Plans only (`STAGE-19-PLAN.md`, `STAGE-20-MONEY-PLAN.md`) | No | No |
+| 21 | Art fixes, looks only, no switch (`ULTRALIGHT-UPDATE.md`). On `claude/hybrid-art-fixes`, not merged into `claude/aero-month1` | Yes | No |
 
 The live branch `aerochat` has **no** Hybrid stage. It does have 7 chat commits (voice rooms, screen sharing, Mod role, Requests room, deleting your own messages, the music disc) that `claude/aero-month1` doesn't. An installer without them would take those away, so step 2 merges them in, **locally only**. Checked in the cloud: the merge only clashes in `tests/run.js` (two test lists), and with it all 29 node test files pass.
 

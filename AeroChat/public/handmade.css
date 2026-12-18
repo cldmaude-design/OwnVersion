@@ -299,3 +299,7 @@ html.hm #app { grid-template-columns: 200px 1fr 250px !important; }
 html.hm .titlebar:has(#addBuddyBtn) .tb-btn { padding: 0 5px !important; }
 html.hm .me-panel .me-row { min-height: 0; align-items: center; }
 html.hm .item.eq::before, html.hm .item.owned:not(.eq)::before { border-radius: 2px !important; background: #fff !important; color: #2f7a12 !important; border: 1px solid #8fd863 !important; box-shadow: none !important; font-weight: 400 !important; text-shadow: none !important; }
+
+/* Star Colonies: titles clear of the rounded edge; the map buttons beside the side column, not under it */
+html.hm #galaxy.civ .titlebar { padding-left: 10px !important; padding-right: 8px !important; }
+@media (min-width: 861px) { html.hm #galaxy.civ:has(.ph-side) .cv-zoom { right: 372px; } }

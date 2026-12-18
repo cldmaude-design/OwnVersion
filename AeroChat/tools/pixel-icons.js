@@ -102,10 +102,24 @@ const IC = {
   can(cv) { sh(cv, P.steel, m => m.rect(3, 1, 10, 14)); cv.rect(4, 5, 8, 6, '#e9573a'); cv.rect(6, 7, 4, 2, '#fff3e0'); },
   swords(cv) { for (const [x0, x1] of [[2, 13], [13, 2]]) { cv.line(x0, 2, x1, 13, '#3f5470', 2); cv.line(x0, 2, x1, 13, '#d4dbe6'); } cv.rect(3, 11, 3, 3, '#b8743a'); cv.rect(10, 11, 3, 3, '#b8743a'); cv.line(2, 10, 6, 14, '#ffcf3f'); cv.line(13, 10, 9, 14, '#ffcf3f'); },
   temple(cv) { sh(cv, P.stone, m => { poly(m, [[1, 5], [8, 1], [15, 5]]); m.rect(1, 5, 14, 2); m.rect(1, 13, 14, 3); for (const x of [2, 6, 9, 13]) m.rect(x, 7, 2, 6); }); },
-  dish(cv) { sh(cv, P.steel, m => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 6, y - 6) < 6 && x + y < 13) m.put(x, y); }); cv.line(5, 9, 10, 15, '#3f5470', 2); cv.rect(7, 14, 7, 2, '#3f5470'); cv.set(11, 3, '#ff4d4d'); ring(cv, 11, 3, 3, '#9a7ef4', 4.8, 6.6); },
+  dish(cv) { // a satellite dish seen from the side: bowl up to the right, mast and foot below
+    cv.line(7, 10, 7, 13, '#3f5470', 2); sh(cv, P.steel, m => m.rect(3, 13, 9, 3));
+    sh(cv, P.steel, m => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 9, y - 4) < 8 && y - 4 > x - 9 - 1) m.put(x, y); for (let y = 12; y < 16; y++) m.rect(0, y, 16, 1, 0); });
+    cv.line(7, 6, 11, 2, '#3f5470'); cv.rect(11, 1, 2, 2, '#f0604a'); cv.set(14, 0, '#9a7ef4'); cv.set(15, 2, '#9a7ef4'); cv.set(15, 1, '#9a7ef4'); },
   kingcrown(cv) { sh(cv, P.gold, m => { m.rect(2, 8, 12, 6); poly(m, [[2, 8], [2, 2], [5, 6], [8, 1], [11, 6], [14, 2], [14, 8]]); }); cv.set(8, 10, '#ff4d6a'); cv.set(4, 11, '#5fb0f0'); cv.set(11, 11, '#5fb0f0'); },
   shootstar(cv) { for (let d = 0; d < 9; d++) cv.line(2 + d, 13 - d, 3 + d, 13 - d, d < 4 ? '#c8b4ff' : '#9a7ef4'); sh(cv, P.gold, m => starMask(m, 11, 5, 2, 4.5)); },
+  // ---- month, meals, pets ----
+  flame(cv) { cv.map(['.......r', '......rr', '......rrr', '..r..rrrr', '..rr.rrrrr', '.rrrrroorrr', '.rrrrooorrr', 'rrrroooorrr.r', 'rrroooooorrrr', 'rrrooyyooorrr', 'rrrooyyyoorrr', '.rrooyyyoorr', '.rrroyyyorrr', '..rrryyrrr'], { r: '#f0604a', o: '#ff9a3c', y: '#fff0a0' }, 1, 1); outline(cv, '#8a1c12'); },
+  calendar(cv) { sh(cv, P.white, m => m.rect(1, 2, 14, 13)); cv.rect(1, 2, 14, 4, '#e9573a'); cv.rect(2, 3, 12, 1, '#ff9a86'); for (const x of [4, 10]) cv.rect(x, 0, 2, 4, '#3f5470'); for (const y of [8, 11]) for (const x of [3, 7, 11]) cv.rect(x, y, 2, 2, x === 7 && y === 8 ? '#e9573a' : '#93a5bd'); },
+  sunrise(cv) { const b = ['#5b3a9c', '#8d4bb0', '#d0598f', '#f27a5e', '#ffa64d', '#ffcf6a']; for (let y = 1; y < 11; y++) cv.rect(1, y, 14, 1, b[Math.min(5, (y - 1) >> 1)]); for (let y = 4; y < 11; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 7.5, y - 10.5) < 4.6) cv.set(x, y, '#fff3b8'); cv.rect(1, 11, 14, 4, '#2f6fb8'); for (const [x, y, w] of [[5, 11, 6], [6, 13, 4], [2, 12, 2], [12, 13, 2]]) cv.rect(x, y, w, 1, '#ffcf6a'); outline(cv, '#a8456b'); },
+  stew(cv) { for (const x of [5, 8, 11]) { cv.set(x, 0, '#b9d3ea'); cv.set(x + 1, 1, '#b9d3ea'); cv.set(x, 2, '#b9d3ea'); cv.set(x + 1, 3, '#b9d3ea'); } sh(cv, P.blue, m => { for (let y = 7; y < 15; y++) { const w = 7 * Math.sqrt(1 - ((y - 7) / 9) ** 2); m.rect(Math.round(8 - w), y, Math.round(w * 2), 1); } }); cv.rect(2, 6, 12, 2, '#c8702a'); for (const [x, c] of [[4, '#ffcf3f'], [7, '#4cbf3c'], [10, '#f0604a']]) cv.rect(x, 6, 2, 1, c); },
+  paws(cv) { cv.map(['...bb..bb...', '...bb..bb...', 'bb.bb..bb.bb', 'bb........bb', 'bb..bbbb..bb', '...bbbbbb...', '..bbbbbbbb..', '..bbbbbbbb..', '..bbb..bbb..'], { b: '#7a5ae0' }, 2, 3); for (const [x, y] of [[5, 3], [9, 3], [2, 5], [12, 5], [6, 8], [5, 9]]) cv.set(x, y, '#c8b8ff'); },
+  clipboard(cv) { sh(cv, P.brown, m => m.rect(2, 2, 12, 14)); cv.rect(4, 4, 8, 10, '#ffffff'); cv.rect(5, 0, 6, 4, '#3f5470'); cv.rect(6, 1, 4, 2, '#c9d5e4'); for (const y of [6, 8, 10, 12]) cv.rect(5, y, 6, 1, '#5fb0f0'); },
+  hibiscus(cv) { for (let a = -1.57; a < 4.7; a += 1.2566) sh(cv, P.red, m => m.disc(8 + Math.cos(a) * 3.8, 8 + Math.sin(a) * 3.8, 3.2)); sh(cv, P.pink, m => m.disc(8, 8, 2)); cv.line(8, 8, 12, 4, '#ffcf3f'); cv.set(12, 3, '#fff6a8'); cv.set(13, 4, '#fff6a8'); },
+  worm(cv) { cv.map(['.........ppp', '........ppkpp', '........ppppp', '.ppp....ppp', 'ppppp...ppp', 'ppdppp.pppd', 'ppp.ppppppp', 'ppp..ppdpp', 'ppd...ppp'], { p: '#ff9ac4', d: '#d45c93', k: NAVY }, 1, 2); outline(cv, '#9c2c63'); sh(cv, P.brown, m => m.rect(0, 12, 16, 4)); },
+  signal(cv) { [4, 7, 10, 14].forEach((h, i) => sh(cv, i < 3 ? P.blue : P.aqua, m => m.rect(i * 4, 16 - h, 3, h))); },
   // ---- arrows + marks ----
+  back(cv) { sh(cv, P.blue, m => poly(m, [[13, 1], [2, 8], [13, 15]])); },
   up(cv) { sh(cv, P.green, m => { poly(m, [[8, 0], [15, 8], [11, 8], [11, 15], [5, 15], [5, 8], [1, 8]]); }); },
   play(cv) { sh(cv, P.blue, m => poly(m, [[3, 1], [14, 8], [3, 15]])); },
   check(cv) { sh(cv, P.green, m => m.rect(0, 0, 16, 16)); cv.line(3, 8, 6, 11, '#ffffff', 2); cv.line(6, 11, 12, 4, '#ffffff', 2); },
@@ -126,6 +140,7 @@ const ICON_MAP = {
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
   '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
   '🏭': 'factory', '🏰': 'castle', '🥫': 'can', '⚔': 'swords', '🏛': 'temple', '📡': 'dish', '👑': 'kingcrown', '🌠': 'shootstar',
+  '🔥': 'flame', '📅': 'calendar', '🌅': 'sunrise', '🍲': 'stew', '🐾': 'paws', '◀': 'back', '📋': 'clipboard', '🌺': 'hibiscus', '🪱': 'worm', '📶': 'signal',
 };
 IC.lock = cv => ICONS.lock(cv);
 

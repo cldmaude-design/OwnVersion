@@ -136,6 +136,11 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - New icon: check ICON_MAP in public/pixel.js first. 💂 and 🛟 aren't there and showed as nothing; ⚔️ and ⏱️ are.
 - A combined rise is what the owner sees: tune two ideas that both lift raids together, not one at a time.
 
+### Stage 21 (art fixes, built before stage 20)
+- Changed art but the screenshot shows the old one? /art is cached for a day: delete the test Electron's cache (cloud: `~/.config/Electron/Cache`) first.
+- The pixel look has no `.ph` on `#galaxy`: rules for both looks go on `#galaxy.civ`.
+- A panel covers the scene only if its `z-index` is higher: things in `.cv-scene` stay at 2 or lower unless they must float above the panel.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

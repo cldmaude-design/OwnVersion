@@ -145,6 +145,16 @@ const FLAGS = {
   guild(cv, ox, oy) { cv.map(['.rrr.', 'rwwwr', 'rwgwr', 'rwwwr', '.rrr.'], { r: '#d8344c', w: '#ffe9c0', g: '#e39a2d' }, ox, oy - 1); },
 };
 function flag(k) { const cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 1, 12, 9)), PAL.white); FLAGS[k](cv, 5, 3); save(cv, 'px-fl-' + k); }
+// the month flags: each its own cloth colour and an emblem that fills it, so they read at a glance
+const MFLAGS = {
+  rookie: [PAL.red, ['....w....', '...www...', 'wwwwwwwww', '.wwwwwww.', '..wwwww..', '.www.www.'], { w: '#ffe27a' }],
+  scout: [PAL.green, ['..wwwww..', '.ww.r.ww.', '.w..r..w.', '.w..b..w.', '.ww.b.ww.', '..wwwww..'], { w: '#ffffff', r: '#f0604a', b: '#1b4f99' }],
+  storm: [PAL.blue, ['....www..', '...www...', '..wwwww..', '....ww...', '...ww....', '..w......'], { w: '#ffe27a' }],
+  ark: [{ o: '#3f2390', b: '#7a4ff0', hi: '#b9a2ff', sh: '#5a34c4' }, ['ww.....ww', '.ww...ww.', '..ww.ww..', '...www...', '..ww.ww..', '.gg...gg.'], { w: '#ffffff', g: '#ffcf3f' }],
+  monument: [PAL.gold, ['....w....', '...www...', '...www...', '...www...', '..wwwww..', '.wwwwwww.'], { w: '#7a4a10' }],
+  guild: [PAL.orange, ['..wwwww..', '.wwwwwww.', '.www.www.', '.ww...ww.', '.www.www.', '..wwwww..'], { w: '#fff6d8' }],
+};
+function monthFlag(k) { const [pal, rows, ink] = MFLAGS[k], cv = new C(16, 16); cv.rect(1, 1, 1, 15, '#c6d8ec'); cv.set(1, 0, '#ffd34d'); shade(cv, mask(16, 16, m => m.rect(2, 0, 14, 10)), pal); cv.map(rows, ink, 4, 2); save(cv, 'px-fl-' + k); }
 
 // ================= buildings (28x28) =================
 const BRN = { o: '#5a3010', b: '#c4813f', hi: '#e8b27a', sh: '#9a5a28' }, STONE = { o: '#4a5568', b: '#b8c4d4', hi: '#eef3f9', sh: '#8a98ac' }, RED = PAL.red, GRN = PAL.green;
@@ -286,7 +296,7 @@ for (const cls of ['explorer', 'defender', 'colony', 'cargo', 'miner', 'intercep
 for (const f of Object.keys(ALIEN)) { const cv = alienCv(f); save(cv, 'px-al-' + f); mothership(f); }
 SUITS.forEach((_, i) => colonist(i));
 for (const [k, fn] of Object.entries(HATS)) { const cv = new C(13, 8); fn(cv); save(cv, 'px-hat-' + k); }
-for (const k of Object.keys(FLAGS)) flag(k);
+for (const k of Object.keys(FLAGS)) if (MFLAGS[k]) monthFlag(k); else flag(k);
 for (const [k, fn] of Object.entries(BLD)) { const cv = new C(28, 28); shadow(cv, 14, 26, 11); fn(cv); save(cv, 'px-b-' + k); }
 for (const [k, fn] of Object.entries(CROP)) { const cv = new C(12, 12); fn(cv); save(cv, 'px-c-' + k); }
 Object.entries(SKY).forEach(([k, fn], i) => { setSeed(70 + i); const cv = new C(256, 144); fn(cv); save(cv, 'px-sky-' + k); });

@@ -252,6 +252,14 @@ Left out from the mod: guards, bribes, NPC buyers, real-time prices and anything
 
 Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 20,000 Metal, put spare Money above 40,000 into shares, rescue their own, back their side; stage 16 → 17): raids won from day 15 casual:3 89.7% → 89.0%, regular:1 95.7% → 95.5%, group 96.3% → 96.2%. Bots opened about 3 businesses each by day 28 and bought 12,000 to 47,000 Money in shares. Day-28 Money 44,000 to 46,000 (was 49,000 to 54,000), the rest sits in shares. Stages 8 and 11 to 16 play exactly as at `d2bdbee`. Tests: `civ-exchange-test` (50 checks), `ui-exchange-test` (port 8830), `civ-stage-test`.
 
+## Stage 21: art fixes (2026-12-17, branch `claude/hybrid-art-fixes`, on top of stage 19)
+Looks only, approved by the owner: no rules, requests or saves change. **There is no `on(21)`: the fixes always show, and `CFG.lightStage` stays at 19.** Stage 20 (Money) is not built, so don't raise the switch to 21 for this.
+- **Cards:** `.cv-prep`, `.cv-scout` and `.cv-ranks` have a thin blue edge, round corners and gloss instead of black borders.
+- **Icons:** 🔥 📅 🌅 🍲 🐾 ◀ 📋 🌺 🪱 📶 are drawn (`tools/pixel-icons.js`, same map in `public/pixel.js`), the beacon dish is redrawn. Still emoji: 🎲, 🔀, the scientist in Research and other rare ones.
+- **Colony:** colonists walk behind buildings and names (`z-index` 1). With 3 rows of buildings the path follows each row in an S (`layout` in `townsfolk`). A role's landmark (`.cv-look`) stands once. The pet goes behind the panel. The supply ship flies only after `relayout()` gave it a route (`.ph-shuttle.go`).
+- **Flags:** the six month flags have their own cloth color (`MFLAGS` in `tools/pixel-civ.js`).
+- **Also:** map buttons beside the side column, window titles clear of the edge, only one "Your next rank" (the ranks after it say "Later").
+
 ## After stage 7
 Stage 8 goes live together with 1 to 7. Stages 9 and 10 are still to be announced by the owner.
 Don't start those two. Details, and two things to check before going live: `NEXT-BUILD-HANDOFF.md`.

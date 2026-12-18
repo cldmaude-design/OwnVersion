@@ -91,7 +91,7 @@ window.AeroCiv = function (A) {
   .cv-bld .bub { display: grid; place-items: center; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,.55) 30%, rgba(180,230,255,.35) 70%, rgba(255,255,255,.7)); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 6px 14px rgba(0,40,90,.3), inset 0 -4px 8px rgba(0,90,160,.15); position: relative; }
   .cv-bld .lv { position: absolute; right: -4px; top: -4px; background: linear-gradient(#ffe58a, #ffb703); color: #6b3d00; font: 700 10px/16px sans-serif; min-width: 16px; height: 16px; border-radius: 8px; text-align: center; border: 1px solid #fff; padding: 0 3px; }
   .cv-bld .ring { position: absolute; inset: -5px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
-  .cv-bld .nm { font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); margin-top: 2px; white-space: nowrap; }
+  .cv-bld .nm { font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 0 2px rgba(6,50,20,.95), 0 0 2px rgba(6,50,20,.95), 0 1px 2px rgba(0,0,0,.8); margin-top: 2px; white-space: nowrap; }
   .cv-bld.building .bub { animation: cvBob 1s ease-in-out infinite; }
   @keyframes cvBob { 50% { transform: translateY(-3px); } }
   @keyframes cvBobTech { 50% { translate: 0 -3px; } } /* not transform: that one centres the card */
@@ -99,7 +99,7 @@ window.AeroCiv = function (A) {
   @keyframes cvHop { 0%,100% { transform: translate(0,0); } 25% { transform: translate(8px,-6px); } 50% { transform: translate(16px,0); } 75% { transform: translate(8px,-4px) scaleX(-1); } }
   .cv-crops { position: absolute; display: flex; gap: 3px; transform: translateX(-50%); pointer-events: none; }
   .cv-crops span { display: inline-block; transform-origin: bottom center; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
-  .cv-pet { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 4; }
+  .cv-pet { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 2; }
   .cv-pet > svg { animation: cvBob 2.4s ease-in-out infinite; display: block; }
   .cv-scene .title { position: absolute; left: 16px; bottom: 14px; color: #fff; text-shadow: 0 2px 6px rgba(0,30,80,.7); z-index: 2; }
   .cv-scene .title .nm { font-size: 22px; font-weight: 700; }
@@ -387,11 +387,11 @@ window.AeroCiv = function (A) {
   html.px .cv-hangar > .win > .titlebar, html.px .cv-rpanel > .titlebar, html.px .cv-hub > .titlebar { padding: 5px 10px; color: #fff; }
   /* ---- ultralight update: new controls ---- */
   .cv-preps { display: grid; gap: 5px; margin-top: 7px; }
-  .cv-prep { display: block; text-align: left; width: 100%; padding: 5px 8px; border: 2px solid #1b2033; background: #fff; color: #10304f; font: 12px/1.35 inherit; font-family: inherit; cursor: pointer; }
-  .cv-prep:hover { background: #fff6cf; }
+  .cv-prep { display: block; text-align: left; width: 100%; padding: 5px 8px; border: 1px solid #8fc1e3; border-radius: 6px; background: linear-gradient(#fff, #f3faff 55%, #e2f2fd); box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), 0 1px 2px rgba(20,80,130,.18); color: #10304f; font: 12px/1.35 inherit; font-family: inherit; cursor: pointer; }
+  .cv-prep:hover { background: linear-gradient(#fffdf2, #fff1b8); border-color: #e3b23c; }
   .cv-prep b { display: block; }
   .cv-prep small { color: #8a1d0c; }
-  .cv-prep.chosen { background: #eaffdf; border-color: #3c8f10; cursor: default; }
+  .cv-prep.chosen { background: linear-gradient(#f6fff0, #dcf8cb); border-color: #5cae2f; cursor: default; }
   .cv-hint { font-size: 12px; margin: 4px 0; padding: 3px 7px; background: rgba(255,255,255,.75); border-left: 3px solid #ffb03a; }
   .cv-odds { font-size: 12px; margin: 4px 0; } .cv-odds b { font-size: 14px; } .cv-odds.good b { color: #2f7d14; } .cv-odds.mid b { color: #8a5a00; } .cv-odds.bad b { color: #b3301a; }
   .cv-prep i { font-style: normal; font-weight: 700; color: #1f5f9e; } .cv-prep:disabled { opacity: .6; cursor: default; background: #fff; }
@@ -418,16 +418,16 @@ window.AeroCiv = function (A) {
   .cv-pl .cv-arkmark { font-size: 20px; }
   /* month 1: ranks, weekly goals, standing orders, the away report */
   .cv-rank { cursor: help; } .cv-ranks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
-  .cv-ranks > div { text-align: center; padding: 6px 4px; border: 2px solid #8e9fb5; background: #eef3f8; color: #5c7086; font-size: 11px; }
+  .cv-ranks > div { text-align: center; padding: 6px 4px; border-radius: 6px; border: 1px solid #a9c3d8; background: #eef3f8; color: #5c7086; font-size: 11px; }
   .cv-ranks > div > b { display: block; font-size: 13px; } .cv-ranks > div > span { display: block; font-size: 24px; }
-  .cv-ranks > div.got { border-color: #3c8f10; background: #eaffdf; color: #10304f; } .cv-ranks > div.next { border-color: #1b2033; background: #fff6cf; color: #10304f; }
+  .cv-ranks > div.got { border-color: #3c8f10; background: #eaffdf; color: #10304f; } .cv-ranks > div.next { border-color: #e3b23c; background: #fff6cf; color: #10304f; }
   .cv-month .cv-bar { margin: 4px 0 2px; } .cv-lvl { font-size: 10px; font-weight: 700; padding: 0 6px; margin-left: 6px; color: #fff; background: #3c8f10; } .cv-lvl.hard { background: #1f5f9e; } .cv-lvl.heroic { background: #b3301a; }
-  .cv-elite .cv-row.on { outline: 2px solid #1f5f9e; } .cv-elite select { max-width: 100%; } .cv-eplan { margin-top: 8px; border-top: 2px solid #1b2033; padding-top: 8px; font-size: 12px; }
+  .cv-elite .cv-row.on { outline: 2px solid #1f5f9e; } .cv-elite select { max-width: 100%; } .cv-eplan { margin-top: 8px; border-top: 1px solid #8fc1e3; padding-top: 8px; font-size: 12px; }
   .cv-eplan h5 { margin: 8px 0 4px; font-size: 12px; } .cv-eplan .cv-pick { margin-top: 2px; max-height: 190px; overflow-y: auto; } .cv-eplan .cv-prep { margin-top: 4px; } .cv-eplan .cv-prep i.bad { color: #b3301a; } .cv-eplan .cv-prep i.good { color: #2f7d14; }
   .cv-orders { margin-top: 8px; } .cv-orders .cv-prep { margin-top: 4px; } .cv-orders table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
   .cv-orders th, .cv-orders td { text-align: center; padding: 2px 3px; border-bottom: 1px solid rgba(0,60,120,.15); } .cv-orders th:first-child, .cv-orders td:first-child { text-align: left; }
   .cv-orders td svg, .cv-orders td img { vertical-align: middle; margin-right: 4px; } .cv-orders td.best { font-weight: 700; color: #2f7d14; } .cv-orders .on { background: #eaffdf; }
-  .cv-why { color: #3d6584; } .cv-reason { font-weight: 700; color: #8a3b12; margin: 2px 0; } .cv-scout { border: 2px solid #1b2033; padding: 4px 6px; margin: 6px 0; background: #eef3f8; box-shadow: 2px 2px 0 #1b2033; } .cv-scout.easy { background: #e6f6dc; } .cv-scout.tough { background: #fbe3dc; } .cv-chart td { vertical-align: top; } .cv-chart .cv-hint { font-size: 11px; } .cv-tough { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 6px; color: #fff; background: #b3301a; }
+  .cv-why { color: #3d6584; } .cv-reason { font-weight: 700; color: #8a3b12; margin: 2px 0; } .cv-scout { border: 1px solid #8fc1e3; border-radius: 6px; padding: 4px 6px; margin: 6px 0; background: #eef3f8; box-shadow: 0 1px 2px rgba(20,80,130,.18); } .cv-scout.easy { background: #e6f6dc; } .cv-scout.tough { background: #fbe3dc; } .cv-chart td { vertical-align: top; } .cv-chart .cv-hint { font-size: 11px; } .cv-tough { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; margin-left: 6px; color: #fff; background: #b3301a; }
   .cv-away { width: min(540px, calc(100vw - 20px)); } .cv-away .foot { padding: 8px 12px; text-align: right; background: rgba(255,255,255,.95); }
   .cv-alertok { font-size: 12px; font-weight: 700; color: #2f7d14; }
   .cv-plot.wilted { filter: saturate(.45); }
@@ -438,7 +438,7 @@ window.AeroCiv = function (A) {
   .cv-paths path { fill: none; stroke-linejoin: round; }
   .cv-paths .edge { stroke: rgba(90,66,36,.28); stroke-width: 11; } .cv-paths .way { stroke: #ecd9ae; stroke-opacity: .85; stroke-width: 7; }
   html.px .cv-paths path { shape-rendering: crispEdges; } html:not(.px) .cv-paths { display: none; } /* the classic ground is a photo */
-  .cv-colonist[data-doing] { z-index: 3; transition: opacity .3s; } .cv-colonist.still { animation-play-state: paused; } .cv-colonist.inside { opacity: 0; pointer-events: none; }
+  .cv-colonist[data-doing] { z-index: 1; transition: opacity .3s; } .cv-colonist.still { animation-play-state: paused; } .cv-colonist.inside { opacity: 0; pointer-events: none; }
   .cv-daylight { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
   .cv-colonist.named { pointer-events: auto; cursor: help; }
   @media (max-width: 1060px) { #galaxy.civ .gx-bar .title { display: none; } }
@@ -1084,9 +1084,12 @@ window.AeroCiv = function (A) {
     let feet = [], trail = [], door = []; // trail: points along the whole path; door[i] = where building i sits on it
     const layout = (f, svg) => {
       const g = sc.geo; feet = f; trail = []; door = [];
-      f.forEach((b, i) => { // soft S-curves between neighbouring doors
-        if (i) { const a = f[i - 1]; for (let k = 1; k < 8; k++) { const u = k / 8; trail.push({ f: a.f + (b.f - a.f) * u, d: a.d + (b.d - a.d) * u * u * (3 - 2 * u) }); } }
-        door.push(trail.length); trail.push(b);
+      // with three rows the path runs along each row in turn (an S), instead of climbing up and down to every door
+      const order = f.map((_, i) => i).sort((a, b) => f[a].row - f[b].row || (f[a].row % 2 ? b - a : a - b));
+      order.forEach((i, n) => { // soft S-curves between neighbouring doors
+        const b = f[i];
+        if (n) { const a = f[order[n - 1]]; for (let k = 1; k < 8; k++) { const u = k / 8; trail.push({ f: a.f + (b.f - a.f) * u, d: a.d + (b.d - a.d) * u * u * (3 - 2 * u) }); } }
+        door[i] = trail.length; trail.push(b);
       });
       for (const p of all) { if (p.at.f === null && f.length) { const s = f[p.job && p.mode === 'work' ? p.job.i : homes.length ? pick(homes) : 0]; p.at.f = s.f; p.at.d = s.d; } p.route = []; p.until = 0; }
       const d = trail.map((q, i) => { const x = q.f * g.area; return `${i ? 'L' : 'M'}${Math.round(x)} ${Math.round(g.lineAt(x) + q.d)}`; }).join('');
@@ -1098,7 +1101,7 @@ window.AeroCiv = function (A) {
       if (!feet.length) return;
       const home = homes.length ? homes[all.indexOf(p) % homes.length] : 0, stay = p.mode === 'shelter' || p.mode === 'asleep';
       const to = stay || !p.out ? home : p.mode === 'work' ? p.job.i : fun.length ? pick(fun) : Math.floor(Math.random() * feet.length);
-      let from = 0; trail.forEach((q, i) => { if (Math.abs(q.f - p.at.f) < Math.abs(trail[from].f - p.at.f)) from = i; });
+      let from = 0; trail.forEach((q, i) => { const off = z => Math.hypot((z.f - p.at.f) * sc.geo.area, z.d - p.at.d); if (off(q) < off(trail[from])) from = i; });
       const end = door[to], way = from <= end ? trail.slice(from, end + 1) : trail.slice(end, from + 1).reverse();
       p.in = to === home && homes.length > 0; p.stay = stay;
       p.route = [...way, p.in ? trail[end] : { f: Math.max(.02, Math.min(.98, trail[end].f + (Math.random() - .5) * 44 / sc.geo.area)), d: trail[end].d + 8 }]; // at work they stand by the door, clear of the name
@@ -1180,7 +1183,7 @@ window.AeroCiv = function (A) {
     }
     for (const g of c.tourists || []) for (let i = 0; i < Math.min(g.n, 6); i++) { const n = el('div', { class: 'cv-colonist cv-tourist', title: `Tourist from ${g.owner}’s colony`, style: { animationDuration: 2 + Math.random() * 2 + 's', animationDelay: -Math.random() * 3 + 's' } }, colonistSVG(Math.floor(Math.random() * 360)), el('span', { class: 'cam', text: '📸' }), i ? null : el('span', { class: 'who', text: `🧳 ${g.owner}’s tourists` })); sc.appendChild(n); const cf = .12 + Math.random() * .5; placed.push([n, cf, 75 + Math.random() * 50]); spots.cols.push({ f: cf, n }); }
     if (c.flag && ST.COSMETICS['flag:' + c.flag]) { const fl = el('div', { class: 'cv-flag' }, el('div', { class: 'pole' }), (PX() ? el('div', { class: 'cloth pxcloth' }, pxImg('px-fl-' + c.flag, 32)) : el('div', { class: 'cloth', text: ST.COSMETICS['flag:' + c.flag].icon }))); sc.appendChild(fl); placed.push([fl, .36, 118]); }
-    if (c.look) for (const [f, drop] of [[.05, 100], [.95, 100]]) { const n = el('div', { class: 'cv-look', 'data-look': c.look }, el('img', { src: `/art/px-look-${c.look}.png`, alt: '' })); sc.appendChild(n); placed.push([n, f, drop]); } // stage 13
+    if (c.look) for (const [f, drop] of [[.19, 128]]) { const n = el('div', { class: 'cv-look', 'data-look': c.look }, el('img', { src: `/art/px-look-${c.look}.png`, alt: '' })); sc.appendChild(n); placed.push([n, f, drop]); } // stage 13
     const tier = ST.CFG.tiers[d.tier];
     // the ground is a huge circle centred under the open part of the screen (left of the panel)
     sc.relayout = () => {
@@ -1208,7 +1211,7 @@ window.AeroCiv = function (A) {
         for (const a of row1) if (a.row < b.row && Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1) b.y = Math.max(b.y, a.y + b.h - 2);
         if (b.y > y0) { push = Math.max(push, b.y - y0); b.node.style.top = b.y + 'px'; }
       }
-      feet = row1.sort((a, b) => a.i - b.i).map(b => ({ f: b.x / area, d: b.y - lineAt(b.x) + 13 }));
+      feet = row1.sort((a, b) => a.i - b.i).map(b => ({ f: b.x / area, d: b.y - lineAt(b.x) + 13, row: rows === 3 ? b.row : 0 }));
       return Math.max(0, ...row1.map(b => b.y));
       };
       while (place() > Hs - 112 && zoom > .6) zoom *= .92; // the lowest row stays above the colony's name and the action bar
@@ -1512,6 +1515,7 @@ window.AeroCiv = function (A) {
       if (gimg) gimg.style.height = Math.max(120, sc.clientHeight - top + 10) + 'px'; // only the strip you can see, so it shows the photo's ground
       Object.assign(moon.style, { left: area * .84 + 'px', top: Math.max(top * .32, Math.min(top * .62, underBar() + 120)) + 'px' }); // clear of the resource bar and the raid pill
       for (const [k, v] of Object.entries({ '--sx': area * .08, '--sy': top * .12, '--ex': cx + 70, '--ey': lineAt(cx + 70) - 14 })) shuttle.style.setProperty(k, v + 'px');
+      shuttle.classList.add('go'); // flies only once it knows where to
       if (ufo) Object.assign(ufo.style, { left: area * .64 + 'px', top: top * .66 + 'px' });
     };
   }
@@ -2435,7 +2439,7 @@ window.AeroCiv = function (A) {
     const M = hub.season, next = M.ranks.find(k => !k.got), cos = id => ST.COSMETICS[id];
     const day = t => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
     const sec = el('div', { class: 'cv-sec cv-month' }, el('h4', { text: `🎖️ ${M.name}` }),
-      el('div', { class: 'cv-ranks' }, M.ranks.map(k => el('div', { class: k.got ? 'got' : k === next && k.open ? 'next' : '' }, el('span', { text: k.got || k.open ? k.icon : '🔒' }), el('b', { text: k.name }), k.got ? `✓ ${day(k.got)}` : k.open ? 'Your next rank' : `Week ${k.week}`))));
+      el('div', { class: 'cv-ranks' }, M.ranks.map(k => el('div', { class: k.got ? 'got' : k === next && k.open ? 'next' : '' }, el('span', { text: k.got || k.open ? k.icon : '🔒' }), el('b', { text: k.name }), k.got ? `✓ ${day(k.got)}` : k === next && k.open ? 'Your next rank' : k.open ? 'Later' : `Week ${k.week}`))));
     if (next && next.open) sec.appendChild(el('div', { class: 'cv-row' }, el('div', { class: 'ic', text: next.icon }), el('div', { class: 'grow' }, el('b', { text: `How to become a ${next.name}` }), next.needs.map(n => el('div', { text: `${n.text}${n.need > 1 ? ` (${n.have} / ${n.need})` : ''}` })), el('div', { class: 'cv-why', text: `You get: ${[next.gives, next.item && cos(next.item) && `${cos(next.item).icon} ${cos(next.item).name}`].filter(Boolean).join(', ')}` }))));
     sec.appendChild(el('div', { class: 'cv-why', style: { fontSize: '12px' }, text: 'Ranks are yours forever. Goals stay open until you claim them, also in later weeks, so there is no rush.' }));
     body.appendChild(sec);

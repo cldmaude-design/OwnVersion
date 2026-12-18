@@ -170,7 +170,8 @@ html.aero-lowfx body.ph #app > .col.win, html.aero-lowfx body.ph #app > .stack >
   border: 1px solid rgba(255,255,255,.8); box-shadow: 0 0 14px rgba(160,255,200,.8), inset -6px -8px 12px rgba(0,30,80,.4);
   offset-path: path('M -150 0 A 150 34 0 1 0 150 0 A 150 34 0 1 0 -150 0'); offset-rotate: 0deg; animation: phMoon 22s linear infinite; }
 @keyframes phMoon { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-.ph-shuttle { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 6px rgba(160,230,255,.95)); animation: phLand 14s ease-in-out infinite 2s; }
+.ph-shuttle { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 6px rgba(160,230,255,.95)); }
+.ph-shuttle.go { animation: phLand 14s ease-in-out infinite 2s; }
 @keyframes phLand {
   0% { transform: translate(var(--sx), var(--sy)) scale(.5); opacity: 0; }
   8% { opacity: 1; }

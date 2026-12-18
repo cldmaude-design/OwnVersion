@@ -90,7 +90,7 @@ app.whenReady().then(async () => {
   await show(); await shot('1-choose'); await clean('the choices');
   await clicks('Factory', '.cv-rolelist .cv-prep', 'Factory', 1400); await waitFor('.cv-role', 'Factory');
   check(home.colony.role && home.colony.role.id === 'factory' && /Rust Reavers and Null Legion hit 25% harder here/.test(await role()), 'it is a Factory, and its danger stays on screen');
-  check(await js(`const n = [...document.querySelectorAll('.cv-look img')]; return n.length === 2 && n.every(x => x.complete && x.naturalWidth === 32);`), 'the colony looks like one');
+  check(await js(`const n = [...document.querySelectorAll('.cv-look img')]; return n.length === 1 && n.every(x => x.complete && x.naturalWidth === 32);`), 'the colony looks like one');
   await show(); await shot('2-factory'); await clean('a factory');
   await clicks('Change the role', '.cv-role .btn', 'Change the role', 1300);
   check(/next role can be chosen in/.test(await role()) && await js(`return document.querySelector('[data-role=farm]').disabled && !document.querySelector('[data-role=none]').disabled;`), 'not again within 2 days, but all-round always works');
