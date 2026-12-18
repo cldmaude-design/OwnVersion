@@ -406,6 +406,11 @@ window.AeroCiv = function (A) {
   .cv-tick .up { color: #2f7d14; } .cv-tick .down { color: #b3301a; } .cv-spark { width: 70px; height: 20px; vertical-align: middle; margin-left: 4px; }
   .cv-tick .act { display: flex; gap: 4px; align-items: center; } .cv-qty { width: 56px; } .cv-tag { font-size: 10px; font-weight: 700; margin-left: 4px; padding: 0 5px; background: #fff6cf; border: 1px solid #d8b23c; }
   .cv-tag.booming { background: #eaffdf; border-color: #3c8f10; } .cv-tag.slow { background: #ffe9df; border-color: #ff9f80; }
+  .cv-city { border: 2px solid #1b2033; background: #fff; margin: 6px 0; } .cv-city > .hd { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; font-size: 12px; flex-wrap: wrap; }
+  .cv-city > .hd .gr { flex: 1; min-width: 150px; } .cv-city > .hd b { font-size: 14px; } .cv-city .in { padding: 0 8px 8px; } .cv-city .up { color: #2f7d14; font-weight: 700; } .cv-city .down { color: #b3301a; font-weight: 700; }
+  .cv-city svg.big { display: block; width: 100%; height: 96px; background: #f4f8ff; border: 1px solid #cfdcf0; margin-bottom: 4px; } .cv-city svg.big text { font: 700 9px monospace; fill: #51657a; }
+  .cv-tag.rally { background: #eaffdf; border-color: #3c8f10; } .cv-tag.panic { background: #ffe0d6; border-color: #b3301a; } .cv-tag.cooling, .cv-tag.steady { background: #eef3fa; border-color: #9db4cc; }
+  .cv-tick.live { grid-template-columns: 1.8fr 1.5fr; } .cv-tick.live .own, .cv-tick.live .act { grid-column: 1 / -1; } .cv-tick.live .act { flex-wrap: wrap; } .cv-stop { width: 64px; } .cv-life { font-size: 13px; font-weight: 700; margin: 4px 0; }
   .cv-rum, .cv-news { font-size: 12px; margin: 3px 0; } .cv-news.bad { color: #b3301a; } .cv-news.good { color: #2f7d14; } .cv-news.war { color: #7a3cff; }
   .cv-paper { margin-top: 6px; padding: 6px 8px; background: #fffbea; border: 1px solid #d8b23c; font-size: 12px; } .cv-paper .lead { font-weight: 700; margin: 3px 0; }
   .cv-rallyshade { position: fixed; inset: 0; background: rgba(10,14,30,.55); z-index: 9000; display: flex; align-items: center; justify-content: center; }
@@ -475,6 +480,9 @@ window.AeroCiv = function (A) {
   const R = k => ST.RES[k];
   const costEl = (cost, res = me && me.res) => el('span', { class: 'cv-cost' }, Object.entries(cost).map(([k, v]) => el('span', { class: res && (res[k] || 0) < v ? 'short' : '', title: R(k).name, text: `${R(k).icon} ${fmtN(v)}` })));
   const canPay = cost => Object.entries(cost).every(([k, v]) => (me.res[k] || 0) >= v);
+  const buildCost = (cost, L) => { // stage 20: upper levels take Money too (the same rule as buildCost in civ.js)
+    const c = scaleCost(cost, L), U = ST.CFG.upMoney; if (U && L >= U.buildFrom) c.money = (c.money || 0) + Math.round(U.build * Math.max(c.metal || 0, c.food || 0, c.minerals || 0)); return c;
+  };
   const scaleCost = (cost, L) => Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, Math.round(v * ST.CFG.costGrowth ** (L - 1))]));
   const buildMs = (kind, L) => (colony && colony.buildMs ? colony.buildMs[kind][L - 1] : Math.round(ST.BUILD[kind].mins * 60000 * ST.CFG.timeGrowth ** (L - 1) / ST.CFG.speed));
   const amtList = obj => Object.entries(obj).filter(([, v]) => v).map(([k, v]) => `${R(k).icon} ${fmtN(v)}`).join('  ');
@@ -825,7 +833,9 @@ window.AeroCiv = function (A) {
         box.appendChild(el('label', { style: late || far ? { opacity: .55 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · ${fmtDur(eta)}${late ? ' (too slow!)' : far ? ' (too far)' : ''}`));
       }
       const label = { explore: '🔭 Explore!', colonize: '🏳️ Send Colony Pod', defend: '🛡️ Send help', station: '⚓ Move here', guard: '🛡️ Fly here', tour: '🛳️ Bon voyage!' }[kind];
-      box.appendChild(el('button', { class: 'btn small green', text: label, onclick: () => {
+      const fare = (me.fares || {})[kind];
+      if (fare !== undefined) box.appendChild(el('div', { class: 'cv-fare', style: { fontSize: '12px', margin: '3px 0' }, text: fare ? `Costs 🪙 ${fmtN(fare)}${canPay({ money: fare }) ? '' : `: you have ${fmtN(Math.floor(me.res.money || 0))}`}. ${kind === 'explore' ? 'Each trip costs a little more than the last.' : 'Each new colony costs more. You get it back if the pod can’t land.'}` : 'Your first trip is free.' }));
+      box.appendChild(el('button', { class: 'btn small green', disabled: !!fare && !canPay({ money: fare }), text: label, onclick: () => {
         const chosen = picks.filter(x => x.checked && !x.disabled).map(x => x.value);
         if (!chosen.length) return toast('Pick a ship first.');
         if (kind === 'defend') shipAct('defend', { invasion: inv.id, ships: chosen });
@@ -1132,7 +1142,7 @@ window.AeroCiv = function (A) {
     else [[10, 14, 160], [60, 8, 220], [35, 24, 120]].forEach(([x, y, w], i) => sc.appendChild(el('div', { class: 'cloud2', style: { top: y + '%', width: w + 'px', height: w / 3.5 + 'px', animationDuration: 70 + i * 25 + 's', animationDelay: -(x * 1.2) + 's' } })));
     const ground = el('div', { class: 'cv-ground', style: { background: GROUND[P.type] || GROUND.lush, filter: P.hue ? `hue-rotate(${P.hue}deg)` : '' } });
     const fx = window.AeroScene ? colonyFx(sc, ground, c) : null;
-    if ((c.theme || 'day') === 'day') sc.appendChild(el('div', { class: 'cv-daylight', style: { background: daylight() } })); // the free sky follows your clock
+    if ((c.theme || 'day') === 'day') sc.appendChild(el('div', { class: 'cv-daylight', style: { background: daylight(lit(20) && ST.EXCH ? ((now() - ST.EXCH.mk.start) / (ST.EXCH.mk.hours * 3600000) % 1) * 24 : undefined) } })); // the free sky follows your clock, from stage 20 the galaxy's shorter day
     const paths = sv('svg', { class: 'cv-paths' });
     sc.append(ground, paths);
     const placed = []; // [node, f (0-1 across), drop (px below the ground line)]
@@ -1708,7 +1718,7 @@ window.AeroCiv = function (A) {
       const def = ST.BUILD[b.kind];
       const acts = el('div', { class: 'acts' });
       if (!def.decor && b.level < ST.CFG.maxLevel) {
-        const cost = scaleCost(def.cost, b.level + 1);
+        const cost = buildCost(def.cost, b.level + 1);
         acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(buildMs(b.kind, b.level + 1))}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
       } else if (!def.decor) acts.append(el('span', { style: { fontSize: '11px', color: '#2f7d14', fontWeight: 700 }, text: 'Max level ✨' }));
       acts.append(el('button', { class: 'btn tiny silver', text: 'Remove', title: `Get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost`, onclick: async () => {
@@ -1823,7 +1833,7 @@ window.AeroCiv = function (A) {
       const dep = b.dep != null ? P.deposits[b.dep] : null;
       const acts = el('div', { class: 'acts' });
       if (b.done) acts.appendChild(el('span', { style: { fontSize: '11px' }, text: '🏗️ building…' }));
-      else if (b.level < ST.CFG.maxLevel) { const cost = scaleCost(ST.BUILD.mine.cost, b.level + 1); acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost)); }
+      else if (b.level < ST.CFG.maxLevel) { const cost = buildCost(ST.BUILD.mine.cost, b.level + 1); acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost)); }
       const rate = dep && b.level ? Math.round(ST.MINE[dep.res].rate * dep.rich * b.level * (ST.PTYPES[P.type].mine[dep.res] || 1) * d.powerEff * d.crewEff * (1 + ST.CFG.tiers[d.tier].bonus)) : 0;
       body.appendChild(el('div', { class: 'cv-row', 'data-b': b.id }, el('div', { class: 'ic', text: '⛏️' }),
         el('div', { class: 'grow' }, el('b', { text: `Mining Facility · Lv ${b.level}` }), el('div', { style: { margin: '3px 0' } }, 'Digging: ', sel),
@@ -1991,7 +2001,7 @@ window.AeroCiv = function (A) {
       const upd = () => { status.textContent = shipStatus(s); }; upd(); live.push(upd);
       const acts = el('div', { class: 'cv-sacts' });
       if (!s.mission) {
-        if (s.lvl < ST.CFG.maxLevel) { const cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
+        if (s.lvl < ST.CFG.maxLevel) { const cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])), U = ST.CFG.upMoney; if (U && s.lvl >= U.shipFrom) cost.money = (cost.money || 0) + Math.round(U.ship * (cost.metal || 0)); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
         const miss = Math.ceil(st.maxHp - s.hp);
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
         if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
@@ -2598,14 +2608,14 @@ window.AeroCiv = function (A) {
   function hubMarket(body) {
     const M = me.market; if (!M) return;
     const sec = el('div', { class: 'cv-sec cv-market' }, el('h4', { text: '🪙 Galaxy Market' }),
-      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price. A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. Prices never change. Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price. A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. ${lit(20) ? `Buying a lot lifts its price for everybody, selling one lowers it. Prices drift back about ${Math.round(ST.EXCH.mk.goodsHome * 100)}% a day and stay between ${Math.round((1 - ST.EXCH.mk.goods[0]) * 100)}% under and ${Math.round((ST.EXCH.mk.goods[1] - 1) * 100)}% over the usual.` : 'Prices never change.'} Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
     const tb = el('div', { class: 'cv-mkt' });
     tb.appendChild(el('div', { class: 'h' }, el('span', { text: 'Lot' }), el('span', { text: 'Buy' }), el('span', { text: 'Sell' })));
     const when = t => t ? `next in ${fmtDur(t - now())}` : 'full';
     for (const it of M.items) {
       const lot = amtList({ [it.res]: it.amt });
       tb.appendChild(el('div', { class: 'cv-mrow', 'data-res': it.res },
-        el('span', { class: 'lot', title: `${R(it.res).name}: ${fmtN(it.perDay)} lots a day`, text: `${lot} ${R(it.res).name}` }),
+        el('span', { class: 'lot', title: `${R(it.res).name}: ${fmtN(it.perDay)} lots a day` }, `${lot} ${R(it.res).name}`, it.usual ? el('small', { class: 'cv-goods', style: { color: it.price > it.usual ? '#b3301a' : it.price < it.usual ? '#2f7d14' : '#51657a' }, text: it.price === it.usual ? ' usual price' : ` ${pctTxt(100 * (it.price / it.usual - 1))}` }) : null),
         el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
           onclick: () => hubAct('market', { res: it.res }, () => { ding([660, 880]); toast(`🪙 Bought ${lot}.`); }) }),
           el('small', { text: ` ${it.buyLeft} left · ${when(it.buyNext)}` })),
@@ -2628,7 +2638,8 @@ window.AeroCiv = function (A) {
   function hubExchange(body) {
     const X = hub.exchange, K = ST.EXCH; if (!X || !K) return;
     const top = el('div', { class: 'cv-sec cv-exch' }, el('h4', { text: '🎩 Galaxy Exchange' }),
-      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Every business gets its own ticker; a planet with 2 or more gets a planet ticker that follows them all. Prices move once a day (next in ${fmtDur(X.next - now())}). Buy shares with Money, sell them back at ${Math.round(K.sell * 100)}% (${Math.round(K.sellBoom * 100)}% in a Booming colony). Shares pay ${K.dividend * 100}% of their worth every ${K.dividendDays} days. Nothing here touches fleets or defenses.` }));
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: X.mk ? `A living market: ${X.mk.traders} traders with their own ideas buy and sell on every planet, and so do you. Every trade moves the price, yours too. A market day takes ${K.mk.hours} hours (next in ${fmtDur(X.mk.next - now())}). Buy one business or a whole planet, sell at ${Math.round(K.sell * 100)}% of the price. Business shares pay ${K.dividend * 100}% of their worth every ${K.dividendDays} days. Prices can fall hard: a sell order works while you're away.` : `Every business gets its own ticker; a planet with 2 or more gets a planet ticker that follows them all. Prices move once a day (next in ${fmtDur(X.next - now())}). Buy shares with Money, sell them back at ${Math.round(K.sell * 100)}% (${Math.round(K.sellBoom * 100)}% in a Booming colony). Shares pay ${K.dividend * 100}% of their worth every ${K.dividendDays} days. Nothing here touches fleets or defenses.` }));
+    if (X.mk) { const L = X.mk.life, pr = L.profit; top.appendChild(el('div', { class: 'cv-life', text: `Your shares: 🪙 ${fmtN(X.mk.worth)} · profit so far: ${pr < 0 ? '−' : '+'}🪙 ${fmtN(Math.abs(pr))}` })); if (L.put) top.appendChild(el('small', { text: `Put in 🪙 ${fmtN(L.put)} · sold for 🪙 ${fmtN(L.got)} · dividends and cuts 🪙 ${fmtN(L.pay)}` })); }
     body.appendChild(top);
     if (X.war) { // ---- the price war
       const w = X.war, box = el('div', { class: 'cv-sec cv-war' }, el('h4', { text: `⚔️ Price war: ${w.an} vs ${w.bn} · ${w.left} contest${w.left === 1 ? '' : 's'} left` }),
@@ -2641,9 +2652,10 @@ window.AeroCiv = function (A) {
       box.appendChild(row); body.appendChild(box);
     }
     // ---- tickers
+    if (X.mk) liveBoard(body, X, K);
     const tb = el('div', { class: 'cv-sec cv-tickers' }, el('h4', { text: '🔭 Tickers' }));
-    if (!X.biz.length) tb.appendChild(el('p', { style: { fontSize: '12px' }, text: 'Nobody has opened a business yet. Be the first!' }));
-    for (const b of X.biz) {
+    if (X.mk) tb.replaceChildren(); else if (!X.biz.length) tb.appendChild(el('p', { style: { fontSize: '12px' }, text: 'Nobody has opened a business yet. Be the first!' }));
+    for (const b of X.mk ? [] : X.biz) {
       const kind = K.kinds[b.kind], q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
       const tags = [b.mood === 'boom' ? '🚀 BOOM' : b.mood === 'bust' ? '🚨 PANIC' : '', b.broke ? '💥 BUST' : '', b.tier ? K.tierNames[b.tier] : '', b.mine ? 'yours' : ''].filter(Boolean);
       const r = el('div', { class: 'cv-tick' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
@@ -2656,7 +2668,7 @@ window.AeroCiv = function (A) {
         el('button', { class: 'btn tiny sell', disabled: !b.held, text: 'Sell', onclick: () => hubAct('extrade', { biz: b.id, n: +q.value || 1, sell: true }, () => { ding([520]); toast(`🎩 Sold ${+q.value || 1} ${b.tick}.`); }) })));
       tb.appendChild(r);
     }
-    for (const c of X.cols.filter(c => c.tick)) {
+    for (const c of X.mk ? [] : X.cols.filter(c => c.tick)) {
       const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' });
       tb.appendChild(el('div', { class: 'cv-tick col', 'data-col': c.planet },
         el('div', { class: 'nm' }, el('b', { text: `🪐 ${c.name}` }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' planet ticker · no dividend' }), el('span', { class: 'cv-tag ' + c.status.toLowerCase(), text: c.status }), c.war ? el('span', { class: 'cv-tag', text: '⚔️ war' }) : null),
@@ -2665,19 +2677,19 @@ window.AeroCiv = function (A) {
         el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => hubAct('extrade', { col: c.planet, n: +q.value || 1 }) }),
           el('button', { class: 'btn tiny sell', disabled: !c.held, text: 'Sell', onclick: () => hubAct('extrade', { col: c.planet, n: +q.value || 1, sell: true }) }))));
     }
-    body.appendChild(tb);
+    if (!X.mk) body.appendChild(tb);
     // ---- start a business
     if (X.room.length && X.mineN < K.max) {
       const pick = el('select', { 'aria-label': 'Colony' }, X.room.map(r => el('option', { value: r.id, text: r.name }))), kind = el('select', { 'aria-label': 'Kind' }, Object.entries(K.kinds).map(([k, v]) => el('option', { value: k, text: `${v.icon} ${v.name}` })));
       const name = el('input', { type: 'text', maxlength: '24', placeholder: 'Its name', 'aria-label': 'Business name', class: 'cv-bizname' });
       body.appendChild(el('div', { class: 'cv-sec cv-bizstart' }, el('h4', { text: '🏗️ Start a business' }),
-        el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Costs ${amtList(K.cost)}. It starts at ${K.start} a share and pays you 🪙 ${fmtN(K.take)} a day at that price (more when it's up, less when it's down, nothing while bust), also while you're away. Up to ${K.perColony} a colony, ${K.max} in all (you run ${X.mineN}). Its price moves up to ${Math.round(K.move * 100)}% a day; a raid your colony wins adds ${K.raidWin * 100}%, one it loses takes ${K.raidLoss * 100}%. At ${K.broke} it goes bust.` }),
+        el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Costs ${amtList(K.cost)}. It starts at ${K.start} a share and pays you 🪙 ${fmtN(K.take)} a day at that price (more when it's up, less when it's down, nothing while bust), also while you're away. Up to ${K.perColony} a colony, ${K.max} in all (you run ${X.mineN}). ${X.mk ? `Traders move in and set its price. Other players' shares in it add up to ${Math.round(K.mk.backMax * 100)}% to your takings, and Money takes it up to level ${K.mk.levels}.` : `Its price moves up to ${Math.round(K.move * 100)}% a day.`} A raid your colony wins adds ${K.raidWin * 100}%, one it loses takes ${K.raidLoss * 100}%. At ${K.broke} it goes bust.` }),
         el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } }, pick, kind, name,
           el('button', { class: 'btn small', disabled: !canPay(K.cost), text: `Open it · ${amtList(K.cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) }))));
     }
     // ---- the spaceport bar and the paper
     const tiers = K.savvyTiers, bar = el('div', { class: 'cv-sec cv-bar2' }, el('h4', { text: `🛰️ Spaceport bar · Savvy ${X.savvy}` }),
-      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${K.talks} rumours a day about tomorrow's moves. At your Savvy about ${Math.round(X.truth * 100)}% of them are true. ${X.savvy < tiers[1] ? `At ${tiers[1]} you hear which business moves.` : X.savvy < tiers[3] ? `At ${tiers[3]} you hear how much.` : 'You hear which business and how much.'} Savvy grows by 1 each day you trade, and by ${K.round} with a round for the bar.` }),
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${K.talks} rumours a day about ${X.mk ? 'news that is on its way: the more Savvy, the earlier you hear it' : `tomorrow's moves`}. At your Savvy about ${Math.round(X.truth * 100)}% of them are true. ${X.savvy < tiers[1] ? `At ${tiers[1]} you hear which business moves.` : X.savvy < tiers[3] ? `At ${tiers[3]} you hear how much.` : 'You hear which business and how much.'} Savvy grows by 1 each day you trade, and by ${K.round} with a round for the bar.` }),
       el('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
         el('button', { class: 'btn tiny cv-talk', disabled: !X.talks, text: `🔮 Listen in (${X.talks} left)`, onclick: () => hubAct('extalk', {}, r => { if (r.rumour) toast(`${r.rumour.who}: “${r.rumour.text}”`); }) }),
         el('button', { class: 'btn tiny', disabled: X.round || !canPay({ money: K.roundCost }), text: X.round ? 'Round bought today' : `🥫 Buy a round · 🪙 ${fmtN(K.roundCost)}`, onclick: () => hubAct('exround', {}) }),
@@ -2691,10 +2703,66 @@ window.AeroCiv = function (A) {
     body.appendChild(bar);
     // ---- news
     const feed = el('div', { class: 'cv-sec cv-feed' }, el('h4', { text: '📮 Exchange news' }));
-    for (const f of X.feed) feed.appendChild(el('div', { class: 'cv-news ' + f.cls, text: `Day ${f.d}: ${f.text}` }));
+    for (const f of X.feed) feed.appendChild(el('div', { class: 'cv-news ' + f.cls, text: `${f.at && X.mk ? (h => h < 1 ? 'Just now' : h < 48 ? `${h} h ago` : `${Math.floor(h / 24)} days ago`)(Math.floor((now() - f.at) / 3600000)) : `Day ${f.d}`}: ${f.text}` }));
     if (!X.feed.length) feed.appendChild(el('small', { text: 'Nothing yet.' }));
     if (!X.war && X.warNext) feed.appendChild(el('small', { text: `The next price war can start in ${fmtDur(X.warNext - now())}, between the two biggest planet tickers.` }));
     body.appendChild(feed);
+  }
+  let exOpen = null; // the planet whose card is open ('-': none)
+  function bigLine(h) { // a planet's last week, with its highest and lowest point
+    const ns = 'http://www.w3.org/2000/svg', mk = (t, a, x) => { const n = document.createElementNS(ns, t); for (const k in a) n.setAttribute(k, a[k]); if (x) n.textContent = x; return n; };
+    const lo = Math.min(...h), hi = Math.max(...h), W = 600, HH = 96, y = v => hi > lo ? 84 - (v - lo) / (hi - lo) * 70 : 48, svg = mk('svg', { viewBox: `0 0 ${W} ${HH}`, class: 'big', preserveAspectRatio: 'none' });
+    svg.append(mk('line', { x1: 0, x2: W, y1: y(hi), y2: y(hi), stroke: '#d7e3ef' }), mk('line', { x1: 0, x2: W, y1: y(lo), y2: y(lo), stroke: '#d7e3ef' }),
+      mk('polyline', { points: h.map((v, i) => `${(i / Math.max(1, h.length - 1) * (W - 4) + 2).toFixed(1)},${y(v).toFixed(1)}`).join(' '), fill: 'none', stroke: '#1f5f9e', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }));
+    return svg;
+  }
+  // ---------- the living market (stage 20): one card per planet, its businesses inside ----------
+  function liveBoard(body, X, K) {
+    const M = X.mk, MOOD = { rally: '🚀 Rally', panic: '🚨 Panic', cooling: 'Cooling off', steady: 'Steady' }, WILD = ['calm', 'lively', 'wild'], kinds = { ...K.kinds, ...K.portKinds };
+    const sec = el('div', { class: 'cv-sec cv-tickers' }, el('h4', { text: '🔭 Planets and tickers' })), step = Math.round(24 / K.mk.hours), chg = (h, n) => h.length > 1 ? 100 * (h[h.length - 1] / h[Math.max(0, h.length - 1 - n)] - 1) : 0, cls = v => v >= 0 ? 'up' : 'down';
+    if (!exOpen || (exOpen !== '-' && !M.cities[exOpen])) exOpen = X.cols[0] && X.cols[0].planet;
+    const trade = (what, sid, o) => { // buy, sell, and the sell order, for a business or a planet
+      const q = el('input', { type: 'number', min: '1', value: '10', class: 'cv-qty', 'aria-label': 'How many shares' }), n = () => Math.max(1, Math.floor(+q.value || 1));
+      const act = el('div', { class: 'act' }, q, el('button', { class: 'btn tiny buy', text: 'Buy', onclick: () => { const m0 = me.res.money, k = n(); hubAct('extrade', { ...what, n: k }, () => { ding([660, 880]); toast(`🎩 Bought ${k} ${o.tick} for 🪙 ${fmtN(Math.round(m0 - me.res.money))}.`); }); } }));
+      if (o.held) {
+        const st = el('input', { type: 'number', min: '1', step: '0.1', class: 'cv-stop', value: o.stop || Math.round(o.price * 8) / 10, 'aria-label': 'Sell order price' });
+        act.append(...[el('button', { class: 'btn tiny sell', text: 'Sell', onclick: () => { const m0 = me.res.money, k = Math.min(n(), o.held); hubAct('extrade', { ...what, n: k, sell: true }, () => { ding([520]); toast(`🎩 Sold ${k} ${o.tick} for 🪙 ${fmtN(Math.round(me.res.money - m0))}.`); }); } }),
+          el('button', { class: 'btn tiny sellall', text: `Sell all ${fmtN(o.held)}`, onclick: () => { const m0 = me.res.money; hubAct('extrade', { ...what, n: o.held, sell: true }, () => { ding([520]); toast(`🎩 Sold ${fmtN(o.held)} ${o.tick} for 🪙 ${fmtN(Math.round(me.res.money - m0))}.`); }); } }),
+          el('small', { text: o.stop ? `Sells all at ${o.stop} or under` : 'Sell all if it falls to' }), o.stop ? null : st,
+          el('button', { class: 'btn tiny stop', text: o.stop ? 'Take it back' : 'Set', onclick: () => hubAct('exstop', { ...what, at: o.stop ? 0 : +st.value }, () => toast(o.stop ? 'Sell order taken back.' : `Sell order set at ${st.value}.`)) })].filter(Boolean));
+      }
+      return act;
+    };
+    for (const c of X.cols) {
+      const C = M.cities[c.planet]; if (!C) continue;
+      const open = exOpen === c.planet, L = X.biz.filter(b => b.planet === c.planet), d = chg(C.hist, step), w = chg(C.hist, 42), last = C.hist[C.hist.length - 1];
+      const card = el('div', { class: 'cv-city' + (open ? ' open' : ''), 'data-city': c.planet }, el('div', { class: 'hd', onclick: () => { exOpen = open ? '-' : c.planet; drawHub(); } }, planetArt({ type: C.type, id: c.planet }, 30),
+        el('div', { class: 'gr' }, el('b', { text: c.name }), c.tick ? el('span', { class: 'cv-tag', text: c.tick }) : null, el('span', { class: 'cv-tag ' + C.mood, text: MOOD[C.mood] }), c.war ? el('span', { class: 'cv-tag', text: '⚔️ war' }) : null,
+          el('div', {}, el('small', { text: `${C.port ? `Trading planet, ${WILD[C.wild]}` : `${c.owner || 'Nobody'}'s colony`} · ${L.length} business${L.length === 1 ? '' : 'es'}${c.worth ? ` · you hold 🪙 ${fmtN(c.worth)} of ${fmtN(C.cap)}` : ''}` }))),
+        el('div', {}, el('b', { text: last.toFixed(1) }), el('span', { class: cls(d), text: ` ${pctTxt(d)}` }), el('small', { text: ` today · week ${pctTxt(w)}` })), el('small', { text: open ? '▾' : '▸' })));
+      if (open) {
+        const box = el('div', { class: 'in' }, ...(C.hist.length > 2 ? [bigLine(C.hist), el('small', { text: `The last week: lowest ${Math.min(...C.hist)}, highest ${Math.max(...C.hist)}.` })] : [el('small', { text: 'Its chart starts after a few market days.' })]));
+        if (c.tick) box.appendChild(el('div', { class: 'cv-tick live col', 'data-col': c.planet }, el('div', { class: 'nm' }, el('b', { text: 'The whole planet' }), el('span', { class: 'tk', text: c.tick }), el('small', { text: ' a bit of every business · no dividend' })), el('div', { class: 'px' }, el('b', { text: last.toFixed(1) })),
+          el('div', { class: 'own' }, el('small', { text: `You hold ${fmtN(c.held)}${c.held ? ` (🪙 ${fmtN(Math.round(c.held * c.index))})` : ''} · your cap here 🪙 ${fmtN(C.cap)}` })), trade({ col: c.planet }, 'c:' + c.planet, { tick: c.tick, held: c.held, price: c.index, stop: C.stop })));
+        for (const b of L) {
+          const z = M.biz[b.id], kind = kinds[b.kind] || kinds.post, db = chg(z.h, step), wb = chg(z.h, 42), cheap = 100 * (b.price / z.usual - 1), tags = [b.broke ? '💥 BUST' : '', b.tier ? K.tierNames[b.tier] : '', z.lvl > 1 ? `level ${z.lvl}` : '', b.mine ? 'yours' : ''].filter(Boolean);
+          const r = el('div', { class: 'cv-tick live' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
+            el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name}${b.owner && !b.mine ? ` · ${b.owner}` : ''}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
+            el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: cls(db), text: ` ${pctTxt(db)}` }), el('small', { text: ` · week ${pctTxt(wb)}` }), spark(z.h, wb >= 0)),
+            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}` : b.owner && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
+          if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny rescue', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => toast(`🚀 Help is on its way to ${b.name}.`)) })));
+          else {
+            const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
+            if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
+            r.appendChild(a);
+          }
+          box.appendChild(r);
+        }
+        card.appendChild(box);
+      }
+      sec.appendChild(card);
+    }
+    body.appendChild(sec);
   }
   function rallyGame() { // optional: 15 seconds of arrows. The better you hit them, the more your side's odds go up (at most ST.EXCH.rally)
     const ARW = ['←', '↑', '↓', '→'], KEYS = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'], LEN = 15, FALL = 2, notes = [];
