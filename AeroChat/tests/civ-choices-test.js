@@ -103,11 +103,23 @@ let ownErr = ''; for (let i = 0; i < 400 && !ownErr; i++) ownErr = A('extrade', 
 let bErr = ''; for (let i = 0; i < 400 && !bErr; i++) bErr = B('extrade', { biz: z.id, n: 40 }).error || ''; const other = pb.ex.held[z.id] * z.price; check('other players can hold much more', other > 2 * own, [own, other]);
 const take0 = civ._bizTakes(z); delete pb.ex.held[z.id]; const take1 = civ._bizTakes(z); check('their Money lifts the takings', take0 > 1.5 * take1, [take0, take1]); pb.ex.held[z.id] = Math.ceil(30000 / z.price);
 check('with backers level 4 opens', !A('bizgrow', { biz: z.id }).error); check('a Partner shares the perk', B('state').me.off.lab > 0 && B('state').me.off.lab < me().off.lab);
-const bm = pb.ex.life.pay; clock += 25 * H; quiet(); civ.tick(); check('backers are paid every day', pb.ex.life.pay - bm > 30000 * CFG.bizYield, pb.ex.life.pay - bm);
+pb.ex.low = { ...pb.ex.held }; const bm = pb.ex.life.pay; clock += 25 * H; quiet(); civ.tick(); check('backers are paid every day', pb.ex.life.pay - bm > 30000 * CFG.bizYield, pb.ex.life.pay - bm);
 z.owner = 'orin'; check('a business on somebody else’s colony still pays its owner', civ._bizTakes(z) > 0 && B('state').me.off.lab > 0); z.owner = 'nova';
 B('bizstart', { planet: hb.id, name: 'Orin Yard', kind: 'yard', target: ai() }); m0 = pb.res.metal; r = B('shipbuild', { planet: hb.id, cls: 'explorer' }); const sp = m0 - pb.res.metal; B('shipcancel'); check('a shipwright makes ships cheaper, and cancelling is no profit', !r.error && sp < 80 && pb.res.metal === m0, [r.error, sp, pb.res.metal - m0]);
 B('bizstart', { planet: hb.id, name: 'Orin Post', kind: 'post', target: ai() }); const it = B('state').me.market.items.find(x => x.res === 'metal'); check('a Trading Post makes buying cheaper, never cheaper than selling', it.price < it.usual && it.price > it.sell, it);
 m0 = { ...pa.res }; r = A('forge', { n: 2 }); check('the Alien Forge makes Titanium', !r.error && pa.res.titanium - m0.titanium === 2 * CFG.forgeTitanium && m0.alientech - pa.res.alientech === 2 * CFG.forgeAlien); check('bad amounts are refused', [0, -1, 1.5, 'x', 1e9].every(n => A('forge', { n }).error));
+
+// ---- no endless Money
+{ const money = () => pa.res.money + pb.res.money, keepP = Object.values(E.biz).map(b => [b, b.price, b.broke]), reset = () => { for (const [b, p] of keepP) { b.price = p; b.broke = null; } pa.ex.held = {}; pa.ex.cs = {}; pb.ex.held = {}; pb.ex.cs = {}; };
+  const fill = (f, body) => { let n = 400; for (let i = 0; i < 2000 && n; i++) if (f('extrade', { ...body, n }).error) n = n >> 1; };
+  let top = -1e9; for (const px of [21, 30, 60, 120, 350]) for (const piece of [1e5, 300]) { reset(); z.price = px; const m = money(); fill(B, { biz: z.id }); fill(A, { biz: z.id }); for (const [f, p] of [[A, pa], [B, pb]]) while (p.ex.held[z.id] > 0) { const x = f('extrade', { biz: z.id, n: Math.min(piece, p.ex.held[z.id]), sell: true }); if (x.error) break; } top = Math.max(top, money() - m); }
+  check('buying in bits and selling in one go earns nothing, alone or with a friend', top <= 0, top);
+  reset(); let m = pb.res.money; const t = Object.values(E.biz).find(b => !b.owner); fill(B, { biz: t.id }); const put = m - pb.res.money; A('bizstart', { planet: ha.id, name: 'Nova Bar', kind: 'cantina', target: t.id }); check('nor does driving up a business just before a friend takes it over', put > 1000 && pb.res.money - m < 0.01 * put, [put, pb.res.money - m]);
+  pb.ex.held = { [z.id]: Math.ceil(30000 / z.price) }; pb.ex.low = {}; m = pb.ex.life.pay; while ((E.day + 1) % CFG.bizDividendDays === 0 || pb.ex.life.pay !== m) { clock += 24 * H; quiet(); civ.tick(); pb.ex.low = {}; m = pb.ex.life.pay; } const d1 = E.day; while (E.day === d1) { clock += H; quiet(); civ.tick(); } const first = pb.ex.life.pay - m; while (E.day === d1 + 1) { clock += H; quiet(); civ.tick(); }
+  check('shares pay once they were held a whole day', first === 0 && pb.ex.life.pay - m > 0, [first, pb.ex.life.pay - m]);
+  z.broke = { day: E.day, rescue: null }; check('no new planet shares while a business there is bust', /bust/.test(B('extrade', { col: ha.id, n: 1 }).error || '')); z.broke = null;
+  reset(); rich(pa); rich(pb); pa.ex.held = {}; pb.ex.held = { [z.id]: Math.ceil(30000 / z.price) }; }
+{ setB(ha, [['dome', 5], ['mine', 2]]); const b = ha.colony.buildings[1], s0 = W.light.start[24]; b.started = clock - H; b.done = clock + H; W.light.start[24] = clock; const m = pa.res.money, c = pa.res.crystal; A('cancel', { planet: ha.id, building: b.id }); check('an upgrade from before stage 24 gives back only what it cost then', pa.res.money === m && pa.res.crystal === c, [pa.res.money - m, pa.res.crystal - c]); W.light.start[24] = s0; }
 
 // ---- every resource is asked for somewhere
 { const S = A('state', { static: true }).static, need = {}, add = c => { for (const k in c) need[k] = (need[k] || 0) + 1; };

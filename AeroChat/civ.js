@@ -666,6 +666,7 @@ function buildCost(cost, level) {
   if (on(24) && level >= CFG.buildRareFrom) { const top = Math.max(c.metal || 0, c.food || 0, c.minerals || 0); c.crystal = (c.crystal || 0) + Math.round(CFG.buildCrystal * top); if (level >= CFG.maxLevel) c.quantum = (c.quantum || 0) + Math.max(1, Math.round(CFG.buildQuantum * top)); }
   return c;
 }
+const oldBuildCost = (cost, level) => { const c = scaleCost(cost, level); if (level >= CFG.buildMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.buildMoney * Math.max(c.metal || 0, c.food || 0, c.minerals || 0)); return c; }; // stage 20's price
 function canPay(res, cost) { return Object.entries(cost).every(([k, v]) => (res[k] || 0) >= v); }
 function pay(res, cost) { for (const [k, v] of Object.entries(cost)) res[k] = round((res[k] || 0) - v, 3); }
 function gain(res, amt) { for (const [k, v] of Object.entries(amt)) res[k] = round((res[k] || 0) + v, 3); }
@@ -2049,7 +2050,10 @@ function exch() { return world.exch = world.exch || { day: 0, n: 0, biz: {}, fee
 const exDay = (t = now()) => Math.floor((t - since(17)) / (24 * H));
 const exAt = d => since(17) + d * 24 * H; // when day d's settle runs
 function exNews(text, cls = '') { const E = exch(); E.feed.unshift({ d: E.day, text, cls, ...(on(20) && E.mk ? { at: mkAt(E.mk.d) } : {}) }); E.feed.length = Math.min(E.feed.length, 60); }
-function exMe(p) { return p.ex = p.ex || { held: {}, cs: {}, savvy: CFG.bizSavvy, talk: [-1, 0], round: -1, paper: -1, dbl: -1, lock: {}, rum: [], traded: -1, side: null }; }
+function exMe(p) { return p.ex = p.ex || { held: {}, cs: {}, savvy: CFG.bizSavvy, talk: [-1, 0], round: -1, paper: -1, dbl: -1, lock: {}, rum: [], traded: -1, side: null, ...(on(24) ? { low: {} } : {}) }; }
+// stage 24: shares pay once they were held a whole day (X.low = the fewest since the last payday), at the day's average price. Buying just before payday and selling right after pays nothing
+const heldDay = (X, id) => (on(24) && X.low ? Math.min(X.held[id] || 0, X.low[id] || 0) : X.held[id] || 0);
+const payPrice = b => { const h = on(24) && b.h ? b.h.slice(-Math.round(24 / CFG.mkHours)) : []; return h.length ? h.reduce((a, x) => a + x, 0) / h.length : b.price; };
 const bizIn = id => Object.values(exch().biz).filter(b => b.planet === id);
 const clampP = x => Math.max(CFG.bizMin, Math.min(CFG.bizTop, Math.round(x * 100) / 100));
 function colIndex(id, back = 0) { // the colony ticker: 100 x today's prices / their starting prices, like the mini game's city index
@@ -2088,11 +2092,15 @@ const bizCostNow = key => { // stage 24: your first business is cheap and each n
 };
 const bizMinBid = b => Math.round(CFG.bizCost.money * Math.max(1, b.price / CFG.bizStart));
 const bizCount = key => Object.values(exch().biz).filter(b => b.owner === key).length;
-function bizClose(b) { // an AI business is taken over: everybody holding its shares is paid out, its traders and fund cash out, it leaves its planet
+function bizClose(b) { const b0 = b.price; // an AI business is taken over: everybody holding its shares is paid out, its traders and fund cash out, it leaves its planet
   const E = exch(), M = E.mk, id = b.planet, L = bizIn(id), i = L.indexOf(b), c = M && M.c[id], ci = colIndex(id);
+  // stage 24: the pay-out is what all those shares would fetch together, so nobody drives a price up just before a friend's takeover
+  const P = Object.values(world.players).filter(p => p.ex), all = P.reduce((a, p) => a + (p.ex.held[b.id] || 0), 0), allC = ci === null ? 0 : P.reduce((a, p) => a + (p.ex.cs[id] || 0), 0); let fb = 1, fc = 1;
+  if (on(24) && c) { if (all) { const Q = mkQuote(b, id, all, true); fb = Q.money / CFG.bizSell / (all * b.price); Q.go(); } if (allC) fc = mkQuote(null, id, allC, true).money / CFG.bizSell / (allC * ci); }
+  const px = all && on(24) && c ? b0 : b.price;
   for (const [k, p] of Object.entries(world.players)) {
     const X = p.ex; if (!X) continue;
-    const n = X.held[b.id] || 0, cs = ci !== null ? X.cs[id] || 0 : 0, got = Math.floor(n * b.price) + Math.floor(cs * ci);
+    const n = X.held[b.id] || 0, cs = ci !== null ? X.cs[id] || 0 : 0, got = Math.floor(n * px * Math.min(1, fb)) + Math.floor(cs * ci * Math.min(1, fc));
     delete X.held[b.id]; delete X.lock[b.id]; if (X.stop) { delete X.stop[b.id]; if (cs) delete X.stop['c:' + id]; } if (cs) delete X.cs[id];
     if (got) { gain(p.res, { money: got }); life(X).got += got; logTo(k, '🎩', `${b.name} was taken over and closed: your ${n ? `${n} shares` : ''}${n && cs ? ' and ' : ''}${cs ? `${cs} ${exName(id)} planet shares` : ''} were bought out for ${amtText({ money: got })}.`, true); }
   }
@@ -2173,7 +2181,7 @@ function bizDeals(t) { // offers run out, bidding wars end; how many things chan
     const b = E.biz[id], A = world.players[w.by], O = b && world.players[b.owner];
     if (!b || !O) { if (A) gain(A.res, { money: w.a }); if (O) gain(O.res, { money: w.o }); continue; }
     const aWins = w.a >= CFG.bizBidMul * w.o, wk = aWins ? w.by : b.owner, lk = aWins ? b.owner : w.by, ws = aWins ? w.a : w.o, ls = aWins ? w.o : w.a, W = world.players[wk], Lp = world.players[lk];
-    const back = Math.floor(ls * CFG.bizBidBack), n = Math.floor(ws / b.price);
+    const back = Math.floor(ls * CFG.bizBidBack), n = mkStake(b, ws);
     if (back && Lp) gain(Lp.res, { money: back });
     if (n && W) { const X = exMe(W); X.held[b.id] = (X.held[b.id] || 0) + n; life(X).put += ws; }
     if (aWins) b.owner = w.by;
@@ -2199,6 +2207,7 @@ function bizStart(key, planetId, name, kind, target) {
   pay(p.res, cost);
   if (tgt) { exNews(`🦈 Hostile takeover: ${p.name} takes over ${tgt.name} (${tgt.tick}) on ${exName(tgt.planet)}. It closes, and its shareholders are paid out.`, 'war'); bizClose(tgt); }
   const id = 'z' + (++E.n), b = E.biz[id] = { id, owner: key, planet: planetId, name, kind, tick: uniqTick(name, Object.values(E.biz).map(x => x.tick)), price: CFG.bizStart, p0: CFG.bizStart, hist: [CFG.bizStart], next: (rand() * 2 - 1) * CFG.bizMove, mood: null, broke: null, made: E.day };
+  if (on(24) && bizIn(planetId).length > 2) { const L = bizIn(planetId).filter(x => x !== b), was = L.reduce((a, x) => a + x.price, 0) / L.reduce((a, x) => a + x.p0, 0); if (was > 0) b.p0 = b.price / was; } // the planet ticker stays where it was
   if (on(20)) mkJoin(b);
   exNews(`🎩 New on the Exchange: ${b.name} (${b.tick}), a ${BIZ_KINDS[kind].name} on ${pl.name}, at ${b.price}.`, 'good');
   if (bizIn(planetId).length === 2) { const L = bizIn(planetId); pl.colony.exTick = uniqTick(pl.name, Object.values(world.planets).map(x => x.colony && x.colony.exTick).filter(Boolean)); exNews(`🎩 ${pl.name} now has its own planet ticker, ${pl.colony.exTick}, which follows ${L.map(z => z.name).join(' and ')}.`, 'good'); }
@@ -2332,10 +2341,11 @@ function exSettle() { // one day on the Exchange
   for (const [k, p] of Object.entries(world.players)) {
     const X = p.ex; if (!X) continue;
     for (const r of X.rum) if (r.due === undefined && r.md === undefined && r.d < d) { const b = E.biz[r.biz]; r.due = d; r.right = !!b && (b.price >= r.from) === r.up; }
-    if (d % CFG.bizDividendDays) continue;
-    let v = 0; for (const [id, n] of Object.entries(X.held)) { const b = E.biz[id]; if (b && !b.broke && n > 0) v += n * b.price; }
+    if (d % CFG.bizDividendDays) { if (on(24)) X.low = { ...X.held }; continue; }
+    let v = 0; for (const [id, n] of Object.entries(X.held)) { const b = E.biz[id]; if (b && !b.broke && n > 0) v += heldDay(X, id) * payPrice(b); }
     let div = Math.floor(v * CFG.bizDividend * (X.dbl >= d ? 2 : 1));
     if (div >= 1) { gain(p.res, { money: div }); if (on(20)) life(X).pay += div; logTo(k, '🪙', `Dividends from the Galaxy Exchange: ${amtText({ money: div })}${X.dbl >= d ? ' (doubled for your rescue)' : ''}.`); }
+    if (on(24)) X.low = { ...X.held };
   }
   if (!E.war && d >= E.warNext) { // the two biggest colony tickers clash
     const C = Object.values(world.planets).filter(pl => pl.colony && colIndex(pl.id) !== null).map(pl => [pl.id, bizIn(pl.id).reduce((a, b) => a + b.price, 0)]).sort((x, y) => y[1] - x[1]);
@@ -2495,9 +2505,24 @@ const exCap = (key, id) => { // Money's worth of shares one player can hold on a
   return Math.round(CFG.mkCap[derive(pl).tier] * Math.max(1, ...bizIn(id).map(b => b.lvl || 1)) ** 0.5 * (pl.colony.owner === key ? (on(24) ? CFG.capOwn24 : CFG.mkCapOwn) : on(24) ? CFG.capFriend24 : 1));
 };
 const ownCap = b => { const pl = world.planets[b.planet]; return Math.round(CFG.mkCap[pl && pl.colony ? derive(pl).tier : 0] * CFG.capOwn24); }; // stage 24: shares in your own business, wherever it stands
+// Stage 24: the price slides along one curve however a trade is cut up. With the old step rule (at most 30% a trade) buying in bits and selling in one go was endless Money
+const mkSlope = w => CFG.mkPlayer * CFG.mkImpact[w];
+function mkSlide(p0, kq) { // price after a trade; kq = slope x shares, under 0 when selling: ln(p1 / p0) + (p1 - p0) / 100 = kq
+  const f = p => Math.log(p / p0) + (p - p0) / 100; if (kq >= f(CFG.bizTop)) return CFG.bizTop; if (kq <= f(CFG.bizMin)) return CFG.bizMin;
+  let p = p0; for (let i = 0; i < 40; i++) { const d = (f(p) - kq) / (1 / p + 0.01); p = Math.max(CFG.bizMin, Math.min(CFG.bizTop, p - d)); if (Math.abs(d) < 1e-9) break; } return p;
+}
+function mkWorth(p0, k, q) { // [Money for q shares, the price after]; past the lowest and highest price the rest trades at that price
+  const p1 = mkSlide(p0, k * q), used = (Math.log(p1 / p0) + (p1 - p0) / 100) / k; return [Math.abs((p1 - p0 + (p1 * p1 - p0 * p0) / 200) / k) + Math.max(0, Math.abs(q) - Math.abs(used)) * p1, p1];
+}
+function mkStake(b, money) { // the stake of a bidding war buys shares at what they really cost; how many
+  const c = exch().mk && exch().mk.c[b.planet]; if (!on(24) || !c) return Math.floor(money / b.price);
+  const k = mkSlope(c.w), p0 = b.price, p1 = Math.min(CFG.bizTop, Math.sqrt(10000 + 200 * (k * money + p0 + p0 * p0 / 200)) - 100), cost = (p1 - p0 + (p1 * p1 - p0 * p0) / 200) / k;
+  const n = Math.floor((Math.log(p1 / p0) + (p1 - p0) / 100) / k + Math.max(0, money - cost) / p1); b.price = clampP(p1); b.flow = (b.flow || 0) + n; return n;
+}
 // What a trade would do: [Money paid or got, what to move]. Planet shares spread over every business there
 function mkQuote(b, id, n, sell) {
   const w = exch().mk.c[id].w, L = b ? [b] : bizIn(id).filter(x => !x.broke), sum = b ? 0 : bizIn(id).reduce((a, x) => a + x.price, 0), q = b ? n : n * colIndex(id) / sum; let v = b ? 0 : q * bizIn(id).filter(x => x.broke).reduce((a, x) => a + x.price, 0);
+  if (on(24)) { const to = L.map(x => { const [m, p1] = mkWorth(x.price, mkSlope(w), sell ? -q : q); v += m; return p1; }); return { money: sell ? Math.floor(v * CFG.bizSell) : Math.ceil(v), go: () => L.forEach((x, i) => { x.flow = (x.flow || 0) + (sell ? -q : q); x.price = clampP(to[i]); }) }; }
   for (const x of L) { const p1 = Math.max(CFG.bizMin, Math.min(CFG.bizTop, x.price * Math.max(0.7, Math.min(1.3, 1 + (sell ? -1 : 1) * CFG.mkPlayer * CFG.mkImpact[w] * q / (1 + x.price / 100))))); v += q * (x.price + p1) / 2; }
   return { money: sell ? Math.floor(v * CFG.bizSell) : Math.ceil(v), go: () => { for (const x of L) { mkMove(x, w, sell ? -q : q, CFG.mkPlayer); x.price = clampP(x.price); } } };
 }
@@ -2510,9 +2535,10 @@ function mkTrade(key, body, n, sell) {
     if (warFreeze(id)) return 'A price war is on there: nobody can sell until it ends.';
     if (b && X.lock[b.id] > E.day) return `You promised to stand by ${b.name}: no selling until day ${X.lock[b.id]}.`;
     if (have < n) return `You have ${have} of those shares.`;
-    const Q = mkQuote(b, id, n, true); Q.go(); gain(p.res, { money: Q.money }); life(X).got += Q.money; bag[k] = have - n;
+    const Q = mkQuote(b, id, n, true); Q.go(); gain(p.res, { money: Q.money }); life(X).got += Q.money; bag[k] = have - n; if (b && X.low && X.low[k] > have - n) X.low[k] = have - n;
     if (!bag[k]) { delete bag[k]; if (X.stop) delete X.stop[b ? k : 'c:' + k]; }
   } else {
+    if (on(24) && !b && bizIn(id).some(x => x.broke)) return `A business on ${exName(id)} is bust: no new planet shares until it is rescued.`;
     const Q = mkQuote(b, id, n, false), cap = exCap(key, id);
     if (!canPay(p.res, { money: Q.money })) return `${n} shares cost ${amtText({ money: Q.money })}.`;
     if (on(24) && b && b.owner === key) { const own = ownCap(b); if (have * b.price + Q.money > own) return `You can hold at most ${amtText({ money: own })} in shares of your own business. Let other players back it, and put your Money into theirs.`; }
@@ -2553,8 +2579,8 @@ function mkTalk(X) { // a rumour about news that is already on its way
   X.rum.unshift(r); X.rum.length = Math.min(X.rum.length, 12);
   return { rumour: r };
 }
-const bizOutside = b => Object.entries(world.players).reduce((a, [k, p]) => a + (k !== b.owner && p.ex ? (p.ex.held[b.id] || 0) * b.price : 0), 0); // what other players hold in it
-const bizBonus = b => Math.min(on(24) ? CFG.bizBackMax24 : CFG.bizBackMax, CFG.bizBack * bizOutside(b) / CFG.bizBackPer);
+const bizOutside = (b, due) => Object.entries(world.players).reduce((a, [k, p]) => a + (k !== b.owner && p.ex ? (due ? heldDay(p.ex, b.id) * payPrice(b) : (p.ex.held[b.id] || 0) * b.price) : 0), 0); // what other players hold in it
+const bizBonus = (b, due) => Math.min(on(24) ? CFG.bizBackMax24 : CFG.bizBackMax, CFG.bizBack * bizOutside(b, due) / CFG.bizBackPer);
 // stage 24: what a business is follows from where it stands: 85% of its takings for sure, and up to 35% more from the colony around it
 const BIZ_SITE = {
   cantina: { per: 0.005, text: 'Earns more with more colonists.', of: (pl, d) => pl.colony.pop },
@@ -2564,15 +2590,16 @@ const BIZ_SITE = {
 };
 const kindLevels = (pl, kind) => pl.colony.buildings.reduce((a, b) => a + (b.kind === kind ? levelOf(b) : 0), 0);
 const bizSite = (pl, kind) => { const S = BIZ_SITE[kind]; return S && pl && pl.colony ? round(0.85 + Math.min(0.35, S.per * S.of(pl)), 2) : 1; };
-const bizTakes = b => { // a business whose colony fell makes nothing until somebody lives there again. Its owner can live somewhere else (business deals)
-  const base = (on(24) ? CFG.bizTake24 : CFG.bizTake) * b.price / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b)), pl = world.planets[b.planet];
+const bizTakes = (b, due) => { // due = today's payday: only what was held all day counts
+  // a business whose colony fell makes nothing until somebody lives there again. Its owner can live somewhere else (business deals)
+  const base = (on(24) ? CFG.bizTake24 : CFG.bizTake) * payPrice(b) / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b, due)), pl = world.planets[b.planet];
   if (!on(24) || !b.owner) return Math.round(base);
   return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length))) : 0;
 };
 function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners
   const o = world.players[b.owner]; if (!o) return;
-  const v = bizTakes(b); gain(o.res, { money: v });
-  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * CFG.bizCut[tierIn(p, b)] + (on(24) && v ? CFG.bizYield * (p.ex.held[b.id] || 0) * b.price : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
+  const v = bizTakes(b, true); gain(o.res, { money: v });
+  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * CFG.bizCut[on(24) ? CFG.bizTiers.filter(t => heldDay(p.ex, b.id) * payPrice(b) >= t).length : tierIn(p, b)] + (on(24) && v ? CFG.bizYield * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
 }
 const BIZ_GROW = { cantina: { money: 12000, food: 1500 }, yard: { money: 12000, metal: 8000, titanium: 80 }, lab: { money: 12000, science: 2500, crystal: 150 }, post: { money: 12000, minerals: 5000, energy: 5000 } }; // stage 24: every kind grows on something else
 const growCost = b => (on(24) ? scaleAmt(BIZ_GROW[b.kind] || BIZ_GROW.post, CFG.bizGrowX24 ** ((b.lvl || 1) - 1)) : { money: Math.round(CFG.bizGrow * CFG.bizGrowX ** ((b.lvl || 1) - 1)) });
@@ -3289,7 +3316,7 @@ function api(key, name, body) {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       const col = planet.colony, i = col.buildings.findIndex(x => x.id === body.building), b = col.buildings[i];
       if (!b || !b.done) return err('Nothing is being built there.');
-      gain(me.res, buildCost(BUILD[b.kind].cost, b.level + 1));
+      gain(me.res, on(24) && b.started < since(24) ? oldBuildCost(BUILD[b.kind].cost, b.level + 1) : buildCost(BUILD[b.kind].cost, b.level + 1)); // a construction from before stage 24 gives back what it cost then
       if (b.level === 0) col.buildings.splice(i, 1); else b.done = null;
       save();
       return ok(key, planet);
@@ -3523,7 +3550,7 @@ function api(key, name, body) {
     }
     case 'cancelresearch': {
       if (!me.research) return err('Nothing is being researched.');
-      gain(me.res, me.research.paid || labCost(me, me.research.id));
+      gain(me.res, me.research.paid || TIER_COST[TECH[me.research.id].t].cost);
       me.research = null;
       save();
       return ok(key, null);

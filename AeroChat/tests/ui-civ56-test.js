@@ -78,7 +78,7 @@ app.whenReady().then(async () => {
   // visit Pip and cheer
   await click('Star Map');
   await wait(400);
-  await js(`const n = [...document.querySelectorAll('.cv-pl')].find(x => x.textContent.includes('Pip')); n.click(); await new Promise(r => setTimeout(r, 300));`);
+  await js(`const n = [...document.querySelectorAll('.cv-pl')].find(x => (x.dataset.tip || x.title || '').includes('Pip’s colony')); n.click(); await new Promise(r => setTimeout(r, 300));`);
   await click('Visit Pip');
   await wait(400);
   await click('Cheer');

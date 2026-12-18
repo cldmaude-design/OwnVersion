@@ -193,7 +193,7 @@ app.whenReady().then(async () => {
   civ.api('bolt', 'Bolt', { type: 'civ.walk', planet: home.id, leave: true });
   civ._spawn(pb.home, 'blob');
   await click('.cv-nav .btn', 'Map', 1300);
-  await js(`const p = [...document.querySelectorAll('.cv-pl')].find(n => (n.querySelector('.tag') || {}).textContent === 'Bolt'); p.click(); await new Promise(r => setTimeout(r, 700));`);
+  await js(`const p = [...document.querySelectorAll('.cv-pl')].find(n => (n.dataset.tip || n.title || '').includes('Bolt’s colony')); p.click(); await new Promise(r => setTimeout(r, 700));`);
   await clicks('Visit Bolt', '#galaxy button', 'Visit Bolt', 1600);
   check(await has('.cv-pbar') && !(await has('button.cv-prep')), 'a visitor gets the action bar and no preparations');
   for (const [a, b] of [[1280, 800], [1024, 700], [900, 700]]) { await size(a, b); await clean(`visitor at ${a}x${b}`); await shot(`11-visit-${a}`); }
