@@ -282,7 +282,7 @@ const RICH = { metal: 9000, minerals: 9000, food: 9000, energy: 9000, crystal: 5
   // ---- random invasions from the tick ----
   const col = W.planets[bHome].colony;
   while (col.buildings.reduce((a, b) => a + b.level, 0) < 8) col.buildings.push({ id: 'bx' + col.buildings.length, kind: 'flowers', level: 1, done: null, started: 0 });
-  col.founded -= 4 * 3600000; col.lastInv = 0;
+  col.founded -= 4 * 3600000; col.lastInv = 0; delete col.calmTo; // stage 19: an earlier lost raid gave it time to recover
   const made0 = pb.made; pb.made = Date.now();
   W.invasions = W.invasions.filter(i => i.planet !== bHome);
   civ._setRand(() => 0); civ.tick(); civ._setRand(() => 0.5);

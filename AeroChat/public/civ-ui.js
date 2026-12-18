@@ -2090,6 +2090,9 @@ window.AeroCiv = function (A) {
       if (x.has) box.appendChild(el('div', { class: 'cv-prep chosen sup' }, el('b', { text: `${u.icon} ${u.name}` }), u.desc));
       else box.appendChild(el('button', { class: 'cv-prep sup', disabled: none || !canPay(x.cost), title: none ? 'No fighting ships here' : 'Once per raid', onclick: () => act('supply', { supply: k }) }, el('b', { text: `${u.icon} ${u.name} · ${amtList(x.cost)}` }), u.desc + ' ', none ? el('small', { text: 'No fighting ships here.' }) : toHold(x.win)));
     }
+    const g = ST.GUARDS, x = inv.plan.guards; // stage 19: guards paid in Money
+    if (g && x) box.appendChild(x.has ? el('div', { class: 'cv-prep chosen sup cv-guards' }, el('b', { text: `${g.icon} ${g.name}` }), `+${Math.round(g.bonus * 100)}% colony defense for this raid.`)
+      : el('button', { class: 'cv-prep sup cv-guards', disabled: !canPay(x.cost), title: 'Once per raid', onclick: () => act('supply', { supply: 'guards' }) }, el('b', { text: `${g.icon} ${g.name} · ${amtList(x.cost)}` }), `+${Math.round(g.bonus * 100)}% colony defense for this raid, paid in Money. `, toHold(x.win)));
   }
   function packBox(box, inv) { // stage 13: Rations and Spare Parts, one of each per raid
     for (const [k, u] of Object.entries(ST.PACKS)) {
@@ -2219,6 +2222,7 @@ window.AeroCiv = function (A) {
       el('b', { text: 'Colony' }), el('span', { text: !lit(3) ? `${d.defense} (turrets, shields and colonists)` : d.def ? [['base', d.def.core], ['turrets', d.def.turret], ['shields', d.def.shield], ['research', d.def.tech]].filter(([, v]) => v >= 1).map(([k, v]) => `${Math.round(v)} ${k}`).join(' + ') + ` = ${d.defense}` : String(d.defense) }),
       el('b', { text: 'Ships here' }), el('span', {}, c.docked.length ? c.docked.map(s => el('span', { title: s.name, style: { marginRight: '4px' } }, shipSVG(s.cls, s.paint, 30))) : 'none')));
     if (c.own && !c.invasion && d.defense < 30 && c.buildings.reduce((a, b) => a + b.level, 0) >= 6) sec.appendChild(el('div', { class: 'cv-warn', text: '☠️ Raiders hit growing colonies. Lost raids cost supplies, colonists and buildings, and an undefended outpost can be wiped out. Build Defense Turrets and station a Defender.' }));
+    if (c.own && c.calmTo > now()) sec.appendChild(el('div', { class: 'cv-warn cv-calm', style: { background: '#e6f6ff' }, text: `⏱️ Time to recover after a heavy loss: no raids here for ${fmtDur(c.calmTo - now())}.` }));
     if (c.own && me.protectedUntil > now()) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e6f6ff' }, text: `🛡️ New-arrival protection: no raids for ${fmtDur(me.protectedUntil - now())}. Use it to build defenses.` }));
     if (c.own && c.role) sec.appendChild(roleBox(c));
     if (c.own && c.orders) sec.appendChild(ordersBox(c));
@@ -2293,6 +2297,10 @@ window.AeroCiv = function (A) {
         `${o.desc} ${o.vs.length ? `+${pct(LT().order)} defense against ${o.vs.map(f => ST.FACTIONS[f].name).join(' and ')}, ${LT().orderOther ? `+${pct(LT().orderOther)} against others` : 'nothing against others'}. ` : ''}`, el('small', { text: ST.PREPS[o.as].cost })));
     }
     if (V.now) box.appendChild(el('button', { class: 'btn tiny silver', style: { marginTop: '4px' }, text: 'No standing order', onclick: () => act('order', { order: '' }) }));
+    const g = ST.GUARDS; // stage 19: Hired guards while you're away, optional
+    if (g) box.appendChild(el('button', { class: 'cv-prep cv-guardauto' + (c.guards ? ' chosen' : ''), title: c.guards ? 'Click to stop it' : 'Click to turn it on', onclick: () => act('guards', { on: !c.guards }) },
+      el('b', { text: `${c.guards ? '✓ ' : ''}${g.icon} ${g.name} while you’re away: ${c.guards ? 'on' : 'off'}` }),
+      `+${Math.round(g.bonus * 100)}% colony defense for a raid you’re not there for, at about ${g.money} Money per point of raid strength. Only when your chance to hold is under ${g.below}%, at most ${g.perDay} times a day.`));
     if (c.invasion) box.appendChild(el('div', { class: 'cv-why', style: { fontSize: '11px' }, text: 'A change counts from the next raid. For the one on its way, use the raid card.' }));
     return box;
   }
@@ -2332,7 +2340,8 @@ window.AeroCiv = function (A) {
         el('b', { text: `${rp.won ? '🛡️ Held' : rp.wiped ? '☠️ Colony lost' : rp.partial ? `🛡️ Held ${rp.held} of ${rp.waves} waves` : '💥 Raided'} at ${rp.planet}${rp.helped ? ` (helping ${rp.owner})` : ''}` }), rp.tough ? el('span', { class: 'cv-tough', title: 'You won a raid that looked lost', text: '🔥 Tough win' }) : null,
         rp.reason && !rp.helped ? el('div', { class: 'cv-reason', text: `👉 Main reason: ${rp.reason.text}` }) : null,
         el('div', { text: `${f.name}: strength ${rp.strength}, rolled ${rp.alienRoll}. Defense ${rp.base} + ships ${rp.shipPower}, rolled ${rp.defRoll}.` }),
-        rp.alert || rp.prep || (rp.sup || []).length ? el('div', { text: [rp.alert ? 'Garrison Alert' : '', rp.prep && ST.PREPS[rp.prep] ? ST.PREPS[rp.prep].name : '', ...(rp.sup || []).map(k => ((ST.SUPPLIES || {})[k] || {}).name)].filter(Boolean).join(' · ') }) : null,
+        rp.alert || rp.prep || (rp.sup || []).length ? el('div', { text: [rp.alert ? 'Garrison Alert' : '', rp.prep && ST.PREPS[rp.prep] ? ST.PREPS[rp.prep].name : '', ...(rp.sup || []).map(k => (k === 'guards' ? ST.GUARDS || {} : (ST.SUPPLIES || {})[k] || {}).name)].filter(Boolean).join(' · ') }) : null,
+        rp.guardsAuto ? el('div', { class: 'cv-gauto', text: `⚔️ Hired guards came by your standing purchase for 🪙 ${fmtN(rp.guardsAuto)}.` }) : null,
         raidWhy(rp),
         rp.ships.length ? el('div', { text: 'Ships: ' + rp.ships.map(s => `${s.name} (${s.owner}) ${s.destroyed ? '💀 destroyed' : `−${s.dmg}❤`}`).join(', ') }) : el('div', { text: 'No ships defended.' }),
         rp.helpers.length ? el('div', { text: '🤝 Helpers: ' + rp.helpers.join(', ') }) : null,
@@ -2344,6 +2353,7 @@ window.AeroCiv = function (A) {
             rp.shipsLost && rp.shipsLost.length ? el('div', { text: 'Ships lost: ' + rp.shipsLost.map(x => `${x.name} (${x.owner})`).join(', ') }) : null,
             rp.partial ? el('div', { style: { color: '#3d6584' }, text: 'You held part of the attack, so losses were halved, no building was hit and no ship was destroyed.' }) : null,
             rp.mercy ? el('div', { style: { color: '#3d6584' }, text: lit(2) ? 'You were away, so losses were halved and no buildings were hit.' : 'You were away, so the damage was limited.' }) : null,
+            rp.calm ? el('div', { class: 'cv-calmrep', style: { color: '#3d6584' }, text: `⏱️ ${rp.planet} gets ${rp.calm} hours to recover: no new raid there until then.` }) : null,
             rp.hint ? el('div', { style: { color: '#3d6584' }, text: 'Next time: ' + rp.hint }) : null),
         el('small', { text: new Date(rp.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })));
   }

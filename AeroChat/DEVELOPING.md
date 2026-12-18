@@ -127,6 +127,15 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A rule that starts in week 3 for each player: compare `now()` with `seasonOf(p).t + (week - 1) * weekMs()`; it is per player, so new players get their two easy weeks too.
 - A screen test can't read hidden odds from the raid: the run keeps `win` for the fight, only the views drop it. Test the view and the screen, not the raw record.
 
+### Stage 19
+- Before tuning a growth bonus, find what limits growth. In the sim, buildings follow logins (one build per colony per visit, one builder), so more output or faster building didn't add one building. A 40-galaxy prototype answered it in 2 minutes, before any code.
+- A prototype with every new switch at 0 must give the same md5 as the real civ.js: proves the prototype changed nothing else before you read its numbers.
+- A raid-free window: a field the raid roll checks (`calmTo`), plus the same field in the sim's raid windows. Pushing `lastInv` forward would also stretch the 48-hour away cooldown by accident.
+- The sim's own raid windows (`win()` in hybrid-sim.js) copy the game's conditions: any new condition on the raid roll has to go there too, or the sim rolls raids that the game refuses.
+- An old test that resets `lastInv` to force a raid also has to clear new raid-free fields (civ34-test cleared `calmTo`).
+- New icon: check ICON_MAP in public/pixel.js first. 💂 and 🛟 aren't there and showed as nothing; ⚔️ and ⏱️ are.
+- A combined rise is what the owner sees: tune two ideas that both lift raids together, not one at a time.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

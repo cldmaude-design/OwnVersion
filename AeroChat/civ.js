@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 18,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 19,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -183,6 +183,13 @@ const CFG = {
   reasonGap: 10,            // a lost fight blames a choice when the right one would have given at least this many more points to hold
   reasonCut: 0.2,           // or the aliens' profile, when it cut at least this share of your defense
   reasonLuck: 60,           // bad luck: the chance to hold was at least this
+  // stage 19: a safety net and Money for defense. A colony that loses a raid outright gets time to recover, and Money can hire guards for one raid,
+  // by hand during a warning or as an optional standing purchase that only works while you're away.
+  lossShieldHours: 20,      // [0] no new raid on a colony for this long after a raid it lost outright (not partly held)
+  guardsBonus: 0.12,        // Hired guards: added to the colony defense bonuses for one raid
+  guardsMoney: 6,           // their price: Money per point of raid strength
+  guardsBelow: 95,          // the standing purchase only hires them when the chance to hold is below this
+  guardsPerDay: 2,          // and at most this many times a day per player
   patrolBubbles: { easy: 30, hard: 60, heroic: 120 },
   // stage 16: the Galaxy Market. Money buys one lot of a resource at a time: [amount, price in Money, lots a day].
   // Prices are set against what a typical player earns (about 16,000 Money a day from day 14, see ULTRALIGHT-UPDATE.md)
@@ -423,6 +430,8 @@ const SUPPLIES = {
   ammo: { name: 'Turret ammo', icon: '🎯', desc: '+20% colony defense for this raid.', cost: { metal: 2, energy: 1 } },
   plating: { name: 'Hull plating', icon: '🔩', desc: 'Ships here fight 15% better and take half the damage.', cost: { metal: 1.5, minerals: 1 } },
 };
+// stage 19: guards paid in Money, for one normal raid (not elite raids). Bought like a supply, or by the standing purchase while you're away
+const GUARDS = { name: 'Hired guards', icon: '⚔️', desc: 'Extra colony defense for this raid, paid in Money.' };
 // Standing orders (stage 11): a plan you leave behind per colony. It starts with the raid warning, at the same price as the preparation in `as`,
 // and you can still choose something else when you are there. vs = the aliens it is made for.
 const ORDERS = {
@@ -1297,7 +1306,7 @@ function defensePower(inv, prep = inv.prep, sup = inv.sup || {}) { // prep and s
     base = (on(3) ? Math.max(raw * CFG.defenseFloor, Object.values(parts).reduce((a, b) => a + b, 0)) : dv.defense) * (1 + (m['vs_' + inv.faction] || 0));
     const a = on(2) && inv.alert ? CFG.alertDefenseBonus : 0, v = on(2) && prep === 'divert' ? CFG.prepDivertBonus : 0;
     const od = !prep && inv.order && ORDERS[inv.order].as === 'divert' ? (ORDERS[inv.order].vs.includes(inv.faction) ? orderBonus()[0] : orderBonus()[1]) : 0; // a choice of your own takes its place
-    if (on(8)) base *= 1 + a + v + od + (inv.plan || 0) + (sup.ammo ? CFG.ammoDefenseBonus : 0) + (inv.role && ROLES[inv.role].def ? CFG.roleDef : 0) + (pk.parts ? CFG.packPower : 0); // from stage 8 the bonuses add up instead of multiplying
+    if (on(8)) base *= 1 + a + v + od + (inv.plan || 0) + (sup.ammo ? CFG.ammoDefenseBonus : 0) + (sup.guards ? CFG.guardsBonus : 0) + (inv.role && ROLES[inv.role].def ? CFG.roleDef : 0) + (pk.parts ? CFG.packPower : 0); // from stage 8 the bonuses add up instead of multiplying
     else { base *= 1 + a; base *= 1 + v; }
   }
   let ships = 0, who, m;
@@ -1324,7 +1333,7 @@ function raidOdds(total, strength, waves) {
 }
 const wavesOf = inv => on(3) && (FACTIONS[inv.faction].profile || {}).split || 1;
 const oddsOf = (inv, prep = inv.prep, sup = inv.sup || {}) => raidOdds(defensePower(inv, prep, sup).total, attackPower(inv), wavesOf(inv));
-const supplyCost = (inv, id) => scaleAmt(SUPPLIES[id].cost, attackPower(inv));
+const supplyCost = (inv, id) => scaleAmt(id === 'guards' ? { money: CFG.guardsMoney } : SUPPLIES[id].cost, attackPower(inv));
 // for the owner's raid card: what each choice does to the odds, and the most that a lost raid can cost right now
 function raidPlan(inv) {
   const pl = world.planets[inv.planet], col = pl.colony, o = world.players[inv.owner], soft = mods(o).fortify ? 0.5 : 1, sup = inv.sup || {}, take = {};
@@ -1335,6 +1344,7 @@ function raidPlan(inv) {
   return {
     preps: Object.fromEntries(Object.keys(PREPS).map(k => [k, oddsOf(inv, k).win])),
     sup: Object.fromEntries(Object.keys(SUPPLIES).map(k => [k, { has: !!sup[k], cost: supplyCost(inv, k), win: oddsOf(inv, inv.prep, { ...sup, [k]: 1 }).win }])),
+    ...(on(19) ? { guards: { has: !!sup.guards, cost: supplyCost(inv, 'guards'), win: oddsOf(inv, inv.prep, { ...sup, guards: 1 }).win } } : {}),
     ships: defenders(inv).length,
     ...(on(13) && rolesOpen(inv.owner) ? { packs: Object.fromEntries(Object.keys(PACKS).map(k => [k, { n: packsOf(o)[k], has: !!(inv.packs || {})[k], win: oddsOf({ ...inv, packs: { ...inv.packs, [k]: 1 } }).win }])) } : {}),
     risk: { take, pop: prepIs(inv) === 'shelter' ? 0 : Math.max(0, Math.min(Math.floor(col.pop) - 1, Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1]) * soft))), levels: Math.round(CFG.raidBuildingHits * soft), wipe: o.home !== inv.planet && !defenders(inv).length },
@@ -1344,6 +1354,15 @@ function invasionView(inv) {
   const pl = world.planets[inv.planet], f = FACTIONS[inv.faction];
   return { id: inv.id, planet: inv.planet, planetName: pl ? pl.name : '?', owner: pl && pl.colony ? pl.colony.ownerName : '?', ownerKey: inv.owner, faction: inv.faction, name: f.name, icon: f.icon, strength: attackPower(inv), alert: !!inv.alert, prep: inv.prep || null, hitAt: inv.hitAt, spawn: inv.spawn, status: inv.status, wipeRisk: !!(pl && world.players[inv.owner] && world.players[inv.owner].home !== inv.planet), defense: defensePower(inv), ...(on(8) ? { odds: oddsOf(inv), waves: wavesOf(inv) } : {}), ...(on(11) ? { order: inv.order || null, ease: inv.ease } : {}), ...(inv.role || inv.drawn ? { role: inv.role, foe: roleFoe(inv), drawn: inv.drawn } : {}), helpers: [...new Set(defenders(inv).filter(d => d.key !== inv.owner).map(d => d.p.name))] };
 }
+// stage 19: the standing purchase. Hires guards for a raid nobody is there for, when it helps, if the Money is there, at most guardsPerDay a day
+function autoGuards(inv, col, owner) {
+  if (!col.guards || inv.alert || (inv.sup || {}).guards || oddsOf(inv).win >= CFG.guardsBelow) return;
+  const d = dayKey(inv.hitAt), g = owner.guardDay && owner.guardDay.d === d ? owner.guardDay : (owner.guardDay = { d, n: 0 });
+  const cost = supplyCost(inv, 'guards');
+  if (g.n >= CFG.guardsPerDay || !canPay(owner.res, cost)) return;
+  pay(owner.res, cost); g.n++;
+  (inv.sup = inv.sup || {}).guards = 1; inv.guardsAuto = cost.money;
+}
 function resolveInvasion(inv) {
   const planet = world.planets[inv.planet];
   if (planet && planet.colony) settle(planet, inv.hitAt); // before the raid is done: a preparation still holds until now
@@ -1351,6 +1370,7 @@ function resolveInvasion(inv) {
   const f = FACTIONS[inv.faction], owner = world.players[inv.owner], m = mods(owner);
   if (on(13) && !inv.alert && inv.order && ORDERS[inv.order].as === 'divert') for (const k of Object.keys(PACKS)) // nobody home: the standing order opens the packs that are needed
     if (packsOf(owner)[k] > 0 && !(inv.packs || {})[k] && (PACKS[k].base || defenders(inv).length) && oddsOf(inv).win < CFG.packBelow) takePack(owner, inv, k);
+  if (on(19)) autoGuards(inv, planet.colony, owner);
   const ds = defenders(inv), dp = defensePower(inv), why = on(11) ? raidWhy(inv, ds) : null;
   // one roll each, or one per wave: every wave has to be held
   const waves = wavesOf(inv), strength = attackPower(inv);
@@ -1385,6 +1405,7 @@ function resolveInvasion(inv) {
   const helpers = [...new Set(ds.filter(d => d.key !== inv.owner).map(d => d.key))];
   const report = { ...(why ? why.tell : {}), id: inv.id, ts: inv.hitAt, planet: planet.name, planetId: planet.id, owner: planet.colony.ownerName, faction: inv.faction, strength, parts: dp.parts, alert: !!inv.alert, prep: inv.prep || null, ...(on(8) ? { sup: Object.keys(inv.sup || {}), partial: part, held } : {}), ...(on(13) ? { role: inv.role, foe: roleFoe(inv), packs: Object.keys(inv.packs || {}), drawn: inv.drawn } : {}), waves, hint: hintOf(f), base: dp.base, shipPower: dp.ships, defRoll, alienRoll, won, ships: shipsOut, helpers: helpers.map(k => world.players[k].name) };
   if (on(18) && !won) report.reason = raidReason(inv, dp, strength, waves, why);
+  if (inv.guardsAuto) report.guardsAuto = inv.guardsAuto;
   if (won) {
     const scale = inv.strength / f.base;
     const loot = scaleAmt(f.reward, scale);
@@ -1454,6 +1475,7 @@ function resolveInvasion(inv) {
         if (b.level <= 0) col.buildings.splice(col.buildings.indexOf(b), 1);
       }
       report.damaged = damaged;
+      if (on(19) && CFG.lossShieldHours && !part) { col.calmTo = inv.hitAt + CFG.lossShieldHours * H / CFG.speed; report.calm = CFG.lossShieldHours; } // time to recover: no new raid here for a while
       syncPlots(planet);
       // 5) unarmed ships docked here can be caught on the pad
       for (const s of [...owner.ships]) {
@@ -2463,6 +2485,7 @@ function colonyView(planet, viewerKey) {
   if (own) {
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
     if (on(11)) v.orders = holding(planet, () => ordersPage(planet));
+    if (on(19)) { v.guards = !!col.guards; if (col.calmTo > now()) v.calmTo = col.calmTo; }
     if (on(13)) v.role = { open: rolesOpen(col.owner), id: col.role && col.role.id || null, on: !!roleOf(col), from: col.role && col.role.id ? col.role.from : null, look: col.look || null, next: roleNext(world.players[col.owner], col), looks: !!world.players[col.owner].ranks && !!world.players[col.owner].ranks.commander, packs: packsOf(world.players[col.owner]), packAt: roleOf(col) && ROLES[col.role.id].pack ? col.role.pack + CFG.packHours * H / CFG.speed : null };
     v.buf = col.buf;
     v.yields = Object.fromEntries(Object.keys(CROPS).map(k => [k, { yield: cropYield(planet, k), ms: growMs(planet, k), locked: cropLocked(planet, k) }]));
@@ -2570,6 +2593,7 @@ function staticView() {
   if (!on(2)) S.PREPS = {};
   if (on(8)) {
     S.SUPPLIES = SUPPLIES;
+    if (on(19)) S.GUARDS = { ...GUARDS, bonus: CFG.guardsBonus, money: CFG.guardsMoney, below: CFG.guardsBelow, perDay: CFG.guardsPerDay, calm: CFG.lossShieldHours };
     S.BUILD = { ...BUILD, storage: { ...BUILD.storage, desc: BUILD.storage.desc + ` Each level also makes room for ${CFG.foodCapPerStorage} more Food from your harvests.` } };
   }
   S.FACTIONS = each(FACTIONS, f => { const { profile, counters, buildDef, immuneOn, counterHint, ...old } = f; return on(3) ? { ...f, counterHint: hintOf(f) } : old; });
@@ -3069,6 +3093,14 @@ function api(key, name, body) {
       save();
       return ok(key, planet);
     }
+    case 'guards': { // stage 19: the standing purchase of Hired guards for this colony, on or off
+      if (!on(19)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      if (!hasOrders(me)) return err('Standing orders come with the rank of Rookie. Win a raid you prepared for.');
+      if (body.on === true) planet.colony.guards = true; else delete planet.colony.guards;
+      save();
+      return ok(key, planet);
+    }
     case 'rolelook': { // what every role would do here. Changes nothing
       if (!on(13)) return err('Unknown request.');
       [planet, e] = ownColony(key, body.planet); if (e) return e;
@@ -3139,7 +3171,7 @@ function api(key, name, body) {
     case 'supply': { // raid supplies: each one once per raid, while the warning runs
       if (!on(8)) return err('Unknown request.');
       [planet, e] = ownColony(key, body.planet); if (e) return e;
-      const id = String(body.supply || ''), su = get(SUPPLIES, id), inv = activeInvasion(planet.id);
+      const id = String(body.supply || ''), su = id === 'guards' ? (on(19) ? GUARDS : null) : get(SUPPLIES, id), inv = activeInvasion(planet.id);
       if (!su) return err('Unknown supplies.');
       if (!inv || inv.hitAt <= now()) return err('There’s no raid coming here.');
       if ((inv.sup || {})[id]) return err(`${su.name} is already on its way.`);
@@ -3696,7 +3728,7 @@ function tick() {
     // maybe some aliens show up
     const owner = world.players[col.owner];
     if (owner && devOf(col) >= CFG.invasionMinDev && t - col.founded >= CFG.invasionGraceHours * H / CFG.speed && t - (col.lastInv || 0) >= (!on(2) ? CFG.before.invasionCooldownHours : t - (owner.seen || 0) >= CFG.mercyHours * H ? CFG.absentCooldownHours : CFG.invasionCooldownHours) * H / CFG.speed
-      && t - (owner.seen || 0) < (on(2) ? CFG.absentMaxDays : CFG.invasionActiveDays) * 24 * H && t - (owner.made || 0) >= CFG.newPlayerShieldHours * H / CFG.speed && !activeInvasion(p.id)) {
+      && t - (owner.seen || 0) < (on(2) ? CFG.absentMaxDays : CFG.invasionActiveDays) * 24 * H && t - (owner.made || 0) >= CFG.newPlayerShieldHours * H / CFG.speed && t >= (col.calmTo || 0) && !activeInvasion(p.id)) {
       const chance = (30 * CFG.speed) / ((on(2) ? CFG : CFG.before).invasionHours * 3600) * (1 + (mods(owner).invFreq || 0));
       if (rand() < chance) { spawnInvasion(drawnTo(p), null, p); changed = true; }
     }
