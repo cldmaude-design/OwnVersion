@@ -121,6 +121,17 @@ m0 = { ...pa.res }; r = A('forge', { n: 2 }); check('the Alien Forge makes Titan
   reset(); rich(pa); rich(pb); pa.ex.held = {}; pb.ex.held = { [z.id]: Math.ceil(30000 / z.price) }; }
 { setB(ha, [['dome', 5], ['mine', 2]]); const b = ha.colony.buildings[1], s0 = W.light.start[24]; b.started = clock - H; b.done = clock + H; W.light.start[24] = clock; civ.tick(); A('hub'); const m = pa.res.money, c = pa.res.crystal; A('cancel', { planet: ha.id, building: b.id }); check('an upgrade from before stage 24 gives back only what it cost then', pa.res.money === m && pa.res.crystal === c, [pa.res.money - m, pa.res.crystal - c]); W.light.start[24] = s0; }
 
+// ---- second round: what the new numbers do
+{ const i = raid(ha, 'robot'), b0 = civ._defense(i, null).base, b1 = civ._defense(i, 'shelter').base, b2 = civ._defense(i, 'evacuate').base, b3 = civ._defense(i, 'divert').base; check('Seal and Shelter help the defense a little, Divert a lot', b1 > b0 && b2 === b1 && b3 > b1, [b0, b1, b2, b3]); W.invasions = []; }
+{ const go = prep => { settleOut(); out.colony.pop = 40; const n = dev(out), x = lose(out, 600, 'robot', prep); return { wiped: x.wiped, lost: n - (out.colony ? dev(out) : 0) }; };
+  const none = go(), seal = go('evacuate'); check('sealed stores keep the colony from being destroyed', none.wiped && !seal.wiped && !!out.colony, [none, seal]);
+  const H2 = prep => { setB(ha, [['dome', 5], ['solar', 5], ['mine', 5], ['lab', 5], ['market', 5]]); delete ha.colony.fix; const n = dev(ha); lose(ha, 900, 'robot', prep); return n - dev(ha); }; const a1 = H2('evacuate'), a2 = H2('shelter'); check('sheltered crews lose half as many levels', a2 <= Math.ceil(a1 * 0.6) && a2 > 0, [a1, a2]); delete ha.colony.fix; quiet(); if (!out.colony) settleOut(); delete out.colony.fix; }
+{ setB(ha, [['dome', 5], ['farm', 5]]); const y = r => { ha.colony.role = r ? { id: r, on: true, t: clock, from: clock, pack: clock } : undefined; return view(A, ha).yields.corn.yield; }; check('a Farm sells a part of its harvest', y('farm').money > 0 && !y().money, y('farm'));
+  const c = r => { y(r); return view(A, ha).derived.caps.metal; }; check('a Factory stores more', c('factory') > c()); delete ha.colony.role; }
+{ const t = pa.tech; pa.tech = t.filter(x => x !== 'detect' && x !== 'survey'); const r0 = view(A, ha).derived.rates.money; pa.tech = [...pa.tech, 'detect']; const r1 = view(A, ha).derived.rates.money; check('Rare Planet Detection brings Money', r1 > r0 * 1.05, [r0, r1]); pa.tech = t; }
+{ const d0 = pa.deep; pa.deep = {}; const t0 = civ._bizTakes(z); pa.deep = { signals: 5 }; check('Far Signals lifts a business', civ._bizTakes(z) > t0); pa.deep = d0; }
+{ const l = view(A, ha).land; check('land costs Crystal too', l.cost.crystal > 0 && l.cost.money > 0, l.cost); }
+
 // ---- every resource is asked for somewhere
 { const S = A('state', { static: true }).static, need = {}, add = c => { for (const k in c) need[k] = (need[k] || 0) + 1; };
   for (const k of ['BUILD', 'SHIPS', 'FARM_UP']) for (const x of Object.values(S[k])) add(x.cost); for (const t of S.TIER_COST) if (t) add(t.cost); for (const x of Object.values(me().deepNext)) add(x.cost);
