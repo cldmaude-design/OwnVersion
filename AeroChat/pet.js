@@ -8,9 +8,10 @@ const STEP = 5 * 60000;          // simulation step
 const HOUR = 3600000;
 const MAX_CATCHUP = 21 * 24 * HOUR;
 
-// Pets have their own stage switch (Star Colonies has CFG.lightStage in civ.js). 21 = the old rules, 22 = better pets (stage 22a), 23 = adventures and growing up (stage 22b).
+// Pets have their own stage switch (Star Colonies has CFG.lightStage in civ.js). 21 = the old rules, 22 = better pets (stage 22a), 23 = adventures and growing up (stage 22b),
+// 24 = together (stage 23: races, two mini-games, the room pet, eggs).
 const CFG = {
-  stage: Number(process.env.AEROCHAT_PET_STAGE) || 23,
+  stage: Number(process.env.AEROCHAT_PET_STAGE) || 24,
   need: { food: 3, foodAsleep: .75, fun: 2.5, funAsleep: .5, rest: 16, tire: 4 }, // points an hour
   floor: 5,                 // needs never go lower
   perkTo: 60,               // one visit lifts a sad pet to this
@@ -36,6 +37,14 @@ const CFG = {
   pal: { friend: 3, best: 7, kept: 40, roomMin: 10 }, // days two pets spent together; a trip adds one more
   gift: { friend: .15, best: .25 },   // chance on a day they meet, at most one gift a day
   asksKept: 10,
+  // stage 23 (CFG.stage 24)
+  games: { perDay: 15, win: 3 },      // Bubbles a day from all pet games together; a win pays this much
+  bubbles: { sec: 20, n: 24, win: 14, early: 2 }, // catch the bubbles: how long, how many fall, how many to win, seconds of slack
+  pattern: { colors: 4, start: 3, win: 6, max: 9 }, // copy the pattern: first length, length to win, longest
+  race: { joinSec: 20, runSec: 30, min: 2, max: 6, luck: .6, cheer: .02, cheersMax: 3, cap: 40, spread: .3,
+    w: { speed: 1, strength: .5, charm: .2, brains: .2 } }, // how much each stat counts, up to `cap` points
+  room: { name: 'Pebble', species: 'cloudlet', color: 'lilac', need: { food: 2, fun: 2 }, meal: 30, play: 25, sickChance: 1 / 7, sickMaxH: 48, cure: 3, pagesKept: 8, activeKept: 200 },
+  egg: { everyDays: 7, maxPets: 8 },
 };
 const on = n => CFG.stage >= n;
 
@@ -410,6 +419,7 @@ function ready(L, t, rnd) {
     L.did = { trip: 0, play: 0, day: '', t: 0, p: 0 };
     L.trip = null; L.back = null; L.grew = false; L.pals = [];
   }
+  if (on(24) && L.eggAt === undefined) L.eggAt = 0;    // stage 23: when it last had an egg
 }
 function shift(L, ms) { for (const k of ['born', 'nextPoop', 'nextMisbehave', 'sleptAt', 'sickAt', 'poopAt', 'lowAt']) if (L[k]) L[k] += ms; }
 const better = (a, b) => (own(FORMS, a) && FORMS[a].level > FORMS[b].level ? a : b);
@@ -525,7 +535,8 @@ function act22(pet, action, arg, { t, rnd, award, pal, planets }) {
   }
   if (L.dead) return err(`${name} is in the Star Garden. Bring it back, or hatch a new egg.`);
   if (stageOf(L, t).key === 'egg') return err('The egg is still warming up. It will hatch soon!');
-  const r = on(23) && own(CARE23, action) ? CARE23[action](pet, arg, { t, rnd, pal, planets }) : care22(L, name, action, arg, { t, rnd, award, pet });
+  const C = on(24) && own(CARE24, action) ? CARE24 : on(23) && own(CARE23, action) ? CARE23 : null;
+  const r = C ? C[action](pet, arg, { t, rnd, pal, planets, award }) : care22(L, name, action, arg, { t, rnd, award, pet });
   if (r.ok) {
     if (r.perked === undefined && perk(L) && !r.round) r.msg = `${name} is so happy to see you! ${r.msg}`.trim();
     if (L.bondDay !== dayKey(t)) { L.bondDay = dayKey(t); L.bond++; }
@@ -562,7 +573,8 @@ function care22(L, name, action, arg, { t, rnd, award, pet }) {
         return { ok: true, anim: 'happy', toy: arg, msg: love ? `${name} won’t let go of the ${toy}!${news ? ' Its favorite toy, noted on the card.' : ''}` : `${name} plays with the ${toy}.` };
       });
     }
-    case 'play': { // one round of "Which way will it look?"; arg = 'l' | 'r'
+    case 'play': { // one round of "Which way will it look?"; arg = 'l' | 'r'. Replaced by two mini-games in stage 23 (CFG.stage 24)
+      if (on(24)) return err('That game is gone. Try catch the bubbles or copy the pattern!');
       if (L.sick) return err(`${name} needs some rest first.`);
       if (arg !== 'l' && arg !== 'r') return err('Pick left or right.');
       if (!L.game) L.game = { round: 0, wins: 0 };
@@ -573,10 +585,7 @@ function care22(L, name, action, arg, { t, rnd, award, pet }) {
         const won = L.game.wins >= 3; let bonus = 0;
         if (on(23)) didIt(L, 'play', t);
         L.game = null; L.energy = clamp(L.energy - 8, CFG.floor); L.fun = clamp(L.fun + (won ? 25 : 12));
-        if (won) {
-          if (L.plays.day !== dayKey(t)) L.plays = { day: dayKey(t), n: 0 };
-          if (L.plays.n < PLAY_REWARDS_PER_DAY) { L.plays.n++; bonus = PLAY_REWARD; award(bonus); }
-        }
+        if (won) bonus = payGame(L, t, award);
         res.done = true; res.msg = won ? `You won ${res.wins}/${PLAY_ROUNDS}! ${name} is thrilled.${bonus ? ` +${bonus} Bubbles 🫧` : ''}` : `${res.wins}/${PLAY_ROUNDS}. ${name} had fun anyway.`;
       }
       return res;
@@ -674,13 +683,13 @@ function view22(v, pet) {
   const L = pet.life, egg = v.stage === 'egg';
   const x = {
     ...v, v: 22, daycare: 0, misbehave: false,
-    memorial: (L.memorial || []).map(({ at, name, gen, ageDays, form }) => ({ at, name, gen, ageDays, form })),
+    memorial: (L.memorial || []).map(({ at, name, gen, ageDays, form, from, life }) => ({ at, name, gen, ageDays, form, ...(on(24) && from ? { from, egg: !!life && at - life.born < STAGES[0].until } : {}) })),
     alerts: !egg && !L.dead && (L.surprise || open22(L)) ? ['note'] : [],
     notice: L.notice ? { at: L.notice.at, text: NOTE[L.notice.kind] } : null,
     show: !egg && !!L.show, surprise: !egg && !!L.surprise, pers: egg ? null : { key: L.pers, ...PERS[L.pers] },
     known: L.known, bond: L.bond, visits: L.visits, waited: !!L.lowAt, snacksLeft: snacksLeft(L, L.last),
   };
-  return on(23) ? view23(x, pet) : x;
+  return on(23) ? (on(24) ? view24(view23(x, pet), pet) : view23(x, pet)) : x;
 }
 // What the room sees in the strip above the message box.
 function chatView(pet, t = Date.now()) {
@@ -896,4 +905,191 @@ function setAlong(pet, k, yes) {
   pet.along = (pet.along || []).filter(x => x !== k); if (yes) pet.along.push(k);
 }
 
-module.exports = { ensure, tick, act, view, publicView, newLife, STAGES, FORMS, isNight, HOUR, CFG, on, CATALOG, LINES, up, friendAct, favoriteOf, canTalk, sayLine, greetLine, notice, chatView, LOOKS, STICKERS, HATS, chatted, canGo, setOff, meet, palOf, palTier, giftFrom, mayJoin, askAlong, setAlong, bondLevel };
+// =====================================================================
+//  Stage 23 (CFG.stage 24): together. Pet games pay from one pot, races, the room pet in the Lobby, eggs from two best friends' pets.
+// =====================================================================
+function payGame(L, t, award) { // every pet game pays from the same pot, so the economy doesn't move
+  if (L.plays.day !== dayKey(t)) L.plays = { day: dayKey(t), n: 0 };
+  if ((L.plays.n + 1) * CFG.games.win > CFG.games.perDay) return 0;
+  L.plays.n++; award(CFG.games.win); return CFG.games.win;
+}
+const gamesLeft = (L, t) => Math.max(0, CFG.games.perDay - (L.plays.day === dayKey(t) ? L.plays.n * CFG.games.win : 0));
+function gameOver(pet, won, t, award) {
+  const L = pet.life, name = pet.name || 'Your pet';
+  L.game = null; didIt(L, 'play', t);
+  L.energy = clamp(L.energy - 8, CFG.floor); L.fun = clamp(L.fun + (won ? 25 : 12));
+  const bonus = won ? payGame(L, t, award) : 0;
+  return { done: true, won, bonus, msg: `${won ? `You won! ${name} is thrilled.` : `${name} had fun anyway.`}${bonus ? ` +${bonus} Bubbles 🫧` : won ? ' No more Bubbles from games today.' : ''}` };
+}
+const CARE24 = {
+  // arg: { start: 'bubbles' | 'pattern' }, then { caught: [ids] } or { pattern: [colors] }, or { quit: true }. The server keeps the answers.
+  game(pet, arg, { t, rnd, award }) {
+    const L = pet.life, name = pet.name || 'Your pet', a = arg && typeof arg === 'object' ? arg : {}, G = L.game;
+    if (a.quit) { L.game = null; return { ok: true, perked: false, msg: '' }; }
+    if (a.start === 'bubbles' || a.start === 'pattern') {
+      if (L.sick) return { error: `${name} needs some rest first.` };
+      if (a.start === 'bubbles') {
+        const B = CFG.bubbles, gap = B.sec * 1000 / B.n, list = Array.from({ length: B.n }, (_, i) => ({ id: i, x: Math.round(between(rnd, 6, 94)), d: Math.round(i * gap + between(rnd, 0, gap * .6)) }));
+        L.game = { g: 'bubbles', at: t, n: B.n };
+        return { ok: true, perked: false, game: 'bubbles', bubbles: list, sec: B.sec, win: B.win, left: gamesLeft(L, t) };
+      }
+      const seq = Array.from({ length: CFG.pattern.start }, () => Math.floor(rnd() * CFG.pattern.colors));
+      L.game = { g: 'pattern', at: t, seq };
+      return { ok: true, perked: false, game: 'pattern', seq, win: CFG.pattern.win, left: gamesLeft(L, t) };
+    }
+    if (Array.isArray(a.caught)) {
+      if (!G || G.g !== 'bubbles') return { error: 'Start a game first.' };
+      if (t - G.at < (CFG.bubbles.sec - CFG.bubbles.early) * 1000) return { error: 'The bubbles are still falling!' };
+      const caught = new Set(a.caught.filter(i => Number.isInteger(i) && i >= 0 && i < G.n)).size;
+      return { ok: true, game: 'bubbles', caught, ...gameOver(pet, caught >= CFG.bubbles.win, t, award) };
+    }
+    if (Array.isArray(a.pattern)) {
+      if (!G || G.g !== 'pattern') return { error: 'Start a game first.' };
+      const right = a.pattern.length === G.seq.length && G.seq.every((c, i) => a.pattern[i] === c);
+      if (right && G.seq.length < CFG.pattern.max) { G.seq.push(Math.floor(rnd() * CFG.pattern.colors)); return { ok: true, perked: false, game: 'pattern', right: true, seq: G.seq }; }
+      const best = right ? G.seq.length : G.seq.length - 1;
+      return { ok: true, game: 'pattern', right, best, ...gameOver(pet, best >= CFG.pattern.win, t, award) };
+    }
+    return { error: 'Pick a game.' };
+  },
+};
+function view24(v, pet) {
+  const L = pet.life;
+  return { ...v, v: 24, gamesLeft: gamesLeft(L, L.last), eggWhy: canEgg(pet, L.last), pets: 1 + (L.memorial || []).length };
+}
+
+// ---------- races: the server decides, before anyone sees them run ----------
+function racePower(L) { // 0..1 from the stats, so a trained pet runs faster
+  const R = CFG.race; let s = 0, m = 0;
+  for (const k of STATS) { s += R.w[k] * Math.min(R.cap, (L.stats && L.stats[k]) || 0); m += R.w[k] * R.cap; }
+  return s / m;
+}
+function canRace(pet, t = Date.now()) { // '' = yes, else why not
+  const L = pet.life, name = pet.name || 'Your pet';
+  if (!on(24)) return 'There are no races yet.';
+  if (L.dead) return 'That pet isn’t here.';
+  if (stageOf(L, t).key === 'egg') return 'Eggs can’t race yet!';
+  if (L.trip) return `${name} is on an adventure.`;
+  if (L.sick) return `${name} needs some rest first.`;
+  return '';
+}
+// entries: [{ k, pet, cheers }]. Returns the finish order with times in ms, fastest first.
+function race(entries, rnd = Math.random) {
+  const R = CFG.race;
+  return entries.map(e => {
+    const f = (1 - R.luck) * racePower(e.pet.life) + R.luck * rnd() + Math.min(R.cheersMax, e.cheers || 0) * R.cheer;
+    return { k: e.k, f, ms: Math.round(R.runSec * 1000 * (1 - R.spread * Math.min(1, f))) };
+  }).sort((a, b) => a.ms - b.ms || b.f - a.f);
+}
+function raceDone(pet, place, t = Date.now(), award = () => {}) { // some Fun for everyone; the winner's prize comes from the games pot
+  tick(pet, t);
+  const L = pet.life;
+  L.fun = clamp(L.fun + (place === 0 ? 20 : 10)); L.energy = clamp(L.energy - 5, CFG.floor); didIt(L, 'play', t); up(pet, t);
+  return place === 0 ? payGame(L, t, award) : 0;
+}
+
+// ---------- the room pet: one shared pet in the Lobby that remembers who helped ----------
+const weekKey = t => { const d = new Date(t); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d.getTime()); };
+function roomNew(t = Date.now()) {
+  return { born: t, last: t, food: 80, fun: 80, sick: false, sickAt: 0, sickDay: '', cure: [], day: dayKey(t), week: weekKey(t),
+    active: [], fed: [], played: [], help: {}, count: { meals: 0, plays: 0 }, page: [], book: [] };
+}
+function roomLog(R, t, text) { R.page.push({ at: t, text }); if (R.page.length > 12) R.page.shift(); }
+function roomTop(R, n = 3) { return Object.values(R.help).sort((a, b) => b.n - a.n || a.at - b.at).slice(0, n).map(h => ({ name: h.name, n: h.n })); }
+function roomTick(R, t = Date.now(), rnd = Math.random) {
+  const h = Math.max(0, (t - (R.last || t)) / HOUR), name = CFG.room.name; R.last = t;
+  R.food = clamp(R.food - CFG.room.need.food * h, CFG.floor); R.fun = clamp(R.fun - CFG.room.need.fun * h, CFG.floor);
+  if (R.sick && t - R.sickAt > CFG.room.sickMaxH * HOUR) { R.sick = false; R.cure = []; roomLog(R, t, `${name} got better by itself after a long nap.`); }
+  if (R.week !== weekKey(t)) { // a new scrapbook page every week
+    if (R.page.length || Object.keys(R.help).length) R.book.unshift({ week: R.week, top: roomTop(R), meals: R.count.meals, plays: R.count.plays, page: R.page });
+    R.book = R.book.slice(0, CFG.room.pagesKept);
+    Object.assign(R, { week: weekKey(t), help: {}, count: { meals: 0, plays: 0 }, page: [] });
+  }
+  if (R.day !== dayKey(t)) {
+    const was = R.day; R.day = dayKey(t); R.active = []; R.fed = []; R.played = [];
+    if (!R.sick && R.sickDay !== was && rnd() < CFG.room.sickChance) { // never two days in a row
+      Object.assign(R, { sick: true, sickAt: t, sickDay: R.day, cure: [] }); roomLog(R, t, `${name} caught a cold.`);
+    }
+  }
+  return R;
+}
+function roomSeen(R, k) { if (!R.active.includes(k) && R.active.length < CFG.room.activeKept) R.active.push(k); } // someone was in the Lobby today
+const roomNeed = R => R.active.length >= CFG.room.cure ? CFG.room.cure : 1; // three helpers, or one when fewer than three came today
+function roomHelp(R, who, kind, t) { const h = R.help[who.key] = R.help[who.key] || { name: who.name, n: 0, at: t }; h.name = who.name; h.n++; h[kind] = (h[kind] || 0) + 1; }
+// who = { key, name }; what = 'feed' | 'play' | 'cure'
+function roomAct(R, who, what, t = Date.now(), rnd = Math.random) {
+  roomTick(R, t, rnd); roomSeen(R, who.key);
+  const name = CFG.room.name;
+  if (what === 'feed' || what === 'play') {
+    const list = what === 'feed' ? R.fed : R.played;
+    if (list.includes(who.key)) return { error: what === 'feed' ? `You already fed ${name} today. Tomorrow again!` : `You already played with ${name} today. Tomorrow again!` };
+    list.push(who.key); roomHelp(R, who, what, t);
+    if (what === 'feed') { R.food = clamp(R.food + CFG.room.meal); R.count.meals++; } else { R.fun = clamp(R.fun + CFG.room.play); R.count.plays++; }
+    return { ok: true, msg: what === 'feed' ? `${name} munches happily. It will remember that.` : `${name} bounces around you. It will remember that.` };
+  }
+  if (what === 'cure') {
+    if (!R.sick) return { error: `${name} feels fine!` };
+    if (R.cure.some(c => c.k === who.key)) return { error: `You already helped. ${roomNeed(R) - R.cure.length} more to go.` };
+    R.cure.push({ k: who.key, name: who.name }); roomHelp(R, who, 'cure', t);
+    if (R.cure.length < roomNeed(R)) return { ok: true, msg: `Thank you! ${roomNeed(R) - R.cure.length} more helper${roomNeed(R) - R.cure.length > 1 ? 's' : ''} and ${name} is well again.` };
+    const names = R.cure.map(c => c.name);
+    roomLog(R, t, `${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]} made ${name} feel better.`);
+    R.sick = false; R.sickAt = 0; R.cure = [];
+    return { ok: true, cured: true, msg: `${name} is well again, thanks to ${names.join(', ')}!` };
+  }
+  return { error: 'Unknown action.' };
+}
+const ROOM_LINES = {
+  sick: ['I feel wobbly. Could {few} help me?', 'Achoo! Sorry. Achoo!', 'A little help would cure me right up.'],
+  hungry: ['Is anyone else hungry? Just me?', 'I could eat a whole cloud right now.'],
+  bored: ['Somebody play with me. Anybody?', 'I have been very patient. For minutes!'],
+  fav: ['{who} is my favorite this week. Don’t tell the others.', 'Hi {who}! You’re the best at feeding me.', '{who}! My hero is here!'],
+  shy: ['{who}, I see you. I’m not hungry. Much.', 'Oh, hi {who}. Just a little Lobby pet here. Waiting.', '{who} walked right past me. Rude. Cute, but rude.'],
+  calm: ['This Lobby is the best Lobby.', 'I like it when the chat is busy.', 'I keep a scrapbook of all of you.', 'Everyone who feeds me gets a page in my book.'],
+};
+function roomLine(R, here, rnd = Math.random) { // here = [{ key, name }] in the Lobby now
+  const fill = (s, who) => s.replace('{who}', who).replace('{few}', roomNeed(R) > 1 ? `${roomNeed(R)} kind people` : 'someone');
+  if (R.sick) return fill(oneOf(rnd, ROOM_LINES.sick), '');
+  if (R.food < 30) return oneOf(rnd, ROOM_LINES.hungry);
+  if (R.fun < 30) return oneOf(rnd, ROOM_LINES.bored);
+  const top = Object.entries(R.help).sort((a, b) => b[1].n - a[1].n)[0], fav = top && here.find(x => x.key === top[0]);
+  const quiet = here.filter(x => !R.help[x.key] && R.active.includes(x.key)); // here today, never helped this week: a little tease, never mean
+  const r = rnd();
+  if (fav && r < .35) return fill(oneOf(rnd, ROOM_LINES.fav), fav.name);
+  if (quiet.length && r < .55) return fill(oneOf(rnd, ROOM_LINES.shy), oneOf(rnd, quiet).name);
+  return oneOf(rnd, ROOM_LINES.calm);
+}
+function roomView(R, k) {
+  const C = CFG.room, mood = R.sick ? 'sick' : R.food < 30 ? 'hungry' : R.fun < 30 ? 'bored' : 'happy';
+  return { name: C.name, species: C.species, color: C.color, mood, food: Math.round(R.food), fun: Math.round(R.fun), sick: R.sick, need: roomNeed(R), cure: R.cure.map(c => c.name),
+    fed: R.fed.includes(k), played: R.played.includes(k), cured: R.cure.some(c => c.k === k), top: roomTop(R, 5), meals: R.count.meals, plays: R.count.plays, page: R.page, book: R.book };
+}
+
+// ---------- eggs from two best friends' pets: each owner gets one, and the first pet stays ----------
+function canEgg(pet, t = Date.now()) { // '' = yes, else why not
+  const L = pet.life, name = pet.name || 'Your pet';
+  if (!on(24)) return 'There are no eggs yet.';
+  if (L.dead || stageOf(L, t).key !== 'adult') return `${name} needs to be grown up first.`;
+  if (L.trip) return `${name} is on an adventure.`;
+  const wait = (L.eggAt || 0) + CFG.egg.everyDays * DAY - t;
+  if (wait > 0) return `${name} had an egg not long ago. Try again in ${Math.ceil(wait / DAY)} day${Math.ceil(wait / DAY) > 1 ? 's' : ''}.`;
+  if (1 + (L.memorial || []).length >= CFG.egg.maxPets) return `There is no room for another pet (${CFG.egg.maxPets} at most).`;
+  return '';
+}
+const mixName = (a, b) => { const x = String(a || 'Pip'), y = String(b || 'Pip'), n = (x.slice(0, Math.ceil(x.length / 2)) + y.slice(Math.floor(y.length / 2)).toLowerCase()).slice(0, 16); return n.charAt(0).toUpperCase() + n.slice(1); };
+// The owner of `pet` gets a baby of `pet` and `other`. It waits with the other pets until they switch to it, and hatches then.
+function makeEgg(pet, other, t = Date.now(), rnd = Math.random) {
+  const L = pet.life, M = other.life, first = rnd() < .5;
+  const life = newLife(t, Math.max(L.gen, M.gen) + 1, rnd); ready(life, t, rnd);
+  life.pers = rnd() < .5 ? L.pers : M.pers; life.eggAt = t; // a baby can't have an egg of its own for a while
+  let at = t; while ((L.memorial || []).some(e => e.at === at)) at++;
+  const baby = { at, name: mixName(pet.name, other.name), gen: life.gen, ageDays: 0, form: '', species: (first ? pet : other).species, color: (first ? other : pet).color, hat: '', from: [pet.name, other.name], life };
+  L.memorial = [...(L.memorial || []), baby]; L.eggAt = t;
+  return { name: baby.name, species: baby.species, color: baby.color, from: baby.from, at };
+}
+const eggAsked = (pet, k) => (pet.eggAsks || []).includes(k);
+function eggAsk(pet, k) { if (!on(24) || eggAsked(pet, k)) return false; pet.eggAsks = [...(pet.eggAsks || []), k].slice(-CFG.asksKept); return true; }
+function eggDrop(pet, k) { pet.eggAsks = (pet.eggAsks || []).filter(x => x !== k); }
+
+module.exports = { ensure, tick, act, view, publicView, newLife, STAGES, FORMS, isNight, HOUR, CFG, on, CATALOG, LINES, up, friendAct, favoriteOf, canTalk, sayLine, greetLine, notice, chatView, LOOKS, STICKERS, HATS, chatted, canGo, setOff, meet, palOf, palTier, giftFrom, mayJoin, askAlong, setAlong, bondLevel,
+  gamesLeft, canRace, race, raceDone, racePower, roomNew, roomTick, roomSeen, roomAct, roomLine, roomView, roomNeed, canEgg, makeEgg, eggAsk, eggAsked, eggDrop, mixName };

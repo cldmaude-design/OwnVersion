@@ -182,8 +182,10 @@ function load() {
   try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dms.json'), 'utf8')))) dms.set(k, v); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dmfiles.json'), 'utf8')))) dmFiles.set(k, v); } catch { /* first run */ }
+  try { roomPet = JSON.parse(fs.readFileSync(file('roompet.json'), 'utf8')); } catch { /* first run */ }
 }
-const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, admin: false };
+const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, admin: false, roompet: false };
+let roomPet = null; // the Lobby's own pet (stage 23), in roompet.json
 let saveTimer = null;
 function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
 function flush(sync) {
@@ -194,7 +196,8 @@ function flush(sync) {
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
   if (dirty.admin) jobs.push(['admin.json', { removedRooms }]);
-  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = false;
+  if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
+  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = dirty.roompet = false;
   for (const [name, data] of jobs) {
     const f = file(name), json = JSON.stringify(data);
     if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
@@ -381,6 +384,10 @@ function petFriends(acc, pet, care) { // names for the owner's card
   care.asks = (pet.asks || []).filter(k => accounts.has(k) && isFriend(acc, k) && !blocks(acc, k)).map(k => ({ owner: nameOf(k), pet: eco(accounts.get(k)).pet.name }));
   if (care.asks.length && care.stage !== 'egg' && !care.dead) care.alerts = ['note'];
   care.along = (pet.along || []).filter(k => alongOk(acc, k)).map(k => { const q = petLife.tick(eco(accounts.get(k)).pet); return { owner: nameOf(k), pet: q.name, why: petLife.canGo(q, now()) }; });
+  if (petLife.on(24)) {
+    care.eggAsks = (pet.eggAsks || []).filter(k => accounts.has(k) && petsMeetOk(acc, lower(acc.name), accounts.get(k), k)).map(k => ({ owner: nameOf(k), pet: eco(accounts.get(k)).pet.name }));
+    if (care.eggAsks.length && care.stage !== 'egg' && !care.dead) care.alerts = ['note'];
+  }
 }
 let roomTime = { day: '', min: new Map() }; // minutes two people's pets sat in one room today; memory only
 function petsMeet(list) {
@@ -450,7 +457,77 @@ function petMinute() { // once a minute: needs, the one note a day, and now and 
   }
   for (const list of rooms22.values()) petsMeet(list);
   for (const list of talk.values()) if (Math.random() < 0.25) { const s = pick(list); petEvent(s, { do: 'say', line: petLife.sayLine(eco(s.acc).pet) }); }
+  roomPetMinute();
   if (online().length) save('accounts');
+}
+
+// ---------- the room pet in the Lobby (stage 23): anyone can feed it and play with it, and it remembers who helped ----------
+const PET_ROOM = 'Lobby';
+function roomPetGet() { if (!roomPet) roomPet = petLife.roomNew(now()); return petLife.roomTick(roomPet, now()); }
+function roomPetSend(extra = {}, only = null) {
+  if (!petLife.on(24)) return;
+  const R = roomPetGet();
+  for (const x of only ? [only] : online()) if (x.room === PET_ROOM) send(x, 'roompet', { ...petLife.roomView(R, x.key), ...extra });
+}
+function roomPetMinute() {
+  if (!petLife.on(24)) return;
+  const R = roomPetGet(), here = online().filter(x => x.room === PET_ROOM && visible(x) && petActive(x)), was = [R.sick, R.food < 30, R.fun < 30, R.page.length].join();
+  for (const x of here) petLife.roomSeen(R, x.key);
+  const line = here.length && Math.random() < .15 ? petLife.roomLine(R, here.map(x => ({ key: x.key, name: x.acc.name }))) : '';
+  if (line || was !== [R.sick, R.food < 30, R.fun < 30, R.page.length].join()) roomPetSend(line ? { say: line } : {});
+  save('roompet');
+}
+
+// ---------- pet races (stage 23): /race to start or join, /cheer Name. The server decides the result before anyone sees it run. ----------
+const races = new Map(); // room -> { by, until, racers: [key], cheers: Map(racer -> Set(cheerer)), cheered: Set, run }
+function raceSend(room, data) { for (const x of online()) if (x.room === room) send(x, 'race', { room, ...data }); }
+const raceList = R => R.racers.map(k => { const x = sessionOf(k); return { name: nameOf(k), pet: x ? petOfPerson(x) : null, cheers: (R.cheers.get(k) || new Set()).size }; });
+function raceCmd(s, cmd, rest) { // returns '' or why not; nothing goes into the message log
+  const room = s.room, R = races.get(room), C = petLife.CFG.race;
+  if (!visible(s)) return 'Races can’t see you while you’re invisible.';
+  if (cmd === 'cheer') {
+    if (!R || R.run) return R ? 'The pets are already running. Watch!' : 'There’s no race to cheer for. Type /race to start one!';
+    const k = R.racers.find(x => lower(nameOf(x)) === lower(clean(rest, 20)) || lower(eco(accounts.get(x)).pet.name) === lower(clean(rest, 20)));
+    if (!k) return `Cheer for someone in the race: ${R.racers.map(nameOf).join(', ')}.`;
+    if (k === s.key) return 'Cheer for someone else’s pet!';
+    if (blocks(s.acc, k) || blocks(accounts.get(k), s.key)) return 'You can’t cheer for that pet.';
+    if (R.cheered.has(s.key)) return 'You already cheered in this race.';
+    R.cheered.add(s.key); if (!R.cheers.has(k)) R.cheers.set(k, new Set()); R.cheers.get(k).add(s.key);
+    raceSend(room, { phase: 'open', by: nameOf(R.by), until: R.until, racers: raceList(R), cheer: { by: s.acc.name, for: nameOf(k) } });
+    return '';
+  }
+  const why = petLife.canRace(petLife.tick(eco(s.acc).pet), now()); if (why) return why;
+  if (R && R.run) return 'A race is on right now. Watch, and start the next one after it!';
+  if (R) {
+    if (R.racers.includes(s.key)) return 'Your pet is already at the start line.';
+    if (R.racers.length >= C.max) return `The race is full (${C.max} pets).`;
+    if (R.racers.some(k => !petsMeetOk(s.acc, s.key, accounts.get(k), k))) return 'You can’t join this race.';
+    R.racers.push(s.key);
+  } else {
+    races.set(room, { by: s.key, until: now() + C.joinSec * 1000, racers: [s.key], cheers: new Map(), cheered: new Set(), run: false });
+    setTimeout(() => raceStart(room), C.joinSec * 1000).unref();
+  }
+  const N = races.get(room);
+  raceSend(room, { phase: 'open', by: nameOf(N.by), until: N.until, racers: raceList(N), joined: s.acc.name });
+  return '';
+}
+function raceStart(room) {
+  const R = races.get(room); if (!R) return;
+  const C = petLife.CFG.race;
+  R.racers = R.racers.filter(k => { const x = sessionOf(k); return x && x.room === room && !petLife.canRace(petLife.tick(eco(x.acc).pet), now()); });
+  if (R.racers.length < C.min) { races.delete(room); return raceSend(room, { phase: 'off', text: 'Not enough pets came to the start line. Type /race to try again!' }); }
+  R.run = true;
+  const res = petLife.race(R.racers.map(k => ({ k, pet: eco(accounts.get(k)).pet, cheers: (R.cheers.get(k) || new Set()).size })));
+  let prize = 0;
+  res.forEach((r, i) => { const e = eco(accounts.get(r.k)), n = petLife.raceDone(e.pet, i, now(), b => { e.points += b; }); if (i === 0) prize = n; });
+  save('accounts');
+  const order = res.map(r => ({ name: nameOf(r.k), pet: (() => { const x = sessionOf(r.k); return x ? petOfPerson(x) : null; })(), ms: r.ms, cheers: (R.cheers.get(r.k) || new Set()).size }));
+  raceSend(room, { phase: 'run', racers: order, ms: C.runSec * 1000, winner: order[0].name, prize });
+  setTimeout(() => {
+    races.delete(room);
+    raceSend(room, { phase: 'done', winner: order[0].name, pet: order[0].pet ? order[0].pet.name : '', prize, order: order.map(o => o.name) });
+    for (const r of res) { const x = sessionOf(r.k); if (x) { send(x, 'eco', ecoView(x.acc)); petLooks(x); } }
+  }, C.runSec * 1000 + 1500).unref();
 }
 function pushMsg(roomName, msg) {
   const r = rooms.get(roomName);
@@ -479,6 +556,8 @@ function enterRoom(s, name) {
   refresh();
   s.petLook = JSON.stringify(petOfPerson(s)); // what the room has just been told
   petGreets(s);
+  if (name === PET_ROOM) roomPetSend({}, s);
+  const R = races.get(name); if (R && !R.run) send(s, 'race', { room: name, phase: 'open', by: nameOf(R.by), until: R.until, racers: raceList(R) });
 }
 function pickLobby() {
   for (let i = 1; ; i++) {
@@ -652,6 +731,8 @@ function api(req, res) {
           pushMsg(s.room, { sys: 'roll', from: acc.name, text: `rolled ${dice} ${sides}-sided ${dice === 1 ? 'die' : 'dice'}: ${results.join(' ')}`, ts: now() });
           return ok();
         }
+        const rc = petLife.on(24) && /^\/(race|cheer)\b\s*(.*)$/i.exec(text);
+        if (rc) { const why = raceCmd(s, rc[1].toLowerCase(), rc[2]); return why ? fail(res, 400, why) : ok(); }
         const me = /^\/me\s+/i.test(text);
         pushMsg(s.room, { from: acc.name, text: me ? text.replace(/^\/me\s+/i, '') : text, style: cleanStyle(body.style), me: me || undefined, ts: now() });
         petLife.chatted(petLife.tick(eco(acc).pet)); // talking together counts for how it grows up
@@ -956,6 +1037,38 @@ function api(req, res) {
         const ts = sessionOf(k); if (ts && what !== 'no') send(ts, 'eco', ecoView(t));
         return json(res, 200, { ok: true, msg, eco: ecoView(acc) });
       }
+      case 'roompet': { // the Lobby's pet: view, feed, play, cure
+        if (!petLife.on(24) || s.room !== PET_ROOM) return fail(res, 404, 'The room pet lives in the Lobby.');
+        const what = String(body.do || 'view');
+        if (what === 'view') return json(res, 200, { room: petLife.roomView(roomPetGet(), s.key) });
+        const r = petLife.roomAct(roomPetGet(), { key: s.key, name: acc.name }, what, now());
+        if (r.error) return json(res, 400, { error: r.error, room: petLife.roomView(roomPet, s.key) });
+        save('roompet');
+        roomPetSend({ did: { by: acc.name, what, cured: !!r.cured } });
+        return json(res, 200, { ok: true, msg: r.msg, room: petLife.roomView(roomPet, s.key) });
+      }
+      case 'petegg': { // two best friends' pets have an egg: one asks, the other says yes, and each owner gets one
+        const k = lower(clean(body.name, 20)), t = accounts.get(k), what = String(body.do || '');
+        if (!petLife.on(24) || !t || !petsMeetOk(acc, s.key, t, k)) return fail(res, 404, 'You can only ask a best friend’s pet.');
+        const mine = petLife.tick(eco(acc).pet), theirs = petLife.tick(eco(t).pet), ts = sessionOf(k);
+        if (what === 'no') { petLife.eggDrop(mine, k); save('accounts'); return json(res, 200, { ok: true, msg: '', eco: ecoView(acc) }); }
+        if (petLife.palOf(mine, s.key, theirs, k) !== 'best') return fail(res, 400, `${mine.name} and ${theirs.name} need to be best friends first.`);
+        const why = petLife.canEgg(mine, now()) || petLife.canEgg(theirs, now()).replace(/^There is no room/, `${t.name} has no room`);
+        if (what !== 'ask' && what !== 'yes') return fail(res, 400, 'Unknown action.');
+        if (why) return fail(res, 400, why);
+        let msg;
+        if (what === 'ask' && !petLife.eggAsked(mine, k)) msg = petLife.eggAsk(theirs, s.key) ? `${t.name} can say yes on the pet card.` : `You already asked. ${t.name} can say yes on the pet card.`;
+        else {
+          if (!petLife.eggAsked(mine, k)) return fail(res, 400, 'They haven’t asked.');
+          petLife.eggDrop(mine, k); petLife.eggDrop(theirs, s.key);
+          const a = petLife.makeEgg(mine, theirs, now()), b = petLife.makeEgg(theirs, mine, now());
+          msg = `An egg! ${a.name} is waiting with your other pets. Switch to it on the card when you’re ready.`;
+          if (ts) send(ts, 'toast', { text: `${mine.name} and ${theirs.name} have an egg! ${b.name} is waiting on your pet card.` });
+        }
+        save('accounts');
+        if (ts) send(ts, 'eco', ecoView(t));
+        return json(res, 200, { ok: true, msg, eco: ecoView(acc) });
+      }
       case 'petdo': { // pat a pet in this room, or throw it a snack
         const t = sessionOf(lower(body.to)), kind = body.do === 'snack' ? 'snack' : 'pat';
         if (!t || t === s || !s.room || t.room !== s.room || !visible(t) || blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, 'That pet isn’t here right now.');
@@ -1227,7 +1340,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _petMinute: petMinute }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _petMinute: petMinute, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {

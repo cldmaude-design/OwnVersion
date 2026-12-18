@@ -1,4 +1,5 @@
 // Adventures, the sticker book, pet friends and the adult forms (stage 22b), in the real page with two people. Port 8836, throwaway data.
+process.env.AEROCHAT_PET_STAGE = '23'; // these check stage 22 and 22b as they were; stage 23 has its own test
 process.env.PORT = '8836';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');

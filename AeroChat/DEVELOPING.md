@@ -156,6 +156,11 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Give a screen test an `unhandledRejection` handler that exits, or one thrown error hangs it until the time limit.
 - A screen test can't reach `S`: make friends through `/api` with the session id from `chat._sessions`.
 - To see all eight forms at once: `tests/ui-pet-forms-shot.js` (port 8837, not in run.js) puts each form's idle habit and trick, in both looks, on one sheet. A new look runs in from the side first, so wait about 2.5 s before a picture.
+- Stage 23: a screen test can't reach the page's own variables (they live inside its script), so drive games through the page and read the answers from the server (`a.life().game.seq`).
+- `el()` treats `disabled: 0` as disabled. Pass `!!x` for anything that might be a number.
+- Don't name a class `win`: every window in the page is `.win`, and the pixel look styles it.
+- Tests that check an older pet stage on purpose set `AEROCHAT_PET_STAGE` at the top, so a new stage (like the room pet in the strip) doesn't break them.
+- New sign-ups in a node test only work through `run.js` (it sets `AEROCHAT_TEST_SIGNUP=1`). Run a single file with that set, or through `run.js <name>`.
 
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.

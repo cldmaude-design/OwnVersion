@@ -1,4 +1,4 @@
-# Stages 22 and 23 plan: Better pets (22a and 22b built and tested, 23 not)
+# Stages 22 and 23 plan: Better pets (22a, 22b and 23 built and tested, not live; the desktop pet not built)
 
 Goal: pets that are fun all day in the chat, not only in Star Colonies. Built on the stage 21 branch (`claude/hybrid-art-fixes`).
 Order: **22a** (fix and personality), **22b** (adventures and growth), **23** (together). One chat per part.
@@ -158,6 +158,16 @@ Choices the plan left open (all in `CFG`):
 - Build this last: it needs a new installer, and it's the part most likely to behave differently per PC.
 
 **Tests:** race result decided on the server; sick room pet can always be cured; both owners must agree to an egg; desktop pet off by default.
+
+### Result of 23 (built on branch `claude/pets-23`, not live)
+Switch: `CFG.stage` 24 (default). `AEROCHAT_PET_STAGE=23` gives 22b back, 22 gives 22a. Every number is in `CFG.games`, `CFG.bubbles`, `CFG.pattern`, `CFG.race`, `CFG.room` and `CFG.egg`.
+- **Games:** "Catch the bubbles" (24 bubbles in 20 s, catch 14) and "Copy the pattern" (4 colors, starts at 3, reach 6). The server keeps the bubbles and the pattern, refuses an answer that comes too early, and ignores made-up or double catches. The guessing game is gone. A win pays 3 Bubbles from one pot of 15 a day for all games and races together.
+- **Races:** `/race` starts or joins one in any room (2 to 6 pets, 20 s to join, 30 s run), `/cheer Name` once per race. The server picks the order before anyone sees it run; the page only shows it. Luck 60%, stats 40%, a cheer +2%. Measured: equal pets 50/50, a week of speed food against none about 67%, a month about 80%. The winner's prize comes from the same 15. Nothing goes into the message log. Blocked people can't race or cheer each other.
+- **Room pet:** Pebble lives in the Lobby strip. Anyone can feed it and play with it once a day; it remembers who did and says so (a favorite, a gentle tease for people who come but never help). Sick about once a week, never two days in a row. Three helpers cure it, or one when fewer than three people came that day, and it gets better by itself after 48 hours, so it can always be cured. A scrapbook page each week (who helped most, meals, games, what happened), the last 8 kept. Saved in `roompet.json`.
+- **Eggs:** click a best friend's pet, "Ask for an egg". Nothing happens until the other owner says yes on their card. Then each owner gets an egg (species from one parent, color from the other, personality from one) that waits with their other pets; the first pet stays. "Switch" on the card hatches it. Once a week, 8 pets at most, grown-ups only, not while on an adventure. Blocked people can't.
+- **Old saves:** a 22b save gets `eggAt` in `ready()` and works; 22b's tests still pass pinned to `AEROCHAT_PET_STAGE=23`.
+- **Desktop pet: not built.** It needs a new installer and its own chat (see the stage 23 prompt).
+Tests: `pet-together-test` (rules and server, port 8838) and `ui-pet-together-test` (page, port 8839). `run.js node` 30 of 30, `run.js ui` 31 of 31. Pictures: `together-1-roompet.png` to `together-5-egg.png`.
 
 ---
 

@@ -396,6 +396,26 @@
   .care-game .q { font-weight: 700; margin-bottom: 8px; }
   .care-game .btn { min-width: 110px; margin: 0 6px; }
   .care-game .dots { margin-top: 8px; letter-spacing: 4px; font-size: 16px; }
+  /* ---------- stage 23: games, races, the room pet ---------- */
+  .bub-field { position: relative; height: 230px; margin: 6px 0; border-radius: 10px; overflow: hidden; background: linear-gradient(#dff3ff, #bfe6ff); border: 1px solid #8cc4e6; touch-action: manipulation; }
+  .bub { position: absolute; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; border: 1px solid rgba(255,255,255,.9); padding: 0; cursor: pointer; background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(160,215,255,.75) 45%, rgba(70,160,230,.55)); box-shadow: inset 0 0 6px rgba(255,255,255,.8); }
+  .bub.pop { visibility: hidden; }
+  .bub-count { font-size: 12px; margin-top: 4px; }
+  .pat-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 220px; margin: 8px auto; }
+  .pat-pad { height: 64px; border-radius: 12px; border: 2px solid rgba(0,0,0,.15); cursor: pointer; opacity: .55; transition: opacity .12s, transform .12s; }
+  .pat-pad.lit { opacity: 1; transform: scale(1.06); box-shadow: 0 0 12px rgba(255,255,255,.9); }
+  .pat-pad:disabled { cursor: default; }
+  #raceBar { flex: none; padding: 4px 10px 6px; background: linear-gradient(#fff8e2, #ffeabb); border-top: 1px solid #f0c464; font-size: 12px; color: #5a3d00; }
+  .rb-top { display: flex; gap: 8px; align-items: center; min-height: 22px; }
+  .rb-top b { flex: 1; }
+  .rb-lane { position: relative; height: 30px; border-bottom: 1px dashed rgba(160,110,0,.35); }
+  .rb-lane::after { content: '🏁'; position: absolute; right: 2px; top: 6px; }
+  .rb-pet { position: absolute; left: 0; top: 0; height: 30px; display: flex; align-items: center; gap: 4px; white-space: nowrap; transition-property: left; transition-timing-function: cubic-bezier(.35, .1, .55, 1); }
+  .rb-pet .rb-nm { font-size: 10px; }
+  .rb-lane.rb-first .rb-nm { font-weight: 700; }
+  .room-pet .cp-nm { font-weight: 700; color: #6b3f9e; }
+  .scrap { font-size: 12px; background: #fffaf0; border: 1px solid #ecd9a8; border-radius: 8px; padding: 6px 8px; margin-top: 6px; }
+  .scrap div { margin: 2px 0; }
   /* ---------- pets in the chat (stage 22) ---------- */
   #petStrip { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 70px; padding: 0 10px 2px; background: linear-gradient(rgba(255,255,255,.55), rgba(214,245,196,.75)); border-top: 1px solid rgba(255,255,255,.85); position: relative; }
   .cp { position: relative; flex: 0 1 74px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
@@ -620,6 +640,7 @@
       <button class="tb-btn" id="muteBtn" title="Sounds">🔊</button>
     </div>
     <div id="log"></div>
+    <div id="raceBar" style="display:none"></div>
     <div id="petStrip" style="display:none"></div>
     <div id="typing"></div>
     <div class="fmt" id="fmtBar"></div>
@@ -1117,7 +1138,7 @@
     const on = (ev, fn) => es.addEventListener(ev, e => { if (S.es === es) fn(JSON.parse(e.data)); });
     on('hello', onHello);
     on('room', d => {
-      S.room = d.room; S.roomPrivate = d.private;
+      S.room = d.room; S.roomPrivate = d.private; $('raceBar').style.display = 'none';
       $('roomTitle').textContent = (d.private ? '🔒 ' : '') + d.room;
       $('roomTopic').textContent = d.topic ? '— ' + d.topic : '';
       $('log').innerHTML = '';
@@ -1141,6 +1162,8 @@
     });
     on('people', d => { if (d.room === S.room) renderPeople(d.list); });
     on('pet', onPet);
+    on('race', onRace);
+    on('roompet', onRoomPet);
     on('rooms', d => renderRooms(d.list));
     on('buddies', d => onBuddies(d.list));
     on('im', onIM);
@@ -1544,6 +1567,7 @@
       case 'invite': if (arg) api('invite', { to: arg.split(/[ ,]+/) }).then(r => r.ok && toast(`Invites sent: ${r.body.sent}`)); else openInvite(); break;
       case 'info': if (arg) openInfo(arg); break;
       case 'roll': api('say', { text: '//roll ' + arg }); break;
+      case 'race': case 'cheer': api('say', { text: t }); break;
       default:
         [
           'Commands:',
@@ -1552,6 +1576,7 @@
           '/away message · /back · /busy — change your status',
           '/im Name message — send an IM · /invite Name — invite to this room',
           '/info Name — member profile · /clear — clear this window',
+          '/race — start or join a pet race · /cheer Name — cheer for a pet in the race',
         ].forEach(localNote);
     }
   }
@@ -2628,7 +2653,8 @@
     if (r.ok && b.book) careBook = b;
     if (r.ok && (action === 'trip' || action === 'grow')) careView = '';
     if (action === 'play' && r.ok) careGame = b.done ? null : b;
-    if (r.ok && !S.settings.prefs.muted) tone(b.win === false ? [392, 330] : [880, 1175], { gap: .07, dur: .12, vol: .06 });
+    if (action === 'game') careGame = r.ok && !b.done && b.game ? game24(b) : null;
+    if (r.ok && !S.settings.prefs.muted) tone(b.win === false || b.won === false || b.right === false ? [392, 330] : [880, 1175], { gap: .07, dur: .12, vol: .06 });
     drawPet();
     if (!wins.has('care')) { if (careMsg) toast(careMsg, { err: !r.ok }); return b; }
     const a = wins.get('care').querySelector('.pet-anim');
@@ -2682,6 +2708,7 @@
       msg(); return true;
     }
     if (c.grew) note(`🌱 ${name} is all grown up! Its form: ${c.stageName}.`, B('Aww!', () => careAct('surprise'), true));
+    for (const a of c.eggAsks || []) note(`🥚 ${a.owner}’s ${a.pet} and ${name} could have an egg together. You each get one, and ${name} stays.`, B('Yes', () => petEgg('yes', a.owner), true), B('No', () => petEgg('no', a.owner)));
     for (const a of c.asks) note(`🎒 May ${name} travel with ${a.pet}? ${a.owner} is asking.`, B('Yes', () => petPal('yes', a.owner), true), B('No', () => petPal('no', a.owner)));
     if (careFound) {
       const f = careFound.find;
@@ -2705,6 +2732,7 @@
     body.appendChild(el('div', { class: 'care-card' },
       fact('Friendship:', `level ${n}, ${c.bond} day${c.bond === 1 ? '' : 's'} together. Level ${n + 1} in ${c.fl.left} more${c.fl.unlock ? `: ${c.fl.unlock}` : ''}.`),
       fact('Tricks in the chat:', tricks.join(', ')),
+      c.v >= 24 ? fact('Games and races:', c.gamesLeft ? `up to ${c.gamesLeft} more Bubbles today. Type /race in a room to race other pets.` : 'no more Bubbles today, but games are still fun. Type /race in a room to race.') : null,
       c.stage !== 'adult' ? fact('Growing toward:', c.likely || 'anything! Food decides.') : null,
       fact('Pet friends:', c.pals.map(p => `${p.pet} (${p.owner}${p.tier === 'best' ? ', best friends' : ''})`).join(', ') || 'none yet. Pets that spend time in the same room become friends.'),
       c.along.length ? fact('Travels with:', ...c.along.flatMap(p => [`${p.pet} `, el('button', { class: 'btn tiny', text: 'Stop', title: `${name} and ${p.pet} no longer travel together.`, onclick: () => petPal('stop', p.owner) }), ' '])) : null));
@@ -2712,9 +2740,9 @@
   function drawCare22(body, e, c, name) {
     const cat = S.petCat || { foods: {}, toys: {} }, garden = () => {
       if (!c.memorial.length) return;
-      const m = el('div', { class: 'memorial' }, el('div', { style: { fontWeight: 700 }, text: '🌟 Star Garden: pets resting among the stars' }));
-      for (const p of c.memorial) m.appendChild(el('div', { class: 'care-star' }, el('span', { text: `${p.name} · ${p.ageDays} days old${p.form ? ' · ' + p.form : ''}` }),
-        el('button', { class: 'btn tiny', text: 'Bring back', title: c.dead ? `${p.name} comes home.` : `${p.name} comes home and ${name} rests here. Nothing is lost, and you can swap again.`, onclick: () => careAct('return', p.at) })));
+      const v24 = c.v >= 24, m = el('div', { class: 'memorial' }, el('div', { style: { fontWeight: 700 }, text: v24 ? '🌟 Your other pets, resting in the Star Garden' : '🌟 Star Garden: pets resting among the stars' }));
+      for (const p of c.memorial) m.appendChild(el('div', { class: 'care-star' }, el('span', { text: p.egg ? `🥚 ${p.name} · an egg from ${p.from.join(' and ')}` : `${p.name} · ${p.ageDays} days old${p.form ? ' · ' + p.form : ''}${p.from ? ` · from ${p.from.join(' and ')}` : ''}` }),
+        el('button', { class: 'btn tiny', text: v24 && !c.dead ? 'Switch' : 'Bring back', title: c.dead ? `${p.name} comes home.` : `${p.name} comes home and ${name} rests here. Nothing is lost, and you can swap again.`, onclick: () => careAct('return', p.at) })));
       body.appendChild(m);
     };
     const msg = () => body.appendChild(el('div', { class: 'care-msg', text: careMsg }));
@@ -2735,6 +2763,7 @@
     const bars = el('div', { class: 'care-bars three' });
     for (const [k, ic, lb] of CARE_METERS22) bars.appendChild(el('div', { class: 'care-bar', title: `${c[k]}%` }, el('span', { class: 'lb', text: `${ic} ${lb}` }), meterBar(c[k])));
     body.append(bars, el('div', { class: 'care-status ok', text: c.sick ? `${name} feels a bit off. Medicine helps, and it passes by itself in a day.` : c.waited ? `${name} missed you. Anything you do will cheer it up!` : c.asleep ? `${name} is napping. You can wake it any time.` : c.mood === 'happy' ? `${name} is doing great!` : `${name} is fine, and happy to see you.` }));
+    if (careGame && careGame.kind) { body.appendChild(gameEl24(name)); return msg(); }
     if (careGame) {
       body.appendChild(el('div', { class: 'care-game' },
         el('div', { class: 'q', text: `Round ${Math.min(careGame.round + 1, careGame.rounds)} of ${careGame.rounds}: which way will ${name} look?` }),
@@ -2761,7 +2790,10 @@
     for (const [k, t] of Object.entries(cat.toys)) if (!t.find || (c.toys || []).includes(k)) toys.appendChild(thing(t.icon, t.name, c.known.toy === k ? '💖' : c.known.toys.includes(k) ? '✓' : '', c.known.toy === k ? 'Its favorite toy!' : 'Adds Fun.', () => careAct('toy', k)));
     const B = (txt, act, tip) => el('button', { class: 'btn small', text: txt, title: tip, onclick: () => careAct(act) });
     body.append(foods, toys, el('div', { class: 'care-btns' },
-      el('button', { class: 'btn small', text: '🎮 Guessing game', title: 'Guess which way your pet looks. Win 3 of 5 for Fun and Bubbles.', onclick: () => { careGame = { round: 0, wins: 0, rounds: c.playRounds || 5 }; careMsg = ''; drawCare(); } }),
+      ...(c.v >= 24 ? [
+        el('button', { class: 'btn small', text: '🫧 Catch the bubbles', disabled: !!c.sick, title: c.sick ? `${name} needs some rest first.` : 'Click the falling bubbles. Catch 14 to win Fun and Bubbles.', onclick: () => { careMsg = ''; careAct('game', { start: 'bubbles' }); } }),
+        el('button', { class: 'btn small', text: '🎨 Copy the pattern', disabled: !!c.sick, title: c.sick ? `${name} needs some rest first.` : 'Watch the colors, then press them in the same order. Get to 6 to win.', onclick: () => { careMsg = ''; careAct('game', { start: 'pattern' }); } })]
+      : [el('button', { class: 'btn small', text: '🎮 Guessing game', title: 'Guess which way your pet looks. Win 3 of 5 for Fun and Bubbles.', onclick: () => { careGame = { round: 0, wins: 0, rounds: c.playRounds || 5 }; careMsg = ''; drawCare(); } })]),
       c.poops ? B('🧽 Clean', 'clean', 'Adds Fun. It also tidies itself after a few hours.') : null,
       c.sick ? B('💊 Medicine', 'medicine', 'One dose is enough.') : null,
       c.asleep ? B('☀️ Wake up', 'wake', 'It doesn’t mind.') : null));
@@ -2878,19 +2910,22 @@
   // ---------- pets in the chat (stage 22): a strip above the message box, one pet per person in the room ----------
   const chatPets = new Map(), petTalk = new Map(); // owner (lower) -> { box, act, sig, ... }, owner -> when they last said something
   const PETS_SHOWN = 8;
+  const ROOM_PET_HOME = 'Lobby'; // the room pet (stage 23) lives here
   function drawChatPets(fresh) {
     const strip = $('petStrip'), me = S.me ? lower(S.me.name) : '';
     let list = S.settings && S.settings.prefs.petsInChat === false ? [] : (S.peopleList || []).filter(p => p.pet && !blocked(p.name));
-    if (list.length > PETS_SHOWN) { // a full room: the people who talked last, and always your own
+    const room = S.room === ROOM_PET_HOME && S.roomPet && !(S.settings && S.settings.prefs.petsInChat === false) ? S.roomPet : null, most = PETS_SHOWN - (room ? 1 : 0);
+    if (list.length > most) { // a full room: the people who talked last, and always your own
       const at = p => (lower(p.name) === me ? Infinity : petTalk.get(lower(p.name)) || 0);
-      list = [...list].sort((a, b) => at(b) - at(a)).slice(0, PETS_SHOWN).filter(at).sort((a, b) => a.name.localeCompare(b.name));
+      list = [...list].sort((a, b) => at(b) - at(a)).slice(0, most).filter(at).sort((a, b) => a.name.localeCompare(b.name));
     }
     for (const p of [...list]) { // best friends sit together
       const at = list.indexOf(p), b = p.pet.best && list.findIndex(x => x.name === p.pet.best);
       if (p.pet.best && b > at + 1) list.splice(at + 1, 0, ...list.splice(b, 1));
     }
-    strip.style.display = list.length ? '' : 'none';
+    strip.style.display = list.length || room ? '' : 'none';
     const keep = new Set(list.map(p => lower(p.name)));
+    if (room) keep.add('#room');
     for (const [k, c] of chatPets) if (!keep.has(k)) { c.box.remove(); chatPets.delete(k); }
     for (const p of list) {
       const k = lower(p.name), pet = p.pet, idle = stateOf(p) === 'away' || stateOf(p) === 'idle';
@@ -2910,6 +2945,18 @@
       }
       c.box.title = `${pet.name}, ${k === me ? 'your' : p.name + '’s'} pet${pet.pers ? ' · ' + pet.pers : ''}${nap ? ' · napping' : ''}${out ? ' · on an adventure' : ''}`;
       c.box.onclick = e => petClick(k, e);
+      strip.appendChild(c.box);
+    }
+    if (room) { // the Lobby's own pet sits at the end
+      let c = chatPets.get('#room');
+      if (!c) {
+        const act = el('div', { class: 'cp-act' }), box = el('button', { type: 'button', class: 'cp room-pet' }, act, el('span', { class: 'cp-nm', text: room.name }));
+        chatPets.set('#room', c = { box, act, sig: '' });
+      }
+      const sig = JSON.stringify([room.mood, room.sick]);
+      if (c.sig !== sig) { c.sig = sig; c.act.replaceChildren(el('div', { class: 'pet-anim ' + (room.sick ? 'sick' : room.mood === 'happy' ? 'happy' : 'sad') }, petSVG({ species: room.species, color: room.color, mood: room.sick ? 'sick' : room.mood === 'happy' ? 'happy' : 'sad', level: 3, name: room.name }, 46))); }
+      c.box.title = `${room.name}, the Lobby’s pet. Anyone can feed it and play with it.${room.sick ? ' It feels sick.' : ''}`;
+      c.box.onclick = () => openRoomPet();
       strip.appendChild(c.box);
     }
   }
@@ -2935,7 +2982,136 @@
       if (!r.ok) toast((r.body && r.body.error) || 'That didn’t work.', { err: true });
     };
     const out = pet.mood === 'trip', mine = S.me.eco.care, friend = mine && mine.v >= 23 && S.friends && (S.friends.friends || []).some(f => lower(f.name || f) === k) && !(mine.along || []).some(a => lower(a.owner) === k);
-    menu([...(out ? [] : [{ icon: '💖', label: `Pat ${pet.name}`, click: act('pat') }, { icon: '🍪', label: `Throw ${pet.name} a snack`, click: act('snack') }]), ...(friend ? [{ icon: '🎒', label: `Ask ${pet.name} along on adventures`, click: () => petPal('ask', name) }] : []), { icon: '👤', label: `About ${name}`, click: () => openInfo(name) }], e.clientX, e.clientY);
+    menu([...(out ? [] : [{ icon: '💖', label: `Pat ${pet.name}`, click: act('pat') }, { icon: '🍪', label: `Throw ${pet.name} a snack`, click: act('snack') }]), ...(friend ? [{ icon: '🎒', label: `Ask ${pet.name} along on adventures`, click: () => petPal('ask', name) }] : []), ...(!out && mine && mine.v >= 24 && (mine.pals || []).some(p => lower(p.owner) === k && p.tier === 'best') ? [{ icon: '🥚', label: `Ask for an egg with ${pet.name}`, click: () => petEgg('ask', name) }] : []), { icon: '👤', label: `About ${name}`, click: () => openInfo(name) }], e.clientX, e.clientY);
+  }
+  // ---------- stage 23: the two mini-games (the server keeps the score) ----------
+  const PAT_COLORS = ['#ff6b6b', '#4da3ff', '#5cd67a', '#ffd23f'], BUB_FALL = 3200;
+  function game24(b) {
+    if (b.game === 'pattern' && careGame && careGame.kind === 'pattern') { Object.assign(careGame, { seq: b.seq, input: [], busy: false }); patShow(careGame); return careGame; }
+    const G = b.game === 'bubbles' ? { kind: 'bubbles', list: b.bubbles, win: b.win, caught: new Set(), t0: performance.now() } : { kind: 'pattern', seq: b.seq, win: b.win, input: [] };
+    if (G.kind === 'pattern') setTimeout(() => patShow(G), 400);
+    return G;
+  }
+  function gameEl24(name) {
+    const G = careGame;
+    if (G.el) return G.el;
+    const quit = el('button', { class: 'btn tiny', text: 'Stop', onclick: () => careAct('game', { quit: true }) });
+    if (G.kind === 'bubbles') {
+      const field = el('div', { class: 'bub-field' }), count = el('div', { class: 'bub-count' });
+      const show = () => { count.textContent = `Caught ${G.caught.size} · catch ${G.win} to win`; };
+      G.bubs = G.list.map(x => { const b = el('button', { type: 'button', class: 'bub', 'aria-label': 'Bubble', style: { left: x.x + '%', top: '-40px' } }); b.onpointerdown = ev => { ev.preventDefault(); if (G.caught.has(x.id)) return; G.caught.add(x.id); b.classList.add('pop'); show(); if (!S.settings.prefs.muted) tone([1046 + G.caught.size * 20], { dur: .05, vol: .04 }); }; field.appendChild(b); return { x, b }; });
+      const end = Math.max(...G.list.map(x => x.d)) + BUB_FALL + 300;
+      const step = () => {
+        if (careGame !== G) return;
+        const now = performance.now() - G.t0, h = field.clientHeight || 230;
+        for (const { x, b } of G.bubs) { const f = (now - x.d) / BUB_FALL; b.style.top = (f < 0 ? -40 : f > 1 ? h + 40 : -36 + f * (h + 36)) + 'px'; }
+        if (now < end) return requestAnimationFrame(step);
+        careAct('game', { caught: [...G.caught] });
+      };
+      requestAnimationFrame(step); show();
+      G.el = el('div', { class: 'care-game' }, el('div', { class: 'q', text: `Catch the bubbles with ${name}!` }), field, count, quit);
+    } else {
+      G.pads = PAT_COLORS.map((col, i) => el('button', { type: 'button', class: 'pat-pad', 'aria-label': ['Red', 'Blue', 'Green', 'Yellow'][i], style: { background: col }, onclick: () => patPress(G, i) }));
+      G.q = el('div', { class: 'q', text: 'Watch the colors…' });
+      G.el = el('div', { class: 'care-game' }, G.q, el('div', { class: 'pat-pads' }, ...G.pads), quit);
+    }
+    return G.el;
+  }
+  function patLight(G, i, ms) { const p = G.pads && G.pads[i]; if (!p) return; p.classList.add('lit'); if (!S.settings.prefs.muted) tone([[523, 659, 784, 1046][i]], { dur: .15, vol: .05 }); setTimeout(() => p.classList.remove('lit'), ms); }
+  function patShow(G) {
+    if (!G.pads) return setTimeout(() => careGame === G && patShow(G), 200);
+    G.busy = true; G.input = []; G.q.textContent = `Watch the colors… (${G.seq.length} to remember)`; G.pads.forEach(p => { p.disabled = true; });
+    G.seq.forEach((c, n) => setTimeout(() => careGame === G && patLight(G, c, 450), 500 + n * 650));
+    setTimeout(() => { if (careGame !== G) return; G.busy = false; G.pads.forEach(p => { p.disabled = false; }); G.q.textContent = `Your turn: ${G.seq.length} colors. Get to ${G.win} to win.`; }, 500 + G.seq.length * 650);
+  }
+  function patPress(G, i) {
+    if (G.busy || careGame !== G) return;
+    patLight(G, i, 200); G.input.push(i);
+    const n = G.input.length - 1;
+    if (G.input[n] !== G.seq[n] || G.input.length === G.seq.length) { G.busy = true; careAct('game', { pattern: G.input }); }
+  }
+  async function petEgg(what, name) {
+    const r = await api('petegg', { do: what, name }, { quiet: true }), b = r.body || {};
+    if (b.eco) S.me.eco = b.eco;
+    const text = b.error || b.msg || '';
+    if (wins.has('care') && b.eco) { careMsg = text; drawPet(); } else if (b.eco) { drawPet(); if (text) toast(text, { err: !r.ok }); } else if (text) toast(text, { err: !r.ok });
+  }
+  // ---------- stage 23: pet races in the chat. The server sends the result, and the page only shows it running. ----------
+  let raceT = null;
+  function onRace(d) {
+    if (d.room !== S.room) return;
+    const bar = $('raceBar'), see = list => (list || []).filter(r => !blocked(r.name));
+    clearTimeout(raceT); clearInterval(bar.tick);
+    bar.style.display = '';
+    const top = (text, ...more) => el('div', { class: 'rb-top' }, el('b', { text }), ...more);
+    if (d.phase === 'off') { bar.replaceChildren(top(d.text)); raceT = setTimeout(() => { bar.style.display = 'none'; }, 6000); return; }
+    if (d.phase === 'open') {
+      const racers = see(d.racers), mine = racers.some(r => lower(r.name) === lower(S.me.name)), left = el('span');
+      const cheer = r => el('button', { class: 'btn tiny', text: `📣 ${r.pet ? r.pet.name : r.name}${r.cheers ? ' ×' + r.cheers : ''}`, title: `Cheer for ${r.name}’s pet (once per race)`, onclick: () => api('say', { text: '/cheer ' + r.name }) });
+      const tick = () => { left.textContent = `${Math.max(0, Math.ceil((d.until - serverNow()) / 1000))}s`; };
+      tick(); bar.tick = setInterval(tick, 1000);
+      bar.replaceChildren(top(`🏁 A pet race is starting! ${racers.length} at the start line.`, left, mine ? '' : el('button', { class: 'btn tiny green', text: 'Join', onclick: () => api('say', { text: '/race' }) })),
+        el('div', { class: 'rb-top' }, ...racers.filter(r => lower(r.name) !== lower(S.me.name)).map(cheer), racers.length ? '' : el('span', { text: 'Type /race to join.' })));
+      if (d.joined && !blocked(d.joined)) petMove(d.joined, 'hop', 900);
+      if (d.cheer && !blocked(d.cheer.by)) petMove(d.cheer.for, 'cheer', 1200);
+      return;
+    }
+    if (d.phase === 'run') {
+      const racers = see(d.racers), lanes = racers.map(r => {
+        const pet = el('div', { class: 'rb-pet', style: { transitionDuration: r.ms + 'ms' } }, r.pet ? petSVG({ ...r.pet, mood: 'happy' }, 26) : el('span', { class: 'emo-ok', text: '🐾' }), el('span', { class: 'rb-nm', text: `${r.pet ? r.pet.name : ''} (${r.name})${r.cheers ? ' 📣' : ''}` }));
+        return el('div', { class: 'rb-lane' + (r.name === d.winner ? ' rb-first' : '') }, pet);
+      });
+      bar.replaceChildren(top('🏁 They’re off!'), ...lanes);
+      void bar.offsetWidth;
+      for (const l of lanes) l.firstChild.style.left = `calc(100% - ${l.firstChild.offsetWidth + 22}px)`;
+      return;
+    }
+    if (d.phase === 'done') {
+      const win = blocked(d.winner) ? 'Someone' : `${d.pet || 'A pet'} (${d.winner})`;
+      const place = d.order.findIndex(n => lower(n) === lower(S.me.name));
+      bar.querySelector('.rb-top b') ? bar.querySelector('.rb-top b').textContent = `🏆 ${win} wins!${d.prize ? ` +${d.prize} Bubbles 🫧` : ''}${place > 0 ? ` Your pet came ${['', '2nd', '3rd', '4th', '5th', '6th'][place]}.` : ''}` : bar.replaceChildren(top(`🏆 ${win} wins!`));
+      if (!blocked(d.winner)) petMove(d.winner, 'cheer', 2500);
+      raceT = setTimeout(() => { bar.style.display = 'none'; }, 9000);
+    }
+  }
+  // ---------- stage 23: the Lobby's pet ----------
+  function onRoomPet(d) {
+    S.roomPet = d;
+    drawChatPets();
+    if (S.room !== ROOM_PET_HOME) return;
+    if (d.say) { petMove('#room', 'hop', 600); petSays('#room', d.say, 6000); }
+    if (d.did && !blocked(d.did.by)) { petMove('#room', d.did.what === 'feed' ? 'eat' : 'hop', 1200); if (d.did.cured) petSays('#room', `I feel better! Thank you all 💜`, 6000); }
+    if (wins.has('roompet')) drawRoomPet();
+  }
+  async function roomPetDo(what) {
+    const r = await api('roompet', { do: what }, { quiet: true }), b = r.body || {};
+    if (b.room) S.roomPet = { ...b.room };
+    roomMsg = b.error || b.msg || '';
+    drawChatPets(); drawRoomPet();
+  }
+  let roomMsg = '';
+  function openRoomPet() { makeWindow('roompet', { title: S.roomPet ? S.roomPet.name : 'The room pet', width: 360, height: 560 }); roomMsg = ''; drawRoomPet(); roomPetDo('view'); }
+  function drawRoomPet() {
+    const w = wins.get('roompet'), R = S.roomPet; if (!w || !R) return;
+    w.querySelector('.body')?.remove();
+    const hab = el('div', { class: 'habitat', style: { height: '120px' } });
+    hab.appendChild(el('div', { class: 'pet-anim ' + (R.sick ? 'sick' : R.mood === 'happy' ? 'happy' : 'sad') }, petSVG({ species: R.species, color: R.color, mood: R.sick ? 'sick' : R.mood === 'happy' ? 'happy' : 'sad', level: 3, name: R.name }, 84)));
+    const bars = el('div', { class: 'care-bars' });
+    for (const [k, lb] of [['food', '🍎 Food'], ['fun', '🎾 Fun']]) bars.appendChild(el('div', { class: 'care-bar', title: R[k] + '%' }, el('span', { class: 'lb', text: lb }), meterBar(R[k])));
+    const feel = R.sick ? `${R.name} feels sick. It gets better when ${R.need === 1 ? 'someone helps' : `${R.need} people help`} (${R.cure.length} so far), or by itself after a long nap.` : R.mood === 'hungry' ? `${R.name} is hungry.` : R.mood === 'bored' ? `${R.name} is bored. Play with it!` : `${R.name} is happy. Everyone looks after it together.`;
+    const btn = (t, what, done, tip) => el('button', { class: 'btn small' + (done ? '' : ' green'), text: t, disabled: done, title: tip, onclick: () => roomPetDo(what) });
+    const book = R.book || [];
+    const body = el('div', { class: 'body' }, hab, el('div', { class: 'care-top' }, el('span', { class: 'nm', text: R.name }), el('span', { class: 'sub', text: 'The Lobby’s pet' })), bars,
+      el('div', { class: 'care-status ok', text: feel }),
+      el('div', { class: 'care-two' }, btn(R.fed ? '🍎 You fed it today' : '🍎 Feed', 'feed', R.fed, 'Once a day each.'), btn(R.played ? '🎾 You played today' : '🎾 Play', 'play', R.played, 'Once a day each.')),
+      R.sick ? el('div', { class: 'care-two', style: { marginTop: '6px' } }, btn(R.cured ? '💊 You helped' : `💊 Help it feel better (${R.cure.length}/${R.need})`, 'cure', R.cured, 'Everyone who helps counts.')) : '',
+      el('div', { class: 'care-msg', text: roomMsg }),
+      el('div', { class: 'care-card' }, el('div', {}, el('b', { text: 'Helped most this week: ' }), R.top.length ? R.top.map(h => `${h.name} (${h.n})`).join(', ') : 'nobody yet. Be the first!'),
+        el('div', {}, el('b', { text: 'This week: ' }), `${R.meals} meal${R.meals === 1 ? '' : 's'} and ${R.plays} game${R.plays === 1 ? '' : 's'}`)),
+      el('div', { class: 'care-sec', text: '📒 Scrapbook' }),
+      el('div', { class: 'scrap' }, el('b', { text: 'This week' }), ...(R.page.length ? R.page.slice(-6).map(x => el('div', { text: x.text })) : [el('div', { text: 'Nothing yet this week.' })])),
+      ...book.map(pg => el('div', { class: 'scrap' }, el('b', { text: `Week of ${pg.week}` }), el('div', { text: `${pg.meals} meals, ${pg.plays} games. Helped most: ${pg.top.map(h => h.name).join(', ') || 'nobody'}.` }), ...pg.page.slice(-3).map(x => el('div', { text: x.text })))));
+    w.appendChild(body);
   }
   function onPet(d) {
     if (d.room !== S.room || blocked(d.name) || (d.by && blocked(d.by))) return;

@@ -1,4 +1,5 @@
 // The pet's card and the pets in the chat (stage 22), in the real page with two people. Port 8834, throwaway data.
+process.env.AEROCHAT_PET_STAGE = '23'; // these check stage 22 and 22b as they were; stage 23 has its own test
 process.env.PORT = '8834';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
