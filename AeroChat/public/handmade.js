@@ -11,8 +11,8 @@
   const CHROME = 'button, .btn, .tab, .tb-btn, .titlebar, .gx-bar .title, .group-h, .pane-title';
   const SKIP = '.bicon, .emo-ok, #log, .imlog, .item .prev, .fmt, .habitat, .cv-pl, .icon-grid, .ph-music, .hm-emo, .cv-scene:not(.cv-sw), .cv-ground, .cvp, .cv-pt-art';
   const EMO = /(\p{Extended_Pictographic}|\p{Regional_Indicator})(️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?/gu;
-  const WORD = { addBuddyBtn: 'Add', galaxyBtn2: 'Galaxy', dirBtn: 'People', prefsBtn: 'Options', lockBtn: 'Private', muteBtn: 'Sound' };
-  const short = b => WORD[b.id] || (b.title || b.getAttribute('aria-label') || '').split(/[:(,&]/)[0].trim().split(' ').slice(0, 2).join(' ');
+  const WORD = { addBuddyBtn: 'Add', galaxyBtn2: 'Galaxy', dirBtn: 'People', prefsBtn: 'Options', lockBtn: 'Private', muteBtn: 'Sound', pinBtn: 'Pins', searchBtn: 'Search', newGroupBtn: 'New group' };
+  const short = b => b.dataset.hmWord || WORD[b.id] || (b.title || b.getAttribute('aria-label') || '').split(/[:(,&]/)[0].trim().split(' ').slice(0, 2).join(' ');
 
   function scrub(el) {
     if (el.closest(SKIP)) return;

@@ -1,5 +1,5 @@
 // AeroChat desktop app: a window onto the AeroChat server, with a tray icon and notifications.
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, shell, nativeImage, dialog, powerMonitor, desktopCapturer } = require('electron');
 const path = require('path');
 
 // The chat server: the host's PC, reachable from anywhere through Tailscale Funnel.
@@ -71,6 +71,15 @@ function createWindow() {
   win.webContents.session.setPermissionRequestHandler((_wc, perm, cb, details) => {
     if (perm === 'media') return cb(!(details.mediaTypes || []).includes('video'));
     cb(true);
+  });
+  // Screen sharing: the page shows its own picker (aero:sources), names the pick (aero:pick), then asks for the screen.
+  win.webContents.session.setDisplayMediaRequestHandler(async (_req, cb) => {
+    const id = pickedSource; pickedSource = null;
+    try {
+      const src = id && (await desktopCapturer.getSources({ types: ['screen', 'window'] })).find(x => x.id === id);
+      if (src) return cb({ video: src });
+    } catch { /* fall through */ }
+    cb({});
   });
   win.once('ready-to-show', () => win.show());
 
@@ -153,6 +162,10 @@ ipcMain.on('aero:unread', (_e, count) => {
   if (tray) tray.setToolTip(count > 0 ? `AeroChat (${count} new)` : 'AeroChat');
 });
 ipcMain.on('aero:retry', loadChat);
+let pickedSource = null;
+ipcMain.handle('aero:sources', async () => (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }))
+  .map(x => ({ id: x.id, name: x.name, thumb: x.thumbnail.toDataURL() })));
+ipcMain.handle('aero:pick', (_e, id) => { pickedSource = String(id || ''); return true; });
 ipcMain.handle('aero:idle', () => powerMonitor.getSystemIdleTime()); // seconds since last keyboard/mouse use anywhere
 
 app.whenReady().then(async () => {

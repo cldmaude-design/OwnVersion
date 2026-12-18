@@ -195,3 +195,26 @@ html.px img.sunb { box-shadow: none !important; border: 0 !important; background
 html.px .px-ic { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.22em; overflow: hidden; text-indent: 3em; white-space: nowrap;
   color: transparent; background: center / contain no-repeat; image-rendering: pixelated; line-height: 1; font-style: normal; }
 html.px .px-ic::selection { color: transparent; }
+
+/* ---------- Stage 1 message extras: hover tools, reactions, quotes in the pixel look ---------- */
+html.px .msg-tools { border-radius: 0; border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; background: #fff; }
+html.px .msg-react { border-radius: 0 !important; border: 2px solid rgba(29, 79, 143, .55) !important; }
+html.px .msg-react.on { background: #cfeeff !important; border-color: #1d4f8f !important; }
+html.px .reply-bar { border-radius: 0; border: 2px solid #1b2033; background: #e8f6ff; }
+html.px .msg-quote { border-left: 3px solid rgba(29, 79, 143, .55); }
+
+/* ---------- Stage 2 @mentions in the pixel look ---------- */
+html.px #log .line.mention-me, html.px.hm #log .line.mention-me { background: #fff1c9 !important; box-shadow: inset 4px 0 0 #f0b429, 2px 2px 0 rgba(27, 32, 51, .35) !important; }
+html.px .at-name { border-radius: 0; }
+html.px .list .count.mention-n, html.hm .list .count.mention-n, html.hm body.ph .list .count.mention-n { background: #ffd58a !important; border: 2px solid #c98a12 !important; border-radius: 0 !important; color: #5a3a00 !important; font-weight: 700 !important; padding: 0 3px; }
+html.px .at-pop { border-radius: 0; border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; }
+
+/* ---------- Stages 3-5 (code, spoilers, pins, search, link cards, polls, groups) in the pixel look ---------- */
+html.px .msg-code, html.px .msg-ic, html.px .poll, html.px .poll-opt, html.px .link-card, html.px .link-card .lc-img img, html.px .pins-pop, html.px .spoiler, html.px .sr-item mark { border-radius: 0 !important; }
+html.px .msg-code, html.px .poll, html.px .link-card { border: 2px solid rgba(29, 79, 143, .55); }
+html.px .link-card { border-left: 4px solid #1d4f8f; }
+html.px .poll-opt { border: 2px solid rgba(29, 79, 143, .35); }
+html.px .poll-opt.mine { border-color: #1d4f8f; }
+html.px .poll-opt i { background: #9edcf9; }
+html.px .pins-pop { border: 2px solid #1b2033; box-shadow: 2px 2px 0 #1b2033; }
+html.px .link-card.yt .lc-img::after { border-radius: 0; }

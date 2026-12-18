@@ -6,4 +6,6 @@ contextBridge.exposeInMainWorld('aero', {
   unread: count => ipcRenderer.send('aero:unread', count),
   retry: () => ipcRenderer.send('aero:retry'),
   idleSeconds: () => ipcRenderer.invoke('aero:idle'),
+  screenSources: () => ipcRenderer.invoke('aero:sources'),
+  pickScreen: id => ipcRenderer.invoke('aero:pick', id),
 });

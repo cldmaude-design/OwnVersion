@@ -61,6 +61,26 @@
     ui.panel = mk('div', 'mvid'); ui.slot = mk('div'); ui.panel.appendChild(ui.slot);
     ui.box.append(ui.orb, ui.pp, ui.mute, ui.vol, ui.label, ui.vid, ui.panel);
     document.body.appendChild(ui.box);
+    // tucks away to just the disc when not in use, so it doesn't cover the windows; hover brings it back
+    let tuckT = null;
+    const tuckLater = ms => { clearTimeout(tuckT); tuckT = setTimeout(() => { if (!ui.box.matches(':hover, :focus-within, .open')) ui.box.classList.add('tuck'); }, ms); };
+    ui.box.addEventListener('mouseenter', () => { clearTimeout(tuckT); ui.box.classList.remove('tuck'); });
+    ui.box.addEventListener('mouseleave', () => tuckLater(1500));
+    ui.box.addEventListener('focusout', () => tuckLater(1500));
+    ui.vid.addEventListener('click', () => { if (!ui.box.classList.contains('open')) tuckLater(1500); });
+    tuckLater(4000);
+    // in the chat screen it sits in the room titlebar, just left of the 🎧 Voice button, and opens out to the left
+    const dock = () => {
+      const v = document.getElementById('voiceBtn');
+      const r = v && v.offsetParent && v.getBoundingClientRect();
+      const on = !!(r && r.width && !document.querySelector('#galaxy.on'));
+      ui.box.classList.toggle('docked', on);
+      if (on) Object.assign(ui.box.style, { left: 'auto', right: Math.round(innerWidth - r.left + 4) + 'px', top: Math.round(r.top + r.height / 2 - ui.box.offsetHeight / 2) + 'px', bottom: 'auto', transform: 'none' });
+      else Object.assign(ui.box.style, { left: '', right: '', top: '', bottom: '', transform: '' });
+    };
+    dock();
+    setInterval(dock, 700);
+    addEventListener('resize', dock);
     paint();
   }
 

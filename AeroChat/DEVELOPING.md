@@ -37,12 +37,20 @@ Read this before changing anything. It is the process that has worked, plus the 
 5. Full suite once at the end: `node tests/run.js all` (tests run side by side: ~5 min on 2 cores, less on the PC). "2nd try" on a line = it only passed on its own; fix it if it keeps happening.
    A new screen test needs a port no other test uses, or it has to wait for its neighbour.
 6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
-7. Going live:
-   - **Page-only change** (public/*): `node tools/sync.js hot` -> live, no restart (Joey dislikes the left/entered spam).
-   - **civ.js / server.js / pet.js changed**: back up `%APPDATA%\AeroChat` (json + Local Storage) to `data-backup-<date>-<name>`, rebuild the installer
-     (`cd desktop && npx electron-builder --win nsis`, ~2 min, run in background), copy `dist\AeroChat-Setup.exe` to Downloads,
-     **ask Joey to quit from the tray** (gentle taskkill doesn't close it; /F loses his saved sign-in), then `AeroChat-Setup.exe /S`
-     and start `%LOCALAPPDATA%\Programs\aerochat\AeroChat.exe` (silent install doesn't relaunch). Check the page on 127.0.0.1:8790 and the Funnel URL.
+7. Going live (since 2026-12-17 the live chat runs on the DigitalOcean server, not this PC; see "Live server" below):
+   - **Page-only change** (public/*, incl. new art PNGs): `node tools/sync.js hot` -> copied to the server, live, no restart (Joey dislikes the left/entered spam).
+   - **civ.js / server.js / pet.js changed**: ask Joey first, then `node tools/sync.js server`: backs up the server's data, sends the files, restarts (a few seconds). No installer rebuild.
+   - Something broke: `node tools/sync.js rollback` puts back the code from before the last push and restarts.
+   - Check https://laptop-4cpp5lrv.tail93f07d.ts.net after.
+
+## Live server (since 2026-12-17)
+- DigitalOcean droplet "aerochat", Ubuntu 24.04, Node 26. Public IP 107.170.79.214 (SSH only, firewall on); Tailscale IP 100.77.8.53. Key: `%USERPROFILE%\.ssh\aerochat_hetzner` (`ssh -i ... root@100.77.8.53`).
+- Its Tailscale name is **laptop-4cpp5lrv** (taken over from the PC so friends' apps kept the same link); the PC is now **aerochat-pc**. Funnel runs on the server (`tailscale funnel --bg 8790`).
+- Code in /opt/aerochat/app (app.prev = before last push), data in /opt/aerochat/data, server-side data backups in /opt/aerochat/backups (last 20). Service: `systemctl status|restart aerochat`, logs `journalctl -u aerochat`. Started by /opt/aerochat/run.js.
+- The PC has user env `AEROCHAT_SERVER=https://laptop-4cpp5lrv.tail93f07d.ts.net`, so the desktop app never hosts. Remove it only to host on the PC again.
+- Backups to the PC: scheduled task "AeroChat Backup" (log on + every 15 min) runs tools/backup-from-server.ps1 -> `%USERPROFILE%\AeroChat-Backups\latest` + one dated folder per day (30 days); log in backup.log there.
+- To edit the live world by hand: `systemctl stop aerochat`, edit /opt/aerochat/data/world.json, `systemctl start aerochat`.
+- Pre-move PC data: `%APPDATA%\AeroChat` and data-backup-2026-12-17-preserver (frozen, no longer live).
 
 ## Gotchas that cost time before
 - Electron tests can hang: always run with a time limit (`tests/run.js` does). If you stop one, kill only its own `electron.exe` (match the test name in the command line).
@@ -51,8 +59,12 @@ Read this before changing anything. It is the process that has worked, plus the 
 - Timing checks on the news TV: lines rotate every 4.5 s, so check within ~0.5 s of the action.
 - Older test scripts need `AEROCHAT_TEST_SIGNUP=1` (invite codes); `invite-test` must run without it.
 - When Joey sends a change mid-task, stop running tests that test the old behaviour before editing (they read the files live).
-- Ask before installing (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
-- Going live without babysitting: start a background node watcher that waits until AeroChat.exe is gone (Joey quits from the tray), backs up %APPDATA%\AeroChat (json + Local Storage), runs AeroChat-Setup.exe /S, then starts the app. To change the live world by hand (raid, event), edit world.json in that same closed window: the running server keeps the world in memory and overwrites the file.
+- Ask before `sync.js server` (it restarts the chat for everyone). Pushing the aerochat branch is pre-approved.
+- The running server keeps the world in memory and overwrites world.json: stop the service before editing it by hand. The installer is now only needed for desktop/main.js or icon changes.
+- Chat test ports so far: msg 8807/8808, mention 8809/8810, chat345 8811/8812 (+ little page servers 8818/8819 for link previews), voiceroom 8813, roles 8814.
+- Voice/screen tests: Electron needs `setDisplayMediaRequestHandler` on the test partition (see ui-voiceroom-test) or getDisplayMedia fails. The fake mic only beeps now and then: poll for 'talking', don't sample once.
+- Voice rooms: an AudioContext made after an `await` can stay suspended (autoplay rules); make it during the click.
+- DMs and group DMs share one path: convOf(s, nameOrGroupId) -> { key, members, member, canRead }; use convPush/convTell, never write dms directly.
 - Test ports: 8791 is the Legacy test copy's port, so never use it in tests (ui-tour-test clashed with it). Friends/DMs: dm-test, ui-dm-test (port 8801-8802); admin: admin-test (8803). The admin is AEROCHAT_ADMIN (default 'auroa').
 - DM files live in <data>/dmfiles/<id> (meta in dmfiles.json, 500 MB each, 5 GB per sender: oldest go first); DM text in dms.json; removed default rooms in admin.json.
 - tools/sync.js repo copies code files only: new PNGs in public/art must be copied into the repo by hand.
