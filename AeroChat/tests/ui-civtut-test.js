@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
   await wait(600);
   const seen = [];
   let topped = false, n = 0;
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 240; i++) {
     const st = await js(`const b = document.querySelector('.cv-tut'); if (!b) return { gone: true };
       return { ch: b.querySelector('.ch')?.textContent, t: b.querySelector('.t')?.textContent, next: b.querySelector('.next')?.textContent || '', missing: b.classList.contains('missing'), busy: b.classList.contains('busy'), done: !!b.querySelector('.t') && b.querySelector('.t').textContent.startsWith('Chapter complete') };`);
     if (!st || st.gone) break;
@@ -51,6 +51,8 @@ app.whenReady().then(async () => {
     }
     seen.push(`${st.ch} | ${st.t}${st.missing ? ' (MISSING)' : ''}${st.next.startsWith('Skip') ? ' [action]' : ''}`);
     if ([3, 6, 14, 26, 33, 40].includes(i)) await shot(`s${i}`);
+    const NEWSHOT = { 'Who’s coming 🔭': 'new-enemy', 'Galaxy Market 🪙': 'new-market', 'Alien upgrades 👾': 'new-alien', 'Tricks 🎩': 'new-pet', 'The Hive Ark ⚔️': 'new-ark' };
+    if (NEWSHOT[st.t]) await shot(NEWSHOT[st.t]);
     if (st.next.startsWith('Skip') && !st.missing) {
       // do what the bubble asks: click the highlighted thing
       await js(`const h = document.querySelector('.cv-tut-hi').getBoundingClientRect();
@@ -72,6 +74,10 @@ app.whenReady().then(async () => {
   console.log(seen.join('\n'));
   const tut = (civ._world().players.nova || {}).tut;
   console.log('chapters saved on the server:', JSON.stringify(tut));
+  const want = ['basics', 'build', 'farm', 'collect', 'hab', 'research', 'ships', 'hub', 'enemy', 'market', 'alien', 'pets'], left = want.filter(c => !(tut || []).includes(c));
+  if (left.length) console.log('FAIL chapters not finished: ' + left.join(', '));
+  const missing = seen.filter(x => / \| (Who’s coming|Ships for one job|Galaxy Market|Alien upgrades|Deep research|Titanium|Your pet|Growing up|Tricks|Mini-games|Races|Eggs|The Hive Ark|Patrol weeks).*\(MISSING\)/.test(x));
+  if (missing.length) console.log('FAIL new steps with nothing to point at:\n' + missing.join('\n'));
   console.log(errors.length ? 'PAGE ERRORS:\n' + errors.join('\n') : 'no page errors');
-  process.exit(0);
+  process.exit(left.length || missing.length || errors.length ? 1 : 0);
 });

@@ -4034,7 +4034,7 @@
   $('petShopBtn').onclick = () => openShop('pet');
 
   // ---------- Star Colonies (screens in civ-ui.js, rules on the server) ----------
-  const civ = window.AeroCiv ? window.AeroCiv({ $, el, sv, api, toast, S, tone, petSVG, serverNow, showGalaxy, closeGalaxy, ask }) : null;
+  const civ = window.AeroCiv ? window.AeroCiv({ $, el, sv, api, toast, S, tone, petSVG, serverNow, showGalaxy, closeGalaxy, ask, openCare }) : null;
   $('coloniesBtn').onclick = () => { if (civ) civ.openColony(); };
   if (!civ) $('coloniesBtn').style.display = 'none';
 

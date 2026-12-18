@@ -3242,14 +3242,15 @@ window.AeroCiv = function (A) {
     else if (tab && colTab !== tab) { colTab = tab; drawColony(); }
   }
   async function toCiv() { if (!inCiv()) await (me && me.home ? openColony() : openFound()); }
+  const careWin = () => { const t = q('.win.float .titlebar', 'My Pet'); return t ? t.closest('.win') : null; };
   const CHAPTERS = [
     { id: 'basics', icon: '👋', name: 'Welcome aboard', desc: 'Land your colony and learn your way around.', steps: [
       { go: toCiv, t: 'Welcome, Captain! 👋', text: 'This tour shows you around Star Colonies. A glowing outline shows where to look or click. You can leave any time with ✕, and come back from the 📖 Tutorial button.' },
-      { skip: () => !!me.home, go: () => current !== 'found' && openFound(), el: () => q('.cv-homes'), t: 'Pick a home world', text: 'Each world is good at different things. Lush grows lots of food, Ocean is calm and gentle, Crystal has gems, and Desert is full of metal. Click the one you like.' },
+      { skip: () => !!me.home, go: () => current !== 'found' && openFound(), el: () => q('.cv-homes'), t: 'Pick a home world', get text() { return lit(24) ? 'Each world is good at different things. Lush grows lots of food and has more room for colonists, Ocean earns more Money, Crystal has gems, Science and 3 more building spots, and Desert is full of metal. Click the one you like.' : 'Each world is good at different things. Lush grows lots of food, Ocean is calm and gentle, Crystal has gems, and Desert is full of metal. Click the one you like.'; } },
       { skip: () => !!me.home, el: () => q('.cv-launch input'), t: 'Name your planet', text: 'Give it a name. You can rename it later.' },
       { skip: () => !!me.home, el: () => q('.cv-launch .btn.green') || q('button', 'Launch'), t: 'Blast off! 🚀', text: 'Launch your colony ship to land.', wait: () => !!me.home },
       { go: () => toColony(), el: () => q('.cv-res'), t: 'Your resources', text: 'Everything you own is up here. Hover over one (or press and hold on a phone) to see what it’s for.' },
-      { el: () => q('.cv-nav'), t: 'Getting around', text: 'These buttons go to your pet galaxy, the Star Map, your colony, Research, the Hangar and the Hub.' },
+      { el: () => q('.cv-nav'), t: 'Getting around', text: 'These buttons go to your pet galaxy, the Star Map, your colony, Research, the Hangar, Logistics, the Hub and your President.' },
       { el: () => q('.cv-scene'), place: 'center', t: 'Your colony 🏡', text: 'Buildings sit on the ground and your colonists hop around. Everything keeps working while you’re away, even when the app is closed.' },
       { el: () => q('.cv-side .tabs'), t: 'Things to do', text: 'These tabs hold everything you can do here: Overview, Build, Farm, Mine and Log. The next chapters cover each one.' },
     ] },
@@ -3292,11 +3293,11 @@ window.AeroCiv = function (A) {
       { el: () => q('.cv-tree'), place: 'center', t: 'The tech tree', text: 'Six branches of upgrades that last forever. Green ones are done, glowing ones are ready, and 🔒 ones need earlier research first.' },
       { stage: 5, el: () => q('.cv-or'), t: 'One or the other 🔀', text: 'At the bottom of each branch, two upgrades are joined by “or”. You can only have one of them: researching one closes the other for good. Click both to compare them before you choose.' },
       { el: () => q('.cv-tech.avail') || q('.cv-tech.busy'), t: 'Take a look', text: 'Click a glowing one to see what it does.', wait: () => !!q('.cv-tcard') },
-      { el: () => q('.cv-tcard'), t: 'Start researching', text: 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' },
+      { el: () => q('.cv-tcard'), t: 'Start researching', get text() { return 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' + (lit(24) ? ' From tier 3 on, research costs Money too.' : ''); } },
     ] },
     { id: 'ships', icon: '🚀', name: 'Ships & exploring', desc: 'The Hangar and the Star Map.', steps: [
       { go: toCiv, el: () => navBtn('Hangar'), t: 'The Hangar', text: 'Click Hangar.', wait: () => current === 'hangar' },
-      { el: () => q('.cv-hangar > .win:last-child'), t: 'Shipyard', text: 'Build ships here once your colony has a Spaceport. Explorers find new planets, Defenders fight aliens, and Colony Pods settle new worlds.' },
+      { el: () => q('.cv-hangar > .win:last-child'), t: 'Shipyard', get text() { return 'Build ships here once your colony has a Spaceport. Explorers find new planets, Defenders fight aliens, and Colony Pods settle new worlds.' + (lit(24) ? ' Warships need Titanium: the more advanced the ship, the more it takes.' : ''); } },
       { el: () => q('.cv-hangar > .win'), t: 'Your fleet', text: 'Each ship shows its health, stats and what it’s doing. You can upgrade, repair, repaint and rename ships here. Ships at zero health after a lost battle are destroyed, so repair them between fights.' },
       { stage: 6, el: () => q('.cv-hangar .btn', 'Repair · 🫧') || q('.cv-hangar > .win'), t: 'Repair with Bubbles 🔧', text: 'Damaged ships have repair buttons for Metal, Money or Bubbles. It costs 1 Bubble for every 2 health, and the ship is as good as new right away.' },
       { el: () => navBtn('Star Map'), t: 'The Star Map', text: 'Now open the Star Map.', wait: () => current === 'map' },
@@ -3314,12 +3315,42 @@ window.AeroCiv = function (A) {
       { stage: 11, el: () => q('.cv-month'), t: 'Ranks and goals', text: 'Earn ranks from Rookie to Hero, and keep them forever. Every week brings three goals: easy, hard and heroic. They stay open until you claim them, so missing a day costs you nothing.' },
       { stage: 12, el: () => hubTabBtn('Elite') || q('.cv-month'), t: 'Elite raids 💥', text: 'From week 2 on you can start hard raids yourself, in the Elite tab. Each has a twist, like jammed turrets, so there is no one best defense. You see your real chance before you say yes, and losing costs little. You get a new chance every 12 hours and can save up to 4.' },
       { stage: 13, el: () => q('.cv-month'), t: 'Colony roles 🏭', text: 'From week 3 on a colony can become a farm, a factory or a fortress. You choose it in the colony’s Overview, under Defense. Each role is better at one job and worse at others, and some aliens hit it harder. An all-round colony stays a good choice too.' },
+      { stage: 14, el: () => q('.cv-month'), t: 'The Hive Ark ⚔️', text: 'In week 4 the Hive Ark comes for the whole galaxy. It has three shields, and at most one falls each day. Strike it with fighting ships, or send supplies and repairs: it all counts. Everyone who helped gets Bubbles when it falls. While it’s up, its card is on the Today tab.' },
+      { stage: 15, el: () => [...document.querySelectorAll('.cv-month')].filter(vis).pop() || null, t: 'Patrol weeks 📅', text: 'After the month, a new patrol week starts every week, for as long as you play. Each one has an easy, a hard and a heroic goal, and like all goals they wait until you claim them.' },
       { el: () => hubTabBtn('Trade'), t: 'Trading', text: 'Click Trade.', wait: () => current === 'hub' && hubTab === 'trade' },
       { el: () => q('.cv-hub .cv-sec'), t: 'Swap with friends 🤝', text: 'Offer resources to everyone or one friend, or send a gift. What you offer is held safely until someone accepts.' },
       { el: () => hubTabBtn('Shop'), t: 'The shop', text: 'Click Shop.', wait: () => current === 'hub' && hubTab === 'shop' },
       { el: () => q('.cv-hub .cv-grid'), t: 'Looking good 🛍️', text: 'Spend Bubbles on skies, ship paints, hats and flags. They’re just for looks, so they never make anyone stronger.' },
       { el: () => hubTabBtn('Galaxy'), t: 'The galaxy', text: 'Click Galaxy.', wait: () => current === 'hub' && hubTab === 'galaxy' },
-      { el: () => q('.cv-lead'), t: 'Leaders & news 🏆', text: 'See how everyone’s colonies are doing and catch up on galaxy news. That’s the whole tour. Have fun, Captain!' },
+      { el: () => q('.cv-lead'), t: 'Leaders & news 🏆', text: 'See how everyone’s colonies are doing and catch up on galaxy news. The next chapters cover the newer parts of the game.' },
+    ] },
+    { id: 'enemy', icon: '🔭', name: 'Know your enemy', desc: 'Who raids you, and how to beat them.', steps: [
+      { go: () => toColony('overview'), el: () => q('.cv-chart') || q('.cv-orders') || secOf('.cv-side .cv-sec h4', 'Defense'), t: 'Who’s coming 🔭', get text() { return 'Each colony shows which raiders are likely to come, what they do, and which standing order is made for them.' + (lit(18) ? ' An order helps a lot against its own aliens and not at all against the rest, so pick it by who comes. From week 3 of your month, normal raids get stronger.' : ''); } },
+      { stage: 24, go: () => current !== 'hangar' && openHangar(), el: () => q('.cv-hangar > .win:last-child'), t: 'Ships for one job 🚢', text: 'Some warships hit certain aliens twice as hard: the Flame Corvette the Gloom Swarm and Blight Spores, the Lance Frigate the Shard Hive and Null Legion. A Shield Tender makes the fighting ships beside it stronger. Build the ones that fit who raids you.' },
+      { stage: 18, go: () => me.elite && openHub('elite'), el: () => q('.cv-scout') || hubTabBtn('Elite') || null, t: 'Scout report 🔭', text: 'Before an elite raid, a scout tells you how it looks: easy, even or tough. Losing one pushes your next chance back a little.', none: 'Elite raids open in week 2 of your month. Come back to this chapter then.' },
+      { stage: 18, go: () => toColony('log'), el: () => q('.cv-reason') || q('.cv-side .pane-title', 'Battle reports') || sideTab('Log'), t: 'Why a raid was lost 👉', text: 'After a lost raid, its report in the Log tells you the main reason: the standing order, the kind of aliens, bad luck, or simply too many of them. Use it to plan for the next one.' },
+    ] },
+    { id: 'market', icon: '🪙', name: 'Money & the Market', desc: 'Buy and sell resources, and invest.', steps: [
+      { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
+      { stage: 16, el: () => hubTabBtn('Market'), t: 'The Market', text: 'Click Market.', wait: () => current === 'hub' && hubTab === 'market', none: 'The Market isn’t open for you yet. Press Next to keep going.' },
+      { stage: 16, el: () => q('.cv-market'), t: 'Galaxy Market 🪙', get text() { return 'Buy a lot of a resource with Money, or sell one back for less. A few lots come in every day and pile up for a few days, so there’s no need to come daily.' + (lit(20) ? ' Buying lifts a price for everybody, and selling lowers it.' : '') + (lit(24) ? ' Crystal and Titanium aren’t sold here, and Alien Tech can only be sold.' : ' Crystal and Titanium aren’t sold here.'); } },
+      { stage: 17, el: () => hubTabBtn('Exchange'), t: 'The Exchange', text: 'Click Exchange.', wait: () => current === 'hub' && hubTab === 'exchange', none: 'The Exchange isn’t open for you yet. Press Next to keep going.' },
+      { stage: 17, el: () => q('.cv-hub .cv-sec'), t: 'Shares and businesses 🎩', get text() { return lit(24) ? 'Buy shares in trading planets and businesses: they pay you for every full day you hold them. Backing another player’s business pays more, and owning one pays the most. A new business starts by taking over one of the AI businesses.' : 'Buy shares in trading planets and businesses, and sell them when the price is right.'; } },
+    ] },
+    { id: 'alien', icon: '👾', name: 'Alien Tech & Titanium', desc: 'Upgrades for good, endless research, rare metal.', steps: [
+      { go: toCiv, el: () => navBtn('Research'), t: 'Research', text: 'Click Research.', wait: () => current === 'research' },
+      { stage: 24, el: () => q('div.cv-alien'), t: 'Alien upgrades 👾', text: 'Alien Tech buys upgrades that last forever: Military, Business or Industry, each +5% a level. There are only 3 levels in all, so choose. Alien Tech can’t be bought: win it from aliens, mine it on mysterious planets, or find it exploring.' },
+      { stage: 24, el: () => q('.cv-deep'), t: 'Deep research 🔬', text: 'Finish the last research of a branch to open its endless line. Every level helps a bit more and costs more, in rare resources and Money too.' },
+      { stage: 24, go: () => current !== 'hangar' && openHangar(), el: () => q('.cv-hangar > .win:last-child'), t: 'Titanium 🔩', text: 'Warships need Titanium: the more advanced the ship, the more it takes, and upgrades take more each level. Explorers, Defenders, Colony Pods, Cargo Ships and Tourist Liners need none. Titanium comes from level 2 mines.' },
+    ] },
+    { id: 'pets', icon: '🐾', name: 'Your pet', desc: 'Forms, tricks, games, races, Pebble and eggs.', steps: [
+      { go: () => A.openCare && A.openCare(), el: careWin, t: 'Your pet 🐾', text: 'Your pet lives in the chat with you. Feed it, play with it and pat it. It never dies: left alone it gets sad and sleepy, and one visit cheers it up.', none: 'Your pet’s window didn’t open. Press Next to keep going.' },
+      { el: () => q('.win.float .care-card', 'Growing toward') || q('.win.float .care-card', 'Tricks in the chat') || careWin(), t: 'Growing up 🌱', text: 'What it eats most and what you do together decide its grown-up form: Explorer, Racer, Stargazer, Gamer and more. No form is better than another, and each one has its own little moves when it’s idle.' },
+      { el: () => q('.win.float .care-card', 'Tricks in the chat') || careWin(), t: 'Tricks 🎩', text: 'As your friendship grows, your pet learns tricks to show off in the chat. Type /me dances, and later /me spins, /me flips and /me moonwalks. A grown-up pet also has its own trick: /me shows off.' },
+      { el: () => q('.win.float button', 'Catch the bubbles') || careWin(), t: 'Mini-games 🫧', text: 'Catch the bubbles tests your reflexes, and Copy the pattern your memory. A win gives your pet Fun and you a few Bubbles, up to 15 a day for all games and races together.' },
+      { el: () => q('.win.float .care-card', 'Games and races') || q('.win.float .care-card', 'Tricks in the chat') || careWin(), t: 'Races 🏁', text: 'Type /race in a chat room to start or join a race of 2 to 6 pets. Stats help, but luck matters most. Type /cheer and a pet’s name to give it a little push.' },
+      { t: 'Pebble, the Lobby pet 🪨', text: 'Pebble lives in the Lobby and belongs to everyone. Feed it and play with it once a day, and it remembers who helped. When it’s sick, three people have to help it.' },
+      { el: () => q('.win.float .care-card', 'Pet friends') || careWin(), t: 'Eggs 🥚', text: 'When two pets are best friends, click your friend’s pet and ask for an egg. If both owners say yes, you each get an egg that mixes both pets. Your first pet stays. That’s the whole tour. Have fun, Captain!' },
     ] },
   ];
   // true when the element is cut off by the screen edges or by a scrolling panel it sits in

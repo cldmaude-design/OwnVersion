@@ -2861,7 +2861,7 @@ const EVENTS = {
   mothership: { name: 'Harrower Mothership', icon: '🛸', desc: 'A Harrower mothership has entered the galaxy and is stripping it bare. Send fighting ships to strike it together. Bring it down in time and every pilot gets Bubbles, salvage and Buster helmets.', hours: 6, coop: true },
 };
 // small thank-yous for finishing a tutorial chapter (once each)
-const TUTORIAL = { basics: { food: 40, metal: 40 }, build: { metal: 60, minerals: 40 }, farm: { food: 60 }, collect: { energy: 40, metal: 40 }, hab: { minerals: 60 }, research: { science: 30 }, ships: { metal: 80, energy: 40 }, hub: { food: 50, metal: 50 } };
+const TUTORIAL = { basics: { food: 40, metal: 40 }, build: { metal: 60, minerals: 40 }, farm: { food: 60 }, collect: { energy: 40, metal: 40 }, hab: { minerals: 60 }, research: { science: 30 }, ships: { metal: 80, energy: 40 }, hub: { food: 50, metal: 50 }, enemy: { metal: 60, energy: 40 }, market: { minerals: 50, energy: 50 }, alien: { science: 40, titanium: 10 }, pets: { food: 60 } };
 const EV_POINTS = { food: 1, energy: 1, metal: 1, minerals: 1, science: 2, crystal: 6, titanium: 6, quantum: 25, alientech: 40 };
 const QUESTS = [
   { id: 'found', icon: '🚀', name: 'Land your first colony', reward: { metal: 60, food: 60 }, test: p => !!p.home },
