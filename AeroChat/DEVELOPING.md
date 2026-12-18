@@ -141,6 +141,14 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - The pixel look has no `.ph` on `#galaxy`: rules for both looks go on `#galaxy.civ`.
 - A panel covers the scene only if its `z-index` is higher: things in `.cv-scene` stay at 2 or lower unless they must float above the panel.
 
+### Stage 22a (better pets)
+- Pets have their own switch: `CFG.stage` in `pet.js`. The page branches on `care.v` (22 or missing). New fields go in `ready()`, which also runs on old saves.
+- Things that only happen in the chat go through `petEvent()` in `server.js` and `onPet()` in `index.html`: one small event, never a log line. Typing, `/me dances` and dice are read by the page from messages it already gets.
+- Player names can be `constructor`: keep per-player pet data in arrays or check with `own()`, never `obj[name]`.
+- The Aero and pixel looks hide emoji inside buttons. Give an icon that must stay the class `emo-ok`.
+- The pixel look paints chat panels with `!important`: a new one needs `html.px.hm #app #id` and `!important` too.
+- The full suite now takes about 10 minutes on 2 cloud cores, the limit of one command: run `node`, then `ui`, as two commands. If a run was cut off, kill the leftover electron and move `~/.config/Electron` away, or the next screen test hangs.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

@@ -101,6 +101,9 @@ html.px.hm #log .line.sys, html.px.hm #log .line.galaxy, html.px.hm #log .line.e
   background: rgba(232, 246, 255, .9) !important; border-color: rgba(29, 79, 143, .3) !important; color: #3d5470 !important; }
 html.px.hm #log .line.sys *, html.px.hm #log .line.galaxy *, html.px.hm #log .line.enter * { color: #3d5470 !important; }
 html.px.hm #log .line .ts { color: #5a6b80 !important; }
+html.px.hm #app #petStrip { background: linear-gradient(#f6dc9f 0 46px, #e9c67f 46px 48px, #f3d494 48px) !important; border-top: 0 !important; } /* the beach goes on under the pets */
+html.px.hm .cp-nm { color: #4a3208; }
+html.px.hm .cp-say { border: 2px solid #1b3a6b; border-radius: 3px; box-shadow: 2px 2px 0 rgba(27,58,107,.35); }
 html.px.hm #typing { background: #fff; }
 html.px.hm #typing:not(:empty) { color: #3d5470; }
 

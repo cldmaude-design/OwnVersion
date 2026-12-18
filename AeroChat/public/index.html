@@ -396,6 +396,37 @@
   .care-game .q { font-weight: 700; margin-bottom: 8px; }
   .care-game .btn { min-width: 110px; margin: 0 6px; }
   .care-game .dots { margin-top: 8px; letter-spacing: 4px; font-size: 16px; }
+  /* ---------- pets in the chat (stage 22) ---------- */
+  #petStrip { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 70px; padding: 0 10px 2px; background: linear-gradient(rgba(255,255,255,.55), rgba(214,245,196,.75)); border-top: 1px solid rgba(255,255,255,.85); position: relative; }
+  .cp { position: relative; flex: 0 1 74px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+  .cp:focus-visible { outline: 2px solid #1b8fd6; border-radius: 8px; }
+  .cp-nm { font-size: 10px; line-height: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #17445f; }
+  .cp-act { position: relative; pointer-events: none; }
+  .cp:hover .cp-act { filter: brightness(1.06); }
+  .cp-z { position: absolute; right: -4px; top: -2px; font-size: 12px; font-weight: 700; color: #2c5f9e; animation: zzz 2.4s ease-in-out infinite; }
+  .cp-say { position: absolute; bottom: calc(100% + 2px); left: 8px; z-index: 6; width: max-content; max-width: 220px; padding: 4px 9px; border-radius: 11px 11px 11px 3px; background: #fff; border: 1px solid #8cc4e6; box-shadow: 0 2px 6px rgba(0,50,100,.22); color: #10304f; font-size: 12px; line-height: 1.3; text-align: left; white-space: normal; pointer-events: none; }
+  .cp-say.r { left: auto; right: 8px; border-radius: 11px 11px 3px 11px; }
+  .cp-run { animation: cpRun .9s ease-out; }
+  .cp-hop { animation: petHop .6s ease-out infinite; }
+  .cp-cheer { animation: petHop .4s ease-out infinite; }
+  .cp-eat { animation: petEat .35s ease-in-out infinite; }
+  .cp-dance { animation: cpDance .6s ease-in-out infinite; transform-origin: 50% 90%; }
+  .cp-hide { animation: cpHide 2.4s ease-in-out; transform-origin: 50% 100%; }
+  @keyframes cpRun { 0% { transform: translateX(420px); } 25% { transform: translate(300px, -8px); } 50% { transform: translateX(180px); } 75% { transform: translate(70px, -8px); } 100% { transform: none; } }
+  @keyframes cpDance { 0%, 100% { transform: rotate(-12deg) translateY(0); } 25% { transform: translateY(-9px); } 50% { transform: rotate(12deg) translateY(0); } 75% { transform: scaleX(-1) translateY(-9px); } }
+  @keyframes cpHide { 0%, 100% { transform: none; opacity: 1; } 15%, 80% { transform: scale(1.1, .3); opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .cp-act, .cp-act .pet-anim, .cp-z { animation: none !important; } }
+  .care-bars.three { grid-template-columns: repeat(3, 1fr); }
+  .care-bars.three .lb { width: auto; white-space: nowrap; }
+  .care-things { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px; }
+  .care-thing { position: relative; padding: 4px 2px !important; font-size: 11px !important; display: flex; flex-direction: column; align-items: center; }
+  .care-thing .ic { font-size: 18px; line-height: 1.2; position: relative; z-index: 2; }
+  .care-thing .mk { position: absolute; right: 4px; top: 2px; font-size: 11px; z-index: 2; }
+  .care-new { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 8px; border-radius: 8px; background: #fff6cf; border: 1px solid #ecc95a; color: #5c4300; font-size: 12px; }
+  .care-new span { flex: 1; }
+  .care-card { margin-top: 6px; padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,.75); border: 1px solid rgba(120,180,220,.6); font-size: 12px; line-height: 1.5; }
+  .care-star { display: flex; align-items: center; gap: 8px; }
+  .care-star span { flex: 1; }
   .memorial { font-size: 12px; margin-top: 8px; max-height: 110px; overflow: auto; }
   .memorial div { padding: 2px 0; border-bottom: 1px dotted rgba(0,60,120,.2); }
 
@@ -548,6 +579,7 @@
       <button class="tb-btn" id="muteBtn" title="Sounds">🔊</button>
     </div>
     <div id="log"></div>
+    <div id="petStrip" style="display:none"></div>
     <div id="typing"></div>
     <div class="fmt" id="fmtBar"></div>
     <div class="composer">
@@ -655,7 +687,7 @@
     awayPresets: ['Stepped away from the computer ☁️', 'Grabbing food 🍕 back soon!', 'Sleeping 😴 Leave me a message, %n!', 'In a game 🎮 I’ll reply between rounds.'],
     lastAway: '',
     pounces: [],
-    prefs: { sounds: { im: true, msg: true, join: true, leave: true, buddyIn: true, buddyOut: true, alert: true }, timestamps: true, idleMinutes: 10, autoBack: true, muted: false },
+    prefs: { sounds: { im: true, msg: true, join: true, leave: true, buddyIn: true, buddyOut: true, alert: true }, timestamps: true, petsInChat: true, idleMinutes: 10, autoBack: true, muted: false },
     style: { b: false, i: false, u: false, size: 'm', font: 'Segoe UI', color: '#1565c0', bg: '' },
   };
 
@@ -1051,13 +1083,15 @@
       // old enter/leave notices are clutter (restarts pile them up): history shows only real messages; live ones still appear
       d.history.forEach(m => { if (m.sys === 'join' || m.sys === 'leave' || (m.sys === 'galaxy' && !m.who)) return; /* old untagged galaxy news stays hidden */ if (m.sys || !blocked(m.from)) addLine(m, true); });
       $('typing').textContent = '';
+      S.peopleList = []; petTalk.clear(); drawChatPets(); S.freshRoom = true;
+      d.history.forEach(m => { if (m.from && (!m.sys || m.sys === 'roll')) petTalk.set(lower(m.from), m.ts); });
       document.querySelectorAll('#rooms li').forEach(li => li.classList.toggle('on', li.dataset.room === S.room));
     });
     on('msg', m => {
       if (m.room !== S.room) return;
       if (m.sys === 'topic') $('roomTopic').textContent = m.text ? '— ' + m.text : '';
       if (!m.sys && blocked(m.from)) return;
-      addLine(m);
+      addLine(m); petHears(m);
       if (m.from === S.me.name) return;
       if (m.sys === 'join') sfx('join');
       else if (m.sys === 'leave') sfx('leave');
@@ -1065,6 +1099,7 @@
       typers.delete(m.from); drawTyping();
     });
     on('people', d => { if (d.room === S.room) renderPeople(d.list); });
+    on('pet', onPet);
     on('rooms', d => renderRooms(d.list));
     on('buddies', d => onBuddies(d.list));
     on('im', onIM);
@@ -1122,6 +1157,7 @@
     S.offset = d.now - Date.now();
     S.settings = mergeSettings(d.me.settings);
     S.shop = d.shop || {};
+    S.petCat = d.petCat || null;
     S.firstBuddies = true;
     $('signon').style.display = 'none';
     $('app').classList.add('on');
@@ -1239,6 +1275,7 @@
     list.sort((a, b) => a.name.localeCompare(b.name));
     for (const p of list) ul.appendChild(personRow(p, { extra: blocked(p.name) ? el('span', { class: 'count', text: 'blocked' }) : null }));
     $('hereCount').textContent = list.length;
+    drawChatPets(S.freshRoom); S.freshRoom = false;
   }
 
   function onBuddies(list) {
@@ -1385,6 +1422,7 @@
   const typers = new Map();
   function showTyping(name) {
     clearTimeout(typers.get(name));
+    petMove(name, 'hop', 2400);
     typers.set(name, setTimeout(() => { typers.delete(name); drawTyping(); }, 3500));
     drawTyping();
   }
@@ -1479,7 +1517,7 @@
   $('sendBtn').onclick = sendMsg;
   $('msgIn').onkeydown = e => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); return; }
-    if (Date.now() - lastTyping > 2500 && !e.key.startsWith('Arrow')) { lastTyping = Date.now(); api('typing', {}, { quiet: true }); }
+    if (Date.now() - lastTyping > 2500 && !e.key.startsWith('Arrow')) { lastTyping = Date.now(); petMove(S.me.name, 'hop', 2400); api('typing', {}, { quiet: true }); }
   };
   function joinRoom(name) { api('room', { room: name }); }
   $('lockBtn').onclick = () => { S.lockNew = !S.lockNew; $('lockBtn').classList.toggle('on', S.lockNew); };
@@ -2007,7 +2045,7 @@
           habitatInto(hab, { ...p.pet, care: p.care ? { ...p.care, alerts: [], lights: p.care.lights } : null }, 60);
           const cs = p.care ? (p.care.dead ? ' · floated off to the stars' : p.care.daycare ? ' · at Daycare' : p.care.asleep ? ' · sleeping' : p.care.sick ? ' · sick' : '') : '';
           return el('div', { style: { marginTop: '10px' } },
-            el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: p.care ? `Pet: ${p.pet.name} · ${p.care.stageName}, ${fmtAge(p.care.ageMs)} old${cs}` : `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
+            el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: p.care ? `Pet: ${p.pet.name} · ${p.care.stageName}, ${fmtAge(p.care.ageMs)} old${p.care.pers ? ' · ' + p.care.pers : ''}${cs}` : `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
             el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, hab,
               el('button', { class: 'btn small galaxy', text: '🪐 Visit Galaxy', onclick: () => { w.close(); showGalaxy(p.name, p.galaxy); } })));
         })() : null,
@@ -2262,6 +2300,7 @@
       idleSel.onchange = () => { S.settings.prefs.idleMinutes = Number(idleSel.value); saveSettings(); };
       p.append(
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
+        el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
         el('div', { class: 'row' }, el('span', { text: 'Show me as idle after' }), idleSel),
         el('h4', { text: 'Keyboard tips', style: { marginTop: '14px' } }),
         el('p', { class: 'hint', text: 'Enter sends, Shift+Enter makes a new line. Right-click anyone in your lists for more options. Type /help in a room for commands.' }));
@@ -2442,15 +2481,17 @@
   }
   function meterBar(v) { return el('span', { class: 'bar' }, el('i', { class: v < 25 ? 'low' : v < 50 ? 'mid' : '', style: { width: Math.max(0, Math.min(100, v)) + '%' } })); }
   const CARE_METERS = [['food', '🍙', 'Food'], ['fun', '🎈', 'Fun'], ['energy', '⚡', 'Energy'], ['health', '❤️', 'Health']];
+  const CARE_METERS22 = CARE_METERS.slice(0, 3); // nothing lowers health any more
   function drawPet() {
     const e = S.me && S.me.eco; if (!e) return;
     habitatInto($('habitat'), withCare(e), 72);
     $('habitat').onclick = openCare;
     const c = e.care;
     $('petMeters').innerHTML = '';
-    if (c && !c.dead && c.stage !== 'egg') for (const [k, ic, lb] of CARE_METERS) $('petMeters').appendChild(el('span', { class: 'pm', title: `${lb}: ${c[k]}%` }, ic, meterBar(c[k])));
+    $('petMeters').style.gridTemplateColumns = c && c.v ? 'repeat(3, 1fr)' : '';
+    if (c && !c.dead && c.stage !== 'egg') for (const [k, ic, lb] of c.v ? CARE_METERS22 : CARE_METERS) $('petMeters').appendChild(el('span', { class: 'pm', title: `${lb}: ${c[k]}%` }, ic, meterBar(c[k])));
     $('petName').textContent = '';
-    $('petName').append(e.pet.name + ' ', el('span', { class: 'lvl', text: c ? c.stageName : '★'.repeat(e.pet.level) }));
+    $('petName').append(e.pet.name + ' ', el('span', { class: 'lvl', title: c && c.pers ? c.pers.name : '', text: c ? c.stageName : '★'.repeat(e.pet.level) }));
     $('points').textContent = pts(e.points);
     if (wins.has('care')) drawCare();
   }
@@ -2474,8 +2515,71 @@
     if (a && b.look) { a.classList.add('look-' + b.look); }
     return b;
   }
+  // ---------- the pet's card since stage 22: no chores, a menu, toys, and what you found out ----------
+  function drawCare22(body, e, c, name) {
+    const cat = S.petCat || { foods: {}, toys: {} }, garden = () => {
+      if (!c.memorial.length) return;
+      const m = el('div', { class: 'memorial' }, el('div', { style: { fontWeight: 700 }, text: '🌟 Star Garden: pets resting among the stars' }));
+      for (const p of c.memorial) m.appendChild(el('div', { class: 'care-star' }, el('span', { text: `${p.name} · ${p.ageDays} days old${p.form ? ' · ' + p.form : ''}` }),
+        el('button', { class: 'btn tiny', text: 'Bring back', title: c.dead ? `${p.name} comes home.` : `${p.name} comes home and ${name} rests here. Nothing is lost, and you can swap again.`, onclick: () => careAct('return', p.at) })));
+      body.appendChild(m);
+    };
+    const msg = () => body.appendChild(el('div', { class: 'care-msg', text: careMsg }));
+    if (c.dead) {
+      body.append(
+        el('div', { style: { margin: '6px 0' }, text: `${name} floated off to the stars a while ago. Pets don’t do that any more, so ${name} can come home now.` }),
+        el('button', { class: 'btn green', style: { width: '100%', marginBottom: '6px' }, text: `🌟 Bring ${name} back`, onclick: () => careAct('return', 'me') }),
+        el('button', { class: 'btn small', style: { width: '100%' }, text: '🥚 Hatch a new egg instead', title: `${name} stays safe in the Star Garden.`, onclick: () => careAct('hatch') }));
+      msg(); return garden();
+    }
+    if (c.stage === 'egg') {
+      body.appendChild(el('div', { style: { margin: '6px 0' }, text: `The egg is warming up. It hatches in about ${Math.max(1, Math.ceil(c.hatchIn / 60000))} minute(s)!` }));
+      msg(); return garden();
+    }
+    if (c.surprise) body.appendChild(el('div', { class: 'care-new' }, el('span', { text: `🎁 Surprise! ${name} has a personality: ${c.pers.name}. It also has secret favorites. Try things to find them!` }), el('button', { class: 'btn tiny green', text: 'Aww!', onclick: () => careAct('surprise') })));
+    if (c.show) body.appendChild(el('div', { class: 'care-new' }, el('span', { text: `👀 ${name} found something to show you.` }), el('button', { class: 'btn tiny green', text: 'Look', onclick: () => careAct('look') })));
+    const bars = el('div', { class: 'care-bars three' });
+    for (const [k, ic, lb] of CARE_METERS22) bars.appendChild(el('div', { class: 'care-bar', title: `${c[k]}%` }, el('span', { class: 'lb', text: `${ic} ${lb}` }), meterBar(c[k])));
+    body.append(bars, el('div', { class: 'care-status ok', text: c.sick ? `${name} feels a bit off. Medicine helps, and it passes by itself in a day.` : c.waited ? `${name} missed you. Anything you do will cheer it up!` : c.asleep ? `${name} is napping. You can wake it any time.` : c.mood === 'happy' ? `${name} is doing great!` : `${name} is fine, and happy to see you.` }));
+    if (careGame) {
+      body.appendChild(el('div', { class: 'care-game' },
+        el('div', { class: 'q', text: `Round ${Math.min(careGame.round + 1, careGame.rounds)} of ${careGame.rounds}: which way will ${name} look?` }),
+        el('button', { class: 'btn', text: '◀ Left', onclick: () => careAct('play', 'l') }),
+        el('button', { class: 'btn', text: 'Right ▶', onclick: () => careAct('play', 'r') }),
+        el('div', { class: 'dots', text: '★'.repeat(careGame.wins) + '☆'.repeat(careGame.round - careGame.wins) })));
+      return msg();
+    }
+    const MARK = { fav: ['💖', 'A favorite!'], hate: ['✖', 'Hates it.'], ok: ['✓', 'Likes it fine.'] };
+    const thing = (icon, label, mark, tip, go, off) => el('button', { class: 'btn small care-thing', title: tip, disabled: !!off, onclick: go }, el('span', { class: 'ic emo-ok', text: icon }), label, mark ? el('span', { class: 'mk emo-ok', text: mark }) : null);
+    const foods = el('div', { class: 'care-things' });
+    for (const [k, f] of Object.entries(cat.foods)) {
+      const m = MARK[c.known.foods[k]], sweet = f.kind === 'snack', full = !sweet && c.food >= 95, none = sweet && !c.snacksLeft;
+      foods.appendChild(thing(f.icon, f.name, m && m[0], `${m ? m[1] : 'Not tried yet.'} ${full ? 'Too full for a meal right now.' : none ? 'Enough sweets for today.' : sweet ? `Mostly Fun. ${c.snacksLeft} left today.` : 'Mostly Food.'}`, () => careAct(f.kind, k), full || none));
+    }
+    const toys = el('div', { class: 'care-things' });
+    for (const [k, t] of Object.entries(cat.toys)) toys.appendChild(thing(t.icon, t.name, c.known.toy === k ? '💖' : c.known.toys.includes(k) ? '✓' : '', c.known.toy === k ? 'Its favorite toy!' : 'Adds Fun.', () => careAct('toy', k)));
+    const B = (txt, act, tip) => el('button', { class: 'btn small', text: txt, title: tip, onclick: () => careAct(act) });
+    body.append(foods, toys, el('div', { class: 'care-btns' },
+      el('button', { class: 'btn small', text: '🎮 Guessing game', title: 'Guess which way your pet looks. Win 3 of 5 for Fun and Bubbles.', onclick: () => { careGame = { round: 0, wins: 0, rounds: c.playRounds || 5 }; careMsg = ''; drawCare(); } }),
+      c.poops ? B('🧽 Clean', 'clean', 'Adds Fun. It also tidies itself after a few hours.') : null,
+      c.sick ? B('💊 Medicine', 'medicine', 'One dose is enough.') : null,
+      c.asleep ? B('☀️ Wake up', 'wake', 'It doesn’t mind.') : null));
+    msg();
+    const favs = Object.keys(c.known.foods).filter(k => c.known.foods[k] === 'fav').map(k => cat.foods[k].name), hate = Object.keys(c.known.foods).find(k => c.known.foods[k] === 'hate');
+    const fact = (k, v) => el('div', {}, el('b', { text: k + ' ' }), v);
+    const ago = t => { const a = fmtAge(Math.max(0, serverNow() - t)); return a === '0m' ? 'just now' : a + ' ago'; };
+    body.appendChild(el('div', { class: 'care-card' },
+      fact('Personality:', `${c.pers.name}. ${c.pers.text}`),
+      fact('Favorite foods:', `${favs.join(' and ') || 'still a secret'}${favs.length === 1 ? ' and one more to find' : ''}`),
+      fact('Hates:', hate ? cat.foods[hate].name : 'still a secret'),
+      fact('Favorite toy:', c.known.toy ? cat.toys[c.known.toy].name : 'still a secret'),
+      c.bestFriend ? fact('Best friend:', c.bestFriend) : null,
+      fact('Days together:', String(c.bond)),
+      c.visits.length ? el('div', {}, el('b', { text: 'Visitors: ' }), c.visits.map(v => `${v.who} ${v.did === 'pat' ? 'gave a pat' : `threw ${{ berries: 'berries', cookie: 'a cookie', icecream: 'ice cream', popcorn: 'popcorn' }[v.food] || 'a snack'}`} (${ago(v.at)})`).join(', ')) : null));
+    garden();
+  }
   function openCare() {
-    makeWindow('care', { title: 'My Pet', width: 400, height: 500, onClose: () => { careGame = null; } });
+    makeWindow('care', { title: 'My Pet', width: 420, height: S.me.eco.care.v ? 640 : 500, onClose: () => { careGame = null; } });
     careMsg = '';
     drawCare();
     api('care', { action: 'view' }, { quiet: true }).then(r => { if (r.ok && r.body.eco) { S.me.eco = r.body.eco; drawPet(); } });
@@ -2483,14 +2587,16 @@
   function drawCare() {
     const w = wins.get('care'); if (!w || !S.me.eco) return;
     const e = S.me.eco, c = e.care, name = e.pet.name;
+    const scroll = w.querySelector('.body')?.scrollTop || 0; // trying foods further down shouldn't jump back to the top
     w.querySelector('.body')?.remove();
     const hab = el('div', { class: 'habitat', style: { height: '150px' }, title: 'Pat your pet' });
     habitatInto(hab, withCare(e), 92);
-    hab.onclick = ev => { if (!c.dead && !c.asleep && c.stage !== 'egg' && !c.daycare) { hearts(hab, ev); careAct('pat'); } };
+    hab.onclick = ev => { if (!c.dead && (c.v || !c.asleep) && c.stage !== 'egg' && !c.daycare) { hearts(hab, ev); careAct('pat'); } };
     const body = el('div', { class: 'body' }, hab);
     const nm = el('span', { class: 'nm', title: 'Rename', text: name });
     nm.onclick = () => $('petName').click();
     body.appendChild(el('div', { class: 'care-top' }, nm, el('span', { class: 'sub', text: `${c.stageName} · ${fmtAge(c.ageMs)} old · generation ${c.gen}` })));
+    if (c.v) { drawCare22(body, e, c, name); w.appendChild(body); body.scrollTop = scroll; return; }
 
     if (c.dead) {
       body.append(
@@ -2547,20 +2653,100 @@
     if (n && n.trim()) { const r = await api('petname', { name: n.trim() }); if (r.ok) setEco(r.body.eco); }
   };
   function setEco(eco) {
-    const before = S.me.eco && S.me.eco.care ? S.me.eco.care.alerts : [];
+    const before = S.me.eco && S.me.eco.care ? S.me.eco.care.alerts : [], noteAt = S.me.eco && S.me.eco.care && S.me.eco.care.notice ? S.me.eco.care.notice.at : 0;
     S.me.eco = eco;
     drawPet();
-    const fresh = eco.care ? eco.care.alerts.filter(a => !before.includes(a) && ALERT_TEXT[a]) : [];
+    if (eco.care && eco.care.v) { // stage 22: one friendly note a day, picked by the server
+      const n = eco.care.notice;
+      if (n && n.at > noteAt) { toast(`${eco.pet.name} ${n.text}.`, { icon: '🐣' }); if (document.hidden && window.aero) window.aero.notify('alert', eco.pet.name, `${eco.pet.name} ${n.text}.`); }
+    }
+    const fresh = eco.care && !eco.care.v ? eco.care.alerts.filter(a => !before.includes(a) && ALERT_TEXT[a]) : [];
     if (fresh.length && before !== undefined && S.petSeen) {
       const text = `${eco.pet.name} ${fresh.map(a => ALERT_TEXT[a]).join(', ')}.`;
       toast(text, { icon: '🐣' });
       if (document.hidden && window.aero) window.aero.notify('alert', 'Your pet needs you', text);
     }
-    if (eco.care && eco.care.dead && !(S.lastDead) && S.petSeen) toast(`${eco.pet.name} has floated off to the stars…`, { err: true });
+    if (eco.care && eco.care.dead && !eco.care.v && !(S.lastDead) && S.petSeen) toast(`${eco.pet.name} has floated off to the stars…`, { err: true });
     S.lastDead = !!(eco.care && eco.care.dead);
     S.petSeen = true;
     if (wins.has('shop')) drawShop();
     if ($('galaxy').classList.contains('on') && S.galaxyOwner === S.me.name) showGalaxy(S.me.name, eco.galaxy);
+  }
+
+  // ---------- pets in the chat (stage 22): a strip above the message box, one pet per person in the room ----------
+  const chatPets = new Map(), petTalk = new Map(); // owner (lower) -> { box, act, sig, ... }, owner -> when they last said something
+  const PETS_SHOWN = 8;
+  function drawChatPets(fresh) {
+    const strip = $('petStrip'), me = S.me ? lower(S.me.name) : '';
+    let list = S.settings && S.settings.prefs.petsInChat === false ? [] : (S.peopleList || []).filter(p => p.pet && !blocked(p.name));
+    if (list.length > PETS_SHOWN) { // a full room: the people who talked last, and always your own
+      const at = p => (lower(p.name) === me ? Infinity : petTalk.get(lower(p.name)) || 0);
+      list = [...list].sort((a, b) => at(b) - at(a)).slice(0, PETS_SHOWN).filter(at).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    strip.style.display = list.length ? '' : 'none';
+    const keep = new Set(list.map(p => lower(p.name)));
+    for (const [k, c] of chatPets) if (!keep.has(k)) { c.box.remove(); chatPets.delete(k); }
+    for (const p of list) {
+      const k = lower(p.name), pet = p.pet, idle = stateOf(p) === 'away' || stateOf(p) === 'idle';
+      const nap = pet.mood !== 'egg' && (idle || pet.mood === 'sleep'), mood = nap ? 'sleep' : pet.mood;
+      let c = chatPets.get(k);
+      if (!c) {
+        const act = el('div', { class: 'cp-act' }), box = el('button', { type: 'button', class: 'cp' }, act, el('span', { class: 'cp-nm', text: k === me ? 'You' : p.name }));
+        chatPets.set(k, c = { box, act, sig: '' });
+        if (!fresh) petMove(k, 'run', 900);
+      }
+      c.p = p;
+      const sig = JSON.stringify([pet, mood]);
+      if (c.sig !== sig) {
+        c.sig = sig;
+        c.act.replaceChildren(el('div', { class: 'pet-anim ' + (mood === 'egg' ? 'egg' : mood) }, petSVG({ ...pet, mood }, 46)), nap ? el('span', { class: 'cp-z', text: 'z' }) : '');
+      }
+      c.box.title = `${pet.name}, ${k === me ? 'your' : p.name + '’s'} pet${pet.pers ? ' · ' + pet.pers : ''}${nap ? ' · napping' : ''}`;
+      c.box.onclick = e => petClick(k, e);
+      strip.appendChild(c.box);
+    }
+  }
+  function petMove(name, move, ms = 1300) { // run, hop, dance, cheer, hide: a class on the pet for a moment
+    const c = chatPets.get(lower(name)); if (!c) return;
+    clearTimeout(c.mt);
+    c.act.className = 'cp-act'; void c.act.offsetWidth; c.act.classList.add('cp-' + move);
+    c.mt = setTimeout(() => { c.act.className = 'cp-act'; }, ms);
+  }
+  function petSays(name, text, ms = 4500) {
+    const c = chatPets.get(lower(name)); if (!c) return;
+    clearTimeout(c.st); if (c.bub) c.bub.remove();
+    const strip = $('petStrip').getBoundingClientRect(), b = c.box.getBoundingClientRect(), right = b.left + b.width / 2 > strip.left + strip.width / 2;
+    c.bub = el('span', { class: 'cp-say emo-ok' + (right ? ' r' : ''), text });
+    c.box.appendChild(c.bub);
+    c.st = setTimeout(() => { c.bub.remove(); c.bub = null; }, ms);
+  }
+  function petClick(k, e) {
+    const c = chatPets.get(k); if (!c) return;
+    if (k === lower(S.me.name)) return openCare();
+    const { name, pet } = c.p, act = what => async () => {
+      const r = await api('petdo', { to: name, do: what }, { quiet: true });
+      if (!r.ok) toast((r.body && r.body.error) || 'That didn’t work.', { err: true });
+    };
+    menu([{ icon: '💖', label: `Pat ${pet.name}`, click: act('pat') }, { icon: '🍪', label: `Throw ${pet.name} a snack`, click: act('snack') }, { icon: '👤', label: `About ${name}`, click: () => openInfo(name) }], e.clientX, e.clientY);
+  }
+  function onPet(d) {
+    if (d.room !== S.room || blocked(d.name) || (d.by && blocked(d.by))) return;
+    if (d.do === 'look') { const p = (S.peopleList || []).find(x => x.name === d.name); if (p) { p.pet = d.pet; drawChatPets(); } return; }
+    if (d.do === 'say') { petMove(d.name, 'hop', 600); return petSays(d.name, d.line, 6000); }
+    if (d.do === 'greet') return void setTimeout(() => { petMove(d.name, 'cheer', 1800); petSays(d.name, d.line); }, 1000);
+    if (d.do === 'pat') { petMove(d.name, 'cheer', 1200); return petSays(d.name, `💖 ${d.by}`, 3000); }
+    if (d.do === 'snack') { const f = S.petCat && S.petCat.foods[d.food]; petMove(d.name, d.taste === 'hate' ? 'hide' : 'eat', 1600); petSays(d.name, `${f ? f.icon : '🍪'} from ${d.by}: ${{ fav: 'my favorite!', hate: 'yuck!', ok: 'yum!' }[d.taste]}`, 4500); }
+  }
+  // what people write makes their pet move; only live messages, never the history
+  function petHears(m) {
+    const k = m.from && lower(m.from); if (!k || (m.sys && m.sys !== 'roll')) return;
+    petTalk.set(k, m.ts || Date.now());
+    if ((S.peopleList || []).length > PETS_SHOWN && !chatPets.has(k)) drawChatPets();
+    if (m.sys === 'roll') {
+      const r = /rolled (\d+) (\d+)-sided \w+: ([\d ]+)$/.exec(m.text || ''); if (!r) return;
+      const n = +r[1], sides = +r[2], luck = (r[3].trim().split(' ').reduce((a, b) => a + +b, 0) - n) / (n * (sides - 1));
+      if (luck >= .7) { petMove(k, 'cheer', 2000); petSays(k, 'Woo! 🎲', 2500); } else if (luck <= .3) { petMove(k, 'hide', 2400); petSays(k, 'Eek!', 2200); }
+    } else if (m.me && /^danc(e|es|ing)\b/i.test(m.text || '')) petMove(k, 'dance', 3600);
   }
 
   // daily sign-on bonus

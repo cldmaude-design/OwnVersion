@@ -1,4 +1,4 @@
-# Stages 22 and 23 plan: Better pets (draft, nothing built)
+# Stages 22 and 23 plan: Better pets (22a built, 22b and 23 not)
 
 Goal: pets that are fun all day in the chat, not only in Star Colonies. Built on the stage 21 branch (`claude/hybrid-art-fixes`).
 Order: **22a** (fix and personality), **22b** (adventures and growth), **23** (together). One chat per part.
@@ -50,6 +50,24 @@ All numbers below are first guesses to tune, not measured. No code before the ow
 - It remembers who pats it most and greets that person first.
 
 **Tests:** a pet left alone for 30 days is alive; no path leads to `dead`; an old dead pet can return; alerts never exceed one a day; snack limit; the off switch; blocked people can't touch your pet.
+
+### Result of 22a (built on `claude/pets-22a`, not live)
+All of 1 to 3 above is in, behind `CFG.stage` in `pet.js` (22; `AEROCHAT_PET_STAGE=21` gives the old pets back, also on a newer save).
+
+| Simulated, 30 days | Before | Now |
+|---|---|---|
+| Visits at 8:00 and 19:00, or 18:00 and 22:00 | 100% Scruffy | 100% Radiant, full and happy after every visit |
+| Alerts a day | about 6 | at most 1 |
+| Left alone for 30 days | dead in about 2.5 days | alive, sad and sleepy, happy after one visit |
+
+Choices the plan left open (easy to change, all in `CFG`):
+- **Adult form until 22b:** counts the days you visited and only goes up. 3 days = Cheery, 5 = Radiant. Adults from before keep theirs. Star Colonies bonuses are the same 3, 4 and 5, but more players will now reach 5.
+- **Health is off the screen:** nothing lowers it any more. Three meters are left.
+- **8 foods and 4 toys**, free. 4 sweets a day, meals until full. 22b can give each stat two foods.
+- **The daily note is real:** the pet shows you a hint about one food, or a small treasure when you know them all.
+- **Evenings:** a pet stays awake while its owner is signed on and active, and you can feed a napping pet. Before, pets slept from 21:00, when people chat.
+- **Star Garden:** bringing one back swaps it with the pet you have. Nothing is lost, and you can swap again.
+- The food and toy icons are normal emoji, not pixel art.
 
 ---
 
@@ -147,4 +165,4 @@ All numbers below are first guesses to tune, not measured. No code before the ow
 2. Pets show in chat by default, with an off switch.
 3. Four ideas added: pet friends and gifts, food stats, curing the room pet together, remembering who helped.
 
-Points 1 and 2 were suggested to the owner, who didn't object. Confirm them before 22a starts.
+Points 1 and 2 were built this way in 22a when the owner asked for stage 22.

@@ -91,7 +91,9 @@ function eco(acc) {
       daily: { last: '', streak: 0 },
     };
   }
+  const life = acc.eco.pet.life, known = life && life.pers;
   petLife.ensure(acc.eco.pet);
+  if (acc.eco.pet.life.pers !== known) save('accounts'); // its personality is picked once, so keep it
   return acc.eco;
 }
 // The pet's look, without its life data (that goes out as `care`).
@@ -99,7 +101,9 @@ const petLook = p => ({ name: p.name, species: p.species, color: p.color, hat: p
 const ecoView = acc => {
   const e = eco(acc);
   petLife.tick(e.pet);
-  return { points: e.points, owned: e.owned, pet: petLook(e.pet), care: petLife.view(e.pet), galaxy: e.galaxy, streak: e.daily.streak };
+  const care = petLife.view(e.pet);
+  if (care.v) { const k = petLife.favoriteOf(e.pet, e.pet.life.patBy.map(p => p.k).filter(x => accounts.has(x))); care.bestFriend = k ? nameOf(k) : ''; }
+  return { points: e.points, owned: e.owned, pet: petLook(e.pet), care, galaxy: e.galaxy, streak: e.daily.streak };
 };
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const orbitSlots = g => 1 + g.orbits; // 2 to start, up to 6
@@ -335,7 +339,8 @@ function personInfo(s) {
   };
 }
 const everyoneFor = viewer => online().filter(s => visible(s) || s === viewer).map(personInfo);
-const peopleIn = (room, viewer) => online().filter(s => s.room === room && (visible(s) || s === viewer)).map(personInfo);
+const petOfPerson = s => petLife.chatView(petLife.tick(eco(s.acc).pet));
+const peopleIn = (room, viewer) => online().filter(s => s.room === room && (visible(s) || s === viewer)).map(s => ({ ...personInfo(s), pet: petOfPerson(s) }));
 const countIn = room => online().filter(s => s.room === room).length;
 function roomsFor(viewer) {
   return [...rooms.values()].filter(r => !r.private || viewer.room === r.name).map(r => ({
@@ -352,6 +357,55 @@ function refresh() {
     send(s, 'rooms', { list: roomsFor(s) });
     if (s.room) send(s, 'people', { room: s.room, list: peopleIn(s.room, s) });
   }
+}
+// ---------- pets in the chat (stage 22) ----------
+// One small event to the room: { name: whose pet, do: 'look' | 'say' | 'greet' | 'pat' | 'snack', ... }. Never a line in the message log.
+function petEvent(s, data, by = null) {
+  if (!s.room) return;
+  for (const x of online()) {
+    if (x.room !== s.room || !(visible(s) || x === s)) continue;
+    if (x !== s && blocks(x.acc, s.key)) continue;
+    if (by && x !== by && (blocks(x.acc, by.key) || !(visible(by) || x === s))) continue;
+    send(x, 'pet', { room: s.room, name: s.acc.name, ...data });
+  }
+}
+function petLooks(s) { // tell the room when the pet looks different (mood, hat, name, asleep)
+  if (!petLife.on(22)) return;
+  const pet = petOfPerson(s), sig = JSON.stringify(pet);
+  if (s.petLook !== sig) petEvent(s, { do: 'look', pet });
+  s.petLook = sig;
+}
+const petActive = s => s.status !== 'away' && !s.idleSince;
+function petGreets(s) { // someone came in: the pets they pat most say hello, and their own pet greets its best friend here
+  if (!petLife.on(22) || !visible(s)) return;
+  const here = online().filter(x => x !== s && x.room === s.room && visible(x));
+  const hello = (x, who) => {
+    const pet = eco(x.acc).pet;
+    if (!petActive(x) || !petLife.canTalk(pet) || now() - (x.petGreet || 0) < 5 * 60000) return;
+    x.petGreet = now();
+    petEvent(x, { do: 'greet', by: who.acc.name, line: petLife.greetLine(pet, who.acc.name) }, who);
+  };
+  const keys = new Set([s.key, ...here.map(x => x.key)]);
+  const top = x => petLife.favoriteOf(eco(x.acc).pet, [...keys].filter(k => k !== x.key && accounts.has(k) && !blocks(x.acc, k) && !blocks(accounts.get(k), x.key)));
+  for (const x of here) if (top(x) === s.key) hello(x, s);
+  const mine = top(s), friend = here.find(x => x.key === mine);
+  if (friend) hello(s, friend);
+}
+function petMinute() { // once a minute: needs, the one note a day, and now and then a line from one pet per room
+  const talk = new Map();
+  for (const s of online()) {
+    const e = eco(s.acc);
+    if (petActive(s)) petLife.up(e.pet, now(), 6 * 60000); // awake while its person is here, also in the evening
+    petLife.tick(e.pet);
+    const fresh = petLife.on(22) && petActive(s) ? petLife.notice(e.pet) : null;
+    const v = petLife.view(e.pet), sig = [v.mood, v.stage, v.alerts.join(','), !!v.dead, v.poops, v.surprise].join('|');
+    if (fresh || (s.petSig !== undefined && s.petSig !== sig)) send(s, 'eco', ecoView(s.acc));
+    s.petSig = sig;
+    petLooks(s);
+    if (s.room && visible(s) && petActive(s) && petLife.canTalk(e.pet)) talk.set(s.room, [...(talk.get(s.room) || []), s]);
+  }
+  for (const list of talk.values()) if (Math.random() < 0.25) { const s = pick(list); petEvent(s, { do: 'say', line: petLife.sayLine(eco(s.acc).pet) }); }
+  if (online().length) save('accounts');
 }
 function pushMsg(roomName, msg) {
   const r = rooms.get(roomName);
@@ -378,6 +432,8 @@ function enterRoom(s, name) {
   send(s, 'room', { room: name, topic: r.topic, private: r.private, history: r.messages });
   if (visible(s)) pushMsg(name, { sys: 'join', from: s.acc.name, ts: now() });
   refresh();
+  s.petLook = JSON.stringify(petOfPerson(s)); // what the room has just been told
+  petGreets(s);
 }
 function pickLobby() {
   for (let i = 1; ; i++) {
@@ -484,10 +540,11 @@ function events(req, res, url) {
   s.res = res;
   if (!s.signOnAt) s.signOnAt = now();
   const acc = s.acc;
+  petLife.up(petLife.tick(eco(acc).pet), now(), 6 * 60000); // its person is here
   send(s, 'hello', {
     now: now(),
     me: { name: acc.name, admin: s.key === ADMIN, created: acc.created, profile: acc.profile, icon: iconDesc(acc), settings: acc.settings || {}, warn: warnLevel(acc), eco: ecoView(acc) },
-    shop: SHOP,
+    shop: SHOP, petCat: petLife.on(22) ? petLife.CATALOG : null,
     offline: acc.offline || [],
     friends: friendsView(acc),
   });
@@ -770,6 +827,7 @@ function api(req, res) {
           else if (it.cat === 'deco') e.galaxy.decos.push(key);
         }
         save('accounts');
+        petLooks(s);
         return json(res, 200, { eco: ecoView(acc), price });
       }
       case 'equip': {
@@ -789,9 +847,10 @@ function api(req, res) {
           if (i >= 0) e.galaxy.decos.splice(i, 1); else e.galaxy.decos.push(key);
         }
         save('accounts');
+        petLooks(s);
         return json(res, 200, { eco: ecoView(acc) });
       }
-      case 'care': { // feed, play, clean, medicine, lights, scold, daycare, hatch…
+      case 'care': { // feed, toys, play, clean, medicine, hatch, return… (what exists depends on the stage in pet.js)
         const e = eco(acc);
         if (body.action === 'view') return json(res, 200, { eco: ecoView(acc) });
         const r = petLife.act(e.pet, String(body.action || ''), body.arg, {
@@ -799,6 +858,7 @@ function api(req, res) {
           spend: n => { const paid = Math.min(e.points, n); e.points -= paid; return paid; },
         });
         save('accounts');
+        petLooks(s);
         if (r.error) return json(res, 400, { error: r.error, eco: ecoView(acc) });
         return json(res, 200, { ...r, eco: ecoView(acc) });
       }
@@ -807,7 +867,24 @@ function api(req, res) {
         if (!name) return fail(res, 400, 'Give your pet a name.');
         eco(acc).pet.name = name;
         save('accounts');
+        petLooks(s);
         return json(res, 200, { eco: ecoView(acc) });
+      }
+      case 'petdo': { // pat a pet in this room, or throw it a snack
+        const t = sessionOf(lower(body.to)), kind = body.do === 'snack' ? 'snack' : 'pat';
+        if (!t || t === s || !s.room || t.room !== s.room || !visible(t) || blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, 'That pet isn’t here right now.');
+        s.petTimes = (s.petTimes || []).filter(x => now() - x < 10000);
+        if (s.petTimes.length >= 8) return fail(res, 429, 'Slow down a little!');
+        s.petTimes.push(now());
+        const r = petLife.friendAct(eco(t.acc).pet, kind, { key: s.key, name: acc.name });
+        if (r.error) return fail(res, 400, r.error);
+        if (!r.again) {
+          save('accounts');
+          petEvent(t, { do: r.did, by: acc.name, food: r.food, taste: r.taste }, s);
+          send(t, 'eco', ecoView(t.acc));
+          petLooks(t);
+        }
+        return json(res, 200, { ok: true, msg: r.msg || '' });
       }
       case 'friend': { // request, accept, decline, cancel, remove
         const action = String(body.action || '');
@@ -1045,17 +1122,7 @@ function start({ dataDir, log = console.log } = {}) {
       return v.dead || v.daycare ? null : { stage: v.stage, form: v.stage === 'adult' ? L.form || 'cheery' : '', sick: v.sick };
     },
   });
-  // Keep online members' pets ticking, and tell them when their pet needs something.
-  setInterval(() => {
-    for (const s of online()) {
-      const e = eco(s.acc);
-      petLife.tick(e.pet);
-      const v = petLife.view(e.pet), sig = [v.mood, v.stage, v.alerts.join(','), !!v.dead].join('|');
-      if (s.petSig !== undefined && s.petSig !== sig) send(s, 'eco', ecoView(s.acc));
-      s.petSig = sig;
-    }
-    if (online().length) save('accounts');
-  }, 60000).unref();
+  setInterval(petMinute, 60000).unref();
   // Forget sessions that have been disconnected for an hour.
   setInterval(() => { for (const [t, s] of sessions) if (!s.res && now() - s.made > 3600000) sessions.delete(t); }, 600000).unref();
   const hosts = ['127.0.0.1', ...tailscaleIPs()];
@@ -1073,7 +1140,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _petMinute: petMinute }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {
