@@ -446,6 +446,7 @@ window.AeroCiv = function (A) {
   .cv-colonist[data-doing] { z-index: 1; transition: opacity .3s; } .cv-colonist.still { animation-play-state: paused; } .cv-colonist.inside { opacity: 0; pointer-events: none; }
   .cv-daylight { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
   .cv-colonist.named { pointer-events: auto; cursor: help; }
+  .cv-colonist.wk { animation: none; } .cv-colonist.wk > img, .cv-colonist.wk > svg { transition: transform .15s; } .cv-colonist.wk .ft { transition: transform .08s; }
   @media (max-width: 1060px) { #galaxy.civ .gx-bar .title { display: none; } }
   @media (max-width: 1140px) { #galaxy.civ .gx-bar .title { font-size: 15px !important; } .cv-nav { flex-wrap: wrap; justify-content: center; gap: 0; } #galaxy.civ .gx-bar { gap: 2px; padding-left: 8px; padding-right: 8px; } #galaxy.civ .gx-bar .btn { padding-left: 5px; padding-right: 5px; } }
   @media (max-width: 860px) {
@@ -553,6 +554,7 @@ window.AeroCiv = function (A) {
     return d;
   }
   const colonistSVG = (hue = 190) => PX() ? pxImg('px-cn-' + (Math.floor(hue / 60) % 6), 18, 24, 'cv-cn') : sv('svg', { viewBox: '0 0 16 16', width: 22, height: 22 },
+    sv('ellipse', { class: 'ft l', cx: 5.6, cy: 15, rx: 1.9, ry: 1, fill: `hsl(${hue} 60% 42%)` }), sv('ellipse', { class: 'ft r', cx: 10.4, cy: 15, rx: 1.9, ry: 1, fill: `hsl(${hue} 60% 42%)` }),
     sv('ellipse', { cx: 8, cy: 10, rx: 6, ry: 5.5, fill: `hsl(${hue} 80% 65%)`, stroke: '#fff', 'stroke-width': .8 }),
     sv('circle', { cx: 6, cy: 9.5, r: 1, fill: '#10304f' }), sv('circle', { cx: 10, cy: 9.5, r: 1, fill: '#10304f' }),
     sv('path', { d: 'M6.5 12 Q8 13 9.5 12', stroke: '#10304f', 'stroke-width': .7, fill: 'none' }),
@@ -1085,10 +1087,15 @@ window.AeroCiv = function (A) {
       const who = (c.people || [])[k] || '', job = jobs[k] || null, gunner = job && list[job.i].kind === 'turret';
       const mode = raid && !gunner ? 'shelter' : night && k % 3 && !(job && list[job.i].done) ? 'asleep' : job ? 'work' : 'stroll';
       const doing = { shelter: 'taking shelter', asleep: 'off to bed', work: job && job.why, stroll: 'day off' }[mode];
-      const node = el('div', { class: 'cv-colonist' + (who ? ' named' : ''), 'data-doing': mode, title: who ? `${who} · ${doing}` : '', style: { animationDuration: .5 + Math.random() * .3 + 's' } }, colonistSVG(k * 67 % 360), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null);
+      const node = el('div', { class: 'cv-colonist wk' + (who ? ' named' : ''), 'data-doing': mode, title: who ? `${who} · ${doing}` : '' }, colonistSVG(k * 67 % 360), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null);
       const spot = { f: .5, n: node, busy: mode === 'shelter' }; spots.cols.push(spot); sc.appendChild(node);
       const at = was[k] || { f: null, d: 0 }; folkAt.at.push(at);
-      return { node, spot, at, job, mode, out: Math.random() < .5, route: [], until: 0, sp: 30 + Math.random() * 16 };
+      const img = node.querySelector('img.cv-cn'), svg = node.querySelector('svg');
+      const frames = img ? [img.src, img.src.replace(/\.png$/, '-a.png'), img.src, img.src.replace(/\.png$/, '-b.png')] : null;
+      if (frames) for (const u of frames) new Image().src = u; // step frames ready before the first step
+      // sp: own walking pace (px/s), v: pace right now (they speed up and slow down), lane: which side of the path they keep to,
+      // ph: distance walked (sets the step), face: 1 right / -1 left
+      return { node, spot, at, job, mode, out: Math.random() < .5, route: [], until: 0, sp: 24 + Math.random() * 12, v: 0, lane: (Math.random() - .5) * 8, ph: Math.random() * 20, face: Math.random() < .5 ? 1 : -1, img, svg, frames, fr: 0, wait: 0, chat: 0 };
     });
     const pick = a => a[Math.floor(Math.random() * a.length)];
     let feet = [], trail = [], door = []; // trail: points along the whole path; door[i] = where building i sits on it
@@ -1096,10 +1103,13 @@ window.AeroCiv = function (A) {
       const g = sc.geo; feet = f; trail = []; door = [];
       // with three rows the path runs along each row in turn (an S), instead of climbing up and down to every door
       const order = f.map((_, i) => i).sort((a, b) => f[a].row - f[b].row || (f[a].row % 2 ? b - a : a - b));
-      order.forEach((i, n) => { // soft S-curves between neighbouring doors
-        const b = f[i];
-        if (n) { const a = f[order[n - 1]]; for (let k = 1; k < 8; k++) { const u = k / 8; trail.push({ f: a.f + (b.f - a.f) * u, d: a.d + (b.d - a.d) * u * u * (3 - 2 * u) }); } }
-        door[i] = trail.length; trail.push(b);
+      const P = order.map(i => ({ x: f[i].f * g.area, y: f[i].d })), cr = (a, b, c, e, u) => .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u * u + (3 * b - a - 3 * c + e) * u * u * u);
+      order.forEach((i, n) => { // a smooth curve that passes every door
+        if (n) {
+          const a = P[Math.max(0, n - 2)], b = P[n - 1], c = P[n], e = P[Math.min(P.length - 1, n + 1)], steps = Math.max(6, Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / 9));
+          for (let k = 1; k < steps; k++) { const u = k / steps; trail.push({ f: cr(a.x, b.x, c.x, e.x, u) / g.area, d: cr(a.y, b.y, c.y, e.y, u) }); }
+        }
+        door[i] = trail.length; trail.push(f[i]);
       });
       for (const p of all) { if (p.at.f === null && f.length) { const s = f[p.job && p.mode === 'work' ? p.job.i : homes.length ? pick(homes) : 0]; p.at.f = s.f; p.at.d = s.d; } p.route = []; p.until = 0; }
       const d = trail.map((q, i) => { const x = q.f * g.area; return `${i ? 'L' : 'M'}${Math.round(x)} ${Math.round(g.lineAt(x) + q.d)}`; }).join('');
@@ -1113,27 +1123,49 @@ window.AeroCiv = function (A) {
       const to = stay || !p.out ? home : p.mode === 'work' ? p.job.i : fun.length ? pick(fun) : Math.floor(Math.random() * feet.length);
       let from = 0; trail.forEach((q, i) => { const off = z => Math.hypot((z.f - p.at.f) * sc.geo.area, z.d - p.at.d); if (off(q) < off(trail[from])) from = i; });
       const end = door[to], way = from <= end ? trail.slice(from, end + 1) : trail.slice(end, from + 1).reverse();
-      p.in = to === home && homes.length > 0; p.stay = stay;
+      p.in = to === home && homes.length > 0; p.stay = stay; p.stops = stay ? new Set() : new Set(door.filter((_, i) => i !== to && Math.random() < .08)); // now and then they stop at a door on the way and look around
       p.route = [...way, p.in ? trail[end] : { f: Math.max(.02, Math.min(.98, trail[end].f + (Math.random() - .5) * 44 / sc.geo.area)), d: trail[end].d + 8 }]; // at work they stand by the door, clear of the name
     };
     let last = performance.now();
     const draw = t => {
       const g = sc.geo, dt = Math.max(0, Math.min(.1, (t - last) / 1000)); last = t;
       if (!g) return;
+      // two people meeting on the path stop for a quick chat (not in a raid)
+      for (const p of all) if (p.route.length > 1 && t > p.wait && t > p.chat && p.mode !== 'shelter') for (const q of all) {
+        if (q === p || q.route.length < 2 || t < q.wait || t < q.chat || q.mode === 'shelter' || Math.random() > .3) continue;
+        const dx = (q.at.f - p.at.f) * g.area; if (Math.abs(dx) > 16 || Math.abs(q.at.d - p.at.d) > 10 || Math.sign(q.route[0].f - q.at.f) === Math.sign(p.route[0].f - p.at.f)) continue;
+        const ms = 1500 + Math.random() * 2000; p.wait = q.wait = t + ms; p.chat = q.chat = t + ms + 20000; p.face = Math.sign(dx) || 1; q.face = -p.face; break;
+      }
       for (const p of all) {
-        const to = p.route[0], at = p.at;
-        if (to && !still) {
-          const dx = (to.f - at.f) * g.area, dy = to.d - at.d, len = Math.hypot(dx, dy), s = p.sp * dt * (p.mode === 'shelter' ? 2.4 : 1);
-          if (len <= s) { at.f = to.f; at.d = to.d; p.route.shift(); if (!p.route.length) p.until = t + (p.stay ? 1e9 : p.in ? 3000 + Math.random() * 5000 : 8000 + Math.random() * 12000); }
-          else { at.f += dx / len * s / g.area; at.d += dy / len * s; }
+        const to = p.route[0], at = p.at, waiting = t < p.wait;
+        let moved = 0;
+        if (to && !still && !waiting) {
+          const dx = (to.f - at.f) * g.area, dy = to.d - at.d, len = Math.hypot(dx, dy), last = p.route.length === 1;
+          const want = p.sp * (p.mode === 'shelter' ? 2.4 : 1) * (last ? Math.min(1, .35 + len / 18) : 1); // ease in from a stop, slow down on arrival
+          p.v += (want - p.v) * Math.min(1, dt * 3.5); const s = Math.max(4 * dt, p.v * dt);
+          if (Math.abs(dx) > .4) p.face = dx > 0 ? 1 : -1;
+          if (len <= s) {
+            moved = len; at.f = to.f; at.d = to.d; p.route.shift();
+            if (!p.route.length) { p.v = 0; p.until = t + (p.stay ? 1e9 : p.in ? 3000 + Math.random() * 5000 : 8000 + Math.random() * 12000); }
+            else if (p.stops && p.stops.has(trail.indexOf(to))) { p.stops.delete(trail.indexOf(to)); p.wait = t + 900 + Math.random() * 1600; p.v = 0; setTimeout(() => { p.face = -p.face; }, 500); }
+          } else { moved = s; at.f += dx / len * s / g.area; at.d += dy / len * s; }
         } else if (!to && t > p.until && !still) go(p);
-        const x = at.f * g.area, moving = p.route.length > 0;
+        if (waiting) p.v = 0;
+        const x = at.f * g.area, moving = moved > 0;
         p.spot.f = at.f;
-        p.node.style.left = x - 9 + 'px'; p.node.style.top = g.lineAt(x) + at.d - 22 + 'px';
-        p.node.classList.toggle('still', !moving); p.node.classList.toggle('inside', !moving && !!p.in && t < p.until);
+        p.node.style.left = x - 9 + 'px'; p.node.style.top = g.lineAt(x) + at.d + p.lane - 22 + 'px';
+        // the step: one frame every ~5 px walked: stand, left foot, stand, right foot
+        p.ph += moved; const fr = moving ? Math.floor(p.ph / 5) % 4 : 0;
+        if (fr !== p.fr) {
+          p.fr = fr;
+          if (p.frames) p.img.src = p.frames[fr];
+          else if (p.svg) { p.svg.querySelector('.ft.l').style.transform = fr === 1 ? 'translateY(-1.4px)' : ''; p.svg.querySelector('.ft.r').style.transform = fr === 3 ? 'translateY(-1.4px)' : ''; }
+        }
+        const body = p.img || p.svg; if (body) body.style.transform = `scaleX(${p.face})` + (!p.frames && fr % 2 ? ' translateY(-1px)' : '');
+        p.node.classList.toggle('still', !moving); p.node.classList.toggle('inside', !p.route.length && !!p.in && t < p.until);
       }
     };
-    const loop = t => { if (!sc.isConnected) return; if (t - last > 45) draw(t); requestAnimationFrame(loop); }; // about 20 steps a second is plenty
+    const loop = t => { if (!sc.isConnected) return; if (t - last > 30) draw(t); requestAnimationFrame(loop); }; // about 30 steps a second: smooth enough to see the feet
     if (!still && n) requestAnimationFrame(loop);
     return { layout };
   }

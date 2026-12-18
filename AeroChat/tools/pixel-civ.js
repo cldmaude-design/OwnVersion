@@ -116,13 +116,19 @@ function mothership(f) {
 
 // ================= colonists (12x16): astronauts in coloured suits =================
 const SUITS = ['#4fc3f7', '#ff8fc8', '#ffd34d', '#6fd24a', '#b39bff', '#ff9a3c'];
+// walk frames: px-cn-N (standing), px-cn-N-a (left leg up), px-cn-N-b (right leg up). On a step the body rides 1px higher,
+// the leg on the ground stretches to the floor, the other one swings up and the arm on the other side swings forward.
 function colonist(i) {
-  const cv = new C(12, 16), P = pal(SUITS[i]);
-  shade(cv, mask(12, 16, m => { m.rect(2, 8, 8, 6); m.rect(3, 14, 2, 2); m.rect(7, 14, 2, 2); m.rect(1, 9, 1, 3); m.rect(10, 9, 1, 3); }), P);
-  cv.rect(5, 10, 2, 2, '#ffffff');
-  shade(cv, mask(12, 16, m => m.disc(5.5, 4.5, 4.3)), PAL.white);
-  cv.rect(3, 3, 6, 4, '#2a4a8a'); cv.rect(4, 4, 4, 2, '#f2c9a0'); cv.set(4, 4, NAVY); cv.set(7, 4, NAVY); cv.set(3, 3, '#8fd6ff');
-  save(cv, 'px-cn-' + i);
+  const draw = lift => {
+    const cv = new C(12, 16), P = pal(SUITS[i]), u = lift ? 1 : 0;
+    const leg = (m, x, up) => m.rect(x, 14 - u, 2, up ? 1 : 2 + u), arm = (m, x, fwd) => m.rect(x, 9 - u - fwd, 1, 3);
+    shade(cv, mask(12, 16, m => { m.rect(2, 8 - u, 8, 6); leg(m, 3, lift === 1); leg(m, 7, lift === 2); arm(m, 1, lift === 2 ? 1 : 0); arm(m, 10, lift === 1 ? 1 : 0); }), P);
+    cv.rect(5, 10 - u, 2, 2, '#ffffff');
+    shade(cv, mask(12, 16, m => m.disc(5.5, 4.5 - u, 4.3)), PAL.white);
+    cv.rect(3, 3 - u, 6, 4, '#2a4a8a'); cv.rect(4, 4 - u, 4, 2, '#f2c9a0'); cv.set(4, 4 - u, NAVY); cv.set(7, 4 - u, NAVY); cv.set(3, 3 - u, '#8fd6ff');
+    return cv;
+  };
+  save(draw(0), 'px-cn-' + i); save(draw(1), 'px-cn-' + i + '-a'); save(draw(2), 'px-cn-' + i + '-b');
 }
 const HATS = {
   party(cv) { for (let y = 0; y < 8; y++) cv.rect(6 - (y >> 1), y, 1 + (y >> 1) * 2, 1, y % 3 === 1 ? '#ffd34d' : '#ff8fc8'); cv.set(6, 0, '#ffffff'); outline(cv, '#9c2c63'); },
