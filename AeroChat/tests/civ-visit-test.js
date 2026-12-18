@@ -44,11 +44,11 @@ async function user(name) {
   r = await Cc.api('civ.greet', { planet: home });
   check('greet without a visit refused', r.status === 400);
   r = await B.api('civ.greet', { planet: home });
-  const want = Math.max(1, Math.round(civ._moneyPerHour('astra') * C.greetShare));
-  check('shaking hands pays 10% of the host president\'s hourly Money', r.body && r.body.got.money === want && pb.res.money === bMoney0 + want && r.body.visit.greeted, JSON.stringify(r.body) + ' want ' + want);
+  const want = Math.max(C.greetMin, Math.min(C.greetMax, Math.round(civ._moneyPerHour('astra') * C.greetHours)));
+  check('shaking hands pays an hour of the host president\'s Money (100 to 1000)', want >= 100 && want <= 1000 && r.body && r.body.got.money === want && pb.res.money === bMoney0 + want && r.body.visit.greeted, JSON.stringify(r.body) + ' want ' + want);
   check('host is not charged for the handshake', pa.res.money === aMoney0 + C.hostMoney, `${aMoney0} -> ${pa.res.money}`);
   r = await B.api('civ.greet', { planet: home });
-  check('only once per colony per day', r.status === 400);
+  check('only once per president every 24 hours', r.status === 400 && /Again in 24 h/.test(r.body.error), JSON.stringify(r.body));
   // talk / flirt / slap
   r = await B.api('civ.emote', { planet: home, kind: 'say', text: 'hi' });
   check('emote needs you to be walking there', r.status === 400);
@@ -74,10 +74,11 @@ async function user(name) {
   // tomorrow: greet again
   pb.visits[home].day = 'yesterday';
   r = await B.api('civ.visit', { planet: home });
-  check('next day: can greet again + host tipped again', r.body.visit.greeted === false && pa.res.money === aMoney0 + 2 * C.hostMoney);
+  check('next day, under 24 hours later: host tipped again, no handshake yet', r.body.visit.greeted === true && pa.res.money === aMoney0 + 2 * C.hostMoney);
   r = await B.api('civ.greet', { planet: home });
-  check('same president, same day: no second payout', r.status === 200 && !r.body.got.money, JSON.stringify(r.body && r.body.got));
-  pb.visitPay.day = 'yesterday'; pb.visits[home].greeted = false;
+  check('same president within 24 hours: no second payout', r.status === 400, JSON.stringify(r.body));
+  pb.shakes.astra -= 24 * 3600000;
+  check('after 24 hours the Handshake is back', (await B.api('civ.visit', { planet: home })).body.visit.greeted === false);
   r = await B.api('civ.greet', { planet: home });
   check('next day pays again', r.body.got.money === want, JSON.stringify(r.body.got));
   r = await B.api('civ.visit', { planet: 'nope' });

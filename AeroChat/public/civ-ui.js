@@ -1299,16 +1299,18 @@ window.AeroCiv = function (A) {
     sc.classList.add('cv-visiting');
     sc.mine = { n: walker, f: () => W.f };
     const say = t => { label.textContent = t; label.classList.add('on'); };
+    sc.greet = greet;
     // tell the server we're here (tips the owner once a day); cached per colony per day so redraws don't ask again
     if (!c.own && !(visitData && visitData.planet === P.id && visitData.day === dayNow()))
       api('civ.visit', { planet: P.id }).then(r => { if (!r.ok) return; setMe(r.body.me); visitData = { planet: P.id, day: dayNow(), v: r.body.visit }; });
-    async function greet(t) {
-      if (c.own || greeting || !visitData || visitData.v.greeted) return;
+    async function greet(near) { // the Handshake button (guestLayer): only next to the owner's president
+      if (c.own || greeting || !visitData || visitData.v.shakeAt > now()) return;
+      if (!near) return toast(`Walk up to President ${c.owner} first.`, { ms: 2500 });
       greeting = true;
       const r = await api('civ.greet', { planet: P.id }, { quiet: true });
       greeting = false;
       if (!r.ok) return;
-      setMe(r.body.me); visitData.v = r.body.visit;
+      setMe(r.body.me); visitData.v = r.body.visit; if (sc.showShake) sc.showShake();
       const got = r.body.got || {}, txt = Object.entries(got).map(([k, n]) => `+${n} ${R(k).icon}`).join(' ');
       if (window.AeroScene) { const b = walker.getBoundingClientRect(); AeroScene.float('🤝 ' + (txt || 'Nice to meet you!'), { x: b.left + b.width / 2, y: b.top }, '#1f8a3a'); }
       ding([660, 990]);
@@ -1366,7 +1368,7 @@ window.AeroCiv = function (A) {
           const stop = atPres ? 'pres' : b;
           if (stop && lastStop !== stop) {
             lastStop = stop;
-            if (atPres) { say(`🤝 Hello, President ${c.owner}!`); waveUntil = t + 1800; greet(t); }
+            if (atPres) { say(`👋 Hello, President ${c.owner}!`); waveUntil = t + 1800; }
             else say(bldSign(b));
           } else if (!stop) lastStop = null;
           const close = spots.cols.filter(s => Math.abs(s.f - W.f) * g.area < 60 && !s.waved && !s.busy);
@@ -1467,8 +1469,12 @@ window.AeroCiv = function (A) {
     };
     const sayIn = el('input', { class: 'cv-psay', maxlength: 60, placeholder: 'Say something…', onkeydown: e => { if (e.key === 'Enter' && sayIn.value.trim()) { emote('say', sayIn.value.trim()); sayIn.value = ''; } e.stopPropagation(); } });
     const aim = el('span', { class: 'aim' });
+    // shake hands with the owner's president: Money once every 24 hours. The button is gone until then (press Enter to say something)
+    const shakeBtn = el('button', { class: 'btn tiny green cv-shake', title: `Shake hands with President ${c.owner}: Money for you, once every 24 hours`, text: '🤝 Handshake', onclick: () => sc.greet && sc.greet(target() === c.ownerKey) });
+    const showShake = () => { shakeBtn.style.display = !c.own && visitData && visitData.planet === P.id && !(visitData.v.shakeAt > now()) ? '' : 'none'; };
+    sc.showShake = showShake; showShake();
     const bar = el('div', { class: 'cv-pbar' }, aim, sayIn,
-      el('button', { class: 'btn tiny', title: 'Say it', text: '💬 Talk', onclick: () => { if (sayIn.value.trim()) { emote('say', sayIn.value.trim()); sayIn.value = ''; } else sayIn.focus(); } }),
+      shakeBtn,
       el('button', { class: 'btn tiny', title: 'Flirt with the president next to you', text: '😘 Flirt', onclick: () => emote('flirt') }),
       el('button', { class: 'btn tiny', title: 'Slap the president next to you (just for fun, nobody gets hurt)', text: '🖐 Slap', onclick: () => emote('slap') }));
     sc.appendChild(bar);
@@ -1477,6 +1483,7 @@ window.AeroCiv = function (A) {
     let last = performance.now();
     const step = t => {
       if (!sc.isConnected) return;
+      showShake();
       const dt = Math.min(.05, (t - last) / 1000); last = t;
       const g0 = sc.geo;
       if (g0) for (const [id, g] of guests) {
