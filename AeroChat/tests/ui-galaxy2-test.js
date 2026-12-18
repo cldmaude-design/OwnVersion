@@ -1,7 +1,7 @@
-// Galaxy 2.0 on screen: the Migrate button, its window, one click, and an empty colony. Rules: civ-galaxy2-test.js.   Shots: g2-*.png
+// Galaxy 2.0 on screen: the admin's button, its window that asks twice, the reset, Bubbles back to the start, pet and shop kept. Rules: civ-galaxy2-test.js.   Shots: g2-*.png
 process.env.PORT = '8823';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
-process.env.AEROCHAT_LIGHT_STAGE = '7'; process.env.AEROCHAT_GALAXY2 = '1'; // everything on, whatever CFG.lightStage says. Stage 1 on screen: ui-stage-test.js
+process.env.AEROCHAT_ADMIN = 'Nova';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
@@ -55,27 +55,36 @@ app.whenReady().then(async () => {
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click()); localStorage.removeItem('cvSideHidden'); Date.prototype.getHours = () => 12;`);
   civ.api('nova', 'Nova', { type: 'civ.found', ptype: 'lush', name: 'Bubbleton' });
   civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
-  const W = civ._world(), pn = W.players.nova;
-  W.nextEventAt = Date.now() + 99 * H;
-  check(!pn.g2, 'a new player in the new galaxy has nothing to migrate');
-  // go back to before the restart, then let it run like an app start does
-  W.planets[pn.home].colony.buildings.push({ id: 'b9', kind: 'spaceport', level: 3, done: null, started: Date.now(), dep: null }); pn.tech = ['scanners', 'drills']; delete W.galaxy2; pn.res.metal = 900;
-  civ.flush(true); fs.rmSync(path.join(DATA, 'world-before-galaxy2.json'), { force: true }); init(purse);
-  const me = () => civ._world().players.nova;
-  check(!!me().g2 && !me().tech.length, 'the restart ran');
+  const W0 = civ._world(); W0.nextEventAt = Date.now() + 99 * H;
+  W0.players.nova.tech = ['scanners'];
+  purse.award('nova', 400);
+  await wait(800);
+  const eco = async () => { const e = chat._accounts.get('nova').eco; return { p: e.points, pet: e.pet.name, owned: e.owned.length }; };
+  const before = await eco();
+  check(before.p >= 500, 'Nova has 500+ Bubbles before: ' + before.p);
+  check(!civ.api('bolt', 'Bolt', { type: 'civ.state' }).me.admin, 'Bolt is not told about the button');
   await js(`coloniesBtn.click();`); await wait(1500);
   await click('.cv-nav .btn', 'Colony', 1300);
-  check(await has('.cv-migrate'), 'the Migrate button shows'); await clean('empty colony with the button, 1280x800'); await shot('1-button');
+  check(await has('.cv-g2btn'), 'the admin sees the Galaxy 2.0 button'); await clean('colony with the button, 1280x800'); await shot('1-button');
   for (const [a, b] of [[1024, 700], [1150, 760]]) { await size(a, b); await colonyTab(); await clean(`with the button at ${a}x${b}`); }
   await size(1280, 800);
-  await clicks('Migrate', '.cv-migrate', 'Migrate');
-  const win = await text('.cv-g2'); check(/Welcome to Galaxy 2\.0/.test(win) && /5 buildings are gone/.test(win) && /2 researches are reset/.test(win) && /undiscovered again/.test(win), 'the window explains it: ' + win.slice(0, 200)); await shot('2-window');
-  const m = me().res.metal, back = me().g2.refund.metal;
-  await clicks('Migrate and collect', '.cv-g2 .btn', 'Migrate and collect', 1600);
-  check(Math.round(me().res.metal - m) === back && back > 0, `the refund arrived (${back} Metal)`);
-  check(!(await has('.cv-migrate')) && !(await has('.cv-g2')), 'button and window are gone'); await clean('after migrating'); await shot('3-after');
-  await click('.cv-nav .btn', 'Map', 1300); check(!(await has('.cv-migrate')), 'and the button does not come back');
-  await colonyTab('Build'); check(await has('.cv-side .cv-grid .item button.green:not([disabled])'), 'building again is possible');
+  await clicks('Galaxy 2.0', '.cv-g2btn', 'Galaxy 2.0');
+  const win = await text('.cv-g2'); check(/every player/.test(win) && /Bubbles/.test(win) && /Nothing is refunded/.test(win) && /Pets/.test(win), 'the window explains it: ' + win.slice(0, 200));
+  check(!(await js(`return getComputedStyle(document.querySelector('.cv-g2go')).display !== 'none';`)), 'the reset button is hidden until asked a second time'); await shot('2-window');
+  check(civ._world().players.nova.home, 'nothing reset yet');
+  await clicks('Reset Star Colonies…', '.cv-g2 .btn', 'Reset Star Colonies');
+  await clicks('Yes, reset it for everyone', '.cv-g2go', 'Yes, reset', 2000);
+  const W = civ._world();
+  check(W !== W0 && !!W.galaxy2 && !W.players.bolt && !W.players.nova.home && Object.values(W.planets).every(x => !x.colony), 'the galaxy is new and empty');
+  check(fs.readdirSync(DATA).some(f => f.startsWith('world-before-galaxy2-')) && fs.readdirSync(DATA).some(f => f.startsWith('accounts-before-galaxy2-')), 'world and accounts were backed up');
+  await wait(800);
+  const after = await eco();
+  check(after.p === 100, 'Nova’s Bubbles are back to a new player’s: ' + after.p);
+  check(after.pet === before.pet && after.owned === before.owned, 'pet and shop items are kept: ' + JSON.stringify([before, after]));
+  check(!(await has('.cv-g2')), 'the window closed'); await shot('3-after');
+  check(!!civ.api('nova', 'Nova', { type: 'civ.galaxy2', confirm: 'RESET', seed: 1 }).error, 'an old confirm does not reset again');
+  const f = civ.api('bolt', 'Bolt', { type: 'civ.found', ptype: 'desert', name: 'Boltburg' });
+  check(!f.error && civ._world().players.bolt.home, 'players can found a colony again');
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   app.exit(fails ? 1 : 0);

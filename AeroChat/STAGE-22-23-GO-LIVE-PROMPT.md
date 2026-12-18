@@ -6,7 +6,7 @@ Paste this into a new Claude Code chat on the owner's PC, only when the owner sa
 - Pets 22a, 22b and 23 are on `claude/pets-23` (22b alone on `claude/pets-22b`). Switch: `CFG.stage` in `pet.js`, default 24 (= stage 23). `AEROCHAT_PET_STAGE=23` gives 22b, `22` gives 22a, `21` the old pet.
 - **Step 1 is done** (2026-12-18, the owner's yes): `claude/hybrid-pets` = `claude/pets-23` + stage 20 (`claude/aero-month1`) + the 7 live chat commits (`aerochat`), clashes fixed by keeping both sides. All tests pass in the cloud. Start at step 3 unless `aerochat` or `claude/aero-month1` got new commits since; then merge those in the same way first.
 - The Hybrid installer steps (`INSTALLER-BUILD.md`) cover Star Colonies 1 to 17 and are still not live. Hybrid and pets go live together or separately: the owner decides.
-- The desktop pet (part 11) is not built. It gets its own chat.
+- Removed (owner, 2026-12-18): there is no desktop pet. Don't build one.
 
 ## Rules
 All commands are PowerShell. **Ask the owner before each numbered step and wait for the yes.** Never push to `aerochat` or `aerochat-legacy` without the owner's yes. Never touch `%APPDATA%\AeroChat` except the backup in step 4.

@@ -1,4 +1,4 @@
-# Stages 22 and 23 plan: Better pets (22a, 22b and 23 built and tested, not live; the desktop pet not built)
+# Stages 22 and 23 plan: Better pets (22a, 22b and 23 built and tested, not live; no desktop pet)
 
 Goal: pets that are fun all day in the chat, not only in Star Colonies. Built on the stage 21 branch (`claude/hybrid-art-fixes`).
 Order: **22a** (fix and personality), **22b** (adventures and growth), **23** (together). One chat per part.
@@ -152,12 +152,9 @@ Choices the plan left open (all in `CFG`):
 - The baby mixes color, species and personality. Your first pet stays; switch between pets on the pet card.
 
 ### 11. A pet on your desktop
-- The pet walks along your taskbar and hops while you type in AeroChat.
-- A small see-through Electron window, off until you turn it on. Clicks outside the pet go to your desktop.
-- It reacts only to AeroChat. It never reads what you type in other programs.
-- Build this last: it needs a new installer, and it's the part most likely to behave differently per PC.
+- Removed (owner, 2026-12-18): there is no desktop pet. Don't build one.
 
-**Tests:** race result decided on the server; sick room pet can always be cured; both owners must agree to an egg; desktop pet off by default.
+**Tests:** race result decided on the server; sick room pet can always be cured; both owners must agree to an egg.
 
 ### Result of 23 (built on branch `claude/pets-23`, not live)
 Switch: `CFG.stage` 24 (default). `AEROCHAT_PET_STAGE=23` gives 22b back, 22 gives 22a. Every number is in `CFG.games`, `CFG.bubbles`, `CFG.pattern`, `CFG.race`, `CFG.room` and `CFG.egg`.
@@ -166,7 +163,7 @@ Switch: `CFG.stage` 24 (default). `AEROCHAT_PET_STAGE=23` gives 22b back, 22 giv
 - **Room pet:** Pebble lives in the Lobby strip. Anyone can feed it and play with it once a day; it remembers who did and says so (a favorite, a gentle tease for people who come but never help). Sick about once a week, never two days in a row. Three helpers cure it, or one when fewer than three people came that day, and it gets better by itself after 48 hours, so it can always be cured. A scrapbook page each week (who helped most, meals, games, what happened), the last 8 kept. Saved in `roompet.json`.
 - **Eggs:** click a best friend's pet, "Ask for an egg". Nothing happens until the other owner says yes on their card. Then each owner gets an egg (species from one parent, color from the other, personality from one) that waits with their other pets; the first pet stays. "Switch" on the card hatches it. Once a week, 8 pets at most, grown-ups only, not while on an adventure. Blocked people can't.
 - **Old saves:** a 22b save gets `eggAt` in `ready()` and works; 22b's tests still pass pinned to `AEROCHAT_PET_STAGE=23`.
-- **Desktop pet: not built.** It needs a new installer and its own chat (see the stage 23 prompt).
+- **Desktop pet:** Removed (owner, 2026-12-18): there is no desktop pet. Don't build one.
 Tests: `pet-together-test` (rules and server, port 8838) and `ui-pet-together-test` (page, port 8839). `run.js node` 30 of 30, `run.js ui` 31 of 31. Pictures: `together-1-roompet.png` to `together-5-egg.png`.
 
 ---

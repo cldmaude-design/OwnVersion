@@ -34,7 +34,9 @@ Step by step, with the exact commands: `GO-LIVE.md`. The owner's yes before each
 **If something goes wrong once live:** lower `CFG.lightStage` in `civ.js`, `node tests/run.js all`, install. Later stages switch off again.
 
 ## Galaxy 2.0: a full reset, started by the admin (owner's decision, 2026-12-17)
-**This replaces the decision of 2026-12-16 (buildings and research only, a quarter refunded, a Migrate button for everyone). The code still does the old version: NOT BUILT YET. Don't set `galaxy2: true` until it is changed, because that would run the old restart.**
+**This replaces the decision of 2026-12-16 (buildings and research only, a quarter refunded, a Migrate button for everyone).**
+
+**BUILT (2026-12-18, branch `hybrid-pets-build`):** the admin sees a 🌌 Galaxy 2.0 button in Star Colonies. Its window lists what goes and what stays and asks twice. `case 'galaxy2'` in `civ.js` checks `isAdmin` on the server and needs `{ confirm: 'RESET', seed }` (the seed of the galaxy on screen, so a second click can't reset the new one). `galaxy2()` saves `world-before-galaxy2-<time>.json`, then the server's `resetBubbles` saves `accounts-before-galaxy2-<time>.json` and puts every account's Bubbles to 100; if either fails, nothing happens. Then a brand-new galaxy (stage clocks kept) and a news line. It never runs by itself. Undo: stop the server, put both files back as `world.json` and `accounts.json`. Tests: `civ-galaxy2-test`, `ui-galaxy2-test`. The table below was the to-do list.
 
 What the owner wants:
 - **Everything in Star Colonies starts from scratch, for every player:** colonies, buildings, research, stockpiles, ships, farm upgrades, the map, contracts, projects, quests, trophies, looks, ranks and goals. Everyone begins like a brand-new player.

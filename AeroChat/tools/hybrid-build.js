@@ -33,7 +33,7 @@ console.log(`${opt('ref') ? 'Ref ' + REF : 'Branch ' + BRANCH} at ${sha.slice(0,
 
 // 2. checks: each one stops the build
 if (!stage) stop('could not read CFG.lightStage in civ.js.');
-if (!/galaxy2:\s*process\.env\.AEROCHAT_GALAXY2 === '1',/.test(civ)) stop('Galaxy 2.0 is no longer switched off in civ.js (CFG.galaxy2). It must only run when the owner starts it.');
+if ((civ.match(/galaxy2\(\)/g) || []).length !== 2 || !/case 'galaxy2': \{[^\n]*\n\s*if \(!isAdmin\(key\)\)/.test(civ)) stop('Galaxy 2.0 (the full reset) must only run from the admin\'s request (case \'galaxy2\' in civ.js, checked with isAdmin), never by itself.');
 let behind = []; try { behind = git('log', '--format=%h %ad %s', '--date=short', `${sha}..${LIVE}`).toString().trim().split('\n').filter(Boolean); } catch { stop(`there is no ${LIVE}.`); }
 if (behind.length) stop(`the live branch ${LIVE} has ${behind.length} commit(s) that ${sha.slice(0, 7)} doesn't. An installer without them would take those features away.\n  ${behind.join('\n  ')}\nMerge them in first: INSTALLER-BUILD.md, step 2.`);
 if (fs.existsSync(path.join(WORK, 'civ.js'))) { // work on the PC that never reached GitHub would be missing from the installer
@@ -45,7 +45,7 @@ const mods = path.join(WORK, 'desktop', 'node_modules'), lock = path.join(WORK, 
 const needMods = TESTS !== 'none';
 if (needMods && !fs.existsSync(path.join(mods, 'electron-builder')) && WIN) stop(`no build tools in ${mods}. Run npm install in the working copy's desktop folder first (owner's yes).`);
 if (needMods && fs.existsSync(lock) && !bare(fs.readFileSync(lock)).equals(bare(show(DIR + 'desktop/package-lock.json')))) stop(`the branch wants other build tools than the working copy has (desktop/package-lock.json differs). Ask the owner.`);
-console.log(`Stage ${stage}: stages 1 to ${stage} on${off.length ? `, except ${off.join(' and ')} (never on)` : ''}. Galaxy 2.0 off.`);
+console.log(`Stage ${stage}: stages 1 to ${stage} on${off.length ? `, except ${off.join(' and ')} (never on)` : ''}. Galaxy 2.0: admin button only.`);
 if (flag('check')) { console.log('\nAll checks passed. --check builds nothing.'); process.exit(0); }
 
 // 3. a copy of the branch in a folder of its own
@@ -55,7 +55,7 @@ fs.mkdirSync(BUILD, { recursive: true });
 const tar = path.join(BUILD, 'src.tar');
 git('archive', '--format=tar', '-o', tar, sha, DIR);
 execFileSync('tar', ['-xf', tar, '-C', BUILD]); fs.unlinkSync(tar);
-const info = [`AeroChat Hybrid build: NOT LIVE. Don't run the installer until the owner says go (HYBRID-INSTALLER.md, part 4).`, `${opt('ref') ? 'Ref ' + REF : 'Branch ' + BRANCH} at ${sha}`, `Stage ${stage}, never on: ${off.join(', ') || 'none'}; Galaxy 2.0 off`, `Built ${new Date().toString()}`];
+const info = [`AeroChat Hybrid build: NOT LIVE. Don't run the installer until the owner says go (HYBRID-INSTALLER.md, part 4).`, `${opt('ref') ? 'Ref ' + REF : 'Branch ' + BRANCH} at ${sha}`, `Stage ${stage}, never on: ${off.join(', ') || 'none'}; Galaxy 2.0: admin button only`, `Built ${new Date().toString()}`];
 const note = () => fs.writeFileSync(path.join(BUILD, 'BUILD-INFO.txt'), info.join('\r\n') + '\r\n');
 note(); console.log(`Copied the branch to ${BUILD}`);
 if (needMods && fs.existsSync(mods)) fs.symlinkSync(mods, path.join(APP, 'desktop', 'node_modules'), WIN ? 'junction' : 'dir'); // read only: nothing is installed

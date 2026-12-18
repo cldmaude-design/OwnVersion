@@ -5,7 +5,7 @@ This builds `AeroChat-Hybrid-<commit>-NOT-LIVE.exe` and stops. **It never instal
 All commands are PowerShell. **Ask the owner before each numbered step and wait for the yes.** Don't edit `GO-LIVE.md` or `tools/golive-copy.js`, and don't push to any branch.
 
 ## Newer: one branch with stages 1 to 23 (2026-12-18)
-`claude/hybrid-pets` has everything: Star Colonies 1 to 21 (stage 20 on, 9 and 10 never on), better pets 22a, 22b and 23, and the 7 live chat commits from `aerochat`. All tests pass in the cloud (`run.js node` 36/36, `run.js ui` 36/36), and `tools/hybrid-build.js --check` passes on it. The desktop pet is not built. To build from it, skip steps 1 and 2 and use this in step 3:
+`claude/hybrid-pets` has everything: Star Colonies 1 to 21 (stage 20 on, 9 and 10 never on), better pets 22a, 22b and 23, and the 7 live chat commits from `aerochat`. All tests pass in the cloud (`run.js node` 36/36, `run.js ui` 36/36), and `tools/hybrid-build.js --check` passes on it. There is no desktop pet (removed by the owner, 2026-12-18). To build from it, skip steps 1 and 2 and use this in step 3:
 ```powershell
 cd $repo\AeroChat; git -C $repo fetch origin
 node tools\hybrid-build.js --repo $repo --ref origin/claude/hybrid-pets --check

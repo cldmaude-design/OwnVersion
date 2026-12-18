@@ -245,10 +245,8 @@ const CFG = {
   tripFirst: 50, tripGrow: 1.2, tripMax: 1500, // an exploring trip: the first is free, the second costs this, then it grows up to this
   landCost: [0, 500, 5000, 20000, 50000, 100000], // founding a colony, by how many you have
   bizWarEvery: 7, bizWarDays: 3, bizWarChest: 100000, bizWarWin: 0.08, bizWarLose: 0.07, bizRally: 0.1, // price wars: every 7 days, 3 contests; each side's chest; winner and loser moves; the rhythm game's most
-  // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
-  // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
-  galaxy2: process.env.AEROCHAT_GALAXY2 === '1',
-  galaxy2Refund: 0.25,      // of what every building level and every research cost
+  // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
+  // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
   // social
   giftsPerDay: 5,
   maxTrades: 5,             // open offers per player
@@ -570,6 +568,8 @@ let broadcast = (text, who) => addNews(who ? `${who}: ${text}` : text); // (text
 let award = () => {};       // (key, bubbles) -> adds Bubbles to that member
 let petOf = () => null;      // (key) -> { stage, form, sick } of that member's pet (civ.js knows nothing else about pets)
 let spend = () => false;    // (key, bubbles) -> takes Bubbles; returns what's left, or false if they don't have enough
+let isAdmin = () => false;  // (key) -> true for the AeroChat admin
+let resetBubbles = () => 'the server cannot reset Bubbles'; // (stamp) -> backs up the accounts and puts every account's Bubbles back to the start; '' or why not
 let saveTimer = null;
 let rand = Math.random;     // swapped in tests
 const now = () => Date.now();
@@ -662,73 +662,45 @@ function generateWorld() {
 }
 
 // ---------- persistence ----------
-function load() {
-  try { world = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'world.json'), 'utf8')); } catch { world = null; }
-  if (!world || !world.planets) { generateWorld(); save(); }
+function prepare() { // fills in what older worlds (and brand-new ones) don't have yet
   if (!world.invasions) world.invasions = [];
   if (!world.trades) world.trades = [];
   if (!world.contracts) world.contracts = [];
   if (!world.news) world.news = [];
   if (world.event && world.event.status === 'on' && !EVENTS[world.event.kind]) world.event = null;
   world.v = 2;
+}
+function load() {
+  try { world = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'world.json'), 'utf8')); } catch { world = null; }
+  if (!world || !world.planets) { generateWorld(); save(); }
+  prepare();
   if (!world.light || !world.light.start) world.light = { start: {} };
   const month = since(11);
   for (let i = 1; i <= 20; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
-  if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
   if (on(11)) {
     for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
     if (!month) addNews('🎖️ Month 1 has begun! Earn ranks, take on weekly goals and leave standing orders behind. See the Month tab in the Hub.');
   }
 }
 // ---------- Galaxy 2.0 ----------
-// All buildings and all research go, planets without a colony are undiscovered again, and a quarter of the cost waits behind each player's
-// Migrate button (civ.migrate). Kept: colonies, stockpiles, ships, farm upgrades, Bubbles, looks, trophies, quests.
+// A full reset (owner, 2026-12-17): a new empty galaxy for everyone, every account's Bubbles back to a new player's, nothing refunded.
+// AeroChat itself (accounts, friends, messages, rooms, pets, shop items) is untouched. Backups first, both, or it doesn't run:
+// world-before-galaxy2-<time>.json here, accounts-before-galaxy2-<time>.json from the server. Undo: stop the server, put both back.
 function galaxy2() {
-  const file = path.join(DATA_DIR, 'world-before-galaxy2.json');
-  try { if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(world)); } // the first copy is the real one: never write over it
-  catch (e) { console.error('Galaxy 2.0 did not run, because the backup could not be saved: ' + e.message); return; }
-  const t = now(), part = CFG.galaxy2Refund;
-  settleAll(t); for (const key of Object.keys(world.players)) settlePlayer(key, t);
-  for (const inv of world.invasions) if (inv.status === 'coming') { inv.status = 'done'; inv.cancelled = true; inv.hitAt = t; standDown(inv, t); } // nobody can defend an empty colony
-  const add = (o, cost) => { for (const [k, v] of Object.entries(cost)) o[k] = (o[k] || 0) + v * part; };
-  for (const [key, p] of Object.entries(world.players)) {
-    const back = {}, n = { buildings: 0, tech: p.tech.length + (p.research ? 1 : 0) };
-    for (const id of p.colonies) {
-      const pl = world.planets[id], col = pl && pl.colony; if (!col) continue;
-      const got = {}; // what was made and what is ripe still belongs to the owner
-      for (const [k, v] of Object.entries(col.buf)) got[k] = (got[k] || 0) + Math.floor(v);
-      for (const x of col.plots) if (x.crop && x.ready <= t) for (const [k, v] of Object.entries(cropYield(pl, x.crop))) got[k] = (got[k] || 0) + Math.round(v * (t > wiltAt(pl, x) ? CFG.wiltYield : 1));
-      gain(p.res, got);
-      for (const b of col.buildings) { n.buildings++; for (let L = 1; L <= b.level + (b.done ? 1 : 0); L++) add(back, scaleCost(BUILD[b.kind].cost, L)); }
-      Object.assign(col, { buildings: [], plots: [], buf: {}, notifiedReady: 0, wiltWarned: 0, t });
-    }
-    for (const id of p.tech) if (TECH[id]) add(back, techCost(id));
-    if (p.research) add(back, techCost(p.research.id));
-    p.tech = []; p.research = null;
-    for (const k of Object.keys(back)) back[k] = Math.floor(back[k]);
-    const extra = {}; // nobody restarts with less than a brand-new player
-    for (const [k, v] of Object.entries(CFG.startRes)) { const short = Math.ceil(v - (p.res[k] || 0) - (back[k] || 0)); if (short > 0) extra[k] = short; }
-    if (p.home) p.g2 = { refund: back, extra, ...n };
-    if (p.season) p.season.t = t; // the month starts over with the galaxy; ranks and claimed goals stay
-    if (p.home) {
-      p.made = t; // the new-player shield starts again: empty colonies are not raided for the first two days
-      const h = world.planets[p.home]; // old homes get the same metal as new ones
-      if (h) for (const d of h.deposits) if (d.res === 'metal') d.rich = Math.max(d.rich, CFG.homeMetalRich);
-    }
-    // ships near a world that is about to disappear from the map wait at home
-    for (const s of p.ships) {
-      const ms = s.mission, away = id => !(world.planets[id] && world.planets[id].colony);
-      if (ms && ['explore', 'colonize', 'station'].includes(ms.type) && !ms.arrived && away(ms.to)) { s.mission = null; s.hpT = t; }
-      if (away(s.at) && p.home) { s.at = p.home; if (s.mission && s.mission.from !== p.home && away(s.mission.from)) s.mission.from = p.home; }
-    }
-  }
-  for (const pl of Object.values(world.planets)) {
-    if (pl.colony) pl.colony.pop = Math.min(pl.colony.pop, derive(pl).housing);
-    else if (pl.explored) { pl.explored = false; pl.discoveredBy = null; delete pl.discoveredAt; }
-  }
+  const t = now(), stamp = new Date(t).toISOString().replace(/[:.]/g, '-');
+  try { fs.writeFileSync(path.join(DATA_DIR, `world-before-galaxy2-${stamp}.json`), JSON.stringify(world)); }
+  catch (e) { return 'Galaxy 2.0 did not start, because the world backup could not be saved: ' + e.message; }
+  const bad = resetBubbles(stamp);
+  if (bad) return 'Galaxy 2.0 did not start: ' + bad;
+  const light = world.light, nextEv = world.nextEv;
+  generateWorld();
+  prepare();
+  world.light = light; // the stages stay on, with their own clocks
+  if (nextEv) world.nextEv = nextEv; // event ids never repeat
   world.galaxy2 = t;
-  addNews('🌌 Galaxy 2.0 has begun! Every colony starts over, and the empty worlds are waiting to be discovered again.');
   flush(true);
+  broadcast('🌌 Galaxy 2.0 has begun! Everyone starts Star Colonies again from scratch, in a brand-new galaxy. Found your colony!');
+  return '';
 }
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(), 1000); }
 function flush(sync) {
@@ -2834,7 +2806,7 @@ function playerView(key) {
     res: p.res, home: p.home, colonies: p.colonies, log: p.log, tech: p.tech, research: p.research, yard: p.yard,
     ships: p.ships.map(s => shipView(s, m)), reports: pageHas && pageHas === repKey(p) ? undefined : p.reports, trophies: p.trophies, mods: m,
     maxColonies: maxColonies(p), fleetCap: fleetCap(p), seen: p.seen, protectedUntil: (p.made || 0) + Math.round(CFG.newPlayerShieldHours * H / CFG.speed),
-    g2: p.g2, cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
+    ...(isAdmin(key) ? { admin: true, seed: world.seed } : {}), cosmetics: p.cosmetics, tut: p.tut, pres: { ...presOf(p), owned: p.pres.owned }, event: eventView(key), dailyReady: !!p.home && !(p.daily && p.daily.day === dayKey()),
     questsReady: QUESTS.filter(q => !p.quests.includes(q.id) && q.test(p)).length,
     invasions: world.invasions.filter(i => i.status === 'coming').map(i => invasionView(i)), nest: on(8) ? nestView(key) : undefined, foodCap: on(8) ? foodCap(p) : undefined,
     ...(on(11) && p.home ? { rank: rankOf(p), seasonReady: seasonReady(p), away: p.away } : {}),
@@ -3576,15 +3548,13 @@ function api(key, name, body) {
       save();
       return ok(key, null, { flying: go.length, eta: Math.max(...go.map(x => x[1])), hub: hubView(key) });
     }
-    case 'migrate': { // Galaxy 2.0: the one-time button. Hands over the refund, then it is gone
-      if (!me.g2) return err('You already moved to Galaxy 2.0.');
-      const got = {};
-      for (const o of [me.g2.refund, me.g2.extra]) for (const [k, v] of Object.entries(o)) if (v > 0) got[k] = (got[k] || 0) + v;
-      gain(me.res, got);
-      delete me.g2;
-      logTo(key, '🌌', `Welcome to Galaxy 2.0! You got ${amtText(got) || 'nothing back'}. Time to build.`);
-      flush(true);
-      return ok(key, null, { got });
+    case 'galaxy2': { // Galaxy 2.0: the admin's button. Checked here, not just hidden on the page
+      if (!isAdmin(key)) return err('Only the admin can start Galaxy 2.0.', 403);
+      if (body.confirm !== 'RESET' || body.seed !== world.seed) return err('Galaxy 2.0 did not start: open the window and confirm again.'); // a second click, or one from an old screen, can't reset the new galaxy
+      const bad = galaxy2();
+      if (bad) return err(bad, 500);
+      player(key, name);
+      return { done: true, me: playerView(key) };
     }
     case 'bubbleshield': { // Emergency Shield: the raid turns back
       if (!on(6)) return err('Unknown request.');
@@ -4085,13 +4055,15 @@ function tick() {
 }
 
 let tickTimer = null;
-function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po } = {}) {
+function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po, isAdmin: ia, resetBubbles: rb } = {}) {
   if (dataDir) DATA_DIR = dataDir;
   if (n) notify = n;
   if (b) broadcast = (text, who) => { addNews(who ? `${who}: ${text}` : text); b(text, who); };
   if (a) award = a;
   if (sp) spend = sp;
   if (po) petOf = po;
+  if (ia) isAdmin = ia;
+  if (rb) resetBubbles = rb;
   load();
   clearInterval(tickTimer);
   tickTimer = setInterval(tick, 30000);

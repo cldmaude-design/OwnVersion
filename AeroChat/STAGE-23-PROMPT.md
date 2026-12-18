@@ -13,9 +13,9 @@ Show me the efficiency check in a few lines, plus a short plan with the choices 
 1. Races (2 to 6 pets, about 30 seconds, the server decides the result) and two mini-games, catch the bubbles and copy the pattern, instead of the guessing game. All pet games together stay at 15 Bubbles a day.
 2. The room pet in the Lobby: anyone can feed and play with it, it remembers who helped, and there is a weekly scrapbook page. When it's sick, three people cure it; with fewer than three active that day, one is enough. It can always be cured.
 3. Eggs from two best friends' pets: both owners must say yes, and each gets one. Your first pet stays; switch pets on the pet card. Reuse the Star Garden swap (`rest()` and `comeBack()` in `pet.js`).
-4. The desktop pet, last: a see-through Electron window in `desktop/`, off by default. Clicks outside the pet go to the desktop. It reacts only to AeroChat and never reads typing in other programs. I have to try this one on my PC, so tell me what to check.
+(There was a part 4, a desktop pet. Removed (owner, 2026-12-18): there is no desktop pet. Don't build one.)
 
-If 1 to 3 fill the chat, push them and leave the desktop pet for its own chat.
+If 1 to 3 fill the chat, push them.
 
 ## How
 - `pet.js`: new rules behind the next free number in `CFG.stage`, every number in `CFG`, new save fields in `ready()`. Old saves must keep working.
@@ -27,7 +27,7 @@ If 1 to 3 fill the chat, push them and leave the desktop pet for its own chat.
 - While building: `NODE_OPTIONS="-r /root/.aerochat-tests/map.js" node tests/run.js pet-`
 - At the end: `run.js node`, then `run.js ui`, as two commands. If a run gets cut off, see the 22a lesson about the leftover Electron.
 - New tests go in the lists in `tests/run.js`. Use a port no other test uses, never 8791.
-- Must cover: the server decides races, the 15 Bubbles limit, the sick room pet can always be cured, both owners agree to an egg, the desktop pet is off by default.
+- Must cover: the server decides races, the 15 Bubbles limit, the sick room pet can always be cured, both owners agree to an egg.
 
 ## Rules
 - Push only to `claude/pets-23`, only when tests pass. Don't touch aerochat, aerochat-legacy or my real data. Nothing goes live and no installer gets installed.
