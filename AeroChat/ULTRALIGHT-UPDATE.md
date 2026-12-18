@@ -255,7 +255,7 @@ Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 
 ## Stage 21: art fixes (2026-12-17, branch `claude/hybrid-art-fixes`, on top of stage 19)
 Looks only, approved by the owner: no rules, requests or saves change. **There is no `on(21)`: the fixes always show, and `CFG.lightStage` stays at 19.** Stage 20 (Money) is not built, so don't raise the switch to 21 for this.
 - **Cards:** `.cv-prep`, `.cv-scout` and `.cv-ranks` have a thin blue edge, round corners and gloss instead of black borders.
-- **Icons:** 🔥 📅 🌅 🍲 🐾 ◀ 📋 🌺 🪱 📶 are drawn (`tools/pixel-icons.js`, same map in `public/pixel.js`), the beacon dish is redrawn. Still emoji: 🎲, 🔀, the scientist in Research and other rare ones.
+- **Icons:** 🔥 📅 🌅 🍲 🐾 ◀ 📋 🌺 🪱 📶 are drawn (`tools/pixel-icons.js`, same map in `public/pixel.js`), the beacon dish is redrawn. 🎲, 🔀 and the scientist in Research were added with stage 22b. Still emoji: rare ones like 🧳 and 📣.
 - **Colony:** colonists walk behind buildings and names (`z-index` 1). With 3 rows of buildings the path follows each row in an S (`layout` in `townsfolk`). A role's landmark (`.cv-look`) stands once. The pet goes behind the panel. The supply ship flies only after `relayout()` gave it a route (`.ph-shuttle.go`).
 - **Flags:** the six month flags have their own cloth color (`MFLAGS` in `tools/pixel-civ.js`).
 - **Also:** map buttons beside the side column, window titles clear of the edge, only one "Your next rank" (the ranks after it say "Later").

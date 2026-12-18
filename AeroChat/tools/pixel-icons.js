@@ -117,6 +117,9 @@ const IC = {
   clipboard(cv) { sh(cv, P.brown, m => m.rect(2, 2, 12, 14)); cv.rect(4, 4, 8, 10, '#ffffff'); cv.rect(5, 0, 6, 4, '#3f5470'); cv.rect(6, 1, 4, 2, '#c9d5e4'); for (const y of [6, 8, 10, 12]) cv.rect(5, y, 6, 1, '#5fb0f0'); },
   hibiscus(cv) { for (let a = -1.57; a < 4.7; a += 1.2566) sh(cv, P.red, m => m.disc(8 + Math.cos(a) * 3.8, 8 + Math.sin(a) * 3.8, 3.2)); sh(cv, P.pink, m => m.disc(8, 8, 2)); cv.line(8, 8, 12, 4, '#ffcf3f'); cv.set(12, 3, '#fff6a8'); cv.set(13, 4, '#fff6a8'); },
   worm(cv) { cv.map(['.........ppp', '........ppkpp', '........ppppp', '.ppp....ppp', 'ppppp...ppp', 'ppdppp.pppd', 'ppp.ppppppp', 'ppp..ppdpp', 'ppd...ppp'], { p: '#ff9ac4', d: '#d45c93', k: NAVY }, 1, 2); outline(cv, '#9c2c63'); sh(cv, P.brown, m => m.rect(0, 12, 16, 4)); },
+  dice(cv) { sh(cv, P.red || P.orange, m => m.rect(1, 2, 13, 13)); for (const [x, y] of [[4, 5], [10, 5], [7, 8], [4, 11], [10, 11]]) { cv.rect(x - 1, y - 1, 2, 2, '#ffffff'); } },
+  shuffle(cv) { const b = '#2f6fd0', o = '#e8702a'; cv.line(1, 4, 4, 4, b, 2); cv.line(4, 4, 10, 11, b, 2); cv.line(10, 11, 12, 11, b, 2); cv.line(1, 11, 4, 11, o, 2); cv.line(4, 11, 10, 4, o, 2); cv.line(10, 4, 12, 4, o, 2); for (let k = 0; k < 4; k++) { cv.rect(12 + k, 1 + k, 1, 8 - k * 2, o); cv.rect(12 + k, 8 + k, 1, 8 - k * 2, b); } },
+  scientist(cv) { sh(cv, P.steel, m => poly(m, [[1, 16], [2, 12], [5, 10], [11, 10], [14, 12], [15, 16]])); cv.rect(7, 11, 2, 5, '#5fb0f0'); sh(cv, P.skin, m => m.disc(8, 6, 4.4)); cv.rect(4, 1, 9, 3, '#8a5226'); cv.rect(3, 3, 2, 3, '#8a5226'); cv.rect(12, 3, 1, 3, '#8a5226'); for (const x of [5, 9]) { cv.rect(x, 5, 3, 3, '#1b2f4f'); cv.set(x + 1, 6, '#c9f0ff'); } cv.set(8, 6, '#1b2f4f'); cv.rect(7, 9, 2, 1, '#a0522d'); },
   signal(cv) { [4, 7, 10, 14].forEach((h, i) => sh(cv, i < 3 ? P.blue : P.aqua, m => m.rect(i * 4, 16 - h, 3, h))); },
   // ---- arrows + marks ----
   back(cv) { sh(cv, P.blue, m => poly(m, [[13, 1], [2, 8], [13, 15]])); },
@@ -140,7 +143,7 @@ const ICON_MAP = {
   '👋': 'wave', '⚓': 'anchor', '⬆': 'up', '🔨': 'hammer', '📜': 'scroll', '🎨': 'palette', '🔒': 'lock', '🚩': 'redflag', '🎩': 'tophat',
   '🏆': 'trophy', '⏱': 'stopwatch', '🔬': 'microscope', '✅': 'check', '❤': 'heart', '🧭': 'compass', '📮': 'postbox', '▶': 'play', '🪙': 'coin',
   '🏭': 'factory', '🏰': 'castle', '🥫': 'can', '⚔': 'swords', '🏛': 'temple', '📡': 'dish', '👑': 'kingcrown', '🌠': 'shootstar',
-  '🔥': 'flame', '📅': 'calendar', '🌅': 'sunrise', '🍲': 'stew', '🐾': 'paws', '◀': 'back', '📋': 'clipboard', '🌺': 'hibiscus', '🪱': 'worm', '📶': 'signal',
+  '🔥': 'flame', '📅': 'calendar', '🌅': 'sunrise', '🍲': 'stew', '🐾': 'paws', '◀': 'back', '📋': 'clipboard', '🌺': 'hibiscus', '🪱': 'worm', '📶': 'signal', '🎲': 'dice', '🔀': 'shuffle', '🧑‍🔬': 'scientist',
 };
 IC.lock = cv => ICONS.lock(cv);
 
