@@ -1,5 +1,5 @@
 // The balance fixes (ULTRALIGHT-UPDATE.md, "Balance"): the daily project limit, the food limit, meals per tier, home metal.
-// Nest health is in civ-war-test.js, the shield after the restart in civ-galaxy2-test.js. Rules only: no server, throwaway data.
+// Nest health is in civ-war-test.js. Rules only: no server, throwaway data.
 process.env.AEROCHAT_LIGHT_STAGE = '8';
 const path = require('path'), fs = require('fs');
 const DATA = path.join(__dirname, 'testdata-civbalance');

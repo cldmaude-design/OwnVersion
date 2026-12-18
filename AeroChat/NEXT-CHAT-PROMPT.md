@@ -1,5 +1,7 @@
 # Star Colonies: prompt for the next chat (after stage 20)
 
+> **Newest (2026-12-18): read `AeroChat/HYBRID-LIVE-HANDOFF.md` first.** Branch `claude/hybrid-pets` is the live build; business deals (98fdfb5) are built and tested but not live yet.
+
 Repo: mickyy212/TestBuild. Stages 14 to 20 of Star Colonies are built, tested and pushed on `claude/aero-month1`. Read the results at the end of `AeroChat/STAGE-20-MONEY-PLAN.md` and the stage 20 lessons in `AeroChat/DEVELOPING.md` first. Use the code map; read only the functions you need.
 
 ## Where things stand

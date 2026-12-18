@@ -82,8 +82,8 @@ app.whenReady().then(async () => {
   check(await has('.cv-city[data-city="port3"].open') && !(await has('.cv-city[data-city="port1"].open')), 'one planet open at a time');
   await show('.cv-city[data-city="port3"]'); await shot('3-frontier');
   // ---------- my own business ----------
-  await js(`const i = document.querySelector('.cv-bizname'); i.value = 'Rusty Comet';`);
-  await clicks('Open it', '.cv-bizstart .btn', 'Open it', 1500);
+  await js(`const i = document.querySelector('.cv-bizname'); i.value = 'Rusty Comet'; document.querySelector('.cv-takeover').value = 'port32';`);
+  await clicks('Take over', '.cv-bizstart .btn', 'Take over', 1500);
   const rc = Object.values(E.biz).find(b => b.name === 'Rusty Comet'); check(!!rc, 'a business of my own');
   await clicks('its planet', `.cv-city[data-city="${home.id}"] .hd`, '', 900);
   await clicks('Level 2', `.cv-tick[data-biz="${rc.id}"] .grow`, 'Level 2', 1300);
@@ -96,6 +96,13 @@ app.whenReady().then(async () => {
   await hubTab('Market'); check(/Crystal/.test(await text('.cv-mkt')) && /usual price/.test(await text('.cv-mkt')), 'goods at their usual price, with crystal');
   await clicks('Buy science', '.cv-mrow[data-res="science"] .buy', 'Buy', 1300);
   check(/\+3\.0%/.test(await text('.cv-mrow[data-res="science"]')), 'a lot lifts its price: ' + await text('.cv-mrow[data-res="science"]')); await shot('6-goods'); await clean('the goods market');
+  // ---------- business deals: every AI business taken, so offers and bidding wars ----------
+  civ.api('orin', 'Orin', { type: 'civ.found', ptype: 'crystal', name: 'Orinport' }); for (const b of Object.values(E.biz)) if (!b.owner) b.owner = 'orin';
+  await hubTab('Exchange'); await clicks('a trading planet', '.cv-city[data-city="port1"] .hd', '', 900);
+  check(/3×/.test(await text('.cv-bizstart')) && /Bidding war/.test(await text('.cv-tick[data-biz="port10"] .deal')), 'all taken: 3x to open, deals on other players’ businesses');
+  await clicks('Make an offer', '.cv-tick[data-biz="port10"] .offer', 'offer', 1300);
+  check(Object.values(E.offers || {}).some(o => o.biz === 'port10' && o.from === 'nova') && /Your offer/.test(await text('.cv-deals')), 'an offer shows under Business deals');
+  await show('.cv-deals'); await shot('5b-deals'); await clean('business deals');
   // ---------- expeditions ----------
   pn.ships.push(ship('Seeker', 'explorer')); pn.trips = 3; civ.api('nova', 'Nova', { type: 'civ.state' });
   await click('.cv-nav .btn', 'Map', 1800); const near = Object.values(W.planets).filter(p => !p.explored && !p.colony).sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y))[0];

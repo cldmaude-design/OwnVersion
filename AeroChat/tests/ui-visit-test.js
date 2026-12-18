@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
   // friend's colony
   const bMoney0 = pb.res.money;
   const visit = `const nav = [...document.querySelectorAll('.cv-nav .btn')].find(x => /Map/.test(x.textContent)); if (!nav) return 'nomap'; nav.click(); await new Promise(r => setTimeout(r, 1200));
-    const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.querySelector('.tag') || {}).textContent === 'Bolt'); if (!pl) return 'noplanet'; pl.click(); await new Promise(r => setTimeout(r, 600));
+    const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.dataset.tip || n.title || '').includes('Bolt’s colony')); if (!pl) return 'noplanet'; pl.click(); await new Promise(r => setTimeout(r, 600));
     const b = [...document.querySelectorAll('button')].find(x => /Visit Bolt/.test(x.textContent)); if (!b) return 'nobutton'; b.click(); await new Promise(r => setTimeout(r, 1500)); return 'ok';`;
   const opened = await js(visit);
   check(opened === 'ok', 'opened the friend colony ' + opened);

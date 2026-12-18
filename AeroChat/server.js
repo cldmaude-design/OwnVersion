@@ -1891,6 +1891,15 @@ function start({ dataDir, log = console.log } = {}) {
       const L = eco(acc).pet.life, v = petLife.publicView(eco(acc).pet);
       return v.dead || v.daycare ? null : { stage: v.stage, form: v.stage === 'adult' ? L.form || 'cheery' : '', sick: v.sick };
     },
+    isAdmin: key => key === ADMIN,
+    resetBubbles: stamp => { // Galaxy 2.0: accounts backed up first, then every account's Bubbles back to a new account's. Nothing else changes
+      try { fs.writeFileSync(file(`accounts-before-galaxy2-${stamp}.json`), JSON.stringify([...accounts.values()])); }
+      catch (e) { return 'the accounts backup could not be saved: ' + e.message; }
+      for (const acc of accounts.values()) if (acc.eco) acc.eco.points = STARTER_POINTS;
+      save('accounts');
+      for (const s of online()) { const acc = accounts.get(s.key); if (acc) send(s, 'eco', ecoView(acc)); }
+      return '';
+    },
   });
   setInterval(petMinute, 60000).unref();
   // Forget sessions that have been disconnected for an hour.
