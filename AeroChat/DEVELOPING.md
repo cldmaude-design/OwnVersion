@@ -155,6 +155,7 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - `_petMinute()` can be called in a loop in tests; ten calls = ten minutes in one room.
 - Give a screen test an `unhandledRejection` handler that exits, or one thrown error hangs it until the time limit.
 - A screen test can't reach `S`: make friends through `/api` with the session id from `chat._sessions`.
+- To see all eight forms at once: `tests/ui-pet-forms-shot.js` (port 8837, not in run.js) puts each form's idle habit and trick, in both looks, on one sheet. A new look runs in from the side first, so wait about 2.5 s before a picture.
 
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.

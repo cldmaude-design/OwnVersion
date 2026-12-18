@@ -1,4 +1,4 @@
-# Stages 22 and 23 plan: Better pets (22a built, 22b built but the full screen tests still have to run, 23 not)
+# Stages 22 and 23 plan: Better pets (22a and 22b built and tested, 23 not)
 
 Goal: pets that are fun all day in the chat, not only in Star Colonies. Built on the stage 21 branch (`claude/hybrid-art-fixes`).
 Order: **22a** (fix and personality), **22b** (adventures and growth), **23** (together). One chat per part.
@@ -113,7 +113,8 @@ Choices the plan left open (easy to change, all in `CFG`):
 
 ---
 
-### Result of 22b so far (branch `claude/pets-22b`, not live; what is left: `STAGE-22B-CONTINUE-PROMPT.md`)
+### Result of 22b (finished on branch `claude/pets-22b`, not live)
+Tests: `run.js node` 29 of 29, `run.js ui` 30 of 30, `ui-pet` 2 of 2. All eight forms checked in the page in both looks, idle habit and `/me shows off`: `tests/ui-pet-forms-shot.js` makes one sheet (`forms-1-sheet.png`).
 Parts 4 to 7 are in, behind `on(23)` in `pet.js` (`CFG.stage` 23; `AEROCHAT_PET_STAGE=22` gives 22a back, also on a newer save).
 
 | Simulated, 200 pets | Stickers on day 7 | Day 30 | Book full |
