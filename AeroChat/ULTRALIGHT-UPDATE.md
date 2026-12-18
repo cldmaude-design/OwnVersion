@@ -254,31 +254,31 @@ Left out from the mod: guards, bribes, NPC buyers, real-time prices and anything
 
 Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 20,000 Metal, put spare Money above 40,000 into shares, rescue their own, back their side; stage 16 → 17): raids won from day 15 casual:3 89.7% → 89.0%, regular:1 95.7% → 95.5%, group 96.3% → 96.2%. Bots opened about 3 businesses each by day 28 and bought 12,000 to 47,000 Money in shares. Day-28 Money 44,000 to 46,000 (was 49,000 to 54,000), the rest sits in shares. Stages 8 and 11 to 16 play exactly as at `d2bdbee`. Tests: `civ-exchange-test` (50 checks), `ui-exchange-test` (port 8830), `civ-stage-test`.
 
-## Stage 25: the research tree lasts about a month (2026-12-18, branch `claude/research-month`)
-Status: built, **not live**, merged into `claude/explore-pacing` on 2026-12-18 (final times). Owner's wish: new unlocks for 28 to 30 days, deep research (stage 24) goes on after the tree.
-Made from `claude/stage-24-choices` + `claude/tutorial-update`. `CFG.lightStage` is 25 there, so merging turns it on; 24 gives the old times back.
-| Tier | Before | Now |
-|---|---|---|
-| 1, 2, 3 | 5, 15, 40 min | the same |
-| 4 | 1.5 h | 8 h |
-| 5 | 3 h | 40 h |
-Costs are the same. Dial: `techMins25`. Research that is already running keeps its old end time. Nothing finished is taken away.
+## Stage 25: research lasts about a month and runs on labs (2026-12-18, branch `claude/research-month`)
+Status: the times (8 h / 40 h) went live on 2026-12-18 (25B). The rest below (Science, labs, 50 h) is on `claude/hybrid-port`, **not live**. Owner's wishes: new unlocks for 28 to 30 days; Science must not pile up; building Research Labs must pay. Deep research (stage 24) goes on after the tree.
+On top of stage 24 and `claude/tutorial-update`. `CFG.lightStage` is 25 there, so merging turns it on; 24 gives the old research back.
+| | Before | Now | Dial |
+|---|---|---|---|
+| Time, tiers 1 to 3 | 5, 15, 40 min | the same | `techMins25` |
+| Time, tier 4 / 5, without labs | 1.5 h / 3 h | 8 h / 50 h | `techMins25` |
+| Science, tier 4 / 5 | 400 / 700 | 1,200 / 8,000 | `techScience25` |
+| Deep research, level 1 | 4,000 Science | 9,000 Science, 30% fewer rare resources | `deepScience25`, `deepRare25` |
+| Research Labs | only make Science | every level in any colony also makes research 1.5% faster, up to 60% | `labSpeed`, `labSpeedMax` |
+The page shows the real time and what the labs do. Research that is already running keeps its end time.
 
-Sim, 80 galaxies, 28 days (guessed players; +- is the margin of chance):
-| | Regular, alone: before / now | Three casual: before / now |
+Sim, 80 galaxies, 28 days (guessed players; +- is the margin of chance), stage 24 / now:
+| | Regular, alone | Three casual |
 |---|---|---|
 | Tree done (median) | day 13 / 21 | day 17 / 26 |
-| Raids won, week 2 | 92.0 / 91.8% | 89.0 / 86.8% (+-2.0) |
-| Raids won, week 4 | 85.0 / 83.5% (+-3.2) | 78.3 / 74.9% (+-2.0) |
-| Building levels, day 28 | 536 / 510 (+-20) | 572 / 559 (+-24) |
-| Deep research levels, day 28 | 27 / 19 | 17 / 4 |
-| Science held, day 28 | 71k / 214k | 122k / 173k |
+| Raids won, week 2 | 92.0 / 90.4% (+-2.5) | 89.0 / 87.0% (+-2.0) |
+| Raids won, week 4 | 85.0 / 84.6% (+-3.0) | 78.3 / 75.9% (+-2.4) |
+| Building levels, day 28 | 536 / 509 (+-23) | 572 / 547 (+-22) |
+| Science held, day 28 | 71k / 28k | 122k / 112k |
+LABS
 
-- `claude/aero-pacing`'s times (x3, x8, x12 on tiers 3 to 5) ended the tree on the same day but cost 3 to 4 points of raids in week 2, because Auto-Turrets and the warships came later.
-- Slower still (tiers 3 to 5 at 6, 24 and 48 h: day 26 regular, 32 casual) cost about 10% of the building levels.
-- Weak spots: Science piles up while a long research runs; the Null Legion gets harder for a lone regular player in weeks 3 and 4 (59 / 50.5%, +-8).
-- The slower building levels and planet surveys of `claude/aero-pacing` are NOT in this.
-- Tests: all 75 files passed (2 of them in a run that was cut off, the other 73 in a second run on the same code). The page shows the new times by itself.
+- Science at 2,500 for tier 4 cost a lone regular player 6.6 points of raids in week 2. Keep tier 4 cheap.
+- `claude/aero-pacing`'s times (x3, x8, x12 on tiers 3 to 5) cost 3 to 4 points in week 2: Auto-Turrets and the warships came later. Its slower building levels and planet surveys are NOT in this.
+- Weak spot: casual players still hold a lot of Science on day 28, because most are still in the tree then and one long research runs at a time.
 
 ## Stage 21: art fixes (2026-12-17, branch `claude/hybrid-art-fixes`, on top of stage 19)
 Looks only, approved by the owner: no rules, requests or saves change. **There is no `on(21)`: the fixes always show, and `CFG.lightStage` stays at 19.** Stage 20 (Money) is not built, so don't raise the switch to 21 for this.
