@@ -17,6 +17,8 @@
 //   From stage 18 nobody sees the odds of each elite plan, only the scout's rating: unskilled bots pick the plan at random, plain bots use the
 //   twist rule (TWIST_RULE), smart bots (SMART_PREP) a faction-and-twist table (KNOWN, the best plan on average in 1,900 stage 17 elite raids).
 //   Standing orders come from the counter chart: the order made for the largest share of likely raiders.
+//   From stage 19 every bot that leaves standing orders also turns on Hired guards while away; a bot that answers a raid card hires guards
+//   when the chance to hold is under 90% (smart: under 100%). A colony that lost a raid outright can't be raided until its time to recover ends.
 // Also: --seed N, --threads N, --stage N (default: the stage in civ.js), --civ path, --json out.json, --noorders (nobody leaves standing orders)
 //
 // Why it is fast: (1) time jumps to the next moment something can happen instead of 20,160 half-minute ticks a week;
@@ -139,6 +141,7 @@ function makeBots(G, opt, seed, bubbles, S) {
         if (prep === 'divert' && (process.env.SMART_SUPPLY ? ammo > div : div < 90 && ammo > div) && can(p, X.supplyCost(inv, 'ammo'))) call(b, 'supply', { planet: pl.id, supply: 'ammo' });
         if (X.PACKS && CFG.lightStage >= 13 && p.packs) for (const k in X.PACKS) if (p.packs[k] > 0 && X.oddsOf(inv).win < 90 && (k !== 'rations' || X.defenders(inv).length)) { if (call(b, 'pack', { planet: pl.id, pack: k })) S.packs.hand++; }
         if (X.defenders(inv).length && can(p, X.supplyCost(inv, 'plating'))) call(b, 'supply', { planet: pl.id, supply: 'plating' });
+        if (CFG.lightStage >= 19 && X.oddsOf(inv).win < (process.env.SMART_SUPPLY ? 100 : 90) && can(p, X.supplyCost(inv, 'guards'))) call(b, 'supply', { planet: pl.id, supply: 'guards' });
       } else if (pl && b.r() < b.k.help / 3 && !p.colonies.some(id => X.activeInvasion(id))) {
         const go = p.ships.filter(s => free(s) && X.SHIPS[s.cls].combat && s.at !== pl.id && s.hp > 40 && SIM.t + X.travelMs(X.dist(W.planets[s.at], pl), X.shipStats(s, X.mods(p)).spd) < inv.hitAt);
         if (go.length) call(b, 'defend', { invasion: inv.id, ships: go.map(s => s.id) });
@@ -179,6 +182,7 @@ function makeBots(G, opt, seed, bubbles, S) {
       if (CFG.lightStage >= 18) { for (const o in X.ORDERS) if (X.ORDERS[o].as === 'divert') { let sum = 0; for (const x of v.raiders) if (X.ORDERS[o].vs.includes(x.faction)) sum += x.share; if (sum > top) { top = sum; best = o; } } } // stage 18: from the counter chart
       else for (const o in v.raiders[0].win) if (o !== 'none') { let sum = 0; for (const x of v.raiders) sum += x.share * x.win[o]; if (sum > top) { top = sum; best = o; } }
       if (best !== pl.colony.order) call(b, 'order', { planet: id, order: best });
+      if (CFG.lightStage >= 19 && !pl.colony.guards) call(b, 'guards', { planet: id, on: true }); // stage 19: Hired guards while away
     }
   }
   // Elite raids (stage 12 and later), only ever started by hand. Everybody sees the chance to hold of every plan. Players who prepare well (as often as they handle
@@ -434,7 +438,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
       if (d.kind === 'invasion' && B) G.alert(key);
       if (d.kind === 'battle' && d.report.elite) { const r = d.report; S.elites.push({ t: r.ts, name: r.owner, how: S.eliteHow[key + ':' + r.id], won: r.won, chance: r.chance, plans: r.plans, plan: r.plan, twist: r.twist, level: r.level, faction: r.faction }); return; }
       if (d.kind === 'battle' && !d.report.helped && !seenRaid.has(d.report.id)) { const r = d.report, p = civ._world().players[key]; if (!p) return; const pl = civ._world().planets[r.planetId]; if (r.helpers === undefined || pl) { if (!seenRaid.has(r.id)) { seenRaid.add(r.id);
-        if (r.packs && r.packs.length && !r.alert) S.packs.order += r.packs.length; S.raids.push({ role: r.role || null, foe: !!r.foe, drawn: !!r.drawn, t: r.ts, key: null, name: r.owner, won: r.won, part: !!r.partial, wiped: !!r.wiped, away: !!r.mercy, alert: r.alert, prep: r.prep, ships: r.ships.length, helped: (r.helpers || []).length, strength: r.strength, def: r.base + r.shipPower, faction: r.faction, levels: (r.damaged || []).length, killed: r.killed || 0, order: r.order === undefined ? undefined : r.order || '-', open: r.open, chance: r.chance }); } } }
+        if (r.packs && r.packs.length && !r.alert) S.packs.order += r.packs.length; S.raids.push({ ...((r.sup || []).includes('guards') ? { guards: r.guardsAuto || -1 } : {}), ...(r.calm ? { calm: 1 } : {}), role: r.role || null, foe: !!r.foe, drawn: !!r.drawn, t: r.ts, key: null, name: r.owner, won: r.won, part: !!r.partial, wiped: !!r.wiped, away: !!r.mercy, alert: r.alert, prep: r.prep, ships: r.ships.length, helped: (r.helpers || []).length, strength: r.strength, def: r.base + r.shipPower, faction: r.faction, levels: (r.damaged || []).length, killed: r.killed || 0, order: r.order === undefined ? undefined : r.order || '-', open: r.open, chance: r.chance }); } } }
     },
     broadcast: (text, who) => { if (text.includes('leads to their nest')) S.nests.open++; if (text.includes('was destroyed by')) S.nests.cleared++; const m = /Galaxy event: ([^!]+)!/.exec(text); if (m) S.events[m[1]] = (S.events[m[1]] || 0) + 1; if (story) story.push([SIM.t, (who ? who + ': ' : '') + text]); },
     award: (k, n) => { bubbles[k] = (bubbles[k] || 0) + n; },
@@ -449,7 +453,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
   const win = (p, pl, f) => {
     const c = pl.colony; if (X.devOf(c) < CFG.invasionMinDev || X.activeInvasion(pl.id)) return;
     const lam = -Math.log1p(-(30 * CFG.speed) / (CFG.invasionHours * 3600) * (1 + (X.mods(p).invFreq || 0)));
-    const a = Math.max(c.founded + CFG.invasionGraceHours * H, (p.made || 0) + CFG.newPlayerShieldHours * H), seen = p.seen || 0, inv = c.lastInv || 0, aw = seen + CFG.mercyHours * H;
+    const a = Math.max(c.founded + CFG.invasionGraceHours * H, (p.made || 0) + CFG.newPlayerShieldHours * H, c.calmTo || 0), seen = p.seen || 0, inv = c.lastInv || 0, aw = seen + CFG.mercyHours * H;
     f(K(Math.max(a, inv + CFG.invasionCooldownHours * H)), K(aw), lam); f(K(Math.max(a, aw, inv + CFG.absentCooldownHours * H)), K(seen + CFG.absentMaxDays * 24 * H), lam);
   };
   const colonies = f => { for (const key in W.players) { const p = W.players[key]; for (const id of p.colonies) { const pl = W.planets[id]; if (pl && pl.colony) f(p, pl); } } };
