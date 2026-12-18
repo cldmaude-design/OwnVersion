@@ -63,6 +63,30 @@
     if (kind === 'headphones') { for (let a = Math.PI; a <= 2 * Math.PI; a += .08) g.set(19.5 + Math.cos(a) * 12, ey - 2 + Math.sin(a) * (ey - t + 6), '#4a5a6e'); g.rect(5, ey - 4, 4, 7, '#ff6f61'); g.rect(31, ey - 4, 4, 7, '#ff6f61'); g.set(5, ey - 4, '#ffb0a8'); g.set(31, ey - 4, '#ffb0a8'); }
   }
 
+  // Adult forms (stage 22b): the same outfits as OUTFIT in index.html. BAG = right edge of the bag per species.
+  const BAG = { bubblet: 37, cloudlet: 38, sproutling: 36, starling: 36 };
+  const OUTFIT = {
+    explorer: {
+      back(g, sp, t, ey) {
+        const r = BAG[sp], y = ey - 2;
+        g.shade((x, j) => x >= r - 11 && x <= r && j >= y && j <= y + 12, { o: '#5a3414', b: '#a8703a', hi: '#c48a4e', sh: '#8a5828' });
+        g.rect(r - 4, y + 6, 3, 1, '#5a3414'); g.set(r - 3, y + 7, '#ffd75e');
+        g.shade((x, j) => x >= r - 12 && x <= r + 1 && j >= y - 4 && j <= y, { o: '#2c5a32', b: '#6fae6a', hi: '#9ad08f', sh: '#4f8c50' });
+      },
+      front(g, sp, t, ey, on) {
+        for (let y = ey + 7; y <= ey + 9; y++) for (let x = 0; x < W; x++) if (on(x, y)) g.set(x, y, !on(x - 1, y) || !on(x + 1, y) ? '#8c231e' : y === ey + 9 ? '#b83a30' : '#e8503f');
+        for (let k = 0; k < 4; k++) { g.rect(16 + k, ey + 9 + k, 8 - k * 2, 1, '#f46a55'); g.set(15 + k, ey + 9 + k, '#8c231e'); g.set(24 - k, ey + 9 + k, '#8c231e'); }
+        g.rect(19, ey + 8, 2, 2, '#ffd75e');
+      },
+      head(g, sp, t) {
+        if (sp === 'starling') t += 4; // over the thin tip
+        g.shade((x, y) => y >= t - 6 && y <= t + 1 && x >= (y < t - 5 ? 14 : 13) && x <= (y < t - 5 ? 25 : 26) && !(y === t - 6 && (x === 19 || x === 20)), { o: '#7a5a28', b: '#e3c68c', hi: '#f7e7be', sh: '#c9a766' });
+        g.rect(14, t - 2, 12, 2, '#8a5a2c');
+        g.rect(9, t, 22, 1, '#f0d9a6'); g.rect(8, t + 1, 24, 1, '#e3c68c'); g.rect(9, t + 2, 22, 1, '#7a5a28'); g.set(8, t, '#7a5a28'); g.set(31, t, '#7a5a28'); g.set(7, t + 1, '#7a5a28'); g.set(32, t + 1, '#7a5a28');
+      },
+    },
+  };
+
   function render(g, scale, cls) {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = W;
     const x = cv.getContext('2d');
@@ -84,11 +108,15 @@
       return render(g, Math.round(size * .8), 'egg');
     }
     const sp = BODY[pet.species] ? pet.species : 'bubblet', B = BODY[sp], lvl = Math.max(1, Math.min(5, pet.level || 1));
+    const fit = OUTFIT[pet.form];
+    if (fit && fit.back) fit.back(g, sp, B.top, B.ey);
     if (sp === 'sproutling') { g.line(19, 15, 19, 9, '#3f9c2a'); g.shade(discs([[15, 9, 3]]), { o: '#2f7a1a', b: '#7fdc52', hi: '#d6ffb8', sh: '#5fc23a' }); g.shade(discs([[24, 8, 3]]), { o: '#2f7a1a', b: '#5fc23a', hi: '#b8f090', sh: '#3fa82a' }); }
     g.shade(B.on, P);
     const t = B.top;
     g.rect(13, t + 3, 3, 2, '#ffffff'); g.set(12, t + 5, '#ffffff');
     face(g, pet.mood || 'happy', B.ey);
+    if (fit && fit.front) fit.front(g, sp, t, B.ey, B.on);
+    if (fit && fit.head && (!pet.hat || pet.hat === 'shades')) fit.head(g, sp, t);
     if (pet.hat) hat(g, pet.hat, t, B.ey);
     if (lvl >= 3) [[3, 10], [36, 14], [4, 32], [35, 31], [20, 1], [1, 21]].slice(0, lvl === 3 ? 3 : 6).forEach(([x, y]) => { g.set(x, y, '#fff7b0'); g.set(x - 1, y, '#ffe066'); g.set(x + 1, y, '#ffe066'); g.set(x, y - 1, '#ffe066'); g.set(x, y + 1, '#ffe066'); });
     return render(g, Math.round(size * (0.8 + lvl * 0.05) * 1.15), 'lv' + lvl);

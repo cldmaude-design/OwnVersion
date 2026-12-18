@@ -2337,6 +2337,28 @@
   const EYE_Y = { bubblet: 58, cloudlet: 60, sproutling: 62, starling: 58 };
   let gid = 0;
 
+  // Adult forms (stage 22b). Per species: scarf half width, right edge of the bag. `back` goes behind the body, `front` over it,
+  // `head` only when no shop hat is worn (shades go with it). The pixel look has the same table in pxpet.js.
+  const FIT = { bubblet: [35, 99], cloudlet: [35, 103], sproutling: [28, 94], starling: [24, 95] };
+  const OUTFIT = {
+    explorer: {
+      back: (sp, t, ey) => { const r = FIT[sp][1], y = ey - 8; return [
+        sv('rect', { x: r - 34, y, width: 34, height: 36, rx: 8, fill: '#a8703a', stroke: '#6e431c', 'stroke-width': 2 }),
+        sv('rect', { x: r - 30, y: y + 18, width: 27, height: 14, rx: 4, fill: '#c48a4e', stroke: '#6e431c', 'stroke-width': 1.5 }),
+        sv('rect', { x: r - 36, y: y - 8, width: 38, height: 11, rx: 5.5, fill: '#6fae6a', stroke: '#3c7040', 'stroke-width': 2 }),
+        sv('path', { d: `M${r - 5} ${y - 7} V${y + 2}`, stroke: '#3c7040', 'stroke-width': 2 })]; },
+      front: (sp, t, ey) => { const w = FIT[sp][0], y = ey + 17; return [
+        sv('path', { d: `M${50 - w} ${y} Q50 ${y + 11} ${50 + w} ${y} L${50 + w - 2} ${y + 6} Q50 ${y + 18} ${52 - w} ${y + 6} Z`, fill: '#e8503f', stroke: '#a52c24', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+        sv('path', { d: `M41 ${y + 9} L59 ${y + 9} L50 ${y + 22} Z`, fill: '#f46a55', stroke: '#a52c24', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+        sv('circle', { cx: 50, cy: y + 8.5, r: 3.6, fill: '#ffd75e', stroke: '#b98310', 'stroke-width': 1.2 })]; },
+      head: (sp, t) => { const y = t + 5; return [
+        sv('path', { d: `M31 ${y} C31 ${y - 22} 41 ${y - 21} 50 ${y - 18} C59 ${y - 21} 69 ${y - 22} 69 ${y} Z`, fill: '#e3c68c', stroke: '#94713a', 'stroke-width': 1.8 }),
+        sv('path', { d: `M31 ${y - 1} Q50 ${y + 4} 69 ${y - 1} L68 ${y - 8} Q50 ${y - 3} 32 ${y - 8} Z`, fill: '#8a5a2c' }),
+        sv('ellipse', { cx: 50, cy: y + 1, rx: 31, ry: 5.5, fill: '#f0d9a6', stroke: '#94713a', 'stroke-width': 1.8 }),
+        sv('path', { d: `M38 ${y - 13} Q42 ${y - 17} 46 ${y - 15}`, stroke: '#fff', 'stroke-width': 2.5, 'stroke-linecap': 'round', fill: 'none', opacity: .6 })]; },
+    },
+  };
+
   function eggSVG(pet, size = 76) {
     const pal = PET_COLORS[pet.color] || PET_COLORS.aqua;
     const id = 'eg' + (++gid);
@@ -2368,6 +2390,9 @@
     if (lvl >= 2) s.appendChild(sv('circle', { cx: 50, cy: 58, r: 40 + lvl * 4, fill: `url(#${id}a)` }));
     if (lvl >= 5) ['#ff8fb1', '#ffd75e', '#8ff05c', '#5cc6f5', '#c3a6ff'].forEach((c, i) => s.appendChild(sv('circle', { cx: 50, cy: 58, r: 50 + i * 2.2, fill: 'none', stroke: c, 'stroke-width': 2, opacity: .35 })));
     s.appendChild(sv('ellipse', { cx: 50, cy: 96, rx: 30, ry: 5, fill: 'rgba(0,40,90,.18)' })); // shadow
+
+    const fit = OUTFIT[pet.form];
+    if (fit && fit.back) s.append(...fit.back(sp, HEAD_TOP[sp], EYE_Y[sp]));
 
     // body
     if (sp === 'bubblet') s.appendChild(sv('path', { d: 'M50 22 C74 22 88 44 88 66 C88 86 72 94 50 94 C28 94 12 86 12 66 C12 44 26 22 50 22 Z', fill }));
@@ -2414,6 +2439,8 @@
 
     // accessories
     const t = top;
+    if (fit && fit.front) s.append(...fit.front(sp, t, ey));
+    if (fit && fit.head && (!pet.hat || pet.hat === 'shades')) s.append(...fit.head(sp, t, ey));
     const emo = (txt, x, y, fs) => sv('text', { x, y, 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, txt);
     if (pet.hat === 'party') s.append(
       sv('polygon', { points: `50,${t - 26} 37,${t + 4} 63,${t + 4}`, fill: '#ff8fb1', stroke: '#fff', 'stroke-width': 1.5 }),
