@@ -39,7 +39,7 @@ Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (not
 
 ### Joey's instruction (2026-12-18, 13:33)
 "Push to repo as is, I'll patch whatever's left when you're done." So this was pushed before everything was checked. Left to patch:
-1. `ui-choices-test` (screen test of stage 24) has no finished pass since the Alien upgrades were added. The first run failed because its player had 50 Alien Tech and the price is 60 (now 500). Later runs timed out while test browsers left over from cut-off runs held a lock; that is the likely cause, not proven. Close leftover `electron` processes, then `node tests/run.js ui-choices`.
+1. Done after all: `ui-choices-test` passes. It had timed out because leftover test browsers from cut-off runs held a lock; if a screen test hangs, close leftover `electron` processes first.
 2. The full screen set was not run after this change. Passed after it: all 38 rules tests, `civ-choices-test` (79 checks, 5 random games), ui-market, ui-light, ui-civ56.
 3. Stages 8 and 11 to 20 against `claude/hybrid-pets` were not compared again after this change (the new rules are behind `on(24)`).
 4. The three play styles were not run again in full with dearer ships and no Alien Tech to buy.
