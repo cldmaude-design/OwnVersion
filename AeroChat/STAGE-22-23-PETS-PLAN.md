@@ -1,0 +1,150 @@
+# Stages 22 and 23 plan: Better pets (draft, nothing built)
+
+Goal: pets that are fun all day in the chat, not only in Star Colonies. Built on the stage 21 branch (`claude/hybrid-art-fixes`).
+Order: **22a** (fix and personality), **22b** (adventures and growth), **23** (together). One chat per part.
+All numbers below are first guesses to tune, not measured. No code before the owner's yes.
+
+## Why (measured on today's `pet.js`, 400 simulated pets per row, 30 days)
+| Visits a day | Radiant | Cheery | Scruffy |
+|---|---|---|---|
+| 2 (8:00 and 19:00, or 18:00 and 22:00) | 0% | 0% | 100% |
+| 3 (8:00, 17:00, 22:00) | 22% | 64% | 14% |
+| 5 | 96% | 5% | 0% |
+
+- The simulated player did everything right at each visit, so the form only measures how often you show up.
+- An adult left alone dies in about 2.5 days. About 6 alerts a day. Nothing new after day 6.
+- Weight goes up with every meal and down only by winning the guessing game. Often-fed pets pass 40 in about a month and get sick more.
+- Growing up is 5% more size per level plus sparkles. The four species act the same. Friends see a pet only in Get Info.
+
+## Rules for every part
+- Never punish being away. Good things wait for you; nothing is lost.
+- Rewards are mostly looks, stickers and reactions. Pets never become needed to win in Star Colonies.
+- Not included (owner's choice): paid extras, trading items, decorating rooms or placing souvenirs.
+- Desktop only, like the rest of AeroChat.
+
+---
+
+# Stage 22a: fix the chores, put the pet in the chat
+
+### 1. No more dying, no more nagging
+- Pets can't die. Unhappy for long = sad and sleepy, and it perks up after one visit.
+- Gone: care mistakes, scolding, discipline, weight, the lights chore, and Daycare (nothing left to pause).
+- Mess tidies itself after a few hours. Cleaning it yourself still gives Fun.
+- Sickness is rare, needs one dose, and clears by itself after a day.
+- At most one pet alert a day, and it's friendly ("Bubbles found something to show you").
+- Pets that already died can come back from the Star Garden, one at a time. Pets in Daycare come home free.
+
+### 2. The pet lives in the chat
+- A small pet sits in a strip above the message box, one per person in the room.
+- Hops while its owner types. The `typing` event already goes to the room, so this needs no new traffic.
+- `/me dances`: the pet dances. Dice rolls: it cheers on a high roll and hides on a low one.
+- Naps when its owner is away. Runs in when someone joins.
+- Click a friend's pet to pat it or throw a snack. The owner sees who did it. Limit: one snack per person per pet per day.
+- Off switch in preferences: "Show pets in chat". With more than 8 people, show only those who talked recently.
+- No lines in the message log, so it never becomes spam.
+
+### 3. Personality and tastes
+- Each pet hatches shy, chaotic, greedy or brave. Pets that exist today get one at random, shown as a small surprise.
+- Two secret favorite foods, one it hates, one favorite toy. You find out by trying, and it's noted on the pet's card.
+- About 15 short lines per personality, shown in a bubble over the pet, now and then.
+- It remembers who pats it most and greets that person first.
+
+**Tests:** a pet left alone for 30 days is alive; no path leads to `dead`; an old dead pet can return; alerts never exceed one a day; snack limit; the off switch; blocked people can't touch your pet.
+
+---
+
+# Stage 22b: adventures, friends, growing up
+
+### 4. Adventures
+- Send the pet out for 1, 4 or 8 hours. It comes back by itself and waits with what it found.
+- It returns with a two or three line story and one find: a sticker, a toy or, rarely, a hat.
+- A collection book shows what you have and what's still hidden. Start with 40 stickers in 5 places.
+- Doubles become crumbs, and enough crumbs let you pick a missing sticker. No endless bad luck.
+- If you have colonies, it can visit a real planet on the Star Map. Looks and story only.
+
+### 5. Pet friends and gifts (added)
+- A friend's pet can come along if the friend says yes once.
+- Adventures, pats and time in the same room make two pets friends, then best friends.
+- Friends sometimes bring each other a small gift from the book. Best friends sit together in the chat strip.
+- Gifts are found by the pets, never picked by players, so this isn't trading.
+
+### 6. Food that raises stats (added)
+- Four stats: speed, brains, charm, strength. Each food raises one. Favorites count a bit more.
+- The limit is per day, so you can't rush it and missing a day costs nothing.
+- The stats matter for the adult form now and for races in stage 23.
+
+### 7. Adult forms that look different
+- Eight forms, two per stat. Which of the two depends on what you did together most:
+
+| Top stat | Mostly adventures | Mostly chat and play |
+|---|---|---|
+| Speed | Explorer | Racer |
+| Brains | Stargazer | Gamer |
+| Charm | Pop star | Party pet |
+| Strength | Guardian | Chef |
+
+- Each form has its own outfit, its own idle move and one chat trick. No form is better than another.
+- Today's adults keep their look and can choose to grow into a new form once.
+- Friendship level replaces the end at day 6: it keeps rising and unlocks tricks and lines. It never goes down.
+
+**Star Colonies:** today Scruffy, Cheery and Radiant give 3, 4 and 5 habitability. New forms take those same values from the friendship level instead, so the highest bonus stays what it is.
+
+**Art:** the big cost. Draw one form on all four species first and get a yes before drawing the other seven.
+
+**Tests:** adventure ends while the server is off; no double reward from two clicks; crumbs always finish the book; every form gives a valid Star Colonies bonus; old adults keep their form.
+
+---
+
+# Stage 23: together
+
+### 8. Pet races and real games
+- Races in the chat room, 2 to 6 pets, about 30 seconds, everyone watches. Stats help, luck matters, small cheers from the room help a little.
+- Two real mini-games replace the left-or-right guess: catch the bubbles (reflexes) and copy the pattern (memory).
+- Bubbles stay at today's limit of 15 a day for all pet games together, so the economy doesn't move.
+
+### 9. The room pet, with a memory (part added)
+- One shared pet in the main room. Anyone can feed and play with it.
+- It remembers who fed it, who played and who ignored it, and says so in its lines. Teasing, never mean.
+- When it's sick, three different people have to help. With fewer than three people active that day, one is enough.
+- A weekly scrapbook page: who helped most, and what happened.
+
+### 10. Eggs from two pets
+- Two best friends' pets can have an egg if both owners say yes. Each owner gets one.
+- The baby mixes color, species and personality. Your first pet stays; switch between pets on the pet card.
+
+### 11. A pet on your desktop
+- The pet walks along your taskbar and hops while you type in AeroChat.
+- A small see-through Electron window, off until you turn it on. Clicks outside the pet go to your desktop.
+- It reacts only to AeroChat. It never reads what you type in other programs.
+- Build this last: it needs a new installer, and it's the part most likely to behave differently per PC.
+
+**Tests:** race result decided on the server; sick room pet can always be cured; both owners must agree to an egg; desktop pet off by default.
+
+---
+
+# For the builder
+| What | Where |
+|---|---|
+| Rules, stats, adventures | `pet.js` (timestamps only, no timers, random source passed in) |
+| Requests, snacks, races, room pet | `server.js`: `case 'care'`, `'say'` (dice, `/me`), `'typing'`, `SHOP` |
+| Screens | `public/index.html`: `drawPet`, `drawCare`, `habitatInto`, `setEco` (alerts) |
+| Pixel art | `public/pxpet.js` (pixel look) **and** `petSVG` in `index.html` (other look) |
+| Star Colonies | `civ.js` `CFG.pet` and `petBonus`. It only gets the `petOf` snapshot; keep it that way |
+
+- The stage switch `CFG.lightStage` is in `civ.js`, and pets aren't. Give `pet.js` its own switch.
+- `CFG.pet` has no row for a new form, and `petBonus` then gives nothing. Send one of the three old names in the snapshot.
+- Old saves: add new fields with defaults in `ensure()`. Don't delete old ones, so going back a version works.
+- `pet-sim-test.js` tests today's dying, mistakes and forms: those checks need rewriting in 22a.
+- `server.js` and `pet.js` changes need a new install, not a hot update.
+
+## Done when
+- A player who visits twice a day gets a full, happy pet, and nobody gets more than one alert a day.
+- The pet does something you notice in the chat without opening a window.
+- There is something new to find after day 6, day 14 and day 30.
+
+## Decided
+1. Pets never die (no "hard mode" egg).
+2. Pets show in chat by default, with an off switch.
+3. Four ideas added: pet friends and gifts, food stats, curing the room pet together, remembering who helped.
+
+Points 1 and 2 were suggested to the owner, who didn't object. Confirm them before 22a starts.
