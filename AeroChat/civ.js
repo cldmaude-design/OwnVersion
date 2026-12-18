@@ -3233,6 +3233,12 @@ function staticView() {
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
+  if (on(5)) { // descriptions that were no longer true (2026-12-18)
+    S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
+    S.BUILD.mine = { ...S.BUILD.mine, desc: S.BUILD.mine.desc + ` Industry: each level takes away ${CFG.industryHab.mine} habitability, as much as it adds, until you research Clean Extraction.` };
+    S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
+    S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
+  }
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;

@@ -1736,8 +1736,9 @@ window.AeroCiv = function (A) {
     if (b.science) parts.push(`🧪 ${Math.round(b.science * L * T.science)} Science/h`);
     if (kind === 'storage') parts.push(`📦 +${300 * L} storage`);
     if (kind === 'mine') parts.push('⛏️ digs a deposit');
-    const hab = Object.values(b.hab || {}).reduce((a, v) => a + v, 0) * L * (T.doubleHab === kind ? 2 : 1);
-    if (hab) parts.push(`💖 +${hab} habitability`);
+    const ind = ST.CFG.industryHab && !me.tech.includes('cleanmine') ? (ST.CFG.industryHab[kind] || 0) * L : 0; // mines and the Spaceport cost habitability too (stage 5)
+    const hab = Object.values(b.hab || {}).reduce((a, v) => a + v, 0) * L * (T.doubleHab === kind ? 2 : 1) - ind;
+    if (hab || ind) parts.push(`💖 ${hab >= 0 ? '+' : ''}${hab} habitability${ind ? ' after industry' : ''}`);
     if (b.power) parts.push(`uses ${b.power * L} power`);
     if (b.crew) parts.push(`${b.crew * L} jobs`);
     return parts.join(' · ');
@@ -3162,28 +3163,28 @@ window.AeroCiv = function (A) {
     energy: 'Made by Energy Generators. Most buildings, research and ships need some.',
     metal: 'Dug by mines. The main building material for buildings and ships.',
     minerals: 'Dug by mines. Used for buildings, upgrades and research.',
-    crystal: 'A rare gem from crystal deposits (needs a level 2 mine). For fancy buildings and research.',
+    get crystal() { return 'A rare gem from crystal deposits (needs a level 2 mine). For fancy buildings and research.' + (ST.ALIEN ? ' The top building levels, new land and turret ammo need it too.' : ''); },
     get titanium() { return 'Rare, tough metal (needs a level 2 mine). For bigger ships and later research.' + (ST.ALIEN ? ' The more advanced a ship, the more it takes, and upgrades take more each level.' : ''); },
-    quantum: 'Very rare. Found by exploring, deep mining, raids and events. For top research.',
-    get alientech() { return 'The rarest thing in the galaxy. Won from aliens, the mothership, and lucky explorers.' + (ST.ALIEN ? ' Buys permanent Alien upgrades on the Research page.' : ''); },
+    get quantum() { return 'Very rare. Found by exploring, deep mining, raids and events. For top research.' + (ST.ALIEN ? ' The highest building levels need it too.' : ''); },
+    get alientech() { return 'The rarest thing in the galaxy. Won from aliens and the mothership, mined on Mysterious planets, and found by lucky explorers.' + (ST.ALIEN ? ' It can’t be bought at the Market.' : '') + (ST.ALIEN ? ' Buys permanent Alien upgrades on the Research page.' : ''); },
     science: 'Made by Research Labs and Moonberries, and found by exploring. Spent on Research.',
-    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. Spent on rushing construction, quick repairs and some late buildings. Not Bubbles: ' + (lit(6) ? `those are for chat, your pet, cosmetics, the Emergency Shield${lit(7) ? ', ship repairs and galaxy projects' : ' and ship repairs'}.` : 'those stay for chat, your pet and cosmetics.'); },
+    get money() { return 'Colonists pay taxes and Trade Markets make more. Also from exploring, the daily crate, won raids and events. ' + (lit(20) ? 'Spent on research, building upgrades, ships, exploring and new colonies, the Market and the Exchange, hired guards, quick repairs and president outfits.' : 'Spent on rushing construction, quick repairs and some late buildings.') + ' Not Bubbles: ' + (lit(6) ? `those are for chat, your pet, cosmetics, the Emergency Shield${lit(7) ? ', ship repairs and galaxy projects' : ' and ship repairs'}.` : 'those stay for chat, your pet and cosmetics.'); },
   };
   const NAV_TIP = {
     galaxy: 'Your pet’s little galaxy from the chat app.', map: 'The shared Star Map: every player’s colonies, unexplored planets, flying ships and alien raids.',
     colony: 'Your colony: build, farm, mine and collect.', research: 'The technology tree: permanent upgrades for everything you do.',
-    hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, trading, the shop, events and the leaderboard.',
+    hangar: 'Build and manage your spaceships.', hub: 'Daily crate, goals, the month, elite raids, the Market and Exchange, trading, the shop, events and the leaderboard.',
     logi: 'Total output of every colony per hour, what is stored, and what contracts send or bring in.',
     pres: 'Dress up your president: the little leader who stands in your colony. Fancy outfits cost Money.',
   };
   const FACT_TIP = {
     planet: 'How friendly the planet itself is. Lush and Ocean worlds start higher; Volcanic and Frozen ones start low.',
     housing: 'Habitat Domes give colonists room. A crowded colony is a grumpy colony.',
-    food: 'Farming Stations and their upgrades. Well-fed colonists are happy colonists.',
+    food: 'Farming Stations and Water Purifiers. Well-fed colonists are happy colonists.',
     energy: 'Having more power than your buildings use. Build Energy Generators.',
-    env: 'Gardens, parks, decorations and the Climate Stabilizer make the planet nicer.',
-    tech: 'Research Labs and smart buildings make life easier.',
-    infra: 'Storage, the Spaceport and other useful buildings.',
+    env: 'Oxygen Gardens, Water Purifiers, the Climate Stabilizer and the Environment Shield make the planet nicer.',
+    tech: 'Research Labs and the Spaceport make life easier.',
+    infra: 'Storage, Trade Markets, parks, turrets, the Environment Shield and decorations. Mines add 1 here too, but take 1 away as Industry.',
     pet: 'Your pet lives in one colony and cheers it up. A happy, grown pet helps more; a sick one can’t help.',
     industry: 'Mines and the Spaceport make the planet less pleasant, 1 point per level. The Clean Extraction research removes this.',
   };
