@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 19,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 20,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -220,6 +220,30 @@ const CFG = {
   bizTalks: 3, bizSavvy: 15, bizSavvyTiers: [25, 50, 65, 75, 90], bizTruth: [0.6, 0.75, 0.85, 0.9, 0.94, 0.97], // rumours a day, Savvy to start, its tiers, and how often rumours are true at each
   bizRoundCost: 500, bizRound: 3, // a round for the spaceport bar, once a day: this much Savvy and one more rumour
   bizPaper: 300,            // The Orbit Ledger, one day's paper
+  // stage 20: Money runs the economy. The Exchange becomes a living market, the Whiterun engine scaled to this game: traders with their own style,
+  // purse and shares live on every market planet, and their buying and selling (and the players') moves the prices. Lists of three go by how wild
+  // a planet is: calm, middle, frontier. Tuned in STAGE-20-MONEY-PLAN.md
+  mkHours: 4, mkCatch: 360, // a market day is this many real hours; after a long stop at most this many are caught up
+  mkNoise: [0.0126, 0.0168, 0.0224], mkGrow: 0.002, mkGrowTop: 300, mkPull: 0.03, // a market day: random wobble, growth of a business's usual price (until this price), and the pull back to it
+  mkImpact: [0.00049, 0.00063, 0.00084], mkPlayer: 0.6, // what buying or selling one share moves the price, and a player's trade as a share of that
+  mkTraders: 14, mkPurse: [3000, 24500], mkFund: [100000, 60000, 35000], // traders per planet, their purses, and the planet's own big fund
+  mkStory: [0.096, 0.12, 0.12], mkWide: 0.2, mkMoves: [0.85, 0.88, 1.12, 1.15, 1.2], mkWideMoves: [0.93, 0.95, 1.05], // news: chance a planet a market day, how much of it is planet-wide, its size
+  mkShock: [0, 0.036, 0.12], // big frontier news: up 10 to 50%, or down 18 to 55%
+  mkLead: 4, mkInsiders: 2, mkInsShare: 0.25, // news is fixed this many market days ahead (rumours hear it); in the last ones this share of the traders trade on it
+  mkPanic: [0.035, 0.0385, 0.0455], mkRally: [0.0385, 0.049, 0.084], // a fall or rise over a week of market days that starts a panic or a rally
+  mkRallyDays: [4, 8], mkRallyMove: 0.0112, mkHang: 14, mkGive: 0.9, mkCool: 7, mkRelief: 0.5, // a rally: days, its daily climb, how long and how much it gives back; rest between two; chance that a panic ends in a rally
+  mkRival: 0.5, mkRivalMax: 0.15, // bad news for one business: the same kind elsewhere gains this share of it, at most this
+  mkReach: [1, 1, 2, 2, 3, 4], // how many market days ahead rumours hear, by Savvy tier
+  mkPorts: [['port1', 'Haven Port', 'HAVN', 'lush'], ['port2', 'Cinder Station', 'CNDR', 'volcanic'], ['port3', 'Frostrim', 'FROS', 'frozen']], // trading planets that nobody owns
+  mkPortCap: [160000, 120000, 80000], mkCap: [20000, 50000, 100000, 160000], mkCapOwn: 2, // Money's worth of shares one player can hold: on a trading planet; on a colony by its tier, times this on your own (and more with business levels)
+  bizGrow: 20000, bizGrowX: 1.5, bizGrowTake: 0.6, bizLevels: 5, // a business's next level: first cost, growth, what a level adds to the takings (share of level 1's), top level
+  bizBack: 0.1, bizBackPer: 10000, bizBackMax: 0.5, // other players' shares add this to the owner's takings per this much Money, at most this
+  bizCut: [0, 0, 0.1, 0.2], // Partners and Co-owners get this share of the takings on top, every day
+  goodsStep: 0.06, goodsHome: 0.25, goodsTop: 1.5, goodsLow: 0.7, // Galaxy Market prices: a lot moves one by this / (1 + players), it drifts home by this a day, and stays between these
+  goodsExtra: { crystal: [200, 1600, 1] }, // joins the Galaxy Market. Titanium stays out
+  buildMoney: 0.5, buildMoneyFrom: 5, shipMoney: 0.3, shipMoneyFrom: 2, // Money in upgrades: share of the main cost for buildings from this level, share of the metal for ships from this level
+  tripFirst: 50, tripGrow: 1.2, tripMax: 1500, // an exploring trip: the first is free, the second costs this, then it grows up to this
+  landCost: [0, 500, 5000, 20000, 50000, 100000], // founding a colony, by how many you have
   bizWarEvery: 7, bizWarDays: 3, bizWarChest: 100000, bizWarWin: 0.08, bizWarLose: 0.07, bizRally: 0.1, // price wars: every 7 days, 3 contests; each side's chest; winner and loser moves; the rhythm game's most
   // Galaxy 2.0: the one-time restart when Hybrid goes live. OFF until then: set it to true in the build that goes live. It needs stage 7,
   // saves world-before-galaxy2.json first, and never runs twice on the same world. Tests switch it on with AEROCHAT_GALAXY2.
@@ -562,6 +586,12 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const scaleCost = (cost, level, g = CFG.costGrowth) => Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, Math.round(v * g ** (level - 1))]));
+// stage 20: upper levels take Money too. Refunds of old levels use scaleCost, so nobody gets Money back that was never paid
+function buildCost(cost, level) {
+  const c = scaleCost(cost, level);
+  if (on(20) && level >= CFG.buildMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.buildMoney * Math.max(c.metal || 0, c.food || 0, c.minerals || 0));
+  return c;
+}
 function canPay(res, cost) { return Object.entries(cost).every(([k, v]) => (res[k] || 0) >= v); }
 function pay(res, cost) { for (const [k, v] of Object.entries(cost)) res[k] = round((res[k] || 0) - v, 3); }
 function gain(res, amt) { for (const [k, v] of Object.entries(amt)) res[k] = round((res[k] || 0) + v, 3); }
@@ -643,7 +673,7 @@ function load() {
   world.v = 2;
   if (!world.light || !world.light.start) world.light = { start: {} };
   const month = since(11);
-  for (let i = 1; i <= 17; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
+  for (let i = 1; i <= 20; i++) if (!on(i)) delete world.light.start[i]; else if (!since(i)) world.light.start[i] = now(); // each stage starts its own clock the first time it runs
   if (CFG.galaxy2 && on(7) && !world.galaxy2) galaxy2();
   if (on(11)) {
     for (const p of Object.values(world.players)) if (p.home) seasonOf(p);
@@ -758,6 +788,9 @@ function mods(p) {
   return m;
 }
 const modsOf = key => mods(world.players[key]);
+// stage 20: exploring and founding cost Money, light at first
+const tripCost = (p, kind) => kind === 'explore' ? (p.trips ? Math.min(CFG.tripMax, Math.round(CFG.tripFirst * CFG.tripGrow ** (p.trips - 1))) : 0)
+  : kind === 'colonize' ? CFG.landCost[Math.min(CFG.landCost.length - 1, p.colonies.length)] : 0;
 const maxColonies = p => CFG.baseColonies + (mods(p).colonies || 0);
 function fleetCap(p) {
   let lv = 0;
@@ -1159,6 +1192,7 @@ function arrive(p, key, s, ms) {
       broadcast(`🏳️ founded a new colony on ${target.name}.`, p.name);
     } else {
       logTo(key, '🏳️', `${s.name} couldn’t land on ${target.name} (${target.colony ? 'someone lives there now' : 'you have too many colonies'}). It’s flying home.`);
+      if (ms.paid) { gain(p.res, { money: ms.paid }); ms.paid = 0; }
     }
     return;
   }
@@ -1851,9 +1885,20 @@ function monumentGive(key) {
 }
 // ---------- the Galaxy Market (stage 16) ----------
 // p.mkt = { at, buy: { res: lots left }, sell: { res: lots left } }. Lots come back at the daily rate, up to marketDays days' worth.
+const goods = () => on(20) ? { ...CFG.market, ...CFG.goodsExtra } : CFG.market;
+// stage 20: world.goods = { res: { f, t } }: buying a lot lifts a price for everybody, selling one lowers it, and it drifts home
+function goodsPrice(r, t = now()) {
+  const g = on(20) && world.goods && world.goods[r];
+  return g ? 1 + (g.f - 1) * (1 - CFG.goodsHome) ** ((t - g.t) / (24 * H)) : 1;
+}
+function goodsMove(r, side) {
+  if (!on(20)) return;
+  const n = Object.values(world.players).filter(p => p.home).length, st = CFG.goodsStep / (1 + n), f = goodsPrice(r) * (side === 'buy' ? 1 + st : 1 - st);
+  (world.goods = world.goods || {})[r] = { f: round(Math.max(CFG.goodsLow, Math.min(CFG.goodsTop, f)), 4), t: now() };
+}
 function marketFill(p, t = now()) {
   const m = p.mkt = p.mkt || { at: t, buy: {}, sell: {} }, days = Math.max(0, (t - m.at) / (24 * H));
-  for (const [r, [, , n]] of Object.entries(CFG.market)) for (const side of ['buy', 'sell']) {
+  for (const [r, [, , n]] of Object.entries(goods())) for (const side of ['buy', 'sell']) {
     const v = m[side][r];
     m[side][r] = v === undefined ? n : Math.min(n * CFG.marketDays, v + n * days);
   }
@@ -1862,21 +1907,21 @@ function marketFill(p, t = now()) {
 }
 // when the next whole lot comes, or null when it's full
 function marketNext(m, side, r, t = now()) {
-  const n = CFG.market[r][2], v = m[side][r];
+  const n = goods()[r][2], v = m[side][r];
   return v >= n * CFG.marketDays ? null : t + Math.ceil((1 - (v - Math.floor(v))) / n * 24 * H);
 }
 function marketView(key) {
   const p = world.players[key]; if (!on(16) || !p.home) return null;
   const m = marketFill(p), t = now();
-  return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(CFG.market).map(([res, [amt, price, perDay]]) => ({
-    res, amt, price, sell: Math.round(price * CFG.marketSell), perDay, buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
+  return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(goods()).map(([res, [amt, price, perDay]]) => ({
+    res, amt, price: Math.round(price * goodsPrice(res, t)), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]),
     buyNext: marketNext(m, 'buy', res, t), sellNext: marketNext(m, 'sell', res, t) })) };
 }
 function marketTrade(key, r, side) {
-  const p = world.players[key], L = Object.hasOwn(CFG.market, r) && CFG.market[r];
+  const p = world.players[key], G = goods(), L = Object.hasOwn(G, r) && G[r];
   if (!L) return 'The market doesn’t trade that.';
   if (!p.home) return 'Settle a home colony first.';
-  const m = marketFill(p), [amt, price] = L, back = Math.round(price * CFG.marketSell);
+  const m = marketFill(p), amt = L[0], price = Math.round(L[1] * goodsPrice(r)), back = Math.round(L[1] * CFG.marketSell * goodsPrice(r));
   if (m[side][r] < 1) return `No ${RES[r].name} left to ${side} for now. Another lot comes in about ${Math.max(1, Math.round((marketNext(m, side, r) - now()) / H))} h.`;
   if (side === 'buy') {
     if (!canPay(p.res, { money: price })) return `A lot of ${RES[r].name} costs ${amtText({ money: price })}.`;
@@ -1885,19 +1930,19 @@ function marketTrade(key, r, side) {
     if (!canPay(p.res, { [r]: amt })) return `Selling takes a whole lot: ${amtText({ [r]: amt })}.`;
     pay(p.res, { [r]: amt }); gain(p.res, { money: back });
   }
-  m[side][r] -= 1;
+  m[side][r] -= 1; goodsMove(r, side);
   return null;
 }
 // ---------- the Galaxy Exchange (stage 17) ----------
 // world.exch = { day, biz: { id: business }, feed, raids: { planet: [won, lost] }, war, warNext }. One settle a day (exchSettle), caught up in tick().
 // A business: { id, owner, planet, name, kind, tick, price, p0, hist: closes, next: tomorrow's rolled move, mood: { k, left }, broke: { day, rescue } }.
 // p.ex = { held: { id: shares }, cs: { planet: colony shares }, savvy, talk: [day, n], round, paper, dbl, lock: { id: day }, rum: [], traded }
-const BIZ_KINDS = { cantina: { name: 'Cantina', icon: '🏮' }, yard: { name: 'Shipwright', icon: '🔧' }, lab: { name: 'Lab Supply', icon: '🧪' }, post: { name: 'Trading Post', icon: '📦' } };
+const BIZ_KINDS = { cantina: { name: 'Cantina', icon: '🏮' }, yard: { name: 'Shipwright', icon: '🔧' }, lab: { name: 'Lab Supply', icon: '🧪' }, post: { name: 'Trading Post', icon: '📦' } }, BIZ_PORT_KINDS = { mine: { name: 'Mining Company', icon: '⛏️' } }; // mining companies only on the trading planets
 const BIZ_TIER = ['', 'Backer', 'Partner', 'Co-owner'];
 function exch() { return world.exch = world.exch || { day: 0, n: 0, biz: {}, feed: [], raids: {}, war: null, warNext: CFG.bizWarEvery }; }
 const exDay = (t = now()) => Math.floor((t - since(17)) / (24 * H));
 const exAt = d => since(17) + d * 24 * H; // when day d's settle runs
-function exNews(text, cls = '') { const E = exch(); E.feed.unshift({ d: E.day, text, cls }); E.feed.length = Math.min(E.feed.length, 60); }
+function exNews(text, cls = '') { const E = exch(); E.feed.unshift({ d: E.day, text, cls, ...(on(20) && E.mk ? { at: mkAt(E.mk.d) } : {}) }); E.feed.length = Math.min(E.feed.length, 60); }
 function exMe(p) { return p.ex = p.ex || { held: {}, cs: {}, savvy: CFG.bizSavvy, talk: [-1, 0], round: -1, paper: -1, dbl: -1, lock: {}, rum: [], traded: -1, side: null }; }
 const bizIn = id => Object.values(exch().biz).filter(b => b.planet === id);
 const clampP = x => Math.max(CFG.bizMin, Math.min(CFG.bizTop, Math.round(x * 100) / 100));
@@ -1908,6 +1953,7 @@ function colIndex(id, back = 0) { // the colony ticker: 100 x today's prices / t
 }
 function colStatus(id) {
   const L = bizIn(id); if (!L.length) return null;
+  if (on(20)) { const c = exch().mk && exch().mk.c[id]; return c && c.ral ? 'Booming' : c && c.bad ? 'Slow' : 'Steady'; }
   const i = L.length > 1 ? colIndex(id) : 100 * L[0].price / L[0].p0;
   return i >= CFG.bizStatus[1] ? 'Booming' : i < CFG.bizStatus[0] ? 'Slow' : 'Steady';
 }
@@ -1925,7 +1971,7 @@ function uniqTick(name, taken) { // 4 letters from the name; on a clash a number
   for (let i = 2; i < 10000; i++) { const n = String(i), t = base.slice(0, 4 - n.length) + n; if (!taken.includes(t)) return t; }
   return base;
 }
-function exRaid(planetId, won) { const E = exch(); if (!bizIn(planetId).length) return; const r = E.raids[planetId] = E.raids[planetId] || [0, 0]; r[won ? 0 : 1]++; }
+function exRaid(planetId, won) { const E = exch(); if (!bizIn(planetId).length) return; if (on(20)) return mkRaid(planetId, won); const r = E.raids[planetId] = E.raids[planetId] || [0, 0]; r[won ? 0 : 1]++; }
 function bizStart(key, planetId, name, kind) {
   const p = world.players[key], pl = world.planets[planetId], E = exch();
   if (!pl || !pl.colony || pl.colony.owner !== key) return 'Pick one of your colonies.';
@@ -1938,6 +1984,7 @@ function bizStart(key, planetId, name, kind) {
   if (!canPay(p.res, CFG.bizCost)) return `A business costs ${amtText(CFG.bizCost)}.`;
   pay(p.res, CFG.bizCost);
   const id = 'z' + (++E.n), b = E.biz[id] = { id, owner: key, planet: planetId, name, kind, tick: uniqTick(name, Object.values(E.biz).map(x => x.tick)), price: CFG.bizStart, p0: CFG.bizStart, hist: [CFG.bizStart], next: (rand() * 2 - 1) * CFG.bizMove, mood: null, broke: null, made: E.day };
+  if (on(20)) mkJoin(b);
   exNews(`🎩 New on the Exchange: ${b.name} (${b.tick}), a ${BIZ_KINDS[kind].name} on ${pl.name}, at ${b.price}.`, 'good');
   if (bizIn(planetId).length === 2) { const L = bizIn(planetId); pl.colony.exTick = uniqTick(pl.name, Object.values(world.planets).map(x => x.colony && x.colony.exTick).filter(Boolean)); exNews(`🎩 ${pl.name} now has its own planet ticker, ${pl.colony.exTick}, which follows ${L.map(z => z.name).join(' and ')}.`, 'good'); }
   logTo(key, '🎩', `You opened ${b.name} on ${pl.name}. It pays you about ${amtText({ money: CFG.bizTake })} a day at its starting price.`);
@@ -1945,6 +1992,7 @@ function bizStart(key, planetId, name, kind) {
 }
 function exTrade(key, body) {
   const p = world.players[key], X = exMe(p), E = exch(), n = Math.max(1, Math.min(100000, Math.floor(Number(body.n) || 1))), sell = !!body.sell;
+  if (on(20)) return mkTrade(key, body, n, sell);
   const b = body.biz ? E.biz[String(body.biz)] : null, col = body.col ? world.planets[String(body.col)] : null;
   if (!b && !(col && col.colony && colIndex(col.id) !== null)) return 'Pick a business or a planet ticker.';
   const id = b ? b.planet : col.id, price = b ? b.price : colIndex(id), have = b ? X.held[b.id] || 0 : X.cs[id] || 0;
@@ -1973,6 +2021,7 @@ function exTalk(key) { // one rumour from the spaceport bar about tomorrow's mov
   if (X.talk[1] >= CFG.bizTalks) return { error: 'The bar has run dry of gossip today. Come back tomorrow.' };
   if (!L.length) return { error: 'Nobody has opened a business yet: there is nothing to gossip about.' };
   X.talk[1]++;
+  if (on(20)) return mkTalk(X);
   const b = L[Math.floor(rand() * L.length)], pl = world.planets[b.planet], truth = rand() < exTruth(X.savvy), up = (b.next + (b.mood ? (b.mood.k === 'boom' ? 1 : -1) * (b.mood.k === 'boom' ? CFG.bizBoom[1] : CFG.bizBust[1]) : 0)) >= 0;
   const say = truth ? up : !up, size = Math.round(Math.abs(b.next) * 1000) / 10, sv = X.savvy;
   const text = sv < CFG.bizSavvyTiers[1] ? `Things look ${say ? 'bright' : 'grim'} on ${pl.name} tomorrow, if you ask me.`
@@ -2001,8 +2050,8 @@ function exPaper() { // The Orbit Ledger: yesterday's biggest moves, the lead st
   const E = exch(), L = Object.values(E.biz).filter(b => !b.broke && b.hist.length > 1), ch = b => 100 * (b.price / b.hist[b.hist.length - 2] - 1);
   const mv = L.map(b => ({ name: b.name, tick: b.tick, ch: Math.round(ch(b) * 10) / 10 })).sort((x, y) => y.ch - x.ch);
   const today = E.feed.filter(f => f.d === E.day), lead = today.find(f => f.cls === 'war') || today.find(f => /BREAKING|bust/i.test(f.text)) || today.find(f => /Boom|Bust/.test(f.text)) || today[0];
-  const watch = L.slice().sort((x, y) => Math.abs(y.next) - Math.abs(x.next))[0];
-  return { day: E.day, lead: lead ? lead.text : 'A quiet day on the Galaxy Exchange.', up: mv.slice(0, 3).filter(m => m.ch > 0), down: mv.slice(-3).reverse().filter(m => m.ch < 0), watch: watch ? `${watch.name} (${watch.tick}) is set for a big day tomorrow.` : null };
+  const soon = on(20) && E.mk.Q.filter(q => q.i >= 0).sort((x, y) => x.d - y.d)[0], watch = on(20) ? soon && bizIn(soon.c)[soon.i] : L.slice().sort((x, y) => Math.abs(y.next) - Math.abs(x.next))[0];
+  return { day: E.day, lead: lead ? lead.text : 'A quiet day on the Galaxy Exchange.', up: mv.slice(0, 3).filter(m => m.ch > 0), down: mv.slice(-3).reverse().filter(m => m.ch < 0), watch: watch ? `${watch.name} (${watch.tick}) is set for a big day ${on(20) ? 'soon' : 'tomorrow'}.` : null };
 }
 function exRescue(key, id) {
   const p = world.players[key], X = exMe(p), E = exch(), b = E.biz[id];
@@ -2035,6 +2084,7 @@ function exSettle() { // one day on the Exchange
       b.hist.push(b.price); b.hist.length > 15 && b.hist.shift();
       continue;
     }
+    if (on(20)) continue; // the living market moves prices by itself
     const [w, l] = E.raids[b.planet] || [0, 0];
     let m = b.next + w * CFG.bizRaidWin - l * CFG.bizRaidLoss;
     if (b.mood) { m += b.mood.k === 'boom' ? CFG.bizBoom[1] : -CFG.bizBust[1]; if (--b.mood.left <= 0) b.mood = null; }
@@ -2053,10 +2103,12 @@ function exSettle() { // one day on the Exchange
   }
   for (const b of L) if (!b.broke && !held.has(b)) {
     if (b.price <= CFG.bizBroke) { b.broke = { day: d, rescue: null }; b.mood = null; exNews(`💥 BREAKING: ${b.name} (${b.tick}) has gone bust. Anyone can send help to rescue it.`, 'bad'); }
+    else if (on(20)) mkTake(b);
     else { const o = world.players[b.owner]; if (o) gain(o.res, { money: Math.round(CFG.bizTake * b.price / 100) }); }
     b.hist.push(b.price); b.hist.length > 15 && b.hist.shift();
   }
   for (const id of new Set(L.map(b => b.planet))) { // booms and busts start tomorrow, so rumours and the paper can hear of them
+    if (on(20)) break;
     const B = bizIn(id).filter(b => !b.broke && !b.mood); if (!B.length) continue;
     const pl = world.planets[id], r = rand();
     if (r < CFG.bizBoom[0]) { for (const b of B) b.mood = { k: 'boom', left: CFG.bizBoom[2] }; exNews(`🚀 Boom on ${pl.name}: everyone wants in.`, 'good'); }
@@ -2064,11 +2116,11 @@ function exSettle() { // one day on the Exchange
   }
   for (const [k, p] of Object.entries(world.players)) {
     const X = p.ex; if (!X) continue;
-    for (const r of X.rum) if (r.due === undefined && r.d < d) { const b = E.biz[r.biz]; r.due = d; r.right = !!b && (b.price >= r.from) === r.up; }
+    for (const r of X.rum) if (r.due === undefined && r.md === undefined && r.d < d) { const b = E.biz[r.biz]; r.due = d; r.right = !!b && (b.price >= r.from) === r.up; }
     if (d % CFG.bizDividendDays) continue;
     let v = 0; for (const [id, n] of Object.entries(X.held)) { const b = E.biz[id]; if (b && !b.broke && n > 0) v += n * b.price; }
     let div = Math.floor(v * CFG.bizDividend * (X.dbl >= d ? 2 : 1));
-    if (div >= 1) { gain(p.res, { money: div }); logTo(k, '🪙', `Dividends from the Galaxy Exchange: ${amtText({ money: div })}${X.dbl >= d ? ' (doubled for your rescue)' : ''}.`); }
+    if (div >= 1) { gain(p.res, { money: div }); if (on(20)) life(X).pay += div; logTo(k, '🪙', `Dividends from the Galaxy Exchange: ${amtText({ money: div })}${X.dbl >= d ? ' (doubled for your rescue)' : ''}.`); }
   }
   if (!E.war && d >= E.warNext) { // the two biggest colony tickers clash
     const C = Object.values(world.planets).filter(pl => pl.colony && colIndex(pl.id) !== null).map(pl => [pl.id, bizIn(pl.id).reduce((a, b) => a + b.price, 0)]).sort((x, y) => y[1] - x[1]);
@@ -2078,23 +2130,250 @@ function exSettle() { // one day on the Exchange
 }
 function exTick(t) {
   if (!on(17) || !since(17)) return false;
-  const E = exch(), to = exDay(t); let n = 0;
-  while (E.day < to && n++ < 60) exSettle();
+  const E = exch(), to = exDay(t); let n = 0, m = 0;
+  if (on(20)) mkInit(t);
+  while (E.day < to && n++ < 60) { if (on(20)) m += mkCatchUp(exAt(E.day + 1)); exSettle(); }
   if (E.day < to) E.day = to;
-  return n > 0;
+  if (on(20)) m += mkCatchUp(t);
+  return n + m > 0;
+}
+// ---------- the living market (stage 20) ----------
+// world.exch.mk = { d: market day, c: { planet: city }, T: [traders], Q: [planned news] }. Prices sit on the businesses themselves:
+// b.base = its usual price, b.h = its last closes, b.flow = shares bought minus sold today, b.lvl = its level.
+// A city: { w: how wild, bad: in a panic, since, calm, ral: { end, peak, ups }, lastR, hang, step, ev, cash, sh: the fund's shares }.
+// A trader: { c: planet, st: style, d: how eager, s: start purse, g: cash, R: savings, like, hate, out: pulled out, h / r: shares bought with each }.
+// Every market day has its own dice (from the galaxy's seed), so catching up late gives the same prices as being there.
+const MK_STYLES = ['momentum', 'value', 'loyal', 'spite', 'omens', 'show-off'];
+const MK_NEWS = { cantina: ['a famous band books the season', 'a health scare empties the tables'], yard: ['it wins a fleet contract', 'a dry dock fire stops work'], lab: ['a new serum sells out', 'a bad batch is recalled'],
+  post: ['it opens a new trade route', 'a convoy goes missing'], mine: ['a rich vein turns up', 'a shaft collapses'] };
+const MK_PORT_BIZ = [[['The Soft Landing', 'SOFT', 'cantina'], ['Haven Drydock', 'DOCK', 'yard'], ['Clearwater Labs', 'CLRW', 'lab'], ['Harbor Exchange Co.', 'HARB', 'post'], ['Bluevein Mining', 'BLUV', 'mine']],
+  [['The Ember Cup', 'EMBR', 'cantina'], ['Slagworks', 'SLAG', 'yard'], ['Brightcoil Supply', 'COIL', 'lab'], ['Cinder Freight', 'FRGT', 'post']],
+  [['Last Light Salvage', 'LAST', 'yard'], ['Oddity Labs', 'ODDT', 'lab'], ['Rimrunner Post', 'RIMR', 'post'], ['Deep Frost Mining', 'FRST', 'mine']]];
+const mkMs = () => CFG.mkHours * H, mkAt = d => since(20) + d * mkMs(), mkDay = t => Math.floor((t - since(20)) / mkMs());
+const mkPort = id => CFG.mkPorts.find(p => p[0] === id);
+const exName = id => { const p = mkPort(id); return p ? p[1] : world.planets[id] ? world.planets[id].name : '?'; };
+const life = X => X.life = X.life || { put: 0, got: 0, pay: 0 }; // Money put into shares, got for them, and paid by them since stage 20
+const mkPct = m => `${m >= 1 ? 'up' : 'down'} ${Math.round(Math.abs(m - 1) * 100)}%`;
+const mkUsual = b => b.h.slice(-31).reduce((a, x) => a + x, 0) / Math.min(31, b.h.length);
+function mkDice(n) { return rng(((world.seed | 0) ^ Math.imul(n + 1, 0x9E3779B1)) >>> 0); }
+function mkCity(id, w) { // a planet joins the market, with its own traders and a fund
+  const M = exch().mk, L = bizIn(id), r = mkDice(hashId(id)), c = M.c[id] = { w, bad: 0, since: 0, calm: -99, ral: null, lastR: -99, hang: 0, step: 1, ev: -9, cash: CFG.mkFund[w] / 2, sh: [] };
+  for (const b of L) { b.base = b.base || b.price; b.h = b.h || [b.price]; b.flow = 0; }
+  for (let i = 0; i < CFG.mkTraders; i++) {
+    const s = Math.round(CFG.mkPurse[0] * (CFG.mkPurse[1] / CFG.mkPurse[0]) ** r()), like = Math.floor(r() * L.length);
+    const t = { c: id, st: i % 6, d: round(0.2 + 0.7 * r(), 2), s, g: Math.round(s * 0.6), R: Math.round(s * 0.6), like, hate: L.length > 2 ? (like + 1) % L.length : -1, out: 0, h: L.map(() => 0), r: L.map(() => 0) };
+    t.h[like] = Math.floor(s * 0.4 / L[like].price); M.T.push(t);
+  }
+  c.sh = L.map(b => Math.floor(c.cash / L.length / b.price));
+}
+function hashId(id) { let h = 7; for (const x of id) h = Math.imul(h, 31) + x.charCodeAt(0) | 0; return h; }
+function mkJoin(b) { // a new business on a colony: its planet joins, or its traders get one more to trade
+  const M = exch().mk, c = M.c[b.planet]; if (!c) return mkCity(b.planet, 1);
+  b.base = b.price; b.h = [b.price]; b.flow = 0; c.sh.push(0);
+  for (const t of M.T) if (t.c === b.planet) { t.h.push(0); t.r.push(0); }
+}
+function mkInit(t) {
+  const E = exch(); if (E.mk) return;
+  E.mk = { d: Math.max(0, mkDay(t)), c: {}, T: [], Q: [] };
+  for (const b of Object.values(E.biz)) b.mood = null;
+  for (const id of new Set(Object.values(E.biz).map(b => b.planet))) mkCity(id, 1);
+  CFG.mkPorts.forEach(([id], w) => {
+    MK_PORT_BIZ[w].forEach(([name, tick, kind], i) => { const k = id + i; E.biz[k] = { id: k, owner: null, planet: id, name, kind, tick: uniqTick(tick, Object.values(E.biz).map(x => x.tick)), price: CFG.bizStart, p0: CFG.bizStart, hist: [CFG.bizStart], next: 0, mood: null, broke: null, made: E.day }; });
+    mkCity(id, w);
+  });
+  for (const p of Object.values(world.players)) if (p.ex) { const X = p.ex; let v = 0; for (const [id, n] of Object.entries(X.held)) if (E.biz[id]) v += n * E.biz[id].price; for (const [id, n] of Object.entries(X.cs)) v += n * (colIndex(id) || 0); life(X).put = Math.round(v); }
+  exNews(`🪐 The Galaxy Exchange opens its trading planets: ${CFG.mkPorts.map(p => p[1]).join(', ')}. Traders there buy and sell day and night.`, 'good');
+}
+function mkCatchUp(t) {
+  const M = exch().mk, to = mkDay(t); let n = 0;
+  if (to - M.d > CFG.mkCatch) { const skip = to - M.d - CFG.mkCatch; M.d += skip; for (const q of M.Q) q.d += skip; for (const c of Object.values(M.c)) { c.since += skip; c.calm += skip; c.lastR += skip; if (c.ral) c.ral.end += skip; } }
+  while (M.d < to) { mkStep(); n++; }
+  return n;
+}
+function mkMove(b, w, q, k = 1) { // q shares bought (or sold, under 0) move the price
+  if (!q || b.broke) return;
+  b.price = Math.max(CFG.bizMin, Math.min(CFG.bizTop, b.price * Math.max(0.7, Math.min(1.3, 1 + k * CFG.mkImpact[w] * q / (1 + b.price / 100))))); b.flow += q;
+}
+function mkStep() { // one market day: wobble, news, traders, panics and rallies, the fund, the crowd
+  const E = exch(), M = E.mk, d = ++M.d, r = mkDice(d), ru = (a, b) => a + r() * (b - a), ri = (a, b) => a + Math.floor(r() * (b - a + 1)), pick = a => a[Math.floor(r() * a.length)], fee = CFG.bizSell;
+  const L = {}, T = {}, ids = Object.keys(M.c); for (const id of ids) { L[id] = []; T[id] = []; }
+  for (const b of Object.values(E.biz)) if (L[b.planet]) { b.flow = 0; L[b.planet].push(b); }
+  for (const t of M.T) T[t.c].push(t);
+  const buy = (t, i, money, cash, sh) => { const b = L[t.c][i]; if (b.broke) return; const q = Math.floor(Math.min(t[cash], money) / b.price); if (q > 0) { t[cash] = Math.round(t[cash] - q * b.price); t[sh][i] += q; mkMove(b, M.c[t.c].w, q); } };
+  const sell = (t, i, n, cash, sh) => { const b = L[t.c][i], q = Math.min(Math.floor(n), t[sh][i]); if (q > 0 && !b.broke) { t[sh][i] -= q; t[cash] = Math.round(t[cash] + q * b.price * fee); mkMove(b, M.c[t.c].w, -q); } };
+  const idx = (id, back = 0) => { let a = 0; for (const b of L[id]) a += (back ? b.h[Math.max(0, b.h.length - back)] : b.price) / b.p0; return 100 * a / L[id].length; };
+  const jump = (b, m) => { if (!b.broke) b.price = Math.max(CFG.bizMin, Math.min(CFG.bizTop, b.price * m)); };
+  const panic = id => { const c = M.c[id]; c.bad = 1; c.since = d; c.ral = null; exNews(`🚨 Panic on ${exName(id)}: traders pull their Money out.`, 'bad'); for (const t of T[id]) { t.out = 1; L[id].forEach((_, i) => sell(t, i, t.r[i], 'R', 'r')); } };
+  const bad = (b, m) => { // bad news for one business: the same kind on other planets picks up the trade
+    const g = Math.min(CFG.mkRivalMax, (1 - m) * CFG.mkRival), out = [];
+    for (const id of ids) if (id !== b.planet) { const S = L[id].filter(x => x.kind === b.kind && !x.broke); for (const x of S) { jump(x, 1 + g / S.length); out.push(x.name); } }
+    return out.length ? ` Rivals gain: ${out.slice(0, 3).join(', ')}.` : '';
+  };
+  for (const id of ids) { const c = M.c[id]; for (const b of L[id]) { if (b.base < CFG.mkGrowTop) b.base *= 1 + CFG.mkGrow; if (b.broke) continue; b.price *= 1 + ru(-1, 1) * CFG.mkNoise[c.w]; b.price += (b.base - b.price) * CFG.mkPull; } }
+  // news is fixed days ahead; insiders trade on it early, so a price creeps before the headline
+  for (const id of ids) if (r() < CFG.mkStory[M.c[id].w]) { const wide = r() < CFG.mkWide && L[id].length > 1; M.Q.push({ d: d + CFG.mkLead, c: id, i: wide ? -1 : ri(0, L[id].length - 1), m: pick(wide ? CFG.mkWideMoves : CFG.mkMoves) }); }
+  for (const q of M.Q) if (q.i >= 0 && d < q.d && d >= q.d - CFG.mkInsiders) for (const t of T[q.c]) if (r() < CFG.mkInsShare) { if (q.m > 1) buy(t, q.i, t.g * 0.15, 'g', 'h'); else { sell(t, q.i, t.h[q.i] * 0.45, 'g', 'h'); sell(t, q.i, t.r[q.i] * 0.45, 'R', 'r'); } }
+  for (const q of M.Q) if (q.d === d) {
+    if (q.i < 0) { for (const b of L[q.c]) jump(b, q.m); exNews(`${q.m > 1 ? '🟢' : '🚩'} ${q.m > 1 ? 'Good' : 'Bad'} news across ${exName(q.c)}: every business is ${mkPct(q.m)}.`, q.m > 1 ? 'good' : 'bad'); }
+    else { const b = L[q.c][q.i]; if (b.broke) continue; jump(b, q.m); exNews(`${q.m > 1 ? '🟢' : '🚩'} ${b.name} (${b.tick}): ${(MK_NEWS[b.kind] || MK_NEWS.post)[q.m > 1 ? 0 : 1]}, ${mkPct(q.m)}.${q.m < 1 ? bad(b, q.m) : ''}`, q.m > 1 ? 'good' : 'bad'); }
+  }
+  M.Q = M.Q.filter(q => q.d > d);
+  for (const id of ids) if (r() < CFG.mkShock[M.c[id].w] && r() < Math.min(1, L[id].length / 3)) { // big frontier news: the whole planet stampedes
+    const i = ri(0, L[id].length - 1), b = L[id][i], up = r() < 0.65, big = r() < 0.15, m = up ? 1 + (big ? ru(0.35, 0.5) : ru(0.1, 0.25)) : 1 - (big ? ru(0.4, 0.55) : ru(0.18, 0.33)); if (b.broke) continue;
+    jump(b, m); exNews(`${up ? '🚀' : '💥'} BREAKING: ${b.name} (${b.tick}): ${(MK_NEWS[b.kind] || MK_NEWS.post)[up ? 0 : 1]}, ${mkPct(m)} at once.${up ? '' : bad(b, m)}`, up ? 'good' : 'bad');
+    for (const t of T[id]) if (r() < 0.6) { if (up) { buy(t, i, t.R * ru(0.2, 0.6), 'R', 'r'); buy(t, i, t.g * 0.3, 'g', 'h'); } else { const f = ru(0.5, 1); sell(t, i, t.r[i] * f, 'R', 'r'); sell(t, i, t.h[i] * f, 'g', 'h'); } }
+  }
+  for (const t of M.T) { // every trader follows their own style
+    const B = L[t.c], wage = t.s / 100; if (t.g < t.s * 3) t.g = Math.round(t.g + wage);
+    let save = t.R; B.forEach((b, i) => { save += t.r[i] * b.price; }); if (save < t.s * 1.5) t.R = Math.round(t.R + wage * 2);
+    if (r() >= 0.15 + t.d * 0.6) continue;
+    let best = -1e3, worst = 1e3, bi = -1, si = -1; const st = MK_STYLES[t.st];
+    B.forEach((b, i) => {
+      if (b.broke) return;
+      const ratio = b.price / b.base, week = (b.price / b.h[Math.max(0, b.h.length - 8)] - 1) * 100; let x, y;
+      if (st === 'momentum') x = y = week; else if (st === 'value') x = y = (1 - ratio) * 100;
+      else if (st === 'loyal') { x = (1 - ratio) * 50 + (i === t.like ? 15 : 0); y = 50 - (ratio - 1) * 100; }
+      else if (st === 'show-off') { x = b.price / 10; y = ru(-20, 40); } else if (st === 'omens') { x = ru(-20, 20); y = ru(-20, 20); }
+      else { x = (1 - ratio) * 40 + (i === t.like ? 20 : 0); y = 10; if (i === t.hate) x = y = -1e3; }
+      if (x > best) { best = x; bi = i; } if (t.h[i] > 0 && y < worst) { worst = y; si = i; }
+    });
+    const out = si >= 0 && (st === 'momentum' ? worst < -4 : st === 'value' ? worst < -8 : st === 'loyal' ? worst < 35 : st === 'spite' ? worst < -500 || r() < 0.15 : worst < 0 && r() < 0.5);
+    if (out) sell(t, si, t.h[si] / 3 + 1, 'g', 'h');
+    else if (bi >= 0 && (st === 'momentum' ? best > 3 : st === 'value' ? best > 6 : st === 'loyal' ? best > 10 : st === 'omens' ? best > 5 : st === 'spite' ? best > 12 : t.g > t.s / 2)) buy(t, bi, t.g * ru(0.1, 0.3), 'g', 'h');
+  }
+  for (const id of ids) {
+    const c = M.c[id], B = L[id], R = T[id], i0 = idx(id), was = idx(id, 7), old = B[0].h.length >= 7;
+    if (c.hang > 0) { c.hang--; for (const b of B) jump(b, 1 / c.step); }
+    if (c.bad) { if (d - c.since >= 7 && r() < 0.1 * (d - c.since - 6)) { c.bad = 0; c.calm = d; exNews(`✨ Confidence returns to ${exName(id)}.`, 'good'); if (r() < CFG.mkRelief) c.ev = d; } }
+    else if (old && !c.ral && c.hang <= 0 && d - c.calm >= CFG.mkCool && i0 < was * (1 - CFG.mkPanic[c.w])) panic(id);
+    if (!c.bad) for (const t of R) if (t.out && r() < 0.15) t.out = 0;
+    if (c.ral) {
+      c.ral.peak = Math.max(c.ral.peak, i0);
+      if (d >= c.ral.end || i0 < c.ral.peak * 0.9) { c.hang = CFG.mkHang; c.step = round((1 + CFG.mkRallyMove) ** (c.ral.ups * CFG.mkGive / CFG.mkHang), 6); c.ral = null; c.lastR = d; exNews(`🪐 The rally on ${exName(id)} is over. Prices cool off.`); for (const t of R) if (r() < 0.5) B.forEach((_, i) => sell(t, i, t.r[i] * 0.2, 'R', 'r')); }
+      else { c.ral.ups++; for (const b of B) jump(b, 1 + CFG.mkRallyMove); for (const t of R) if (!t.out) B.forEach((_, i) => buy(t, i, t.R * 0.15 / B.length, 'R', 'r')); }
+    } else if (!c.bad && c.hang <= 0 && old && d - c.lastR >= CFG.mkCool && (i0 > was * (1 + CFG.mkRally[c.w]) || c.ev >= d - 1)) {
+      c.ral = { end: d + ri(...CFG.mkRallyDays), peak: i0, ups: 0 }; exNews(`🚀 Rally on ${exName(id)}: everyone wants in.`, 'good');
+      for (const t of R) if (!t.out) B.forEach((_, i) => { buy(t, i, t.R * 0.35 / B.length, 'R', 'r'); buy(t, i, t.g * 0.2 / B.length, 'g', 'h'); });
+    }
+    let v = 0; B.forEach((b, i) => { v += c.sh[i] * b.price; }); c.cash += (c.cash + v) * 0.01 / 7; // the planet's fund leans in when prices are high, out when they're low
+    const norm = B.reduce((a, b) => a + b.price / b.base, 0) / B.length, part = c.bad ? 0 : c.ral ? 0.75 : norm >= 1.04 ? 0.75 : norm < 0.97 ? 0.25 : 0.5, gap = (part * (c.cash + v) - v) * (c.bad ? 0.5 : 0.2) / B.length;
+    B.forEach((b, i) => { if (b.broke) return; const q = gap > 0 ? Math.floor(Math.min(gap, c.cash) / b.price) : -Math.min(c.sh[i], Math.floor(-gap / b.price)); if (q) { c.sh[i] += q; c.cash -= q * b.price * (q < 0 ? fee : 1); mkMove(b, c.w, q); } });
+    c.cash = Math.round(c.cash);
+    const fl = B.map(b => b.flow), thr = c.ral ? 5 : 20; // the crowd follows big buying and selling
+    for (const t of R) { if (t.out) continue; if (t.R > 500 && !c.bad) buy(t, r() < 0.5 ? t.like : ri(0, B.length - 1), t.R * 0.05, 'R', 'r'); fl.forEach((x, i) => { if (x >= thr) buy(t, i, t.R * Math.min(0.3, x / 600), 'R', 'r'); else if (x <= -thr) sell(t, i, t.r[i] * Math.min(0.3, -x / 600), 'R', 'r'); }); }
+    for (const b of B) { b.price = clampP(b.price); b.base = round(b.base, 3); b.h.push(b.price); if (b.h.length > 43) b.h.shift(); }
+  }
+  for (const [k, p] of Object.entries(world.players)) if (p.ex) {
+    for (const x of p.ex.rum) if (x.md !== undefined && x.due === undefined && x.md <= d) { x.due = E.day; x.right = x.truth; }
+    if (p.ex.stop) for (const id of Object.keys(p.ex.stop)) mkStop(k, p, id);
+  }
+}
+function mkRaid(id, won) { // a raid on a colony moves its businesses at once
+  const m = won ? 1 + CFG.bizRaidWin : 1 - CFG.bizRaidLoss;
+  for (const b of bizIn(id)) if (!b.broke) b.price = clampP(b.price * m);
+  if (!won) exNews(`🚩 Raiders hit ${exName(id)}: its businesses are ${mkPct(m)}.`, 'bad');
+}
+const exCap = (key, id) => { // Money's worth of shares one player can hold on a planet
+  const P = CFG.mkPorts.findIndex(p => p[0] === id); if (P >= 0) return CFG.mkPortCap[P];
+  const pl = world.planets[id]; if (!pl || !pl.colony) return CFG.mkCap[0];
+  return Math.round(CFG.mkCap[derive(pl).tier] * Math.max(1, ...bizIn(id).map(b => b.lvl || 1)) ** 0.5 * (pl.colony.owner === key ? CFG.mkCapOwn : 1));
+};
+// What a trade would do: [Money paid or got, what to move]. Planet shares spread over every business there
+function mkQuote(b, id, n, sell) {
+  const w = exch().mk.c[id].w, L = b ? [b] : bizIn(id).filter(x => !x.broke), sum = b ? 0 : bizIn(id).reduce((a, x) => a + x.price, 0), q = b ? n : n * colIndex(id) / sum; let v = b ? 0 : q * bizIn(id).filter(x => x.broke).reduce((a, x) => a + x.price, 0);
+  for (const x of L) { const p1 = Math.max(CFG.bizMin, Math.min(CFG.bizTop, x.price * Math.max(0.7, Math.min(1.3, 1 + (sell ? -1 : 1) * CFG.mkPlayer * CFG.mkImpact[w] * q / (1 + x.price / 100))))); v += q * (x.price + p1) / 2; }
+  return { money: sell ? Math.floor(v * CFG.bizSell) : Math.ceil(v), go: () => { for (const x of L) { mkMove(x, w, sell ? -q : q, CFG.mkPlayer); x.price = clampP(x.price); } } };
+}
+function mkTrade(key, body, n, sell) {
+  const p = world.players[key], X = exMe(p), E = exch(), b = body.biz ? get(E.biz, String(body.biz)) : null, id = b ? b.planet : String(body.col || '');
+  if (!b && !(Object.hasOwn(E.mk.c, id) && colIndex(id) !== null)) return 'Pick a business or a planet ticker.';
+  const bag = b ? X.held : X.cs, k = b ? b.id : id, have = bag[k] || 0;
+  if (b && b.broke) return `${b.name} is bust: no trading until it is rescued.`;
+  if (sell) {
+    if (warFreeze(id)) return 'A price war is on there: nobody can sell until it ends.';
+    if (b && X.lock[b.id] > E.day) return `You promised to stand by ${b.name}: no selling until day ${X.lock[b.id]}.`;
+    if (have < n) return `You have ${have} of those shares.`;
+    const Q = mkQuote(b, id, n, true); Q.go(); gain(p.res, { money: Q.money }); life(X).got += Q.money; bag[k] = have - n;
+    if (!bag[k]) { delete bag[k]; if (X.stop) delete X.stop[b ? k : 'c:' + k]; }
+  } else {
+    const Q = mkQuote(b, id, n, false), cap = exCap(key, id);
+    if (!canPay(p.res, { money: Q.money })) return `${n} shares cost ${amtText({ money: Q.money })}.`;
+    if (heldIn(p, id) + Q.money > cap) return `That passes your ${amtText({ money: cap })} cap on ${exName(id)}.`;
+    pay(p.res, { money: Q.money }); Q.go(); life(X).put += Q.money; bag[k] = have + n;
+  }
+  if (X.traded !== E.day) { X.traded = E.day; X.savvy = Math.min(100, X.savvy + 1); }
+  return null;
+}
+// p.ex.stop = { business id or 'c:' + planet: price }: sell everything once the price is at or under it, also while you're away
+function mkStop(key, p, sid) {
+  const X = p.ex, E = exch(), col = sid.startsWith('c:'), id = col ? sid.slice(2) : sid, b = col ? null : E.biz[id], have = (col ? X.cs[id] : X.held[id]) || 0;
+  if (!have) { delete X.stop[sid]; return; }
+  const px = col ? colIndex(id) : b.price; if (px > X.stop[sid] || (b && b.broke)) return;
+  const m0 = p.res.money, at = X.stop[sid]; if (mkTrade(key, col ? { col: id } : { biz: id }, have, true)) return; // a price war or a promise: try again next market day
+  delete X.stop[sid];
+  logTo(key, '🎩', `Your sell order went through: ${have} shares of ${col ? exName(id) : b.name} sold for ${amtText({ money: p.res.money - m0 })}, because the price fell to ${Math.round(px * 10) / 10} (your limit was ${at}).`, true);
+}
+function mkSetStop(key, body) {
+  const X = exMe(world.players[key]), E = exch(), b = body.biz ? get(E.biz, String(body.biz)) : null, id = b ? b.id : String(body.col || ''), sid = b ? id : 'c:' + id, at = Math.round((Number(body.at) || 0) * 10) / 10;
+  if (!b && !(Object.hasOwn(E.mk.c, id) && colIndex(id) !== null)) return 'Pick a business or a planet ticker.';
+  X.stop = X.stop || {};
+  if (at <= 0) { delete X.stop[sid]; return null; }
+  if (!((b ? X.held : X.cs)[id] > 0)) return 'You have no shares there.';
+  if (at >= (b ? b.price : colIndex(id))) return 'Pick a price under today’s.';
+  X.stop[sid] = at; return null;
+}
+function mkTalk(X) { // a rumour about news that is already on its way
+  const E = exch(), M = E.mk, sv = X.savvy, reach = CFG.mkReach[CFG.bizSavvyTiers.filter(t => sv >= t).length], C = M.Q.filter(q => q.d - M.d <= reach), truth = rand() < exTruth(sv), ids = Object.keys(M.c);
+  let pl, b, up, md, m;
+  if (truth && C.length) { const q = C[Math.floor(rand() * C.length)]; pl = q.c; b = q.i < 0 ? null : bizIn(pl)[q.i]; up = q.m > 1; md = q.d; m = q.m; }
+  else if (truth) { pl = ids[Math.floor(rand() * ids.length)]; const c = M.c[pl]; const r = { d: E.day, biz: null, up: !c.bad, truth: true, right: true, due: E.day, who: 'The barbot', text: `${c.ral ? `They're piling in on ${exName(pl)}. It won't last for ever` : c.bad ? `Nobody dares to buy on ${exName(pl)} right now` : `Nothing big is coming on ${exName(pl)} that I know of`}.` }; X.rum.unshift(r); X.rum.length = Math.min(X.rum.length, 12); return { rumour: r }; }
+  else { pl = ids[Math.floor(rand() * ids.length)]; const L = bizIn(pl); b = rand() < CFG.mkWide ? null : L[Math.floor(rand() * L.length)]; const S = b ? CFG.mkMoves : CFG.mkWideMoves; m = S[Math.floor(rand() * S.length)]; up = m > 1; md = M.d + 1 + Math.floor(rand() * reach); }
+  const what = b ? `${b.name} (${b.tick})` : `everything on ${exName(pl)}`, hrs = Math.max(1, Math.round((mkAt(md) - now()) / H));
+  const text = sv < CFG.bizSavvyTiers[1] ? `Things look ${up ? 'bright' : 'grim'} on ${exName(pl)}, if you ask me.` : sv < CFG.bizSavvyTiers[3] ? `${up ? 'Good' : 'Bad'} news is coming for ${what}. Mark my words.`
+    : `${up ? 'Good' : 'Bad'} news for ${what} in about ${hrs} h: ${mkPct(m)}.`;
+  const r = { d: E.day, biz: b ? b.id : null, up, truth, text, md, who: ['Old Zed', 'Pip the Docker', 'Captain Mira', 'A Zorbian trader', 'The barbot'][Math.floor(rand() * 5)] };
+  X.rum.unshift(r); X.rum.length = Math.min(X.rum.length, 12);
+  return { rumour: r };
+}
+const bizOutside = b => Object.entries(world.players).reduce((a, [k, p]) => a + (k !== b.owner && p.ex ? (p.ex.held[b.id] || 0) * b.price : 0), 0); // what other players hold in it
+const bizBonus = b => Math.min(CFG.bizBackMax, CFG.bizBack * bizOutside(b) / CFG.bizBackPer);
+const bizTakes = b => Math.round(CFG.bizTake * b.price / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b)));
+function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners
+  const o = world.players[b.owner]; if (!o) return;
+  const v = bizTakes(b); gain(o.res, { money: v });
+  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * CFG.bizCut[tierIn(p, b)]); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
+}
+const growCost = b => ({ money: Math.round(CFG.bizGrow * CFG.bizGrowX ** ((b.lvl || 1) - 1)) });
+function bizGrow(key, id) {
+  const p = world.players[key], b = get(exch().biz, id);
+  if (!b || b.owner !== key) return 'That isn’t your business.';
+  if (b.broke) return `${b.name} is bust: rescue it first.`;
+  if ((b.lvl || 1) >= CFG.bizLevels) return 'It’s already at the top level.';
+  const cost = growCost(b); if (!canPay(p.res, cost)) return `Its next level costs ${amtText(cost)}.`;
+  pay(p.res, cost); b.lvl = (b.lvl || 1) + 1;
+  exNews(`🏗️ ${b.name} (${b.tick}) grows to level ${b.lvl}.`, 'good');
+  return null;
+}
+function mkView(key) { // what the living market adds to the Exchange screen
+  const E = exch(), M = E.mk, p = world.players[key], X = exMe(p), ids = Object.keys(M.c), r1 = x => Math.round(x * 10) / 10;
+  const worth = ids.reduce((a, id) => a + heldIn(p, id), 0), l = life(X);
+  return { md: M.d, next: mkAt(M.d + 1), start: since(20), traders: M.T.length, worth: Math.round(worth), life: { ...l, profit: Math.round(worth + l.got + l.pay - l.put) },
+    cities: Object.fromEntries(ids.map(id => { const c = M.c[id], L = bizIn(id), n = Math.min(...L.map(b => b.h.length)), P = L.reduce((a, b) => a + b.p0, 0);
+      return [id, { mood: c.ral ? 'rally' : c.bad ? 'panic' : c.hang > 0 ? 'cooling' : 'steady', wild: c.w, port: !!mkPort(id), type: mkPort(id) ? mkPort(id)[3] : world.planets[id].type, cap: exCap(key, id), stop: (X.stop || {})['c:' + id] || null, hist: Array.from({ length: n }, (_, i) => r1(100 * L.reduce((a, b) => a + b.h[b.h.length - n + i], 0) / P)) }]; })),
+    biz: Object.fromEntries(Object.values(E.biz).map(b => [b.id, { h: b.h.map(r1), usual: r1(mkUsual(b)), lvl: b.lvl || 1, grow: b.owner === key && (b.lvl || 1) < CFG.bizLevels ? growCost(b) : null, bonus: Math.round(100 * bizBonus(b)), stop: (X.stop || {})[b.id] || null }])) };
 }
 function exchView(key) {
   if (!on(17)) return undefined;
   const E = exch(), p = world.players[key], X = exMe(p), d = E.day;
   const ch = (b, k) => b.hist.length > k ? Math.round(1000 * (b.price / b.hist[b.hist.length - 1 - k] - 1)) / 10 : 0;
   const cols = [...new Set(Object.values(E.biz).map(b => b.planet))].map(id => { const pl = world.planets[id], i = colIndex(id), y = colIndex(id, 1);
-    return { planet: id, name: pl.name, owner: (world.players[pl.colony && pl.colony.owner] || {}).name, tick: i !== null ? pl.colony.exTick : null, index: i, ch: i !== null && y ? Math.round(1000 * (i / y - 1)) / 10 : 0,
+    return { planet: id, name: exName(id), owner: pl ? (world.players[pl.colony && pl.colony.owner] || {}).name : undefined, tick: i === null ? null : pl ? pl.colony && pl.colony.exTick : mkPort(id)[2], index: i, ch: i !== null && y ? Math.round(1000 * (i / y - 1)) / 10 : 0,
       status: colStatus(id), sell: sellRate(id), held: X.cs[id] || 0, worth: Math.round(heldIn(p, id)), war: warFreeze(id) }; });
   const w = E.war;
   return { day: d, next: exAt(d + 1), savvy: X.savvy, truth: exTruth(X.savvy), talks: CFG.bizTalks - (X.talk[0] === d ? X.talk[1] : 0), round: X.round === d, dbl: X.dbl >= d ? X.dbl : null,
-    paper: X.paper === d ? exPaper() : null, rumours: X.rum.slice(0, 6), feed: E.feed.slice(0, 15),
-    biz: Object.values(E.biz).map(b => ({ id: b.id, name: b.name, kind: b.kind, tick: b.tick, planet: b.planet, where: world.planets[b.planet].name, owner: (world.players[b.owner] || {}).name, mine: b.owner === key,
-      price: b.price, ch: ch(b, 1), wk: ch(b, 7), hist: b.hist, held: X.held[b.id] || 0, tier: tierIn(p, b), mood: b.mood && b.mood.k, take: b.broke ? 0 : Math.round(CFG.bizTake * b.price / 100),
+    paper: X.paper === d ? exPaper() : null, rumours: X.rum.slice(0, 6), feed: E.feed.slice(0, on(20) ? 25 : 15), ...(on(20) ? { mk: mkView(key) } : {}),
+    biz: Object.values(E.biz).map(b => ({ id: b.id, name: b.name, kind: b.kind, tick: b.tick, planet: b.planet, where: exName(b.planet), owner: (world.players[b.owner] || {}).name, mine: b.owner === key,
+      price: b.price, ch: ch(b, 1), wk: ch(b, 7), hist: b.hist, held: X.held[b.id] || 0, tier: tierIn(p, b), mood: b.mood && b.mood.k, take: b.broke ? 0 : on(20) ? bizTakes(b) : Math.round(CFG.bizTake * b.price / 100),
       broke: b.broke ? { day: b.broke.day, by: b.broke.rescue ? (world.players[b.broke.rescue.by] || {}).name : null, lands: b.broke.rescue ? b.broke.rescue.lands : null, self: b.broke.day + CFG.bizSelfDays } : null,
       lock: X.lock[b.id] > d ? X.lock[b.id] : null })),
     cols, war: w ? { a: w.a, b: w.b, an: world.planets[w.a].name, bn: world.planets[w.b].name, left: w.left, won: w.won, side: w.back[key] || null, odds: Math.round(100 * warOdds(w)), rallied: key in (w.rally || {}),
@@ -2562,6 +2841,7 @@ function playerView(key) {
     ...(on(12) ? { elite: eliteView(key) } : {}),
     ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
     ...(on(16) && p.home ? { market: marketView(key) } : {}),
+    ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
   };
 }
 const STATIC = {
@@ -2607,8 +2887,12 @@ function staticView() {
   S.PAINTS = Object.fromEntries(Object.entries(PAINTS).filter(([k]) => paintLive(k))); // a paint without its shop item would look free to everybody
   if (on(12)) Object.assign(S, { TWISTS, ELITE_PLANS, ELITE: { hours: CFG.eliteHours, max: CFG.eliteMax, mins: CFG.eliteMins, ships: CFG.eliteShips, two: CFG.eliteTwo, hurt: CFG.eliteHurt, bubbles: CFG.eliteBubbles, ...(on(18) ? { scout: [CFG.eliteTough, CFG.eliteEasy], loss: CFG.eliteLossHours } : {}) } });
   if (on(13)) Object.assign(S, { ROLES, PACKS, ROLE: { settle: CFG.roleSettleHours, hours: CFG.roleHours, commander: CFG.roleHoursCommander, foe: CFG.roleFoe, packHours: CFG.packHours, packMax: CFG.packMax, packKeep: CFG.packKeep, below: CFG.packBelow } });
-  if (on(17)) S.EXCH = { kinds: BIZ_KINDS, cost: CFG.bizCost, perColony: CFG.bizPerColony, max: CFG.bizMax, take: CFG.bizTake, start: CFG.bizStart, move: CFG.bizMove, raidWin: CFG.bizRaidWin, raidLoss: CFG.bizRaidLoss, sell: CFG.bizSell, sellBoom: CFG.bizSellBoom, cap: CFG.bizCap, tiers: CFG.bizTiers, tierOff: CFG.bizTierOff, tierNames: BIZ_TIER, dividend: CFG.bizDividend, dividendDays: CFG.bizDividendDays, boom: CFG.bizBoom, bust: CFG.bizBust, status: CFG.bizStatus, broke: CFG.bizBroke, rescue: CFG.bizRescue, rescueDays: CFG.bizRescueDays, rescuePrice: CFG.bizRescuePrice, rescueBonus: CFG.bizRescueBonus, rescueLock: CFG.bizRescueLock, selfDays: CFG.bizSelfDays, selfPrice: CFG.bizSelfPrice, talks: CFG.bizTalks, savvyTiers: CFG.bizSavvyTiers, truth: CFG.bizTruth, roundCost: CFG.bizRoundCost, round: CFG.bizRound, paper: CFG.bizPaper, warEvery: CFG.bizWarEvery, warDays: CFG.bizWarDays, warChest: CFG.bizWarChest, warWin: CFG.bizWarWin, warLose: CFG.bizWarLose, rally: CFG.bizRally };
-  if (on(16)) S.MARKET = { items: CFG.market, days: CFG.marketDays, sell: CFG.marketSell };
+  if (on(17)) S.EXCH = { kinds: BIZ_KINDS, portKinds: BIZ_PORT_KINDS, cost: CFG.bizCost, perColony: CFG.bizPerColony, max: CFG.bizMax, take: CFG.bizTake, start: CFG.bizStart, move: CFG.bizMove, raidWin: CFG.bizRaidWin, raidLoss: CFG.bizRaidLoss, sell: CFG.bizSell, sellBoom: CFG.bizSellBoom, cap: CFG.bizCap, tiers: CFG.bizTiers, tierOff: CFG.bizTierOff, tierNames: BIZ_TIER, dividend: CFG.bizDividend, dividendDays: CFG.bizDividendDays, boom: CFG.bizBoom, bust: CFG.bizBust, status: CFG.bizStatus, broke: CFG.bizBroke, rescue: CFG.bizRescue, rescueDays: CFG.bizRescueDays, rescuePrice: CFG.bizRescuePrice, rescueBonus: CFG.bizRescueBonus, rescueLock: CFG.bizRescueLock, selfDays: CFG.bizSelfDays, selfPrice: CFG.bizSelfPrice, talks: CFG.bizTalks, savvyTiers: CFG.bizSavvyTiers, truth: CFG.bizTruth, roundCost: CFG.bizRoundCost, round: CFG.bizRound, paper: CFG.bizPaper, warEvery: CFG.bizWarEvery, warDays: CFG.bizWarDays, warChest: CFG.bizWarChest, warWin: CFG.bizWarWin, warLose: CFG.bizWarLose, rally: CFG.bizRally };
+  if (on(20)) {
+    S.CFG.upMoney = { build: CFG.buildMoney, buildFrom: CFG.buildMoneyFrom, ship: CFG.shipMoney, shipFrom: CFG.shipMoneyFrom };
+    S.EXCH.mk = { start: since(20), hours: CFG.mkHours, levels: CFG.bizLevels, growTake: CFG.bizGrowTake, back: CFG.bizBack, backPer: CFG.bizBackPer, backMax: CFG.bizBackMax, cut: CFG.bizCut, reach: CFG.mkReach, goods: [CFG.goodsLow, CFG.goodsTop], goodsHome: CFG.goodsHome };
+  }
+  if (on(16)) S.MARKET = { items: goods(), days: CFG.marketDays, sell: CFG.marketSell };
   if (on(14)) S.ARK = { shieldHours: CFG.arkShieldHours, health: CFG.arkHealth, activeDays: CFG.arkActiveDays, counter: CFG.arkCounter, strikeHours: CFG.arkStrikeHours, awayMin: CFG.arkAwayMin, hurt: CFG.arkHurt, packShips: CFG.arkPackShips, packMax: CFG.arkPackMax, food: CFG.arkFood, metal: CFG.arkMetal, keep: CFG.arkAutoKeep, nextDays: CFG.arkNextDays, heroShare: CFG.arkHeroShare, bubbles: CFG.arkBubbles, packPower: CFG.packPower, monChunk: CFG.monChunk, monFirst: CFG.monFirst, monStep: CFG.monStep, monStatue: CFG.monStatue };
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
@@ -2616,7 +2900,11 @@ function staticView() {
 const techCost = id => TIER_COST[TECH[id].t].cost;
 const techMs = id => Math.round(TIER_COST[TECH[id].t].mins * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / CFG.speed); }
-const shipUpgradeCost = s => scaleAmt(SHIPS[s.cls].cost, 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));
+const shipUpgradeCost = s => {
+  const c = scaleAmt(SHIPS[s.cls].cost, 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));
+  if (on(20) && s.lvl >= CFG.shipMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.shipMoney * (c.metal || 0));
+  return c;
+};
 
 function api(key, name, body) {
   if (!world) return err('The galaxy is still loading.', 503);
@@ -2691,7 +2979,7 @@ function api(key, name, body) {
       if (dv.slotsUsed >= dv.slots) return err('No room left. Raise habitability to unlock more building spots.');
       if ((d.decor || d.unique) && col.buildings.some(b => b.kind === kind)) return err('You already have one of those here.');
       if (col.buildings.filter(b => b.done).length >= builders(m)) return err('Your builders are busy. Wait for the current construction to finish.');
-      const cost = scaleCost(d.cost, 1);
+      const cost = buildCost(d.cost, 1);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       const t0 = now();
@@ -2708,7 +2996,7 @@ function api(key, name, body) {
       if (b.done) return err('It’s already being built.');
       if (b.level >= CFG.maxLevel) return err('Already at the top level!');
       if (col.buildings.filter(x => x.done).length >= builders(m)) return err('Your builders are busy. Wait for the current construction to finish.');
-      const cost = scaleCost(d.cost, b.level + 1);
+      const cost = buildCost(d.cost, b.level + 1);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       b.started = now(); b.done = b.started + buildMs(b.kind, b.level + 1, m);
@@ -2719,7 +3007,7 @@ function api(key, name, body) {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       const col = planet.colony, i = col.buildings.findIndex(x => x.id === body.building), b = col.buildings[i];
       if (!b || !b.done) return err('Nothing is being built there.');
-      gain(me.res, scaleCost(BUILD[b.kind].cost, b.level + 1));
+      gain(me.res, buildCost(BUILD[b.kind].cost, b.level + 1));
       if (b.level === 0) col.buildings.splice(i, 1); else b.done = null;
       save();
       return ok(key, planet);
@@ -3029,7 +3317,8 @@ function api(key, name, body) {
         if (!from || !from.colony || from.colony.owner !== key) return err('Tourists board at one of your own colonies.');
         settle(from);
       } else return err('Unknown mission.');
-      const go = travelMs(d, spd), t0 = now();
+      const go = travelMs(d, spd), t0 = now(), fare = on(20) ? tripCost(me, kind) : 0;
+      if (!canPay(me.res, { money: fare })) return err(`${kind === 'explore' ? 'This trip' : 'Landing there'} costs ${amtText({ money: fare })}.`);
       if (kind === 'tour') {
         const n = Math.min(CFG.tour.seats, Math.floor(from.colony.pop - CFG.tour.keepHome));
         if (n < 1) return err(`${from.name} needs more than ${CFG.tour.keepHome} colonists before anyone can go on holiday.`);
@@ -3042,6 +3331,8 @@ function api(key, name, body) {
       }
       ship.mission = { type: kind, from: ship.at, to: target.id, depart: t0, arrive: t0 + go, leave: t0 + go, back: kind === 'station' ? null : (kind === 'colonize' ? t0 + 2 * go : t0 + 2 * go) };
       if (kind === 'colonize') ship.mission.back = t0 + 2 * go; // only used if it can't land
+      if (on(20) && kind === 'explore') me.trips = (me.trips || 0) + 1;
+      if (fare) { pay(me.res, { money: fare }); if (kind === 'colonize') ship.mission.paid = fare; } // paid back if it can't land
       save();
       return ok(key, null, { eta: go });
     }
@@ -3215,6 +3506,16 @@ function api(key, name, body) {
     case 'extrade': { // buy or sell shares: { biz | col, n, sell }
       if (!on(17)) return err('Unknown request.');
       const e = exTrade(key, body); if (e) return err(e);
+      save(); return ok(key, null);
+    }
+    case 'bizgrow': { // stage 20: spend Money on your business's next level
+      if (!on(20)) return err('Unknown request.');
+      const e = bizGrow(key, String(body.biz || '')); if (e) return err(e);
+      save(); return ok(key, null);
+    }
+    case 'exstop': { // stage 20: sell all of these shares if the price falls to `at` (0 takes the order back): { biz | col, at }
+      if (!on(20)) return err('Unknown request.');
+      const e = mkSetStop(key, body); if (e) return err(e);
       save(); return ok(key, null);
     }
     case 'extalk': { // a rumour from the spaceport bar
@@ -3797,4 +4098,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };
+module.exports = { _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };

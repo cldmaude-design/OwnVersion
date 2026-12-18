@@ -162,6 +162,15 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Tests that check an older pet stage on purpose set `AEROCHAT_PET_STAGE` at the top, so a new stage (like the room pet in the strip) doesn't break them.
 - New sign-ups in a node test only work through `run.js` (it sets `AEROCHAT_TEST_SIGNUP=1`). Run a single file with that set, or through `run.js <name>`.
 
+### Stage 20
+- Build the engine alone first (a scratch file, no game) and compare it with real recorded data: the mini game's price lists gave targets (daily move, moves over 10%, rallies a month) and a tuned market in seconds instead of minutes.
+- Say which "month" you mean. 28 real days are 168 market days of 4 hours; a table without that word confused everybody.
+- Give a background system its own dice per step (`rng(seed ^ step)`): catching up late gives the same prices as being there, and no other roll in the game shifts.
+- Check every discount against every selling price: a 5% Co-owner discount with a 3% selling fee was an endless profit.
+- Measure prices against what a new player has: plain casual holds 170 Money on day 1 and 3,700 on day 5. Founding costs of 2,500 and 20,000 cut day-28 buildings by 15 to 23%; 500 and 5,000 cut nothing.
+- A test that swaps saved state for a copy leaves old references behind: fetch the object again.
+- A full test run takes about 10 minutes on 2 cores, so a 10-minute limit cuts off the last test and leaves its Electron window holding the port. The next run of that test then hangs. Run `all` in the background without a limit, and close leftovers (`pgrep -f tests/<name>`).
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

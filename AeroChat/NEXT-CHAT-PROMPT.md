@@ -1,42 +1,43 @@
-# Star Colonies: prompt for the next chat (plan stage 20)
+# Star Colonies: prompt for the next chat (after stage 20)
 
-Repo: mickyy212/TestBuild. Plan stage 20 of Star Colonies: Money that runs the economy. Read `AeroChat/STAGE-20-MONEY-PLAN.md` first, then the results at the end of `AeroChat/STAGE-19-PLAN.md` and the lessons in `AeroChat/DEVELOPING.md` (stage 19). Use the code map; read only the functions you need.
+Repo: mickyy212/TestBuild. Stages 14 to 20 of Star Colonies are built, tested and pushed on `claude/aero-month1`. Read the results at the end of `AeroChat/STAGE-20-MONEY-PLAN.md` and the stage 20 lessons in `AeroChat/DEVELOPING.md` first. Use the code map; read only the functions you need.
 
 ## Where things stand
-- Stages 14 to 19 are built, tested and pushed on `claude/aero-month1`. Stage 19 = a safety net and Money for defense: a colony that loses a raid outright gets 20 hours with no new raid; Hired guards (+12% defense for one raid, 6 Money per point of raid strength) by hand on the raid card, or as an optional standing purchase while away (under 95% to hold, at most 2 a day).
-- Sim branch `claude/hybrid-sim-month1`: bots play stage 19 (bots that leave orders turn the guards on; unskilled bots don't).
-- Expected heads: both branches at the stage 19 commits (the one that adds this file on `claude/aero-month1`). Fetch first; if anything is newer, tell me.
-- Small misses from stage 19, all near the line: regular unskilled late raids 66.6 against 65, plain casual two losses in a day 50% against under 50, plain casual late raids +3.1 for both ideas. Open miss from stage 18 not moved: plain casual elite wins about 15 against 18.
-- Idea 5 (neighbour bonuses) waits: buildings in the sim follow logins, not output, so it needs an output target and a "where does it go" choice on the build screen. See STAGE-19-PLAN.md.
-- Stage 19 guards now cost plain players about 30k Money a month: count that in when you size Money for stage 20.
+- Stage 20 = Money runs the economy: a living market with traders, news, rallies and panics (a market day is 4 real hours), three trading planets, business levels, sell orders, goods prices that move, Money in upgrades and expeditions.
+- Sim branch `claude/hybrid-sim-month1`: bots play stage 20 (unskilled don't invest, plain spread their Money, smart use rumours and bargains).
+- Expected heads: both branches at the stage 20 commits (the one that adds this file on `claude/aero-month1`). Fetch first; if anything is newer, tell me.
 
-## Stage 20 (order decided, details still need my yes)
-- First go through the whole Whiterun mod for ideas (`whiterun-reference/` on main), as STAGE-20-MONEY-PLAN.md says, not only its list of 11.
-- Then a plan with sim numbers per idea (prototype as a temporary civ.js copy, never committed) and targets. Ask me: are the targets right, and which ideas go in this stage. Also confirm crystal at the Market (that plan's first open question).
+## Check this first: the Co-owner share bug
+- The bug (stages 17 to 19): a Co-owner buys shares 5% off (`bizTierOff`) and sells them at 97% or 98% (`bizSell`, `bizSellBoom`), so buying and selling over and over makes endless Money.
+- The fix: from stage 20 trades go through `mkTrade` in `civ.js`, which has no stake discount and moves the price against you. `exTrade` must hand over to it (`if (on(20)) return mkTrade(...)`) before its own discount line.
+- Check that it's in: `lightStage` is 20 or more in `civ.js`, stage 20 isn't in `stagesOff`, and `node tests/run.js civ-live` passes "a Co-owner can't buy cheap and sell dear" and "two friends can't pump a price for profit". Tell me the result in one line before anything else.
+- The old rule is still there for stages 17 to 19. Never release 17, 18 or 19 without 20, or ask me to fix it there first. Keep both checks when you change the market.
 
-## Steps
-1. Efficiency check first (DEVELOPING.md): reuse what stage 17 ported (tickers, stakes, dividends, booms and busts, the Orbit Ledger). Show it in a few lines with the plan.
-2. Rules behind `on(20)`, every number in CFG.
-3. Sim bots on `claude/hybrid-sim-month1` for anything new (any new raid condition also goes in the sim's `win()`).
-4. Tests: a `civ-*-test.js` and a `ui-*-test.js` for the stage (add both to the lists in tests/run.js; next free test port is 8833, never 8791), hash check that stages 8, 11 to 19 give the same sim output.
-5. Sim at 40 galaxies to tune, one 100-galaxy run at the end; full test run; push both branches; lessons into DEVELOPING.md; results into STAGE-20-MONEY-PLAN.md; a prompt for the next stage.
+## Pick the next stage with me
+Show me a short list with sizes and what each does for the goal, then wait for my choice:
+1. Neighbour bonuses for buildings (idea 5 in STAGE-19-PLAN.md): needs an output target and a "where does it go" choice.
+2. The art fixes from the Hybrid art review: black boxes in raid choices, orders and roles (`.cv-prep`), emoji without a pixel icon, colonists walking over building names.
+3. Market extras: co-owner perks, a festival that starts a rally, goods prices that follow a planet's mood, sieges.
+4. Something for players who hoard Money (unskilled bots end with about 200k).
+5. A play test of stages 14 to 20 on a copy before going live.
+
+## Steps for a stage
+1. Efficiency check first (DEVELOPING.md), shown in a few lines with the plan. 2. Plan with sim numbers and targets, then my yes. 3. Rules behind `on(21)`, every number in CFG. 4. Bots on the sim branch. 5. A `civ-*-test.js` and a `ui-*-test.js` (both in tests/run.js; next free port 8834, never 8791). 6. Hash check that stages 8 and 11 to 20 give the same sim output. 7. Sim at 40 galaxies to tune, one 100-galaxy run at the end; full test run; push both branches; lessons, results and a new prompt.
 
 ## TIME
-- Before any job over 2 minutes: say how long. Twice as long = probably stuck: stop and check.
-- Safety check at 15+ minutes on one task: find a faster way that is still accurate. Tell me in one line what is left.
-- Sim speed: 40 galaxies × 28 days take about 10 s per play style on 4 cores; 100 galaxies, all six styles, about 3 minutes running three at a time (stage 19: about 4 minutes).
+- Before any job over 2 minutes: say how long. Twice as long = probably stuck: stop and check. At 15 minutes on one task: find a faster way, tell me in one line what is left.
+- On 2 cores: 100 galaxies, six play styles, two stages take about 4 minutes; the full test run about 10 minutes (run it without a time limit).
 
 ## RULES
-- NO CODE before my yes on the stage 20 details (targets and which ideas).
-- Push only to `claude/aero-month1` and `claude/hybrid-sim-month1`, only when tests pass. Fetch first, never overwrite.
+- NO CODE before my yes on the details. Push only to `claude/aero-month1` and `claude/hybrid-sim-month1`, only when tests pass. Fetch first, never overwrite.
 - Don't touch aerochat, aerochat-legacy, claude/aero-ultralight, GO-LIVE.md, tools/golive-copy.js, galaxy2 or my real world.json.
 - Every number in CFG, every rule behind `on(stage)`. Stages 8, 11, 12 and 13 must not change.
 - Play-and-leave must mostly work, a lost fight must explain itself, no daily must-dos.
-- Result far from target: stop and tell me. Short replies, plain English.
+- Say "real days" or "market days", never just "a month". Result far from target: stop and tell me. Short replies, plain English.
 
 ## TESTS and SIM
-- `cd AeroChat && node tools/cloud-setup.js` once, then `NODE_OPTIONS="-r /root/.aerochat-tests/map.js" node tests/run.js quick` (or `all`, about 7 minutes). `node --check` a new screen test first.
-- Sim (from the sim branch checkout): `node tools/hybrid-sim.js --runs 40 --days 28 --civ <path to civ.js> --players casual:3` (or `regular:1`), `--stage N`, `--set name=value` (plain numbers only), `--json out.json`; then `node tools/sim-summary.js name=out.json`. Elite wins per player: count `S.elites` with `won` in the json, divided by the players.
+- `cd AeroChat && node tools/cloud-setup.js` once, then `NODE_OPTIONS="-r /root/.aerochat-tests/map.js" node tests/run.js quick` (or `all`). `node --check` a new screen test first.
+- Sim (from the sim branch checkout): `node tools/hybrid-sim.js --runs 40 --days 28 --civ <path to civ.js> --players casual:3` (or `regular:1`), `--stage N`, `--set name=value` (plain numbers only), `--json out.json`; then `node tools/sim-summary.js name=out.json`.
 - Play styles: unskilled `UNSKILLED=1`, plain = default, smart `SMART_PREP=1 SMART_SUPPLY=1 DEF_FIRST=1`.
 
 ## GOAL
