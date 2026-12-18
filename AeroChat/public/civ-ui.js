@@ -3206,7 +3206,7 @@ window.AeroCiv = function (A) {
     energy: 'Having more power than your buildings use. Build Energy Generators.',
     env: 'Oxygen Gardens, Water Purifiers, the Climate Stabilizer and the Environment Shield make the planet nicer.',
     tech: 'Research Labs and the Spaceport make life easier.',
-    infra: 'Storage, Trade Markets, parks, turrets, the Environment Shield and decorations. Mines add 1 here too, but take 1 away as Industry.',
+    infra: 'Storage, Trade Markets, parks, turrets, the Environment Shield and decorations.' + (lit(5) ? ' Mines add 1 here too, but take 1 away as Industry.' : ''),
     pet: 'Your pet lives in one colony and cheers it up. A happy, grown pet helps more; a sick one can’t help.',
     industry: 'Mines and the Spaceport make the planet less pleasant, 1 point per level. The Clean Extraction research removes this.',
   };

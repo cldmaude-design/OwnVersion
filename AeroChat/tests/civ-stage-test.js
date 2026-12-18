@@ -97,7 +97,7 @@ const RULES = { // rule: [its stage, is it on?]
   'two waves': [3, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'crystal'); i.hitAt = clock - 1; g.N('state'); return g.pn.reports[0].waves === 2; }],
   'overflow': [4, g => { reset(g, [['dome', 5], ['solar', 5], ['mine', 5]]); g.home.deposits[0] = { res: 'metal', rich: 2 }; if (g.W.light.start[4]) g.W.light.start[4] = clock - 99 * H; g.home.colony.buf = { metal: civ._derive(g.home).caps.metal }; g.pn.res.metal = 0; g.home.colony.t = clock - 5 * H; civ._settle(g.home); return g.pn.res.metal > 0; }],
   'wilting': [4, g => { reset(g, [['dome', 1], ['farm', 2], ['solar', 2]], { plots: [{ crop: 'corn', planted: clock - 90 * H, ready: clock - 80 * H }] }); return g.N('colony', { planet: g.home.id }).colony.plots[0].wilt !== null; }],
-  'research pairs': [5, g => { reset(g, BASE); g.pn.tech = ['deepspace']; g.pn.research = null; Object.assign(g.pn.res, { science: 9999, titanium: 999, quantum: 99, alientech: 99 }); return !g.N('research', { tech: 'survey' }).error; }],
+  'research pairs': [5, g => { reset(g, BASE); g.pn.tech = ['deepspace']; g.pn.research = null; Object.assign(g.pn.res, { science: 9999, titanium: 999, quantum: 99, alientech: 99, money: 9999 }); return !g.N('research', { tech: 'survey' }).error; }],
   'the pairs in the rule book': [5, g => Object.values(g.N('state', { static: true }).static.TECH).some(t => t.alt || t.excludes)],
   'industry cost': [5, g => { reset(g, [['dome', 1], ['mine', 5]]); if (g.W.light.start[5]) g.W.light.start[5] = clock - 99 * H; return civ._derive(g.home).hab.industry < 0; }],
   'Emergency Shield': [6, g => { reset(g, BASE); civ._spawn(g.home.id, 'blob'); return !g.N('bubbleshield', { planet: g.home.id }).error; }],
@@ -128,11 +128,12 @@ const RULES = { // rule: [its stage, is it on?]
   'packs, Commander and the new sky': [13, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ROLES || b.PACKS || b.COSMETICS['sky:forge'] || b.THEMES.forge || (s && s.ranks[2].open)); }],
   'the Galaxy Exchange': [17, g => { const b = g.N('state', { static: true }).static; return !!(b.EXCH || (g.N('hub').hub || {}).exchange || !/Unknown request/.test(g.N('extalk').error || '')); }],
   'the Galaxy Market': [16, g => { const b = g.N('state', { static: true }).static; return !!(b.MARKET || 'market' in g.N('state').me || !/Unknown request/.test(g.N('market', { res: 'metal' }).error || '')); }],
+  'the research tree lasts a month': [25, g => { const b = g.N('state', { static: true }).static; return b.TIER_COST[5].mins === 2400 && b.TIER_COST[3].mins === 40; }],
   'patrol weeks after the month': [15, g => { const s = g.N('hub').hub.season; return !!s && s.weeks.some(w => w.patrol); }],
   'the Hive Ark, the monument and Hero': [14, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ARK || b.COSMETICS['flag:ark'] || b.THEMES.starfall || 'ark' in g.N('state').me || (s && s.ranks[3].open) || !/Unknown request/.test(g.N('monument').error || '')); }],
   'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

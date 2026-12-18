@@ -298,6 +298,8 @@ const CFG = {
   farmSell: 0.04,           // harvests on a Farm colony are sold too: this much Money per Food
   farmRoom: 0.1,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
+  // stage 25: the research tree lasts about a month (owner, 2026-12-18). Deep research goes on after it
+  techMins25: [0, 5, 15, 40, 480, 2400], // minutes by tier. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
   // social
@@ -3265,12 +3267,14 @@ function staticView() {
     S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
     S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
   }
+  if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { ...x, mins: tierMins(t) });
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
 const techCost = id => { const t = TECH[id].t, c = TIER_COST[t].cost, m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
-const techMs = id => Math.round(TIER_COST[TECH[id].t].mins * 60000 / CFG.speed);
+const tierMins = t => on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stage 25
+const techMs = id => Math.round(tierMins(TECH[id].t) * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }
 const shipUpgradeCost = s => {
   const c = scaleAmt(shipBase(s.cls), 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));

@@ -254,6 +254,32 @@ Left out from the mod: guards, bribes, NPC buyers, real-time prices and anything
 
 Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 20,000 Metal, put spare Money above 40,000 into shares, rescue their own, back their side; stage 16 → 17): raids won from day 15 casual:3 89.7% → 89.0%, regular:1 95.7% → 95.5%, group 96.3% → 96.2%. Bots opened about 3 businesses each by day 28 and bought 12,000 to 47,000 Money in shares. Day-28 Money 44,000 to 46,000 (was 49,000 to 54,000), the rest sits in shares. Stages 8 and 11 to 16 play exactly as at `d2bdbee`. Tests: `civ-exchange-test` (50 checks), `ui-exchange-test` (port 8830), `civ-stage-test`.
 
+## Stage 25: the research tree lasts about a month (2026-12-18, branch `claude/research-month`)
+Status: built, **not live**, merged into `claude/explore-pacing` on 2026-12-18 (final times). Owner's wish: new unlocks for 28 to 30 days, deep research (stage 24) goes on after the tree.
+Made from `claude/stage-24-choices` + `claude/tutorial-update`. `CFG.lightStage` is 25 there, so merging turns it on; 24 gives the old times back.
+| Tier | Before | Now |
+|---|---|---|
+| 1, 2, 3 | 5, 15, 40 min | the same |
+| 4 | 1.5 h | 8 h |
+| 5 | 3 h | 40 h |
+Costs are the same. Dial: `techMins25`. Research that is already running keeps its old end time. Nothing finished is taken away.
+
+Sim, 80 galaxies, 28 days (guessed players; +- is the margin of chance):
+| | Regular, alone: before / now | Three casual: before / now |
+|---|---|---|
+| Tree done (median) | day 13 / 21 | day 17 / 26 |
+| Raids won, week 2 | 92.0 / 91.8% | 89.0 / 86.8% (+-2.0) |
+| Raids won, week 4 | 85.0 / 83.5% (+-3.2) | 78.3 / 74.9% (+-2.0) |
+| Building levels, day 28 | 536 / 510 (+-20) | 572 / 559 (+-24) |
+| Deep research levels, day 28 | 27 / 19 | 17 / 4 |
+| Science held, day 28 | 71k / 214k | 122k / 173k |
+
+- `claude/aero-pacing`'s times (x3, x8, x12 on tiers 3 to 5) ended the tree on the same day but cost 3 to 4 points of raids in week 2, because Auto-Turrets and the warships came later.
+- Slower still (tiers 3 to 5 at 6, 24 and 48 h: day 26 regular, 32 casual) cost about 10% of the building levels.
+- Weak spots: Science piles up while a long research runs; the Null Legion gets harder for a lone regular player in weeks 3 and 4 (59 / 50.5%, +-8).
+- The slower building levels and planet surveys of `claude/aero-pacing` are NOT in this.
+- Tests: all 75 files passed (2 of them in a run that was cut off, the other 73 in a second run on the same code). The page shows the new times by itself.
+
 ## Stage 21: art fixes (2026-12-17, branch `claude/hybrid-art-fixes`, on top of stage 19)
 Looks only, approved by the owner: no rules, requests or saves change. **There is no `on(21)`: the fixes always show, and `CFG.lightStage` stays at 19.** Stage 20 (Money) is not built, so don't raise the switch to 21 for this.
 - **Cards:** `.cv-prep`, `.cv-scout` and `.cv-ranks` have a thin blue edge, round corners and gloss instead of black borders.
@@ -317,7 +343,23 @@ Numbers are in `CFG` under "the ultralight update".
 - Cloud session: `node tools/cloud-setup.js` once, then use the line it prints. Put its `NODE_OPTIONS` in front of **every** run: "Cannot find module C:/Users/…" means it was missing.
 
 ## Stage 25: paced exploring and settling, selling any amount (2026-12-18, branch `claude/explore-pacing`)
-Status: done, not live, on top of the live build (`LIVE-NOW.md`, stage 24). Stage 25 = this + slower research (`claude/research-month`, its numbers are still being worked out in another chat, so it is NOT merged here). Both use `on(25)`. A trial merge of 124de47 clashed in one spot, the end of `staticView` in civ.js (keep both sides); all 39 rules tests passed. Sim of the trial merge, regular:1, 60 galaxies, 28 days: raids won from day 15 85.2% → 84.7%, building levels 505 → 500. The old slow exploring (`claude/aero-pacing`, also called stage 15) was never merged; only its exploring part came over.
+Status: done, **not live**, on top of the live build (`LIVE-NOW.md`, stage 24). Two parts, both behind `on(25)`:
+- **25A** = exploring, settling, selling any amount. Without the research change it is commit 6549249.
+- **Research** = the month-long tree (124de47), merged here. The tip of this branch has both. Clash: end of `staticView` in civ.js, both sides kept.
+
+Sim, 40 galaxies, 28 days (+- = margin of chance of the change from stage 24):
+| | Regular alone: 24 / 25A / both | Three casual: 24 / 25A / both |
+|---|---|---|
+| Raids won, day 8 to 14 | 91.5 / 94.0 / 92.1% (+-4) | 90.2 / 91.2 / 89.3% (+-2) |
+| Raids won from day 15 | 86.2 / 88.0 / 85.9% (+-4) | 84.9 / 84.2 / 82.9% (+-2) |
+| Raids won, week 4 | 84.1 / 85.4 / 85.4% (+-5) | 82.0 / 81.4 / 79.7% (+-3) |
+| Building levels, day 28 | 500 / 518 / 495 (+-25) | 507 / 485 / 471 (+-26) |
+| Tree done (median day) | 16 / 15 / 24 | 21 / 21 / 28 |
+| Science held, day 28 | 53k / 48k / 186k | 90k / 78k / 112k |
+
+Only clear costs of both together: three casual players build about 7% less by day 28, and a lone regular player piles up Science.
+
+The old slow exploring (`claude/aero-pacing`, also called stage 15) was never merged; only its exploring part came over.
 
 | Rule | Numbers | Where |
 |---|---|---|

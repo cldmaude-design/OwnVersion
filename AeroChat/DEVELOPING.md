@@ -204,6 +204,11 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Two chats can build the same stage number. Fetch and look for a branch with the same stage before starting, and again before pushing.
 - Group sims (`casual:3`, `regular:6`) take many times longer than solo ones. Start with solo.
 
+### Stage 25 (research lasts a month)
+- To compare pacing, copy civ.js once per variant and change one table; 80 galaxies x 28 days x 2 player kinds take about 3 minutes a variant. Tech count per day is in `daily[].tech`.
+- With 24 galaxies the difference between variants was inside the margin of chance. Compute that margin (resample the galaxies) before choosing.
+- Check an old branch for a finished idea before building it: the slow research was already on `claude/aero-pacing`, never merged.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
