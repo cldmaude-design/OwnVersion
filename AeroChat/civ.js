@@ -85,7 +85,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 24,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 25,
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -293,6 +293,8 @@ const CFG = {
   farmSell: 0.04,           // harvests on a Farm colony are sold too: this much Money per Food
   farmRoom: 0.1,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
+  // stage 25: the research tree lasts about a month (owner, 2026-12-18). Deep research goes on after it
+  techMins25: [0, 5, 15, 40, 480, 2400], // minutes by tier. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
   // social
@@ -3233,12 +3235,14 @@ function staticView() {
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
+  if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { ...x, mins: tierMins(t) });
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
 const techCost = id => { const t = TECH[id].t, c = TIER_COST[t].cost, m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
-const techMs = id => Math.round(TIER_COST[TECH[id].t].mins * 60000 / CFG.speed);
+const tierMins = t => on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stage 25
+const techMs = id => Math.round(tierMins(TECH[id].t) * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }
 const shipUpgradeCost = s => {
   const c = scaleAmt(shipBase(s.cls), 0.6 * CFG.shipUpgradeGrowth ** (s.lvl - 1));

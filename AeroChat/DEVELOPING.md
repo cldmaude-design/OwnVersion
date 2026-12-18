@@ -195,6 +195,11 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Never shuffle a build list with big targets for the random player: thirty turrets first is not a random player (39 levels instead of 280).
 - When the sim skips time, every new clock in the game needs a line in `wake()`. `--verify --runs 4` shows it in 15 seconds.
 
+### Stage 25 (research lasts a month)
+- To compare pacing, copy civ.js once per variant and change one table; 80 galaxies x 28 days x 2 player kinds take about 3 minutes a variant. Tech count per day is in `daily[].tech`.
+- With 24 galaxies the difference between variants was inside the margin of chance. Compute that margin (resample the galaxies) before choosing.
+- Check an old branch for a finished idea before building it: the slow research was already on `claude/aero-pacing`, never merged.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
