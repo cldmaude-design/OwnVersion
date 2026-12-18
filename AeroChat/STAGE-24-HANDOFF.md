@@ -1,12 +1,6 @@
-# Stage 24: every resource useful, every choice real (handoff, 2026-12-18)
+# Stage 24: every resource useful, every choice real (handoff, 2026-12-18, finished)
 
-Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (business deals included). **Pushed as its own branch. Not live, not merged.** `CFG.lightStage` is 24 here, so merging this branch into the live build turns it on. Every rule is behind `on(24)`, every number in CFG under "stage 24".
-
-## CHECKPOINT (2026-12-18, 03:45, work in progress)
-Done: all 37 screen tests pass (ui-light and ui-civ56 were outdated tests); stages 8 and 11 to 20 give the same sim output as `claude/hybrid-pets`, checked before the first tuning round, so check again; `--verify` is exact (the sim slept through market days); endless Money on the Exchange closed for stage 24 (the live game, stage 20, still has it: buy a crashed business in bits, sell in one go, about +25% each time).
-First tuning round is in: dearer rares and cheaper Money for deep research, land costs Crystal, plating costs Titanium, 3 more spots on Crystal worlds, EMP Grid +25%, water makes room, a Farm sells part of its harvest.
-Still to do: Farm is too strong and Factory too weak, the Tourist Liner earns nothing, deep lines and raid preparations not settled; final sims, before and after table, ten insights, full tests, docs. Compare choices with `STUDY=1 node tools/hybrid-sim.js ... --json x.json && node tools/sim-study.js x.json`.
-The sections below are from BEFORE this work.
+Branch `claude/stage-24-choices`, made from `claude/hybrid-pets` at b8872a3 (nothing newer there). **Not live, not merged.** `CFG.lightStage` is 24 here, so merging this branch into the live build turns it on. Every rule is behind `on(24)`, every number in CFG under "stage 24". Titanium stays out of the Market.
 
 ## Owner's requests (all from one chat)
 1. Every resource useful enough to exist; every choice a real one.
@@ -21,66 +15,85 @@ The sections below are from BEFORE this work.
 ## What is built
 | Problem | Answer |
 |---|---|
-| Perennial Strains stopped the Auto-Replanter | It now brings crops in after half the usual window (`perennialWait`) |
-| Science, Crystal, Titanium, Quantum, Alien Tech had no late use | Deep research: six endless lines, one per branch, opened by that branch's tier 5 (`DEEP`). Top building levels need Crystal and Quantum. Alien Forge: 3 Alien Tech gives 60 Titanium |
-| Orbital Assembly lost to Terraforming | Crews go on with the next level by themselves, +15% colony defense, repairs take half as long |
-| Excavators, Deterrence Grid, Rare Planet Detection, Long-Range Survey | Stronger or new effects (`TECH24`) |
-| Divert power was worse than a fitting order | It keeps the order's higher bonus |
-| Lush and Ocean homes the same | Lush 15% more room, Ocean +40% Money from taxes and markets |
-| Farm and Factory roles weak | Farm 35% more room; Factory one more construction and +20% from businesses there |
-| Four business kinds the same | Each earns by its surroundings (`BIZ_SITE`), grows on other resources (`BIZ_GROW`) and has a perk (`BIZ_PERK`) that Partners and Co-owners share |
-| Habitability buildings useless after day 7 | Comfort: points past the cap open up to 5 more spots. Decorations take no spot |
-| Storage, Water Purifier, Cargo Ship, Tourist Liner | Storage protects the stockpile; water speeds crops; docked cargo ships lift business takings; tours pay an hour of the host colony's Money |
-| Losing cost nothing | Levels lost = 7% + 45% x severity of the colony; more stolen; the colony is damaged (half production, no building) until repaired or paid for. A raid of strength 200+ with severity 0.5+ destroys a colony even with ships there. Never the home, and not when the owner has been away a day or more |
-| Money bought no growth | Land: Money buys up to 10 more building spots per colony. Research and buildings from level 3 cost Money |
-| Business returns | First business 3,000 Money + 3,000 metal, each next one x2. Takings 2,500 a day at price 100. Other players' shares pay 0.8% a day plus the cut. Cap x0.25 in your own, x1.5 in others'. Levels 4 and 5 need 10,000 / 25,000 from backers (not for a lone player) |
-| Warships | Flame Corvette (2x Gloom Swarm, Blight Spores), Lance Frigate (2x Shard Hive, Null Legion), Shield Tender (+15% to ships beside it, 2 count) |
+| Science and the rares had no late use | Deep research: six endless lines, one per branch (`DEEP`), each opened by that branch's tier 5. Top building levels need Crystal and Quantum, land costs Crystal, Hull plating costs Titanium, Turret ammo Crystal (`SUP24`). Alien Forge: 3 Alien Tech gives 60 Titanium |
+| Perennial Strains stopped the Auto-Replanter | It now brings crops in after half the usual window |
+| Tier 5 pairs had a dead half | `TECH24`: Detection +20% Money and more from elite raids; Survey: docked Explorers find rares; Orbital Assembly: crews go on alone; EMP +20% defense; Deterrence 30% fewer raids; Star Cruiser Plans +20% ship attack |
+| Homes alike | Lush 15% more room, Ocean +40% Money, Crystal 3 more building spots, Desert as before |
+| Roles weak | Farm sells part of its harvest and has 10% more room; Factory one more construction, 50% more storage, +50% from businesses there |
+| Four business kinds the same | Each earns by its surroundings (`BIZ_SITE`), grows on other resources (`BIZ_GROW`), and has a perk (`BIZ_PERK`) shared with Partners and Co-owners |
+| Habitability buildings useless after day 7 | Comfort: every 10 points past the cap is one more spot, up to 12. Water Purifiers also make room for 3 colonists a level |
+| Research Lab displaced turrets | +1.5% colony defense per level, up to 20% |
+| Seal and Shelter never worth it | Both +20% defense. Seal: nothing stolen and the colony can't be destroyed. Shelter: nobody dies, half the building damage, half the repairs. Also as standing orders |
+| Tourist Liner | A holiday earns 5 hours of the Money the host colony makes, the host gets half of that |
+| Losing cost nothing | Levels lost = 7% + 45% x severity; more stolen; the colony is damaged (half production, no building) until repaired. A raid of strength 200+ with severity 0.5+ destroys a colony even with ships there. Never the home, and not when the owner has been away a day or more |
+| Money bought no growth | Land: up to 15 more spots per colony. Research, and buildings from level 3, cost Money |
+| Warships | Flame Corvette, Lance Frigate, Shield Tender |
 
-Tried and removed: hired building crews for Money. They added no growth, because building spots are the limit.
+## Endless Money: found and closed (stage 24 only)
+**The live game (stage 20) still has the first five. Ask the owner before fixing them there.**
+1. A trade moved the price by at most 30%, so buying a crashed business in bits and selling in one go made about 25% each round, alone or with a friend. Now one curve (`mkSlide`): 0 of 4,212 round trips make a profit.
+2. A takeover paid all shares at today's price: a friend could drive it up first (+9%). Now they get what the shares would really fetch.
+3. A bidding war's stake became shares at today's price. Now at the curve (`mkStake`).
+4. A third business on a colony pulled its planet ticker towards 100. Now the ticker stays.
+5. Planet shares could be bought while a business there was bust, just before a rescue. Not any more.
+6. Shares now pay for full days held (`X.low`), at the day's average price. Buying just before payday: 93,000 a day, honest backing 145,000, doing nothing 138,000 (two friends with three grown businesses each).
+7. A construction or research from before stage 24 gives back only what it cost then.
 
-## Measured (sim, casual:3, 28 days; bots are guesses)
-- Old build: science 8% used, crystal 5%, titanium 9%, quantum 1%, alien tech 0%. During tuning: 55%, 46%, 25%, 27%, 22%. **Not measured again after the last changes (land, cheaper businesses).**
-- Raids won in weeks 3 and 4, last full run of all three styles: none 64%, some 86%, advanced 94%. After land and cheaper businesses: some 78%, advanced 90%, **none not run again**.
-- Without businesses: 54 fewer building levels (306 against 360).
-- 20,000 Money held 28 days: trading planet +53%, another player's level 1 business +165%. A level 1 business earns its owner about 120,000.
-- Terraforming against Orbital Assembly: no measurable difference in levels (was 58). **Forks, homes, roles and orders were last compared before land and cheaper businesses.**
+## Measured (bots are guesses; 28 days; final rules)
+| | none | some | advanced |
+|---|---|---|---|
+| Casual: raids won in weeks 3 and 4 | 67% | 80% | 90% |
+| Casual: building levels on day 28 | 299 | 591 | 624 |
+| Casual: levels lost to raids | 94 | 87 | 43 |
+| Regular: raids won in weeks 3 and 4 | 64% | 86% | 92% |
+| Regular: building levels on day 28 | 438 | 720 | 683 |
+180 casual and 72 regular players per column. Regular advanced players grow about 5% less than 'some': they own fewer colonies (3.4 against 3.7) and spend more on defense.
 
-## STILL WEAK (fix, prove or remove these)
-Resources (share of what is earned that gets spent, some-strategy casual players, measured before land and cheaper businesses):
-| Resource | Spent | State |
+Before and after (some strategy, casual). Share of a resource that gets used:
+| | Before | After |
 |---|---|---|
-| Alien Tech | 22% | WEAK. No specific fix planned yet |
-| Titanium | 25% | WEAK, and uneven: some players have almost none, others thousands. Stays out of the Market (owner's rule) |
-| Quantum | 27% | WEAK. No specific fix planned yet |
-| Crystal | 46% | Better (was 5%), not proven enough |
-| Science | 55% | Better (was 8%) |
-| Minerals, Energy, Metal, Money, Food | 73% to 96% | Good |
+| Science | 32% | 53% |
+| Crystal | 46% | 88% |
+| Titanium | 18% | 46% |
+| Quantum | 15% | 51% |
+| Alien Tech | 11% | 39% |
+| Minerals / Energy | 60% / 64% | 74% / 71% |
 
-Choices:
-| Choice | State |
-|---|---|
-| Farm role | WEAK. No measurable benefit over no role |
-| Deterrence Grid or EMP Grid | WEAK. Deterrence still wins about 4 fewer elite raids per player |
-| Rare Planet Detection or Long-Range Survey | NOT PROVEN. Both stronger, no clear difference measured |
-| Crystal home | Grows slower (about 26 levels), wins more elite raids. Check that it is a fair trade |
-| Four kinds of business | NOT TESTED against each other |
-| Six deep research lines | NOT TESTED against each other (`DEEPLINE=x` in the sim) |
-| Tourist Liner | NOT TESTED. The sim's players never use it |
-| Seal the stores, Shelter colonists | NOT TESTED as a choice during a raid. As standing orders they lose about twice as many raids |
-| Every building | Has a purpose, NOT PROVEN worth its cost |
+Choices (levels, Money in thousands, raids won; "after" from the last run in which that choice was compared):
+| Choice | Before | After |
+|---|---|---|
+| Farm / no role | 307, 559k, 78% / 301, 519k, 78% | 569, 1,739k, 70% / 536, 1,306k, 73% |
+| Factory / Fortress | 300, 594k, 76% / 296, 448k, 81% | 595, 1,838k, 70% / 536, 1,131k, 76% |
+| EMP / Deterrence / neither | 310, 79% / 310, 80% / - | 503, 80% / 494, 78% / 435, 70% |
+| Detection / Survey / neither (35 days, Detection then at 30%) | no difference | Money 3,953k / 3,596k / 3,324k |
+| Orbital / Terraforming | 319, 78% / 303, 80% | 541, 70% / 479, 79% |
+| Crystal / Desert / Lush / Ocean home | 288 / 295 / 300 / 323 levels | 524 / 505 / 505 / 532 levels |
+| Own business / none | Money 578k / 306k | 1,600k / 1,052k |
+| Tourist Liner / none | Money 520k / 538k | 1,381k / 1,197k |
+| Order that fits / Seal / Shelter | never compared | won 77 / 66 / 64%; levels lost 93 / 142 / 79; colonies destroyed 0.31 / 0.05 / 0.55 |
+Deep lines against none, 42 days: Clocks +14% goods, Optics +15% and Signals +21% Money, Xeno +6, Soil +5 and Frames +3 points of raids won.
+Warships, raids won with ships there: Flame Corvette 73% against Blight Spores (others 54 to 59%), Lance Frigate 71% against the Shard Hive (56 to 61%) and 39% against the Null Legion (25 to 29%), Interceptor 88% against Rust Reavers (Corvette 79%).
+Leaving a building out costs (levels): Turret 268, Market 144, Storage 135, Shield 58, Farm 33, Oxygen 26, Climate 24, Water 17, Park 13; Lab 8 but 17% of all goods. Decorations take no spot and make no measurable difference (12 +- 16).
+20,000 Money held 28 days: trading planet +63%, another player's level 1 business +208%. A level 1 business of your own (3,000) took in about 178,000.
 
-Strategy gap: raids were already like this before stage 24 (stage 20: 61 / 87 / 95% of late raids won by none / some / advanced; stage 24: 64 / 86 / 94%). What stage 24 changed is growth: building levels on day 28 were 219 / 208 / 199, then 201 / 278 / 247. With land and cheaper businesses some has 360 and advanced 387; **none was not run again, so the final gap is not confirmed.**
+## Not proven, or still weak
+- During a raid, when you are there, Divert power is best in about 19 of 20 fights; Seal and Shelter are for fights you expect to lose, and as standing orders. (Measured before labs helped the defense.)
+- Titanium and Alien Tech are still the least used, and uneven between players.
+- The Null Legion wins about 7 of 10 raids in which it meets a fleet, whatever the fleet.
+- Perennial Strains / Alien Botany and Clean Extraction / Excavators each beat neither by 6 to 11% in goods or Money; within a pair they are close.
+- Water Purifier and Park: 1.5 to 2 times the margin of chance, the other buildings more.
+- Small galaxies of 3 only; no lone player, no grinders, nothing past 49 days.
 
 ## Tests
-- `run.js node`: 38 of 38 files pass. New: `civ-choices-test` (52 checks, with 9,000 random moves; `SEED=n` for another game; 25 seeds had no crash, NaN or negative stock), `ui-choices-test` (port 8843).
-- `run.js ui` was stopped halfway: 13 files passed. `ui-light-test` failed 3 checks and `ui-civ56-test` had a step that found no Cheer button. HYBRID-LIVE-HANDOFF.md already lists a `ui-light-test` failure at "click Visit Bolt". Both stop at the same thing: finding a friend's planet on the star map by the owner's name, which c67c2e3 moved out of the planet's label. Probably the tests need updating, not the game; not confirmed. The rest of the list did not run.
-- Stages 8 and 11 to 20 gave the same sim output as before, checked before the business and warship rules went in, and 8, 14 and 20 again with the new sim. **Check all of them again against `claude/hybrid-pets`.**
+- `run.js node` 38 of 38, `run.js ui` 37 of 37. New: `civ-choices-test` (67 checks, 9,000 random moves; `SEED=n`), 37 different random games clean.
+- `ui-light-test` and `ui-civ56-test` failed on `claude/hybrid-pets` too: they looked for the owner's name in the star map label, which c67c2e3 moved to the hover text. The tests are fixed, the game was right.
+- Stages 8 and 11 to 20 give the same sim output as `claude/hybrid-pets` (md5, 6 galaxies each).
+- `hybrid-sim.js --verify` is exact again. The sim skipped the Exchange's market days; the old build had the same gap from stage 16 on.
 
-## To do
-1. Finish the screen tests; look into ui-light and ui-civ56 (do they fail on `claude/hybrid-pets` too?).
-2. Bug check: the hash check above, `hybrid-sim.js --verify --runs 2` (one seed differed between the fast and slow way in an early run: a missing `ex` record; find out if the old build does it too), more SEEDs.
-3. Final sim: none / some / advanced for casual and regular (`UNSKILLED=1`; default; `SMART_PREP=1 SMART_SUPPLY=1 DEF_FIRST=1`), then the comparisons again, then the ten insights.
-4. Look at: raids a bit harder for some-strategy players since land (78%); Alien Tech, Titanium and Quantum still the least used; crystal homes grow slower; whether each building earns its spot.
-5. Add lessons to DEVELOPING.md. Ask the owner before pushing to any existing branch or going live.
+## Before it can go live
+1. The owner's yes: merging turns stage 24 on for everyone.
+2. `sync.js server` from the PC: civ.js and the page change together, the chat restarts for a few seconds.
+3. Decide whether the live game gets the endless Money fix sooner.
 
-The sim for this stage is `tools/hybrid-sim.js` here (from `claude/hybrid-sim-month1` f3f324a, plus bots for stage 24 and takeovers). Switches: `NOBIZ=1`, `WARSHIP=lancer`, `DEEPLINE=xeno`.
+## The sim
+`tools/hybrid-sim.js` players use every stage 24 feature. `STUDY=1` gives every player a random option of each choice, `tools/sim-study.js` compares them from one run; `STUDY=role,biz` only those; `OPTIONS=skip=nothing/lab`; `PICK=role=farm` everybody the same; `OLDBOTS=1` the old players; `sim-study.js --use` for resources.

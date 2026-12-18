@@ -183,6 +183,18 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A test that swaps saved state for a copy leaves old references behind: fetch the object again.
 - A full test run takes about 10 minutes on 2 cores, so a 10-minute limit cuts off the last test and leaves its Electron window holding the port. The next run of that test then hangs. Run `all` in the background without a limit, and close leftovers (`pgrep -f tests/<name>`).
 
+### Stage 24
+- Compare all choices in ONE run: `STUDY=1` gives every simulated player a random option of each choice, `tools/sim-study.js` makes the table with its margin of chance. Two minutes instead of one run per option.
+- Always include "neither" and "skip it". Two halves of a pair that score the same can both be worthless: Detection and Survey were.
+- What limits growth decides what is worth anything. A park is worth nothing while spots are not the limit, and nothing again once the Comfort limit is full.
+- More growth means stronger raids (strength grows with levels squared): after every growth change, tune `raidSq24` again before reading the raid numbers.
+- A weak result can be the bot: one Explorer can't show what Survey does, and a bot that flips shares misses what backing friends pays. Check that the bot uses the thing.
+- A rule that clamps a price step is endless Money: buy in bits, sell in one go. Price along a curve, and test round trips of every size, alone and with a friend.
+- Anything paid at one moment of the day can be pumped just before it. Pay for what was held since the last payday, at the day's average.
+- Compare money schemes on the same market and the same days. One after another, the market's own growth looks like profit.
+- Never shuffle a build list with big targets for the random player: thirty turrets first is not a random player (39 levels instead of 280).
+- When the sim skips time, every new clock in the game needs a line in `wake()`. `--verify --runs 4` shows it in 15 seconds.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
