@@ -1,0 +1,34 @@
+// Stage 25B: the research tree lasts a month (tier 4: 8 h, tier 5: 40 h). Research already running keeps its old end time, finished research stays, the page shows the new times.
+process.env.AEROCHAT_LIGHT_STAGE = '24';
+const path = require('path'), fs = require('fs');
+const DATA = path.join(__dirname, 'testdata-civresearch25');
+fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
+const civ = require('C:/Users/Fekre/aero-chat/civ.js');
+const H = 3600000, MIN = 60000; let clock = new Date(2026, 11, 21, 12).getTime(); const realNow = Date.now; Date.now = () => clock;
+const results = [], check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x !== '' && !c ? ' — ' + JSON.stringify(x) : ''}`);
+civ.init({ dataDir: DATA, notify: () => {}, broadcast: () => {}, award: () => {}, spend: () => true, petOf: () => null }); civ._setRand(() => 0.5);
+const N = (t, d = {}) => civ.api('nova', 'Nova', { type: 'civ.' + t, ...d });
+N('found', { ptype: 'lush', name: 'Novaville' });
+const CFG = civ._cfg, W = civ._world(), pn = W.players.nova; W.nextEventAt = clock + 9999 * H;
+Object.assign(pn.res, { food: 1e6, metal: 1e6, minerals: 1e6, energy: 1e6, money: 1e6, science: 1e6, crystal: 1e5, titanium: 1e5, quantum: 1e5, alientech: 1e4 });
+const quiet = () => { W.invasions = []; for (const id in W.planets) if (W.planets[id].colony) W.planets[id].colony.lastInv = clock; pn.seen = clock; };
+const TECH = N('state', { static: true }).static.TECH, byTier = t => Object.keys(TECH).filter(k => TECH[k].t === t);
+const T5 = byTier(5).filter(k => !TECH[k].alt), done4 = byTier(4)[0];
+pn.tech = Object.keys(TECH).filter(k => TECH[k].t < 5 && k !== done4).concat(done4); // everything below tier 5 finished
+const len = () => pn.research && (pn.research.done - pn.research.started) / MIN, lab = len;
+quiet(); let r = N('research', { tech: T5[0] });
+check('stage 24: a tier 5 research starts', !r.error, r.error);
+const old = pn.research && pn.research.done, oldMins = lab();
+check('stage 24: it takes under 40 h', oldMins < 2400, oldMins);
+const had = pn.tech.length;
+CFG.lightStage = 25; clock += 10 * MIN; quiet(); N('state');
+check('stage 25: the running research keeps its old end time', pn.research && pn.research.done === old, pn.research);
+check('stage 25: finished research stays', pn.tech.length === had && pn.tech.includes(done4));
+const S = N('state', { static: true }).static;
+check('stage 25: the page shows 8 h and 40 h', S.TIER_COST[4].mins === 480 && S.TIER_COST[5].mins === 2400 && S.TIER_COST[3].mins === 40, S.TIER_COST.map(x => x && x.mins));
+clock = old + MIN; quiet(); N('state');
+check('the old research finishes at its old time', !pn.research && pn.tech.includes(T5[0]), pn.research);
+r = N('research', { tech: T5.find(k => !pn.tech.includes(k) && !(TECH[k].excludes || []).some(x => pn.tech.includes(x))) });
+check('stage 25: the next tier 5 research takes about 40 h', !r.error && Math.abs(lab() - 2400 / (1 + 0)) < 2400 * 0.5 && lab() > oldMins, [r.error, lab()]);
+fs.rmSync(DATA, { recursive: true, force: true }); Date.now = realNow;
+console.log(results.join('\n')); const bad = results.filter(x => x.startsWith('FAIL')).length; console.log(`\n${results.length - bad}/${results.length} passed`); process.exit(bad ? 1 : 0);
