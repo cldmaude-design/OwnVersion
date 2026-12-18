@@ -2254,9 +2254,9 @@ window.AeroCiv = function (A) {
       pick.textContent = '';
       const picks = [];
       for (const x of r.body.ships) {
-        const s = me.ships.find(y => y.id === x.id), wait = x.busy || x.ready > now(); if (!s) continue;
+        const s = me.ships.find(y => y.id === x.id), wait = x.busy || x.ready > now() + 5000; if (!s) continue; // 5 s slack: the page clock runs a bit behind the server
         const cb = el('input', { type: 'checkbox', value: s.id, disabled: wait, checked: !wait }); picks.push(cb);
-        pick.appendChild(el('label', { style: wait ? { opacity: .55 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · ${x.busy ? 'busy' : x.ready > now() ? `ready in ${fmtDur(x.ready - now())}` : `hits for about ${fmtN(x.hit)}`}${x.counter ? ' ×' + K.counter : ''}`));
+        pick.appendChild(el('label', { style: wait ? { opacity: .55 } : {} }, cb, shipSVG(s.cls, s.paint, 30), `${s.name} · ${x.busy ? 'busy' : x.ready > now() + 5000 ? `ready in ${fmtDur(x.ready - now())}` : `hits for about ${fmtN(x.hit)}`}${x.counter ? ' ×' + K.counter : ''}`));
       }
       pick.appendChild(el('button', { class: 'btn small green', text: '💥 Strike the Ark', onclick: () => {
         const ships = picks.filter(c => c.checked && !c.disabled).map(c => c.value);
@@ -3387,7 +3387,7 @@ window.AeroCiv = function (A) {
       el('p', { class: 'miss', text: s.none || 'That isn’t on screen right now. Press Next to keep going.' }),
       el('div', { class: 'ft' },
         el('div', { class: 'dots' }, tut.ch.steps.map((_, k) => el('i', { class: k < tut.i ? 'done' : k === tut.i ? 'on' : '' }))),
-        tut.i > 0 ? el('button', { class: 'btn tiny silver', text: '◀', title: 'Back', onclick: () => { do { tut.i--; } while (tut.i > 0 && tut.ch.steps[tut.i].skip && tut.ch.steps[tut.i].skip()); runStep(); } }) : null,
+        tut.i > 0 ? el('button', { class: 'btn tiny silver', text: '‹ Back', title: 'Back', onclick: () => { do { tut.i--; } while (tut.i > 0 && tut.ch.steps[tut.i].skip && tut.ch.steps[tut.i].skip()); runStep(); } }) : null,
         el('button', { class: 'btn tiny ' + (act ? 'silver' : 'green') + ' next', text: act ? 'Skip step ▶' : tut.i === n - 1 ? 'Finish ✓' : 'Next ▶', onclick: () => advance() })),
       ...(act ? [el('div', { class: 'hint', text: '👆 Do it on the highlighted spot' })] : []));
   }
