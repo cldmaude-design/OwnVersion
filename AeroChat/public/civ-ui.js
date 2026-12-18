@@ -594,6 +594,8 @@ window.AeroCiv = function (A) {
         list.map(reportCard)),
       el('div', { class: 'foot' }, el('button', { class: 'btn small green', text: 'Got it', onclick: done }))));
   }
+  // each player's own color on the star map: the same for everyone who looks, picked from their name
+  const ownerColor = k => { let h = 0; for (const c of String(k).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360}, 75%, 32%)`; };
   const rankTag = id => { const k = (ST.RANKS || []).find(x => x.id === id); return k ? el('span', { class: 'cv-rank', title: `Rank: ${k.name}`, text: ` ${k.icon}` }) : null; };
   // Galaxy 2.0: the admin's button (only the admin gets me.admin, and the server checks again). It says what goes, and asks twice.
   function openGalaxy2() {
@@ -757,11 +759,11 @@ window.AeroCiv = function (A) {
     root.appendChild(card);
     const nodes = new Map();
     for (const p of planets) {
-      const n = el('div', { class: 'cv-pl' + (p.mine ? ' mine' : '') + (p.invasion ? ' invaded' : '') + (!p.explored && p.type ? ' detected' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, title: p.explored ? p.name : p.type ? `Unexplored ${ST.PTYPES[p.type].name} planet` : 'Unexplored planet' },
+      const n = el('div', { class: 'cv-pl' + (p.mine ? ' mine' : '') + (p.invasion ? ' invaded' : '') + (!p.explored && p.type ? ' detected' : ''), style: { left: p.x + 'px', top: p.y + 'px' }, title: p.explored ? (p.owner ? `${p.name} · ${p.mine ? 'yours' : p.owner + '’s colony'}` : p.name) : p.type ? `Unexplored ${ST.PTYPES[p.type].name} planet` : 'Unexplored planet' },
         planetArt(!p.explored && p.type ? { ...p, explored: true } : p, Math.round(32 * p.size), { face: p.explored }),
         p.invasion ? el('div', { class: 'alien' }, alienSVG(p.invasion.faction, 26)) : me.nest && me.nest.planet === p.id ? el('div', { class: 'alien nest', style: me.nest.dead ? { filter: 'grayscale(1)', opacity: .7 } : {} }, alienSVG(me.nest.faction, 26))
           : me.ark && !me.ark.dead && me.ark.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: 'The Hive Ark' }, '⚔️') : me.monument && me.monument.planet === p.id ? el('div', { class: 'alien cv-arkmark', title: `Monument, tier ${me.monument.tier}` }, '🏛️') : null,
-        p.owner ? el('span', { class: 'tag', text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.owner) }, rankTag(p.rank)) : null);
+        p.owner ? el('span', { class: 'tag', style: { color: ownerColor(p.ownerKey || p.owner) }, text: (p.flag && ST.COSMETICS['flag:' + p.flag] ? ST.COSMETICS['flag:' + p.flag].icon + ' ' : '') + (p.mine ? `🏡 ${p.name}` : p.name) }, rankTag(p.rank)) : null);
       n.onpointerdown = e => e.stopPropagation();
       n.onclick = e => { e.stopPropagation(); select(p); };
       nodes.set(p.id, n);

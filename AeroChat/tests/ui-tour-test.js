@@ -49,7 +49,7 @@ app.whenReady().then(async () => {
   check(await js(`return /Tourist Liner/.test(document.body.textContent);`), 'Tourist Liner is in the build list');
   await shot('1-hangar');
   check(await nav('Map') === 'ok', 'map opens');
-  check(await js(`const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.querySelector('.tag') || {}).textContent === 'Bolt'); if (!pl) return false; pl.click(); await new Promise(r => setTimeout(r, 700)); return /Send tourists/.test(document.body.textContent);`), 'friend planet card offers Send tourists');
+  check(await js(`const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.dataset.tip || n.title || '').includes('Bolt’s colony')); if (!pl) return false; pl.click(); await new Promise(r => setTimeout(r, 700)); return /Send tourists/.test(document.body.textContent);`), 'friend planet card offers Send tourists');
   check(await js('return /Park fighting ships here to guard Bolt/.test(document.body.textContent);'), 'friend planet card offers parking fighting ships');
   await shot('2-pick');
   check(await js(`const b = [...document.querySelectorAll('button')].find(x => /Bon voyage/.test(x.textContent)); if (!b) return false; b.click(); await new Promise(r => setTimeout(r, 1200)); return true;`), 'Bon voyage clicked');
@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
   check(await nav('Hangar') === 'ok', 'hangar again');
   check(await js(`return /tourists on holiday/.test(document.body.textContent);`), 'hangar shows tourists on holiday');
   await nav('Map');
-  check(await js(`const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.querySelector('.tag') || {}).textContent === 'Bolt'); pl.click(); await new Promise(r => setTimeout(r, 700)); const b = [...document.querySelectorAll('button')].find(x => /Visit Bolt/.test(x.textContent)); b.click(); await new Promise(r => setTimeout(r, 1800)); return document.querySelectorAll('.cv-scene .cv-tourist').length;`) === T.seats, 'tourists stroll around the friend colony');
+  check(await js(`const pl = [...document.querySelectorAll('.cv-pl')].find(n => (n.dataset.tip || n.title || '').includes('Bolt’s colony')); pl.click(); await new Promise(r => setTimeout(r, 700)); const b = [...document.querySelectorAll('button')].find(x => /Visit Bolt/.test(x.textContent)); b.click(); await new Promise(r => setTimeout(r, 1800)); return document.querySelectorAll('.cv-scene .cv-tourist').length;`) === T.seats, 'tourists stroll around the friend colony');
   check(await js(`return /Nova/.test(document.querySelector('.cv-tourist .who').textContent);`), 'tourist group labelled');
   await shot('3-tourists');
   check(errors.length === 0, 'no console errors ' + JSON.stringify(errors.slice(0, 5)));

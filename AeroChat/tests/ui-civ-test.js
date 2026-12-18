@@ -60,7 +60,7 @@ app.whenReady().then(async () => {
   await click('Star Map');
   await wait(400);
   await shot('9-map');
-  await js(`const n = [...document.querySelectorAll('.cv-pl')].find(x => x.textContent.includes('Pip')); n.click(); await new Promise(r => setTimeout(r, 300));`);
+  await js(`const n = [...document.querySelectorAll('.cv-pl')].find(x => (x.dataset.tip || x.title || '').includes('Pip’s colony')); n.click(); await new Promise(r => setTimeout(r, 300));`);
   await shot('10-mapcard');
   await click('Visit Pip');
   await wait(400);
