@@ -2340,7 +2340,51 @@
   // Adult forms (stage 22b). Per species: scarf half width, right edge of the bag. `back` goes behind the body, `front` over it,
   // `head` only when no shop hat is worn (shades go with it). The pixel look has the same table in pxpet.js.
   const FIT = { bubblet: [35, 99], cloudlet: [35, 103], sproutling: [28, 94], starling: [24, 95] };
+  const oP = (d, fill, stroke, w = 1.8, x = {}) => sv('path', { d, fill: fill || 'none', stroke, 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...x });
+  const oC = (cx, cy, r, fill, stroke, w = 1.5) => sv('circle', { cx, cy, r, fill, stroke, 'stroke-width': w });
+  const oStar = (cx, cy, r, fill, stroke, w = 1.4) => sv('polygon', { points: Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .48 : r; return `${(cx + q * Math.cos(a)).toFixed(1)},${(cy + q * Math.sin(a)).toFixed(1)}`; }).join(' '), fill, stroke, 'stroke-width': w, 'stroke-linejoin': 'round' });
+  const oBand = (sp, ey, fill, stroke, h = 6) => { const w = FIT[sp][0], y = ey + 17; return oP(`M${50 - w} ${y} Q50 ${y + 11} ${50 + w} ${y} L${50 + w - 2} ${y + h} Q50 ${y + 12 + h} ${52 - w} ${y + h} Z`, fill, stroke, 1.5); };
   const OUTFIT = {
+    racer: {
+      back: (sp, t, ey) => { const r = FIT[sp][1] - 4, y = ey - 26; return [oP(`M${r} ${ey + 30} L${r} ${y}`, '', '#6b7688', 3), sv('rect', { x: r, y, width: 22, height: 16, fill: '#fff', stroke: '#1d2a44', 'stroke-width': 1.5 }),
+        ...[[0, 0], [2, 0], [1, 1], [3, 1], [0, 2], [2, 2]].map(([i, j]) => sv('rect', { x: r + i * 5.5, y: y + j * 5.33, width: 5.5, height: 5.33, fill: '#1d2a44' }))]; },
+      front: (sp, t, ey) => [oBand(sp, ey, '#ffffff', '#8a97ab'), oC(50, ey + 27, 8.5, '#ffe14d', '#b98310'), sv('text', { x: 50, y: ey + 31.5, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle', fill: '#1d2a44', 'font-family': 'Verdana, sans-serif' }, '7')],
+      head: (sp, t) => [oP(`M27 ${t + 12} C25 ${t - 17} 75 ${t - 17} 73 ${t + 12} Q50 ${t + 3} 27 ${t + 12} Z`, '#e8443a', '#8c1f1a'), oP(`M44 ${t - 8.5} Q50 ${t - 10} 56 ${t - 8.5} L55 ${t + 7.4} Q50 ${t + 7} 45 ${t + 7.4} Z`, '#fff', '#fff', .5),
+        oP(`M25 ${t + 12} Q50 ${t + 1} 75 ${t + 12} L75 ${t + 15} Q50 ${t + 5} 25 ${t + 15} Z`, '#1d2a44', '#1d2a44', 1), oP(`M33 ${t + 1} Q35 ${t - 6} 40 ${t - 7}`, '', '#fff', 2.5, { opacity: .6 })],
+    },
+    stargazer: {
+      back: (sp, t, ey) => { const r = FIT[sp][1]; return [oP(`M${r - 8} ${ey + 8} L${r - 16} ${ey + 34} M${r - 8} ${ey + 8} L${r} ${ey + 34}`, '', '#6e431c', 3),
+        sv('g', { transform: `rotate(-38 ${r - 8} ${ey + 4})` }, sv('rect', { x: r - 26, y: ey - 3, width: 26, height: 13, rx: 2, fill: '#c9913c', stroke: '#6e431c', 'stroke-width': 1.8 }), sv('rect', { x: r - 2, y: ey - 5, width: 13, height: 17, rx: 2, fill: '#ffd75e', stroke: '#6e431c', 'stroke-width': 1.8 }), sv('rect', { x: r + 9, y: ey - 3, width: 3, height: 13, fill: '#bfefff' }))]; },
+      front: (sp, t, ey) => [oBand(sp, ey, '#5b46c4', '#2f2280', 8), oC(50, ey + 27, 6, '#ffe89a', '#b98310'), oC(52.5, ey + 25.5, 4.6, '#5b46c4', 'none', 0)],
+      head: (sp, t) => [oP(`M31 ${t + 4} Q42 ${t - 10} 47 ${t - 25} Q53 ${t - 31} 64 ${t - 24} Q56 ${t - 22} 57 ${t - 14} Q60 ${t - 4} 69 ${t + 4} Z`, '#4a38b0', '#241a66'), oStar(46, t - 5, 5, '#ffe14d', '#b98310', 1), oStar(58, t - 1, 3, '#fff', '#bcb0ff', .6), oC(52, t - 16, 1.6, '#fff', 'none', 0),
+        sv('ellipse', { cx: 50, cy: t + 5, rx: 28, ry: 5.5, fill: '#6d58dc', stroke: '#241a66', 'stroke-width': 1.8 })],
+    },
+    gamer: {
+      front: (sp, t, ey) => { const y = ey + 22; return [oBand(sp, ey, '#39434f', '#171d26', 5), oP(`M33 ${y + 2} Q50 ${y - 3} 67 ${y + 2} Q75 ${y + 15} 67 ${y + 17} Q62 ${y + 17} 59 ${y + 11} L41 ${y + 11} Q38 ${y + 17} 33 ${y + 17} Q25 ${y + 15} 33 ${y + 2} Z`, '#f2f5fa', '#4a5870'),
+        oP(`M37 ${y + 3.5} V${y + 9.5} M34 ${y + 6.5} H40`, '', '#39434f', 2.4), oC(60, y + 8, 1.9, '#4cbf3c', 'none', 0), oC(64, y + 5, 1.9, '#ff5f5a', 'none', 0), oC(50, y + 5, 1.7, '#5cc6f5', 'none', 0)]; },
+      head: (sp, t) => [oP(`M29 ${t + 8} C28 ${t - 16} 72 ${t - 16} 71 ${t + 8} Q50 ${t} 29 ${t + 8} Z`, '#3fbf6a', '#176b36'), oP(`M50 ${t - 10} V${t + 3.5}`, '', '#176b36', 1.3), oP(`M66 ${t + 1} Q86 ${t - 3} 89 ${t + 7} Q80 ${t + 10} 70 ${t + 8} Z`, '#2c9a50', '#176b36'), oC(50, t - 11, 2.6, '#c9ffd9', '#176b36', 1.2),
+        sv('rect', { x: 34, y: t - 4, width: 11, height: 7, rx: 1.5, fill: '#17321f' }), sv('rect', { x: 36, y: t - 2, width: 2, height: 2, fill: '#8ff05c' }), sv('rect', { x: 41, y: t - 2, width: 2, height: 2, fill: '#8ff05c' })],
+    },
+    popstar: {
+      front: (sp, t, ey) => { const r = FIT[sp][1] - 12, w = FIT[sp][0], y = ey + 17; return [oBand(sp, ey, '#ff5fa8', '#a81f63', 8), ...[-.75, -.4, .4, .75].map((k, i) => oC(50 + k * w, y + 9.5 - Math.abs(k) * 6, 1.7, i % 2 ? '#fff' : '#ffe14d', 'none', 0)), oStar(50, ey + 27, 7.5, '#ffe14d', '#b98310'),
+        sv('g', { transform: `rotate(18 ${r} ${ey + 18})` }, sv('rect', { x: r - 3, y: ey + 14, width: 6, height: 20, rx: 2.5, fill: '#39434f', stroke: '#171d26', 'stroke-width': 1.5 }), oC(r, ey + 10, 7, '#dfe7f0', '#5b6678'), oP(`M${r - 5} ${ey + 8} H${r + 5} M${r - 5} ${ey + 12} H${r + 5}`, '', '#93a5bd', 1.2))]; },
+      head: (sp, t) => [oP(`M30 ${t + 9} Q50 ${t - 7} 70 ${t + 9}`, '', '#a81f63', 6), oP(`M30 ${t + 9} Q50 ${t - 7} 70 ${t + 9}`, '', '#ff8fc4', 3.2), oP(`M41 ${t + 1} L34 ${t - 13} M59 ${t + 1} L66 ${t - 13}`, '', '#a81f63', 2.2), oStar(33, t - 17, 9, '#ffe14d', '#b98310'), oStar(67, t - 17, 9, '#ffe14d', '#b98310')],
+    },
+    partypet: {
+      back: (sp, t, ey) => { const r = FIT[sp][1]; return [oP(`M${r - 14} ${ey + 22} Q${r - 2} ${ey} ${r - 5} ${ey - 20} M${r - 14} ${ey + 22} Q${r + 4} ${ey + 4} ${r + 7} ${ey - 8}`, '', '#8a97ab', 1.4), sv('ellipse', { cx: r - 4, cy: ey - 32, rx: 9, ry: 11, fill: '#ff6f8f', stroke: '#b02a4c', 'stroke-width': 1.5 }), sv('ellipse', { cx: r + 8, cy: ey - 17, rx: 8, ry: 10, fill: '#5cc6f5', stroke: '#1b6fa8', 'stroke-width': 1.5 }), sv('ellipse', { cx: r - 7, cy: ey - 36, rx: 2.4, ry: 3.6, fill: '#fff', opacity: .7 }), sv('ellipse', { cx: r + 5, cy: ey - 21, rx: 2, ry: 3, fill: '#fff', opacity: .7 })]; },
+      front: (sp, t, ey) => { const y = ey + 25; return [oP(`M50 ${y} L34 ${y - 8} Q31 ${y} 34 ${y + 8} Z M50 ${y} L66 ${y - 8} Q69 ${y} 66 ${y + 8} Z`, '#9b5cf0', '#4f2390'), ...[[39, -2], [40, 3], [60, -2], [61, 3]].map(([x, d]) => oC(x, y + d, 1.6, '#ffe14d', 'none', 0)), oC(50, y, 4, '#ffe14d', '#b98310')]; },
+      head: (sp, t) => [oP(`M36 ${t + 3} L38 ${t - 20} Q50 ${t - 24} 62 ${t - 20} L64 ${t + 3} Z`, '#5cc6f5', '#1b5f94'), oP(`M36.6 ${t - 4} L37.2 ${t - 11} Q50 ${t - 14} 62.8 ${t - 11} L63.4 ${t - 4} Q50 ${t - 7} 36.6 ${t - 4} Z`, '#ff8fb1', '#b02a4c', 1), sv('ellipse', { cx: 50, cy: t + 4, rx: 23, ry: 4.6, fill: '#8adcff', stroke: '#1b5f94', 'stroke-width': 1.8 }), oStar(50, t - 8, 5, '#ffe14d', '#b98310', 1), ...[[40, -25, '#ff8fb1'], [60, -26, '#8ff05c'], [50, -29, '#ffd75e']].map(([x, y, c]) => oC(x, t + y, 1.8, c, 'none', 0))],
+    },
+    guardian: {
+      back: (sp, t, ey) => { const r = FIT[sp][1] - 2, l = 100 - r; return [oP(`M${l + 12} ${ey - 2} Q${l - 8} ${ey + 20} ${l - 4} ${ey + 36} Q50 ${ey + 42} ${r + 4} ${ey + 36} Q${r + 8} ${ey + 20} ${r - 12} ${ey - 2} Z`, '#c7362e', '#751712')]; },
+      front: (sp, t, ey) => { const x = FIT[sp][1] - 20, y = ey + 8; return [oBand(sp, ey, '#c9d5e4', '#56657c', 5), oP(`M${x - 12} ${y} Q${x} ${y - 5} ${x + 12} ${y} Q${x + 13} ${y + 18} ${x} ${y + 27} Q${x - 13} ${y + 18} ${x - 12} ${y} Z`, '#3f7fe0', '#1a3a78', 2.2), oP(`M${x - 8} ${y + 3} Q${x} ${y} ${x + 8} ${y + 3} Q${x + 8} ${y + 15} ${x} ${y + 22} Q${x - 8} ${y + 15} ${x - 8} ${y + 3} Z`, '#6fa6f5', '#dbe9ff', 1.2), oStar(x, y + 11, 6, '#ffe14d', '#b98310', 1)]; },
+      head: (sp, t) => [oP(`M47 ${t - 12} Q44 ${t - 30} 64 ${t - 28} Q60 ${t - 23} 66 ${t - 18} Q57 ${t - 18} 53 ${t - 11} Z`, '#e8443a', '#8c1f1a', 1.5), oP(`M28 ${t + 11} C27 ${t - 18} 73 ${t - 18} 72 ${t + 11} Q50 ${t + 2} 28 ${t + 11} Z`, '#d3dde9', '#56657c'), oP(`M28 ${t + 11} Q50 ${t + 2} 72 ${t + 11} L72 ${t + 14.5} Q50 ${t + 6} 28 ${t + 14.5} Z`, '#ffd75e', '#b98310', 1.2), oP(`M50 ${t - 11} V${t + 5}`, '', '#93a5bd', 2.5), oP(`M34 ${t + 1} Q36 ${t - 6} 41 ${t - 8}`, '', '#fff', 2.6, { opacity: .8 })],
+    },
+    chef: {
+      back: (sp, t, ey) => { const r = FIT[sp][1]; return [sv('g', { transform: `rotate(24 ${r - 10} ${ey + 20})` }, sv('rect', { x: r - 12, y: ey - 4, width: 5, height: 34, rx: 2.5, fill: '#b8743a', stroke: '#6e431c', 'stroke-width': 1.5 }), sv('rect', { x: r - 18, y: ey - 24, width: 17, height: 22, rx: 3, fill: '#c9d5e4', stroke: '#56657c', 'stroke-width': 1.8 }), oP(`M${r - 13.5} ${ey - 19} V${ey - 8} M${r - 9.5} ${ey - 19} V${ey - 8} M${r - 5.5} ${ey - 19} V${ey - 8}`, '', '#56657c', 1.8))]; },
+      front: (sp, t, ey) => { const y = ey + 18; return [oP(`M36 ${y + 2} Q50 ${y + 8} 64 ${y + 2} L66 ${y + 15} Q50 ${y + 21} 34 ${y + 15} Z`, '#ffffff', '#93a5bd', 1.6), oP(`M44 ${y + 10} Q50 ${y + 12} 56 ${y + 10} L55 ${y + 15} Q50 ${y + 17} 45 ${y + 15} Z`, '#ffd9d4', '#e8443a', 1.2), oBand(sp, ey, '#e8443a', '#8c1f1a', 4)]; },
+      head: (sp, t) => [oP(`M35 ${t - 6} Q22 ${t - 8} 27 ${t - 19} Q32 ${t - 27} 41 ${t - 23} Q50 ${t - 33} 59 ${t - 23} Q68 ${t - 27} 73 ${t - 19} Q78 ${t - 8} 65 ${t - 6} Z`, '#ffffff', '#93a5bd'), oP(`M35 ${t - 9} L34 ${t + 5} Q50 ${t + 10} 66 ${t + 5} L65 ${t - 9} Q50 ${t - 5} 35 ${t - 9} Z`, '#f3f7fc', '#93a5bd'), oP(`M43 ${t - 20} Q44 ${t - 14} 43 ${t - 9} M57 ${t - 20} Q56 ${t - 14} 57 ${t - 9}`, '', '#c9d5e4', 1.8)],
+    },
     explorer: {
       back: (sp, t, ey) => { const r = FIT[sp][1], y = ey - 8; return [
         sv('rect', { x: r - 34, y, width: 34, height: 36, rx: 8, fill: '#a8703a', stroke: '#6e431c', 'stroke-width': 2 }),
@@ -2450,6 +2494,9 @@
     if (pet.hat === 'flowers') s.appendChild(emo('🌸🌼🌸', 50, t + 2, 12));
     if (pet.hat === 'crown') s.appendChild(emo('👑', 50, t - 4, 22));
     if (pet.hat === 'halo') s.appendChild(sv('ellipse', { cx: 50, cy: t - 11, rx: 17, ry: 5, fill: 'none', stroke: '#ffd75e', 'stroke-width': 4, opacity: .95 }));
+    if (pet.hat === 'acorn') s.append(oP(`M50 ${t - 12} Q49 ${t - 19} 54 ${t - 22}`, '', '#6e431c', 4), oP(`M27 ${t + 9} C25 ${t - 17} 75 ${t - 17} 73 ${t + 9} Q50 ${t + 16} 27 ${t + 9} Z`, '#a8703a', '#5a3414'),
+      ...[[36, 2], [45, 5], [55, 5], [64, 2], [41, -4], [50, -3], [59, -4]].map(([x, y]) => oP(`M${x - 4} ${t + y} Q${x} ${t + y + 5} ${x + 4} ${t + y}`, '', '#6e431c', 1.6)));
+    if (pet.hat === 'starfish') s.append(sv('g', { transform: sp === 'starling' ? 'translate(-5 9)' : '' }, oStar(67, t + 8, 13, '#ff9a5c', '#b5501c', 2), ...[[67, 8], [67, 1], [73, 6], [61, 6], [70, 14], [64, 14]].map(([x, y]) => oC(x, t + y, 1.3, '#ffe0c2', 'none', 0))));
     if (pet.hat === 'shades') s.append(
       sv('rect', { x: 31, y: ey - 7, width: 17, height: 11, rx: 4, fill: '#173a5e', opacity: .92 }),
       sv('rect', { x: 52, y: ey - 7, width: 17, height: 11, rx: 4, fill: '#173a5e', opacity: .92 }),

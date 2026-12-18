@@ -55,6 +55,8 @@
 
   function hat(g, kind, t, ey) {
     if (kind === 'party') { for (let y = 0; y < 9; y++) g.rect(19.5 - (y >> 1) - .5, t - 9 + y, 1 + (y >> 1) * 2, 1, y % 3 === 2 ? '#ffe066' : '#ff8fb1'); g.rect(19, t - 11, 2, 2, '#ffe066'); }
+    if (kind === 'acorn') { if (t === BODY.starling.top) t += 3; g.rect(19, t - 8, 2, 4, '#6e431c'); dome(g, t + 1, tone('#5a3414', '#a8703a', '#d9a066', '#8a5828'), 8, 11); for (const [x, y] of [[13, 1], [17, 2], [22, 2], [26, 1], [15, -2], [19, -1], [24, -2], [20, -4]]) { g.set(x, t + y, '#6e431c'); g.set(x + 1, t + y - 1, '#6e431c'); } }
+    if (kind === 'starfish') { const x = t === BODY.starling.top ? 24 : 26, y = t === BODY.starling.top ? t + 5 : t + 2; ['...o...', '..oco..', 'oocccoo', 'ocwcwco', '.occco.', '.occco.', 'oco.oco', '.o...o.'].forEach((r, j) => [...r].forEach((k, i) => { if (k !== '.') g.set(x - 3 + i, y - 3 + j, k === 'o' ? '#b5501c' : k === 'w' ? '#ffe0c2' : '#ff9a5c'); })); }
     if (kind === 'bow') { g.rect(25, t - 1, 3, 4, '#ff6fa8'); g.rect(30, t - 1, 3, 4, '#ff6fa8'); g.rect(28, t, 2, 2, '#d83a7a'); g.set(25, t - 1, '#ffd0e4'); }
     if (kind === 'flowers') for (const [x, c] of [[12, '#ff8fb1'], [16, '#ffe066'], [20, '#ffffff'], [24, '#ffe066'], [28, '#ff8fb1']]) { g.rect(x, t - 1, 2, 2, c); g.set(x + 1, t + 1, '#4cbf3c'); }
     if (kind === 'crown') { g.rect(14, t - 4, 12, 4, '#ffcf3f'); for (const x of [14, 19, 25]) g.rect(x, t - 6, 1, 2, '#ffcf3f'); g.set(19, t - 3, '#ff4d6a'); g.set(16, t - 2, '#5fb0f0'); g.set(23, t - 2, '#5fb0f0'); g.line(14, t, 25, t, '#c98a10'); }
@@ -65,7 +67,46 @@
 
   // Adult forms (stage 22b): the same outfits as OUTFIT in index.html. BAG = right edge of the bag per species.
   const BAG = { bubblet: 37, cloudlet: 38, sproutling: 36, starling: 36 };
+  const box = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  const tone = (o, b, hi, sh) => ({ o, b, hi, sh });
+  const RED = tone('#8c1f1a', '#e8443a', '#ff8a7d', '#b82e26'), GOLD = '#ffe14d', STEEL = tone('#3f4d63', '#c9d5e4', '#ffffff', '#93a5bd');
+  const band = (g, on, ey, c, dark, rows = 3) => { for (let y = ey + 7; y < ey + 7 + rows; y++) for (let x = 0; x < W; x++) if (on(x, y)) g.set(x, y, !on(x - 1, y) || !on(x + 1, y) || y === ey + 6 + rows ? dark : c); };
+  const star = (g, x, y, c = GOLD, o = '#b98310') => ['..o..', '.oco.', 'occco', '.ccc.', 'oo.oo'].forEach((r, j) => [...r].forEach((k, i) => { if (k !== '.') g.set(x - 2 + i, y - 2 + j, k === 'c' ? c : o); }));
+  const dome = (g, t, P, h = 7, hw = 11) => g.shade((x, y) => y <= t + 2 && y >= t + 2 - h && ((x - 19.5) / hw) ** 2 + ((y - (t + 3)) / (h + 1)) ** 2 <= 1, P);
   const OUTFIT = {
+    racer: {
+      back(g, sp, t, ey) { const r = 33; g.rect(r, ey - 13, 1, 25, '#5b6678'); for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) g.set(r + 1 + i, ey - 13 + j, ((i >> 1) + (j >> 1)) % 2 ? '#ffffff' : '#1d2a44'); },
+      front(g, sp, t, ey, on) { band(g, on, ey, '#ffffff', '#8a97ab', 2); g.rect(17, ey + 6, 6, 7, '#b98310'); g.rect(16, ey + 7, 8, 5, '#b98310'); g.rect(17, ey + 7, 6, 5, GOLD); g.rect(18, ey + 7, 4, 1, '#1d2a44'); g.rect(21, ey + 8, 1, 1, '#1d2a44'); g.rect(20, ey + 9, 1, 3, '#1d2a44'); },
+      head(g, sp, t) { if (sp === 'starling') t += 3; dome(g, t + 1, RED, 10, 11); g.rect(18, t - 6, 4, 8, '#ffffff'); g.rect(8, t + 2, 24, 2, '#1d2a44'); g.rect(10, t + 2, 4, 1, '#6f8fd0'); },
+    },
+    stargazer: {
+      back(g, sp, t, ey) { const r = BAG[sp]; g.line(r - 5, ey + 3, r - 9, ey + 12, '#6e431c'); g.line(r - 5, ey + 3, r - 1, ey + 12, '#6e431c'); g.shade((x, y) => { const u = (x - (r - 5)) * .75 - (y - ey) * .66, v = (x - (r - 5)) * .66 + (y - ey) * .75; return x <= 39 && u >= -7 && u <= 9 && Math.abs(v) <= (u > 3 ? 3.4 : 2.4); }, tone('#5a3414', '#d9a03e', '#ffe08a', '#a8703a')); },
+      front(g, sp, t, ey, on) { band(g, on, ey, '#6d58dc', '#2f2280', 3); g.rect(17, ey + 7, 6, 5, '#2f2280'); g.rect(18, ey + 7, 3, 1, '#ffe89a'); g.rect(18, ey + 8, 2, 3, '#ffe89a'); g.rect(18, ey + 11, 3, 1, '#ffe89a'); g.set(21, ey + 8, '#ffffff'); },
+      head(g, sp, t) { if (sp === 'starling') t += 4; g.shade((x, y) => { const k = t - y; return k >= 0 && k <= 11 && x >= 13 + k * .6 + (k > 8 ? 1 : 0) && x <= 26 - k * .42 + (k > 8 ? 3 : 0); }, tone('#241a66', '#4a38b0', '#7f6cf0', '#382a90')); star(g, 18, t - 2); g.set(22, t - 5, '#ffffff'); g.set(21, t - 8, '#ffffff'); g.rect(9, t, 22, 2, '#6d58dc'); g.rect(10, t + 2, 20, 1, '#241a66'); g.rect(8, t + 1, 1, 1, '#241a66'); g.rect(31, t + 1, 1, 1, '#241a66'); },
+    },
+    gamer: {
+      front(g, sp, t, ey, on) { const y = ey + 8; band(g, on, ey, '#39434f', '#171d26', 2); g.shade((x, j) => (x >= 13 && x <= 26 && j >= y && j <= y + 4) || (((x >= 12 && x <= 16) || (x >= 23 && x <= 27)) && j >= y + 1 && j <= y + 6), tone('#4a5870', '#f2f5fa', '#ffffff', '#c9d5e4')); g.rect(15, y + 1, 1, 3, '#39434f'); g.rect(14, y + 2, 3, 1, '#39434f'); g.set(23, y + 3, '#4cbf3c'); g.set(25, y + 2, '#ff5f5a'); g.set(19, y + 2, '#5cc6f5'); g.set(20, y + 2, '#5cc6f5'); },
+      head(g, sp, t) { if (sp === 'starling') t += 3; dome(g, t, tone('#176b36', '#3fbf6a', '#a8f0c0', '#2c9a50'), 8, 10.5); g.rect(27, t - 1, 8, 2, '#2c9a50'); g.rect(27, t + 1, 8, 1, '#176b36'); g.set(35, t, '#176b36'); g.rect(27, t - 2, 7, 1, '#176b36'); g.rect(14, t - 3, 5, 3, '#17321f'); g.set(15, t - 2, '#8ff05c'); g.set(17, t - 2, '#8ff05c'); g.rect(19, t - 6, 2, 1, '#c9ffd9'); },
+    },
+    popstar: {
+      front(g, sp, t, ey, on) { band(g, on, ey, '#ff5fa8', '#a81f63', 3); for (const x of [12, 15, 24, 27]) if (on(x, ey + 8)) g.set(x, ey + 8, x % 2 ? '#ffffff' : GOLD); star(g, 19, ey + 9); const r = BAG[sp] - 3; g.line(r - 2, ey + 12, r, ey + 6, '#171d26'); g.line(r - 1, ey + 12, r + 1, ey + 6, '#39434f'); g.shade(discs([[r + 1, ey + 3, 3]]), STEEL); },
+      head(g, sp, t) { if (sp === 'starling') t += 3; for (let x = 11; x <= 28; x++) { const y = t + 2 - Math.round(3 * (1 - ((x - 19.5) / 9) ** 2)); g.set(x, y - 1, '#ff8fc4'); g.set(x, y, '#ff5fa8'); g.set(x, y + 1, '#a81f63'); } g.line(15, t - 2, 13, t - 6, '#a81f63'); g.line(24, t - 2, 26, t - 6, '#a81f63'); star(g, 12, t - 7); star(g, 27, t - 7); },
+    },
+    partypet: {
+      back(g, sp, t, ey) { const r = Math.min(34, BAG[sp] - 2); g.line(r - 4, ey + 8, r, ey - 4, '#8a97ab'); g.line(r - 4, ey + 8, r + 3, ey - 1, '#8a97ab'); g.shade(discs([[r - .5, ey - 12, 3], [r - .5, ey - 10, 2.6]]), tone('#b02a4c', '#ff6f8f', '#ffc2cf', '#e04a6c')); g.shade(discs([[r + 2, ey - 4, 2.6], [r + 2, ey - 3, 2.2]]), tone('#1b6fa8', '#5cc6f5', '#d6f4ff', '#2f9ad8')); },
+      front(g, sp, t, ey) { const y = ey + 9, P = tone('#4f2390', '#9b5cf0', '#cfaaff', '#7a3fd0'); g.shade((x, j) => x >= 13 && x <= 18 && Math.abs(j - y) <= (18 - x) * .6 + 1, P); g.shade((x, j) => x >= 21 && x <= 26 && Math.abs(j - y) <= (x - 21) * .6 + 1, P); g.set(15, y, GOLD); g.set(24, y, GOLD); g.rect(18, y - 1, 4, 3, GOLD); g.rect(18, y + 2, 4, 1, '#b98310'); },
+      head(g, sp, t) { if (sp === 'starling') t += 4; g.shade(box(14, t - 8, 25, t), tone('#1b5f94', '#5cc6f5', '#d6f4ff', '#2f9ad8')); g.rect(15, t - 5, 10, 3, '#ff8fb1'); star(g, 19, t - 3); g.rect(10, t, 20, 1, '#8adcff'); g.rect(9, t + 1, 22, 1, '#5cc6f5'); g.rect(10, t + 2, 20, 1, '#1b5f94'); g.set(15, t - 10, '#ff8fb1'); g.set(24, t - 10, '#8ff05c'); g.set(19, t - 11, '#ffd75e'); },
+    },
+    guardian: {
+      back(g, sp, t, ey) { const r = Math.min(37, BAG[sp] - 1), l = 39 - r; g.shade((x, y) => y >= ey - 2 && y <= ey + 12 && x >= l + Math.max(0, 5 - (y - ey + 2)) && x <= r - Math.max(0, 5 - (y - ey + 2)), RED); },
+      front(g, sp, t, ey, on) { band(g, on, ey, '#c9d5e4', '#56657c', 2); const x0 = BAG[sp] - 8, y0 = ey + 3; g.shade((x, y) => { const j = y - y0; return j >= 0 && j <= 11 && Math.abs(x - x0) <= (j < 6 ? 5 : 5 - (j - 5) * .85); }, tone('#1a3a78', '#5c97f0', '#b8d4ff', '#3f7fe0')); star(g, x0, y0 + 5); },
+      head(g, sp, t) { if (sp === 'starling') t += 3; g.shade((x, y) => y <= t - 5 && y >= t - 11 && x >= 18 + (y < t - 9 ? 1 : 0) && x <= 21 + (t - 5 - y) * .7, RED); dome(g, t + 1, STEEL, 9, 10.5); g.rect(19, t - 6, 2, 8, '#93a5bd'); g.rect(9, t + 2, 22, 1, '#ffd75e'); g.rect(9, t + 3, 22, 1, '#b98310'); },
+    },
+    chef: {
+      back(g, sp, t, ey) { const r = Math.min(36, BAG[sp] - 1); g.rect(r - 1, ey - 3, 2, 14, '#b8743a'); g.rect(r + 1, ey - 3, 1, 14, '#6e431c'); g.shade(box(r - 4, ey - 12, r + 3, ey - 3), STEEL); for (const x of [r - 2, r, r + 2]) g.rect(x - (x === r + 2 ? 1 : 0), ey - 10, 1, 5, '#56657c'); },
+      front(g, sp, t, ey, on) { for (let y = ey + 8; y <= ey + 12; y++) for (let x = 13; x <= 26; x++) g.set(x, y, x === 13 || x === 26 || y === ey + 12 ? '#93a5bd' : '#ffffff'); g.rect(17, ey + 10, 6, 1, '#e8443a'); band(g, on, ey, '#e8443a', '#8c1f1a', 2); },
+      head(g, sp, t) { if (sp === 'starling') t += 4; const P = tone('#7386a0', '#ffffff', '#ffffff', '#dbe4ee'); g.shade((x, y) => y <= t - 2 && discs([[14, t - 6, 4], [19.5, t - 8, 4.5], [25, t - 6, 4]])(x, y), P); g.shade(box(13, t - 3, 26, t + 1), P); g.line(17, t - 7, 17, t - 4, '#c9d5e4'); g.line(22, t - 7, 22, t - 4, '#c9d5e4'); },
+    },
     explorer: {
       back(g, sp, t, ey) {
         const r = BAG[sp], y = ey - 2;
@@ -118,7 +159,7 @@
     if (fit && fit.front) fit.front(g, sp, t, B.ey, B.on);
     if (fit && fit.head && (!pet.hat || pet.hat === 'shades')) fit.head(g, sp, t);
     if (pet.hat) hat(g, pet.hat, t, B.ey);
-    if (lvl >= 3) [[3, 10], [36, 14], [4, 32], [35, 31], [20, 1], [1, 21]].slice(0, lvl === 3 ? 3 : 6).forEach(([x, y]) => { g.set(x, y, '#fff7b0'); g.set(x - 1, y, '#ffe066'); g.set(x + 1, y, '#ffe066'); g.set(x, y - 1, '#ffe066'); g.set(x, y + 1, '#ffe066'); });
+    if (lvl >= 3) [[3, 10], [36, 14], [4, 32], [35, 31], [20, 1], [1, 21]].slice(0, lvl === 3 ? 3 : 6).forEach(([x, y]) => { if ([0, 1, 2].some(d => [0, 1, 2].some(e => g.px[(y - 1 + d) * W + x - 1 + e]))) return; g.set(x, y, '#fff7b0'); g.set(x - 1, y, '#ffe066'); g.set(x + 1, y, '#ffe066'); g.set(x, y - 1, '#ffe066'); g.set(x, y + 1, '#ffe066'); });
     return render(g, Math.round(size * (0.8 + lvl * 0.05) * 1.15), 'lv' + lvl);
   }
 

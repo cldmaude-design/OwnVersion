@@ -54,6 +54,8 @@ const SHOP = {
   'hat:headphones': { cat: 'hat', name: 'Headphones', price: 80, desc: 'Vibing to chillwave.' },
   'hat:halo':       { cat: 'hat', name: 'Halo', price: 120, desc: 'A little angel.' },
   'hat:crown':      { cat: 'hat', name: 'Crown', price: 200, desc: 'Royalty of the chat.' },
+  'hat:acorn':      { cat: 'hat', name: 'Acorn Cap', price: 0, find: true, desc: 'Found on an adventure. Can’t be bought.' },
+  'hat:starfish':   { cat: 'hat', name: 'Starfish Clip', price: 0, find: true, desc: 'Found on an adventure. Can’t be bought.' },
   'home:sky':      { cat: 'home', name: 'Sky', price: 0, desc: 'Blue sky and soft clouds.' },
   'home:aquarium': { cat: 'home', name: 'Aquarium', price: 100, desc: 'Bubbly water home.' },
   'home:meadow':   { cat: 'home', name: 'Meadow', price: 100, desc: 'Green hills and sunshine.' },
@@ -97,12 +99,13 @@ function eco(acc) {
   return acc.eco;
 }
 // The pet's look, without its life data (that goes out as `care`).
-const petLook = p => ({ name: p.name, species: p.species, color: p.color, hat: p.hat, home: p.home, level: p.level });
+const petLook = p => ({ name: p.name, species: p.species, color: p.color, hat: p.hat, home: p.home, level: p.level, ...(petLife.on(23) && p.life && p.life.look ? { form: p.life.look } : {}) });
 const ecoView = acc => {
   const e = eco(acc);
   petLife.tick(e.pet);
   const care = petLife.view(e.pet);
   if (care.v) { const k = petLife.favoriteOf(e.pet, e.pet.life.patBy.map(p => p.k).filter(x => accounts.has(x))); care.bestFriend = k ? nameOf(k) : ''; }
+  if (petLife.on(23)) petFriends(acc, e.pet, care);
   return { points: e.points, owned: e.owned, pet: petLook(e.pet), care, galaxy: e.galaxy, streak: e.daily.streak };
 };
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -339,7 +342,11 @@ function personInfo(s) {
   };
 }
 const everyoneFor = viewer => online().filter(s => visible(s) || s === viewer).map(personInfo);
-const petOfPerson = s => petLife.chatView(petLife.tick(eco(s.acc).pet));
+const petOfPerson = s => {
+  const v = petLife.chatView(petLife.tick(eco(s.acc).pet));
+  if (v && petLife.on(23)) { const best = petPals(s.acc, eco(s.acc).pet).find(x => x.tier === 'best'); if (best) v.best = best.owner; } // best friends sit together
+  return v;
+};
 const peopleIn = (room, viewer) => online().filter(s => s.room === room && (visible(s) || s === viewer)).map(s => ({ ...personInfo(s), pet: petOfPerson(s) }));
 const countIn = room => online().filter(s => s.room === room).length;
 function roomsFor(viewer) {
@@ -358,6 +365,42 @@ function refresh() {
     if (s.room) send(s, 'people', { room: s.room, list: peopleIn(s.room, s) });
   }
 }
+// ---------- pet friends (stage 23 in pet.js) ----------
+const petsMeetOk = (a, ka, b, kb) => a && b && a !== b && !blocks(a, kb) && !blocks(b, ka);
+function petPals(acc, pet) { // this pet's friends, closest first, with who they belong to
+  const me = lower(acc.name);
+  return [...(pet.life.pals || [])].sort((a, b) => b.n - a.n).map(p => {
+    const o = accounts.get(p.k); if (!o || !petsMeetOk(acc, me, o, p.k)) return null;
+    const q = eco(o).pet, tier = petLife.palOf(pet, me, q, p.k);
+    return tier === 'friend' || tier === 'best' ? { owner: o.name, pet: q.name, tier } : null;
+  }).filter(Boolean);
+}
+const alongOk = (acc, k) => { const o = accounts.get(k), me = lower(acc.name); return petsMeetOk(acc, me, o, k) && isFriend(acc, k) && isFriend(o, me) && petLife.mayJoin(eco(acc).pet, k) && petLife.mayJoin(eco(o).pet, me); };
+function petFriends(acc, pet, care) { // names for the owner's card
+  care.pals = petPals(acc, pet).slice(0, 8);
+  care.asks = (pet.asks || []).filter(k => accounts.has(k) && isFriend(acc, k) && !blocks(acc, k)).map(k => ({ owner: nameOf(k), pet: eco(accounts.get(k)).pet.name }));
+  if (care.asks.length && care.stage !== 'egg' && !care.dead) care.alerts = ['note'];
+  care.along = (pet.along || []).filter(k => alongOk(acc, k)).map(k => { const q = petLife.tick(eco(accounts.get(k)).pet); return { owner: nameOf(k), pet: q.name, why: petLife.canGo(q, now()) }; });
+}
+let roomTime = { day: '', min: new Map() }; // minutes two people's pets sat in one room today; memory only
+function petsMeet(list) {
+  const day = dayKey(new Date());
+  if (roomTime.day !== day) roomTime = { day, min: new Map() };
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j], id = [a.key, b.key].sort().join('|'), n = (roomTime.min.get(id) || 0) + 1;
+    if (!petsMeetOk(a.acc, a.key, b.acc, b.key)) continue;
+    roomTime.min.set(id, n);
+    if (n !== petLife.CFG.pal.roomMin) continue;
+    const pa = eco(a.acc).pet, pb = eco(b.acc).pet;
+    petLife.meet(pa, a.key, pb, b.key, now());
+    for (const [x, px, y, py] of [[a, pa, b, pb], [b, pb, a, pa]]) { // a friend's pet may bring something
+      const g = petLife.giftFrom(px, x.key, px.name, py, y.key, { t: now() });
+      if (g) { petEvent(y, { do: 'gift', by: x.acc.name, pet: px.name, icon: g.icon, sticker: g.name }, x); send(y, 'eco', ecoView(y.acc)); }
+    }
+    petLooks(a); petLooks(b);
+  }
+}
+
 // ---------- pets in the chat (stage 22) ----------
 // One small event to the room: { name: whose pet, do: 'look' | 'say' | 'greet' | 'pat' | 'snack', ... }. Never a line in the message log.
 function petEvent(s, data, by = null) {
@@ -392,18 +435,20 @@ function petGreets(s) { // someone came in: the pets they pat most say hello, an
   if (friend) hello(s, friend);
 }
 function petMinute() { // once a minute: needs, the one note a day, and now and then a line from one pet per room
-  const talk = new Map();
+  const talk = new Map(), rooms22 = new Map();
   for (const s of online()) {
     const e = eco(s.acc);
     if (petActive(s)) petLife.up(e.pet, now(), 6 * 60000); // awake while its person is here, also in the evening
     petLife.tick(e.pet);
     const fresh = petLife.on(22) && petActive(s) ? petLife.notice(e.pet) : null;
-    const v = petLife.view(e.pet), sig = [v.mood, v.stage, v.alerts.join(','), !!v.dead, v.poops, v.surprise].join('|');
+    const v = petLife.view(e.pet), sig = [v.mood, v.stage, v.alerts.join(','), !!v.dead, v.poops, v.surprise, !!v.trip, v.back].join('|');
     if (fresh || (s.petSig !== undefined && s.petSig !== sig)) send(s, 'eco', ecoView(s.acc));
     s.petSig = sig;
     petLooks(s);
+    if (petLife.on(23) && s.room && visible(s) && petActive(s) && !v.trip && !v.dead && v.stage !== 'egg') rooms22.set(s.room, [...(rooms22.get(s.room) || []), s]);
     if (s.room && visible(s) && petActive(s) && petLife.canTalk(e.pet)) talk.set(s.room, [...(talk.get(s.room) || []), s]);
   }
+  for (const list of rooms22.values()) petsMeet(list);
   for (const list of talk.values()) if (Math.random() < 0.25) { const s = pick(list); petEvent(s, { do: 'say', line: petLife.sayLine(eco(s.acc).pet) }); }
   if (online().length) save('accounts');
 }
@@ -609,6 +654,7 @@ function api(req, res) {
         }
         const me = /^\/me\s+/i.test(text);
         pushMsg(s.room, { from: acc.name, text: me ? text.replace(/^\/me\s+/i, '') : text, style: cleanStyle(body.style), me: me || undefined, ts: now() });
+        petLife.chatted(petLife.tick(eco(acc).pet)); // talking together counts for how it grows up
         return ok();
       }
       case 'room': {
@@ -802,7 +848,7 @@ function api(req, res) {
       }
       case 'buy': {
         const e = eco(acc), id = String(body.item || ''), it = SHOP[id];
-        if (!it) return fail(res, 404, 'That item isn’t in the shop.');
+        if (!it || it.find) return fail(res, 404, 'That item isn’t in the shop.');
         let price;
         if (it.levels) {
           const cur = it.cat === 'grow' ? e.pet.level : e.galaxy.orbits;
@@ -853,10 +899,31 @@ function api(req, res) {
       case 'care': { // feed, toys, play, clean, medicine, hatch, return… (what exists depends on the stage in pet.js)
         const e = eco(acc);
         if (body.action === 'view') return json(res, 200, { eco: ecoView(acc) });
+        let friend = null, trip = {};
+        if (petLife.on(23) && body.action === 'trip') {
+          petLife.tick(e.pet);
+          trip.planets = civ.colonyNames(s.key);
+          const pk = body.arg && body.arg.pal ? lower(clean(body.arg.pal, 20)) : '';
+          if (pk) {
+            if (!alongOk(acc, pk)) return fail(res, 400, 'That pet can’t come along right now.');
+            friend = accounts.get(pk);
+            const why = petLife.canGo(petLife.tick(eco(friend).pet), now());
+            if (why) return fail(res, 400, why);
+            trip.pal = { k: pk, owner: friend.name, pet: eco(friend).pet.name };
+          }
+        }
         const r = petLife.act(e.pet, String(body.action || ''), body.arg, {
+          ...trip,
           award: n => { e.points += n; },
           spend: n => { const paid = Math.min(e.points, n); e.points -= paid; return paid; },
         });
+        if (friend && r.trip) { // the friend's pet is out for just as long and finds something of its own
+          const fp = eco(friend).pet, T = e.pet.life.trip, fs = sessionOf(trip.pal.k);
+          petLife.setOff(fp, now(), { place: T.place, h: T.h, planet: T.planet, pal: { k: s.key, owner: acc.name, pet: e.pet.name }, guest: true });
+          petLife.meet(e.pet, s.key, fp, trip.pal.k, now(), true);
+          if (fs) { petLooks(fs); send(fs, 'eco', ecoView(friend)); }
+        }
+        if (r.ok && r.find && r.find.kind === 'hat' && !e.owned.includes('hat:' + r.find.key)) e.owned.push('hat:' + r.find.key);
         save('accounts');
         petLooks(s);
         if (r.error) return json(res, 400, { error: r.error, eco: ecoView(acc) });
@@ -870,6 +937,25 @@ function api(req, res) {
         petLooks(s);
         return json(res, 200, { eco: ecoView(acc) });
       }
+      case 'petpal': { // "may your pet come along on adventures?": ask, then yes once (or no, or stop)
+        const k = lower(clean(body.name, 20)), t = accounts.get(k), what = String(body.do || '');
+        if (!petLife.on(23) || !t || !isFriend(acc, k) || !isFriend(t, s.key) || !petsMeetOk(acc, s.key, t, k)) return fail(res, 404, 'You can only ask your friends.');
+        const mine = eco(acc).pet, theirs = eco(t).pet;
+        let msg = '';
+        if (what === 'ask') {
+          if (petLife.mayJoin(mine, k) && petLife.mayJoin(theirs, s.key)) msg = `${theirs.name} may already come along. Pick it when you plan an adventure.`;
+          else if ((mine.asks || []).includes(k)) { petLife.setAlong(mine, k, true); petLife.setAlong(theirs, s.key, true); msg = `${mine.name} and ${theirs.name} can travel together now!`; }
+          else msg = petLife.askAlong(theirs, s.key) ? `${t.name} can say yes on the pet card.` : `You already asked. ${t.name} can say yes on the pet card.`;
+        } else if (what === 'yes') {
+          if (!(mine.asks || []).includes(k)) return fail(res, 400, 'They haven’t asked.');
+          petLife.setAlong(mine, k, true); petLife.setAlong(theirs, s.key, true); msg = `${mine.name} and ${theirs.name} can travel together now!`;
+        } else if (what === 'no') petLife.setAlong(mine, k, false);
+        else if (what === 'stop') { petLife.setAlong(mine, k, false); petLife.setAlong(theirs, s.key, false); msg = `${mine.name} and ${theirs.name} travel on their own now.`; }
+        else return fail(res, 400, 'Unknown action.');
+        save('accounts');
+        const ts = sessionOf(k); if (ts && what !== 'no') send(ts, 'eco', ecoView(t));
+        return json(res, 200, { ok: true, msg, eco: ecoView(acc) });
+      }
       case 'petdo': { // pat a pet in this room, or throw it a snack
         const t = sessionOf(lower(body.to)), kind = body.do === 'snack' ? 'snack' : 'pat';
         if (!t || t === s || !s.room || t.room !== s.room || !visible(t) || blocks(t.acc, s.key) || blocks(acc, t.key)) return fail(res, 404, 'That pet isn’t here right now.');
@@ -879,6 +965,7 @@ function api(req, res) {
         const r = petLife.friendAct(eco(t.acc).pet, kind, { key: s.key, name: acc.name });
         if (r.error) return fail(res, 400, r.error);
         if (!r.again) {
+          if (petLife.on(23) && kind === 'pat') petLife.meet(petLife.tick(eco(acc).pet), s.key, eco(t.acc).pet, t.key, now());
           save('accounts');
           petEvent(t, { do: r.did, by: acc.name, food: r.food, taste: r.taste }, s);
           send(t, 'eco', ecoView(t.acc));

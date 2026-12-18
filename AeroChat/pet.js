@@ -8,9 +8,9 @@ const STEP = 5 * 60000;          // simulation step
 const HOUR = 3600000;
 const MAX_CATCHUP = 21 * 24 * HOUR;
 
-// Pets have their own stage switch (Star Colonies has CFG.lightStage in civ.js). 21 = the old rules, 22 = better pets.
+// Pets have their own stage switch (Star Colonies has CFG.lightStage in civ.js). 21 = the old rules, 22 = better pets (stage 22a), 23 = adventures and growing up (stage 22b).
 const CFG = {
-  stage: Number(process.env.AEROCHAT_PET_STAGE) || 22,
+  stage: Number(process.env.AEROCHAT_PET_STAGE) || 23,
   need: { food: 3, foodAsleep: .75, fun: 2.5, funAsleep: .5, rest: 16, tire: 4 }, // points an hour
   floor: 5,                 // needs never go lower
   perkTo: 60,               // one visit lifts a sad pet to this
@@ -22,6 +22,20 @@ const CFG = {
   formDays: { cheery: 3, radiant: 5 }, // days with a visit; the form never gets worse
   noticeGapH: 20,           // and never two on one calendar day
   patEverySec: 30, patKept: 40, visitsKept: 6,
+  // stage 23
+  trip: {
+    hours: [1, 4, 8], fun: 15,
+    rare: { 1: [.88, .11, .01], 4: [.7, .25, .05], 8: [.5, .38, .12] }, // chance of a common, rare or special sticker
+    toy: { 1: .01, 4: .04, 8: .07 }, hat: { 1: 0, 4: .01, 8: .03 },      // only while there is one left to find
+  },
+  crumbsToPick: 5,
+  stat: { perDay: 3, fav: 1.5, ok: 1, hate: .5 },
+  did: { trip: 3, play: 2 },          // how many of each count per day for the adult form
+  growStats: 3,                       // an adult needs this many stat points before it grows into its form
+  bondLevels: [1, 3, 5, 10, 14, 21, 30, 45, 60, 90], bondMoreEvery: 30, // days together for each friendship level
+  pal: { friend: 3, best: 7, kept: 40, roomMin: 10 }, // days two pets spent together; a trip adds one more
+  gift: { friend: .15, best: .25 },   // chance on a day they meet, at most one gift a day
+  asksKept: 10,
 };
 const on = n => CFG.stage >= n;
 
@@ -107,6 +121,7 @@ function tick(pet, t = Date.now(), rnd = Math.random) {
     (on(22) ? step22 : step)(L, L.last, STEP / HOUR, rnd);
     if (L.dead) break;
   }
+  if (on(23)) comeHome(L, pet, t, rnd);
   syncLevel(pet, t);
   return pet;
 }
@@ -171,9 +186,9 @@ function step(L, t, dt, rnd) {
 
 // ---------- actions ----------
 // Returns { ok: true, msg, ...extra } or { error }. `award(n)` and `spend(n)` move Bubbles.
-function act(pet, action, arg, { t = Date.now(), rnd = Math.random, award = () => {}, spend = () => 0 } = {}) {
+function act(pet, action, arg, { t = Date.now(), rnd = Math.random, award = () => {}, spend = () => 0, pal = null, planets = [] } = {}) {
   tick(pet, t, rnd);
-  if (on(22)) return act22(pet, action, arg, { t, rnd, award });
+  if (on(22)) return act22(pet, action, arg, { t, rnd, award, pal, planets });
   const L = pet.life, name = pet.name || 'Your pet';
   const stage = stageOf(L, t).key;
   const err = error => ({ error });
@@ -332,7 +347,7 @@ function view(pet, t = Date.now()) {
 // What other members see in Get Info.
 function publicView(pet, t = Date.now()) {
   const v = view(pet, t);
-  return { gen: v.gen, stage: v.stage, stageName: v.stageName, ageMs: v.ageMs, mood: v.mood, asleep: v.asleep, sick: !!v.sick, daycare: !!v.daycare, dead: !!v.dead, poops: v.poops, lights: v.lights, pers: v.pers ? v.pers.name : undefined };
+  return { gen: v.gen, stage: v.stage, stageName: v.stageName, ageMs: v.ageMs, mood: v.mood, asleep: v.asleep, sick: !!v.sick, daycare: !!v.daycare, dead: !!v.dead, trip: !!v.trip, poops: v.poops, lights: v.lights, pers: v.pers ? v.pers.name : undefined };
 }
 
 // =====================================================================
@@ -347,12 +362,14 @@ const PERS = {
   brave:   { name: 'Brave', text: 'Afraid of nothing, and tells everyone.' },
 };
 const FOODS = {
-  riceball: { icon: '🍙', name: 'Rice ball', kind: 'meal' }, noodles: { icon: '🍜', name: 'Noodles', kind: 'meal' },
-  soup:     { icon: '🍲', name: 'Soup', kind: 'meal' },      pancakes: { icon: '🥞', name: 'Pancakes', kind: 'meal' },
-  berries:  { icon: '🍓', name: 'Berries', kind: 'snack' },  cookie:  { icon: '🍪', name: 'Cookie', kind: 'snack' },
-  icecream: { icon: '🍦', name: 'Ice cream', kind: 'snack' }, popcorn: { icon: '🍿', name: 'Popcorn', kind: 'snack' },
+  riceball: { icon: '🍙', name: 'Rice ball', kind: 'meal', stat: 'strength' }, noodles: { icon: '🍜', name: 'Noodles', kind: 'meal', stat: 'speed' },
+  soup:     { icon: '🍲', name: 'Soup', kind: 'meal', stat: 'brains' },      pancakes: { icon: '🥞', name: 'Pancakes', kind: 'meal', stat: 'strength' },
+  berries:  { icon: '🍓', name: 'Berries', kind: 'snack', stat: 'brains' },  cookie:  { icon: '🍪', name: 'Cookie', kind: 'snack', stat: 'charm' },
+  icecream: { icon: '🍦', name: 'Ice cream', kind: 'snack', stat: 'charm' }, popcorn: { icon: '🍿', name: 'Popcorn', kind: 'snack', stat: 'speed' },
 };
 const TOYS = { ball: { icon: '⚽', name: 'Ball' }, plush: { icon: '🧸', name: 'Teddy' }, kite: { icon: '🪁', name: 'Kite' }, yoyo: { icon: '🪀', name: 'Yo-yo' } };
+const BASE_TOYS = Object.keys(TOYS);
+Object.assign(TOYS, { drum: { icon: '🥁', name: 'Little drum', find: true }, duck: { icon: '🦆', name: 'Rubber duck', find: true }, puzzle: { icon: '🧩', name: 'Puzzle', find: true }, plane: { icon: '✈️', name: 'Toy plane', find: true } });
 const CATALOG = { foods: FOODS, toys: TOYS };
 const LINES = {
   shy: ['Oh! You can see me?', 'I like it here. It’s cozy.', 'I counted the bubbles. All of them.', 'Can I sit next to you?', 'I wrote a poem. It’s private.', 'Loud rooms are okay if you’re in them.', 'I waved at someone today!', 'Shh, I’m being a cloud.', 'I practiced saying hi. Hi.', 'I found a quiet corner. Want half?', 'Nobody look, I’m stretching.', 'I think that message was a nice one.', 'I hid. Did you notice?', 'My favorite sound is typing.', 'I’m not blushing. It’s the lighting.'],
@@ -362,7 +379,7 @@ const LINES = {
 };
 const GREET = { shy: ['{who}… you came!', 'Oh, it’s {who}. Yay.'], chaotic: ['{who}! {who}! {who}!', 'It’s {who}! Everybody panic!'], greedy: ['{who}! Did you bring snacks?', 'Yum, {who} is here!'], brave: ['{who}, my favorite sidekick!', 'All safe now, {who}. I’m here.'] };
 const FINDS = ['a very round pebble', 'a leaf shaped like a fish', 'one sock, not yours', 'a button that fits nothing', 'a bubble that won’t pop', 'a feather, freshly borrowed', 'a map of the sofa', 'a shiny bottle cap'];
-const NOTE = { sick: 'feels a bit under the weather and would like a hug', hungry: 'is dreaming about lunch with you', bored: 'saved you a spot to play', show: 'found something to show you' };
+const NOTE = { sick: 'feels a bit under the weather and would like a hug', hungry: 'is dreaming about lunch with you', bored: 'saved you a spot to play', show: 'found something to show you', back: 'is back from an adventure and brought something' };
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const oneOf = (rnd, a) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
@@ -372,7 +389,7 @@ function ready(L, t, rnd) {
   if (!L.pers) {
     const pool = Object.keys(FOODS), take = () => pool.splice(Math.min(pool.length - 1, Math.floor(rnd() * pool.length)), 1)[0];
     L.pers = oneOf(rnd, Object.keys(PERS));
-    L.tastes = { fav: [take(), take()], hate: take(), toy: oneOf(rnd, Object.keys(TOYS)) };
+    L.tastes = { fav: [take(), take()], hate: take(), toy: oneOf(rnd, BASE_TOYS) };
     L.known = { foods: {}, toy: '', toys: [] };
     L.surprise = true;                                  // told once, on the pet's card
     L.bond = 0; L.bondDay = '';                         // days you spent time together: only goes up
@@ -386,15 +403,26 @@ function ready(L, t, rnd) {
   if (L.sick && !L.sickAt) L.sickAt = t;
   if (L.poops > CFG.mess.max) L.poops = CFG.mess.max;
   if (L.poops && !L.poopAt) L.poopAt = t;
+  if (on(23) && L.look === undefined) {
+    L.look = '';                                        // the adult form from stage 23; L.form keeps one of the old three names for Star Colonies
+    L.canGrow = stageOf(L, t).key === 'adult';          // today's adults keep their look, and may grow into a new form once
+    L.stats = { speed: 0, brains: 0, charm: 0, strength: 0 }; L.statDay = { day: '', n: 0 };
+    L.did = { trip: 0, play: 0, day: '', t: 0, p: 0 };
+    L.trip = null; L.back = null; L.grew = false; L.pals = [];
+  }
 }
 function shift(L, ms) { for (const k of ['born', 'nextPoop', 'nextMisbehave', 'sleptAt', 'sickAt', 'poopAt', 'lowAt']) if (L[k]) L[k] += ms; }
+const better = (a, b) => (own(FORMS, a) && FORMS[a].level > FORMS[b].level ? a : b);
 const formFor = bond => (bond >= CFG.formDays.radiant ? 'radiant' : bond >= CFG.formDays.cheery ? 'cheery' : 'scruffy');
 function growUp(L, t) { // the adult form only ever gets better, so a slow start costs nothing
-  if (stageOf(L, t).key === 'adult' && !L.keepForm) L.form = formFor(L.bond);
+  if (stageOf(L, t).key !== 'adult') return;
+  if (!L.keepForm) L.form = better(L.form, formFor(L.bond));
+  if (on(23) && !L.look && !L.canGrow && statSum(L) >= CFG.growStats) { L.look = formOf(L); L.grew = true; }
 }
 
 function step22(L, t, dt, rnd) {
   if (stageOf(L, t).key === 'egg') return;
+  if (on(23) && L.trip && t < L.trip.until) { L.nextPoop = Math.max(L.nextPoop, L.trip.until + HOUR); return; } // it packed lunch: no needs on the road
   const N = CFG.need, up = L.upUntil > t, longLow = L.lowAt && t - L.lowAt > CFG.sleepyAfterH * HOUR;
   const wantsSleep = !up && (isNight(t) || L.energy <= 12 || longLow);
   if (!L.asleep && wantsSleep) { L.asleep = true; L.sleptAt = t; }
@@ -475,8 +503,18 @@ function comeBack(pet, arg, t, rnd) {
 }
 
 // What the owner does. Same answers as act().
-function act22(pet, action, arg, { t, rnd, award }) {
+function act22(pet, action, arg, { t, rnd, award, pal, planets }) {
   const L = pet.life, name = pet.name || 'Your pet', err = error => ({ error });
+  if (on(23)) {
+    if (action === 'book') return { ok: true, ...bookView(pet) };
+    if (action === 'pick') return pickSticker(pet, arg);
+    if (action === 'recall') {
+      if (!L.trip) return err(`${name} is already home.`);
+      L.trip = null; up(pet, t);
+      return { ok: true, anim: 'happy', msg: `${name} is home early, with empty paws and a big smile.` };
+    }
+    if (L.trip && action !== 'surprise') return err(`${name} is on an adventure. It comes back by itself.`);
+  }
   if (action === 'return') return comeBack(pet, arg, t, rnd);
   if (action === 'hatch') {
     if (!L.dead) return err(`${name} is still with you!`);
@@ -487,7 +525,7 @@ function act22(pet, action, arg, { t, rnd, award }) {
   }
   if (L.dead) return err(`${name} is in the Star Garden. Bring it back, or hatch a new egg.`);
   if (stageOf(L, t).key === 'egg') return err('The egg is still warming up. It will hatch soon!');
-  const r = care22(L, name, action, arg, { t, rnd, award });
+  const r = on(23) && own(CARE23, action) ? CARE23[action](pet, arg, { t, rnd, pal, planets }) : care22(L, name, action, arg, { t, rnd, award, pet });
   if (r.ok) {
     if (r.perked === undefined && perk(L) && !r.round) r.msg = `${name} is so happy to see you! ${r.msg}`.trim();
     if (L.bondDay !== dayKey(t)) { L.bondDay = dayKey(t); L.bond++; }
@@ -497,7 +535,7 @@ function act22(pet, action, arg, { t, rnd, award }) {
   }
   return r;
 }
-function care22(L, name, action, arg, { t, rnd, award }) {
+function care22(L, name, action, arg, { t, rnd, award, pet }) {
   const err = error => ({ error });
   // perk first, so a meal after a long wait ends full and not half full
   const greet = r => { const was = perk(L); const x = r(); if (x.ok) { x.perked = was; if (was) x.msg = `${name} is so happy to see you! ${x.msg}`.trim(); } return x; };
@@ -511,10 +549,11 @@ function care22(L, name, action, arg, { t, rnd, award }) {
         if (L.snacks.day !== dayKey(t)) L.snacks = { day: dayKey(t), n: 0 };
         L.snacks.n++;
       }
-      return greet(() => ({ ok: true, ...feed(L, food, name) }));
+      return greet(() => { const x = { ok: true, ...feed(L, food, name) }; return on(23) ? raise(L, food, x, t) : x; });
     }
     case 'toy': {
-      if (!own(TOYS, arg)) return err('That toy isn’t in the box.');
+      if (!own(TOYS, arg) || (TOYS[arg].find && !(on(23) && (pet.toys || []).includes(arg)))) return err('That toy isn’t in the box.');
+      if (on(23)) didIt(L, 'play', t);
       return greet(() => {
         const love = L.tastes.toy === arg, news = love && !L.known.toy, toy = TOYS[arg].name.toLowerCase();
         if (love) L.known.toy = arg;
@@ -532,6 +571,7 @@ function care22(L, name, action, arg, { t, rnd, award }) {
       const res = { ok: true, look, win, round: L.game.round, wins: L.game.wins, rounds: PLAY_ROUNDS };
       if (L.game.round >= PLAY_ROUNDS) {
         const won = L.game.wins >= 3; let bonus = 0;
+        if (on(23)) didIt(L, 'play', t);
         L.game = null; L.energy = clamp(L.energy - 8, CFG.floor); L.fun = clamp(L.fun + (won ? 25 : 12));
         if (won) {
           if (L.plays.day !== dayKey(t)) L.plays = { day: dayKey(t), n: 0 };
@@ -565,12 +605,16 @@ function care22(L, name, action, arg, { t, rnd, award }) {
       return { ok: true, anim: 'happy', msg: `${name} found a picture of ${what}${r === 'fav' ? ' and hugs it. A favorite!' : r === 'hate' ? ' and crossed it out. It hates that!' : ' and shrugs. It’s okay.'}` };
     }
     case 'surprise':
-      L.surprise = false;
+      L.surprise = false; L.grew = false;
       return { ok: true, msg: '', anim: 'happy' };
   }
   return err(['scold', 'lights', 'daycare'].includes(action) ? 'Pets don’t need that any more.' : 'Unknown action.');
 }
 
+function noteVisit(L, v) { // the last visitors, shown to the owner
+  if (v.did === 'pat') L.visits = L.visits.filter(x => !(x.did === 'pat' && x.who === v.who));
+  L.visits = [v, ...L.visits].slice(0, CFG.visitsKept);
+}
 // What a friend does to the pet in the chat. who = { key, name }; the caller checks blocking.
 function friendAct(pet, kind, who, { t = Date.now(), rnd = Math.random } = {}) {
   tick(pet, t, rnd);
@@ -578,10 +622,8 @@ function friendAct(pet, kind, who, { t = Date.now(), rnd = Math.random } = {}) {
   if (!on(22)) return err('Pets aren’t in the chat yet.');
   if (L.dead) return err('That pet isn’t here.');
   if (stageOf(L, t).key === 'egg') return err('It’s still an egg. Give it a few minutes!');
-  const note = v => { // the last visitors, shown to the owner
-    if (v.did === 'pat') L.visits = L.visits.filter(x => !(x.did === 'pat' && x.who === v.who));
-    L.visits = [v, ...L.visits].slice(0, CFG.visitsKept);
-  };
+  if (on(23) && L.trip) return err(`${name} is on an adventure right now.`);
+  const note = v => noteVisit(L, v);
   if (kind === 'pat') {
     let p = L.patBy.find(x => x.k === who.key);
     if (p && t - p.at < CFG.patEverySec * 1000) return { ok: true, did: 'pat', again: true };
@@ -610,27 +652,27 @@ function favoriteOf(pet, keys) {
   const L = pet.life;
   return (L.patBy || []).filter(p => keys.includes(p.k)).sort((a, b) => b.n - a.n || a.at - b.at).map(p => p.k)[0] || null;
 }
-const canTalk = (pet, t = Date.now()) => on(22) && !!pet.life.pers && !pet.life.dead && !pet.life.asleep && !pet.life.sick && stageOf(pet.life, t).key !== 'egg';
-const sayLine = (pet, rnd = Math.random) => oneOf(rnd, LINES[pet.life.pers]);
+const canTalk = (pet, t = Date.now()) => on(22) && !!pet.life.pers && !pet.life.dead && !pet.life.asleep && !pet.life.sick && !(on(23) && pet.life.trip) && stageOf(pet.life, t).key !== 'egg';
+const sayLine = (pet, rnd = Math.random) => oneOf(rnd, on(23) ? linesOf(pet.life) : LINES[pet.life.pers]);
 const greetLine = (pet, who, rnd = Math.random) => oneOf(rnd, GREET[pet.life.pers]).replace(/\{who\}/g, () => who);
 
 // At most one friendly note a day. Returns it when there is a new one, else null.
 function notice(pet, t = Date.now()) {
   const L = pet.life;
   if (!canTalkOrSick(L, t) || (L.notice && (L.notice.day === dayKey(t) || t - L.notice.at < CFG.noticeGapH * HOUR))) return null;
-  const kind = L.sick ? 'sick' : L.food < 30 ? 'hungry' : L.fun < 30 ? 'bored' : 'show';
+  const kind = on(23) && L.back ? 'back' : L.sick ? 'sick' : L.food < 30 ? 'hungry' : L.fun < 30 ? 'bored' : 'show';
   if (kind === 'show') L.show = true;
   L.notice = { kind, at: t, day: dayKey(t) };
   return L.notice;
 }
-const canTalkOrSick = (L, t) => on(22) && !!L.pers && !L.dead && !L.asleep && stageOf(L, t).key !== 'egg';
+const canTalkOrSick = (L, t) => on(22) && !!L.pers && !L.dead && !L.asleep && !(on(23) && L.trip) && stageOf(L, t).key !== 'egg';
 function open22(L) { // is the last note still something to do?
   const k = L.notice && L.notice.kind;
   return L.show || (k === 'sick' && L.sick) || (k === 'hungry' && L.food < 40) || (k === 'bored' && L.fun < 40);
 }
 function view22(v, pet) {
   const L = pet.life, egg = v.stage === 'egg';
-  return {
+  const x = {
     ...v, v: 22, daycare: 0, misbehave: false,
     memorial: (L.memorial || []).map(({ at, name, gen, ageDays, form }) => ({ at, name, gen, ageDays, form })),
     alerts: !egg && !L.dead && (L.surprise || open22(L)) ? ['note'] : [],
@@ -638,13 +680,219 @@ function view22(v, pet) {
     show: !egg && !!L.show, surprise: !egg && !!L.surprise, pers: egg ? null : { key: L.pers, ...PERS[L.pers] },
     known: L.known, bond: L.bond, visits: L.visits, waited: !!L.lowAt, snacksLeft: snacksLeft(L, L.last),
   };
+  return on(23) ? view23(x, pet) : x;
 }
 // What the room sees in the strip above the message box.
 function chatView(pet, t = Date.now()) {
   const L = pet.life;
   if (!on(22) || L.dead) return null;
   const st = stageOf(L, t).key;
-  return { name: pet.name, species: pet.species, color: pet.color, hat: pet.hat, level: pet.level, mood: st === 'egg' ? 'egg' : mood(L), pers: st === 'egg' ? '' : PERS[L.pers].name };
+  return { name: pet.name, species: pet.species, color: pet.color, hat: pet.hat, level: pet.level, mood: st === 'egg' ? 'egg' : mood(L), pers: st === 'egg' ? '' : PERS[L.pers].name, ...(on(23) ? { form: st === 'adult' ? L.look : '', fl: bondLevel(L.bond), ...(L.trip ? { mood: 'trip', trip: L.trip.place } : {}) } : {}) };
 }
 
-module.exports = { ensure, tick, act, view, publicView, newLife, STAGES, FORMS, isNight, HOUR, CFG, on, CATALOG, LINES, up, friendAct, favoriteOf, canTalk, sayLine, greetLine, notice, chatView };
+// =====================================================================
+//  Stage 22b (CFG.stage 23): adventures and the sticker book, pet friends, food stats, eight adult forms.
+//  On the pet itself, so they stay when you swap pets: book, crumbs, toys, hats, along, asks. The rest is in its life.
+// =====================================================================
+const PLACES = { beach: { icon: '🏖️', name: 'The beach' }, forest: { icon: '🌲', name: 'The forest' }, mountain: { icon: '⛰️', name: 'The mountains' }, city: { icon: '🏙️', name: 'The city' }, space: { icon: '🪐', name: 'Space' } };
+// eight per place: five common, two rare, one special
+const RARE = ['Common', 'Rare', 'Special'];
+const STICKERS = {};
+for (const [place, list] of Object.entries({
+  beach: [['shell', '🐚', 'Seashell'], ['crab', '🦀', 'Grumpy crab'], ['fish', '🐠', 'Reef fish'], ['melon', '🍉', 'Beach melon'], ['coconut', '🥥', 'Coconut'], ['dolphin', '🐬', 'Dolphin'], ['octopus', '🐙', 'Octopus'], ['whale', '🐳', 'Singing whale']],
+  forest: [['toadstool', '🍄', 'Toadstool'], ['chestnut', '🌰', 'Chestnut'], ['squirrel', '🐿️', 'Squirrel'], ['hedgehog', '🦔', 'Hedgehog'], ['maple', '🍁', 'Maple leaf'], ['owl', '🦉', 'Wise owl'], ['fox', '🦊', 'Fox'], ['unicorn', '🦄', 'Unicorn']],
+  mountain: [['peak', '⛰️', 'Little peak'], ['goat', '🐐', 'Mountain goat'], ['pine', '🌲', 'Old pine'], ['snowflake', '❄️', 'Snowflake'], ['rabbit', '🐇', 'Snow rabbit'], ['eagle', '🦅', 'Eagle'], ['bear', '🐻', 'Sleepy bear'], ['dragon', '🐉', 'Friendly dragon']],
+  city: [['bike', '🚲', 'Bicycle'], ['pizza', '🍕', 'Pizza slice'], ['balloon', '🎈', 'Lost balloon'], ['cat', '🐈', 'Alley cat'], ['umbrella', '☂️', 'Umbrella'], ['wheel', '🎡', 'Ferris wheel'], ['sax', '🎷', 'Street music'], ['fireworks', '🎆', 'Fireworks']],
+  space: [['moon', '🌙', 'Moon'], ['star', '⭐', 'Pocket star'], ['comet', '☄️', 'Comet'], ['satellite', '🛰️', 'Old satellite'], ['alien', '👽', 'New friend'], ['ringed', '🪐', 'Ringed planet'], ['rocket', '🚀', 'Rocket'], ['galaxy', '🌌', 'Whole galaxy']],
+})) list.forEach(([k, icon, name], i) => { STICKERS[k] = { icon, name, place, rare: i < 5 ? 0 : i < 7 ? 1 : 2 }; });
+Object.assign(CATALOG, { places: PLACES, hours: CFG.trip.hours });
+const HATS = { acorn: { icon: '🌰', name: 'Acorn Cap' }, starfish: { icon: '⭐', name: 'Starfish Clip' } }; // only found on adventures; drawn in both looks
+const STORY = {
+  beach: [['{n} built a sandcastle with four towers.', '{n} raced the waves and lost every time.', '{n} slept under a parasol for exactly one minute.'], ['A crab wanted to be king of it.', 'The sea said hello, loudly.', 'Somebody’s sandwich had an accident.']],
+  forest: [['{n} followed a trail of tiny footprints.', '{n} climbed a tree and forgot how down works.', '{n} joined a meeting of mushrooms.'], ['They turned out to be its own.', 'An owl gave very slow advice.', 'It smelled like rain and secrets.']],
+  mountain: [['{n} walked up until the clouds were below.', '{n} yelled its name and the mountain yelled back.', '{n} slid down the snow on its tummy.'], ['A goat judged every step.', 'The view was worth the cold nose.', 'It waved at your window from the top.']],
+  city: [['{n} took the last tram to the end of the line.', '{n} counted lit windows and gave up at nine hundred.', '{n} danced next to a street band.'], ['People clapped. One pigeon didn’t.', 'It got lost twice, on purpose.', 'The whole street smelled of fresh bread.']],
+  space: [['{n} floated past the moon in a soap bubble.', '{n} asked a comet for directions.', '{n} drew a new constellation. It looks like you.'], ['It was very quiet and very sparkly.', 'Gravity is optional up there.', 'A small green friend waved goodbye.']],
+  planet: ['{n} landed on {p} and planted a tiny flag.', '{n} bounced all over {p}. The colonists cheered.', '{n} had a picnic on {p} with a view of the stars.'],
+  pal: ['{f} came along and carried the snacks.', '{f} told jokes the whole way.', '{n} and {f} now have a secret handshake.'],
+  end: { shy: ['Then it wanted to come home to you.', 'It was brave today. It told nobody but you.'], chaotic: ['Nothing is broken. Almost nothing.', 'It has already planned a worse idea.'], greedy: ['Then it was time for dinner. Twice.', 'It ate the map, but knew the way.'], brave: ['It was not scared. Write that down.', 'It kept everyone safe, also the ants.'] },
+};
+const STATS = ['speed', 'brains', 'charm', 'strength'];
+const LOOKS = {
+  explorer: { name: 'Explorer', trick: 'points the way' }, racer: { name: 'Racer', trick: 'does a fast lap' },
+  stargazer: { name: 'Stargazer', trick: 'finds a shooting star' }, gamer: { name: 'Gamer', trick: 'lands a combo' },
+  popstar: { name: 'Pop star', trick: 'sings a high note' }, partypet: { name: 'Party pet', trick: 'throws confetti' },
+  guardian: { name: 'Guardian', trick: 'raises its shield' }, chef: { name: 'Chef', trick: 'flips a pancake' },
+};
+const GROWS = { speed: ['explorer', 'racer'], brains: ['stargazer', 'gamer'], charm: ['popstar', 'partypet'], strength: ['guardian', 'chef'] }; // [mostly adventures, mostly chat and play]
+const TIE = { shy: 'brains', chaotic: 'speed', greedy: 'charm', brave: 'strength' };
+const UNLOCK = { 3: 'the trick /me spins', 4: 'new lines', 5: 'the trick /me flips', 6: 'new lines', 8: 'the trick /me moonwalks', 10: 'new lines' };
+const MORE_LINES = {
+  4: ['I know your typing sound now.', 'We should have a handshake.', 'I saved you the good pillow.', 'You’re my favorite window.'],
+  6: ['Remember when I was an egg? Wild times.', 'I told the stickers about you.', 'I can tell when you’re smiling.', 'We’re a good team, you and me.'],
+  10: ['I’ve seen the whole map. Home is best.', 'If I had pockets, you’d be in them.', 'We’re basically a legend by now.', 'Same time tomorrow? And after that?'],
+};
+const LOOK_LINES = {
+  explorer: ['North is that way. Probably.', 'I packed seven snacks and no map.'], racer: ['Blink and you’ll miss me.', 'I brake for cookies only.'],
+  stargazer: ['That star winked first.', 'I’m charting the ceiling tonight.'], gamer: ['One more round. Last one. Promise.', 'I paused the real world.'],
+  popstar: ['This one’s for the front row!', 'Autographs after my nap.'], partypet: ['It’s somebody’s birthday somewhere!', 'I keep confetti for emergencies.'],
+  guardian: ['Nothing gets past me. Except snacks.', 'I’m on watch. You rest.'], chef: ['The secret ingredient is more.', 'Taste this. Don’t ask.'],
+};
+
+const statSum = L => STATS.reduce((a, k) => a + L.stats[k], 0);
+function formOf(L) {
+  const top = Math.max(...STATS.map(k => L.stats[k])), tied = STATS.filter(k => L.stats[k] === top);
+  const stat = tied.includes(TIE[L.pers]) ? TIE[L.pers] : tied[0];
+  return GROWS[stat][L.did.trip && L.did.trip >= L.did.play ? 0 : 1];
+}
+function raise(L, food, res, t) { // each food raises one stat, up to a limit a day, so it can't be rushed
+  if (L.statDay.day !== dayKey(t)) L.statDay = { day: dayKey(t), n: 0 };
+  const k = FOODS[food].stat, n = Math.min(CFG.stat[res.taste], CFG.stat.perDay - L.statDay.n);
+  if (n <= 0) return res;
+  L.statDay.n += n; L.stats[k] += n;
+  return { ...res, stat: k, up: n, msg: `${res.msg} +${n} ${k}.` };
+}
+function didIt(L, kind, t) { // what you do together most picks between the two forms of a stat
+  const d = L.did, k = kind === 'trip' ? 't' : 'p';
+  if (d.day !== dayKey(t)) Object.assign(d, { day: dayKey(t), t: 0, p: 0 });
+  if (d[k] < CFG.did[kind]) { d[k]++; d[kind]++; }
+}
+const chatted = (pet, t = Date.now()) => { const L = pet.life; if (on(23) && !L.dead && !L.trip && stageOf(L, t).key !== 'egg') didIt(L, 'play', t); };
+function bondLevel(days) {
+  const B = CFG.bondLevels, n = B.filter(d => days >= d).length;
+  return n < B.length ? n : n + Math.floor((days - B[B.length - 1]) / CFG.bondMoreEvery);
+}
+function bondNext(days) { // the next level and how many more days
+  const B = CFG.bondLevels, n = bondLevel(days);
+  return { n, left: (n < B.length ? B[n] : B[B.length - 1] + (n - B.length + 1) * CFG.bondMoreEvery) - days, unlock: UNLOCK[n + 1] || '' };
+}
+const linesOf = L => { const n = bondLevel(L.bond); return [...LINES[L.pers], ...Object.entries(MORE_LINES).filter(([k]) => n >= k).flatMap(x => x[1]), ...(LOOK_LINES[L.look] || [])]; };
+
+// ---------- the book ----------
+const bookOf = pet => (pet.book = Array.isArray(pet.book) ? pet.book : []);
+function addSticker(pet, key) { // a double becomes a crumb, so the book always fills up
+  if (bookOf(pet).includes(key)) { pet.crumbs = (pet.crumbs || 0) + 1; return false; }
+  pet.book.push(key); return true;
+}
+function pickSticker(pet, key) {
+  if (!own(STICKERS, key)) return { error: 'That sticker isn’t in the book.' };
+  if (bookOf(pet).includes(key)) return { error: 'You already have that one.' };
+  if ((pet.crumbs || 0) < CFG.crumbsToPick) return { error: `You need ${CFG.crumbsToPick} crumbs to pick a sticker.` };
+  pet.crumbs -= CFG.crumbsToPick; pet.book.push(key);
+  return { ok: true, msg: `${STICKERS[key].name} is in the book!${pet.book.length === Object.keys(STICKERS).length ? ' That was the last one. The book is full!' : ''}`, ...bookView(pet) };
+}
+const bookView = pet => ({ crumbs: pet.crumbs || 0, need: CFG.crumbsToPick, places: PLACES, rares: RARE, book: Object.entries(STICKERS).map(([key, x]) => ({ key, ...x, have: bookOf(pet).includes(key) })) });
+function drawSticker(rnd, odds, place) { // place = only from there
+  const r = rnd(), rare = r < odds[0] ? 0 : r < odds[0] + odds[1] ? 1 : 2;
+  return oneOf(rnd, Object.keys(STICKERS).filter(k => STICKERS[k].rare === rare && (!place || STICKERS[k].place === place)));
+}
+
+// ---------- adventures: two timestamps, no timer ----------
+function canGo(pet, t) { // '' = yes, else why not
+  const L = pet.life, name = pet.name || 'Your pet';
+  return L.dead || stageOf(L, t).key === 'egg' ? `${name} can’t travel yet.` : L.trip ? `${name} is already on an adventure.` : L.back ? `${name} has something to unpack first.` : '';
+}
+function setOff(pet, t, trip) {
+  const L = pet.life;
+  L.trip = { from: t, until: t + trip.h * HOUR, ...trip }; L.asleep = false; L.game = null; L.poops = 0; L.poopAt = 0; L.lowAt = 0;
+}
+function comeHome(L, pet, t, rnd) {
+  const T = L.trip;
+  if (!T || t < T.until) return;
+  const C = CFG.trip, n = pet.name || 'Your pet', left = (all, have) => Object.keys(all).filter(k => !(have || []).includes(k));
+  const toys = left(Object.fromEntries(Object.entries(TOYS).filter(([, x]) => x.find)), pet.toys), hats = left(HATS, pet.hats), r = rnd();
+  const find = hats.length && r < C.hat[T.h] ? { kind: 'hat', key: oneOf(rnd, hats) }
+    : toys.length && r >= C.hat[T.h] && r < C.hat[T.h] + C.toy[T.h] ? { kind: 'toy', key: oneOf(rnd, toys) }
+      : { kind: 'sticker', key: drawSticker(rnd, C.rare[T.h], T.place) };
+  const say = x => x.replace(/\{(\w)\}/g, (_, k) => ({ n, f: T.pal && T.pal.pet, p: T.planet }[k]));
+  const story = [T.planet ? oneOf(rnd, STORY.planet) : oneOf(rnd, STORY[T.place][0]), T.pal ? oneOf(rnd, STORY.pal) : oneOf(rnd, STORY[T.place][1]), oneOf(rnd, STORY.end[L.pers])].map(say);
+  L.trip = null; L.back = { place: T.place, at: T.until, find, story };
+  L.fun = clamp(L.fun + C.fun);
+  if (!T.guest) didIt(L, 'trip', t);
+}
+const CARE23 = {
+  trip(pet, arg, { t, rnd, pal, planets }) { // arg = { to, h }; pal = { k, pet, owner } when a friend's pet comes along (checked by the caller)
+    const a = arg && typeof arg === 'object' ? arg : {}, why = canGo(pet, t), h = Number(a.h);
+    if (!own(PLACES, a.to)) return { error: 'Pick a place to go.' };
+    if (!CFG.trip.hours.includes(h)) return { error: 'Pick 1, 4 or 8 hours.' };
+    if (why) return { error: why };
+    const planet = a.to === 'space' && planets.length ? oneOf(rnd, planets) : '';
+    setOff(pet, t, { place: a.to, h, planet, pal });
+    return { ok: true, perked: false, trip: true, msg: `${pet.name || 'Your pet'} is off${planet ? ` to ${planet}` : ''}${pal ? ` with ${pal.pet}` : ''}! Back in ${h} hour${h > 1 ? 's' : ''}.` };
+  },
+  unpack(pet) {
+    const L = pet.life, b = L.back;
+    if (!b) return { error: 'Nothing to unpack. Maybe after the next adventure!' };
+    L.back = null;
+    const { kind, key } = b.find, x = kind === 'hat' ? HATS[key] : kind === 'toy' ? TOYS[key] : STICKERS[key];
+    let fresh = true;
+    if (kind === 'sticker') fresh = addSticker(pet, key);
+    else { const f = kind === 'hat' ? 'hats' : 'toys'; pet[f] = [...(pet[f] || []), key]; }
+    const full = kind === 'sticker' && fresh && pet.book.length === Object.keys(STICKERS).length;
+    return { ok: true, anim: 'happy', story: b.story, find: { kind, key, icon: x.icon, name: x.name, rare: kind === 'sticker' ? RARE[x.rare] : 'Very rare', fresh },
+      msg: kind === 'hat' ? `A hat nobody can buy: the ${x.name}! It’s with your accessories.` : kind === 'toy' ? `A new toy: ${x.name}!` : fresh ? `New sticker: ${x.name}!${full ? ' The book is full!' : ''}` : `Another ${x.name}. It becomes a crumb.` };
+  },
+  grow(pet, arg, { t }) { // an adult from before may take a new form, once
+    const L = pet.life, name = pet.name || 'Your pet';
+    if (!L.canGrow || L.look || stageOf(L, t).key !== 'adult') return { error: `${name} can’t grow into a new form.` };
+    if (statSum(L) < CFG.growStats) return { error: `Feed ${name} a bit first, so it knows what it wants to be.` };
+    L.look = formOf(L); L.canGrow = false; L.keepForm = false; L.form = better(L.form, formFor(L.bond));
+    return { ok: true, anim: 'happy', msg: `${name} grew into a ${LOOKS[L.look].name}!` };
+  },
+};
+
+// ---------- pet friends. who = { k: owner's key, g: the pet's generation } ----------
+const palTier = n => (n >= CFG.pal.best ? 'best' : n >= CFG.pal.friend ? 'friend' : 'met');
+const palsFind = (L, k, g) => (L.pals || []).find(p => p.k === k && p.g === g);
+function palAdd(L, k, g, t, trip) {
+  let p = palsFind(L, k, g);
+  if (!p) {
+    if (L.pals.length >= CFG.pal.kept) L.pals.splice(L.pals.reduce((lo, x, i, a) => (x.n < a[lo].n ? i : lo), 0), 1);
+    L.pals.push(p = { k, g, n: 0, day: '', trip: '' });
+  }
+  if (p.day !== dayKey(t)) { p.day = dayKey(t); p.n++; }
+  if (trip && p.trip !== dayKey(t)) { p.trip = dayKey(t); p.n++; }
+}
+const grown = (pet, t) => on(23) && !pet.life.dead && stageOf(pet.life, t).key !== 'egg';
+function meet(a, ka, b, kb, t = Date.now(), trip = false) { // two pets spent time together: counts once a day, on both sides
+  if (!grown(a, t) || !grown(b, t)) return;
+  palAdd(a.life, kb, b.life.gen, t, trip); palAdd(b.life, ka, a.life.gen, t, trip);
+}
+function palOf(a, ka, b, kb) { // '' | 'met' | 'friend' | 'best': the lower of both sides
+  const x = palsFind(a.life, kb, b.life.gen), y = palsFind(b.life, ka, a.life.gen);
+  return x && y ? palTier(Math.min(x.n, y.n)) : '';
+}
+// On a day they meet, a pet may bring its friend something from the book. The pets choose, never the players.
+function giftFrom(a, ka, aName, b, kb, { t = Date.now(), rnd = Math.random } = {}) {
+  const tier = on(23) ? palOf(a, ka, b, kb) : '';
+  if (!own(CFG.gift, tier) || b.giftDay === dayKey(t) || a.life.trip || b.life.trip || rnd() >= CFG.gift[tier]) return null;
+  b.giftDay = dayKey(t);
+  const key = drawSticker(rnd, CFG.trip.rare[1]), fresh = addSticker(b, key);
+  noteVisit(b.life, { who: aName, did: 'gift', sticker: STICKERS[key].name, at: t });
+  return { key, icon: STICKERS[key].icon, name: STICKERS[key].name, fresh };
+}
+
+function view23(v, pet) {
+  const L = pet.life, egg = v.stage === 'egg', adult = v.stage === 'adult', T = L.trip;
+  const waiting = !!L.back || L.grew; // the server adds the mark for a friend who asks
+  return {
+    ...v, v: 23, stageName: adult && L.look ? LOOKS[L.look].name : v.stageName, look: adult ? L.look : '', trick: adult && L.look ? LOOKS[L.look].trick : '', grew: !!L.grew,
+    alerts: !egg && !L.dead && (v.alerts.length || waiting) ? ['note'] : [],
+    trip: T ? { place: T.place, name: T.planet || PLACES[T.place].name, until: T.until, pal: T.pal ? T.pal.pet : '' } : null,
+    back: L.back ? PLACES[L.back.place].name : '', stats: L.stats, statsLeft: Math.max(0, CFG.stat.perDay - (L.statDay.day === dayKey(L.last) ? L.statDay.n : 0)),
+    fl: bondNext(L.bond), canGrow: adult && !!L.canGrow && !L.look, likely: !L.look && statSum(L) >= CFG.growStats ? LOOKS[formOf(L)].name : '',
+    toys: pet.toys || [], stickers: [bookOf(pet).length, Object.keys(STICKERS).length], crumbs: pet.crumbs || 0,
+  };
+}
+// The owner answers once; after that both pets may take each other along.
+const mayJoin = (pet, k) => (pet.along || []).includes(k);
+function askAlong(pet, k) { // k wants to take this pet along
+  if (!on(23) || mayJoin(pet, k) || (pet.asks || []).includes(k)) return false;
+  pet.asks = [...(pet.asks || []), k].slice(-CFG.asksKept); return true;
+}
+function setAlong(pet, k, yes) {
+  pet.asks = (pet.asks || []).filter(x => x !== k);
+  pet.along = (pet.along || []).filter(x => x !== k); if (yes) pet.along.push(k);
+}
+
+module.exports = { ensure, tick, act, view, publicView, newLife, STAGES, FORMS, isNight, HOUR, CFG, on, CATALOG, LINES, up, friendAct, favoriteOf, canTalk, sayLine, greetLine, notice, chatView, LOOKS, STICKERS, HATS, chatted, canGo, setOff, meet, palOf, palTier, giftFrom, mayJoin, askAlong, setAlong, bondLevel };
