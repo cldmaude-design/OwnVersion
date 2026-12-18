@@ -149,6 +149,13 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - The pixel look paints chat panels with `!important`: a new one needs `html.px.hm #app #id` and `!important` too.
 - The full suite now takes about 10 minutes on 2 cloud cores, the limit of one command: run `node`, then `ui`, as two commands. If a run was cut off, kill the leftover electron and move `~/.config/Electron` away, or the next screen test hangs.
 
+### Stage 22b (adventures, friends, growing up)
+- The book, crumbs, found toys and hats, and travel permissions are on `eco.pet` (they stay when pets swap). Trips, stats, friends and `look` are in `pet.life`.
+- An outfit is one entry in two tables with the same keys: `OUTFIT` in `index.html` and in `pxpet.js` (`back`, `front`, `head`). Render all forms on one sheet in a plain browser page before touching the app.
+- `_petMinute()` can be called in a loop in tests; ten calls = ten minutes in one room.
+- Give a screen test an `unhandledRejection` handler that exits, or one thrown error hangs it until the time limit.
+- A screen test can't reach `S`: make friends through `/api` with the session id from `chat._sessions`.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

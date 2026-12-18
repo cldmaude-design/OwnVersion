@@ -1,4 +1,4 @@
-# Stages 22 and 23 plan: Better pets (22a built, 22b and 23 not)
+# Stages 22 and 23 plan: Better pets (22a built, 22b built but the full screen tests still have to run, 23 not)
 
 Goal: pets that are fun all day in the chat, not only in Star Colonies. Built on the stage 21 branch (`claude/hybrid-art-fixes`).
 Order: **22a** (fix and personality), **22b** (adventures and growth), **23** (together). One chat per part.
@@ -110,6 +110,26 @@ Choices the plan left open (easy to change, all in `CFG`):
 **Art:** the big cost. Draw one form on all four species first and get a yes before drawing the other seven.
 
 **Tests:** adventure ends while the server is off; no double reward from two clicks; crumbs always finish the book; every form gives a valid Star Colonies bonus; old adults keep their form.
+
+---
+
+### Result of 22b so far (branch `claude/pets-22b`, not live; what is left: `STAGE-22B-CONTINUE-PROMPT.md`)
+Parts 4 to 7 are in, behind `on(23)` in `pet.js` (`CFG.stage` 23; `AEROCHAT_PET_STAGE=22` gives 22a back, also on a newer save).
+
+| Simulated, 200 pets | Stickers on day 7 | Day 30 | Book full |
+|---|---|---|---|
+| One 8-hour trip a day | 6 | 21 | about day 87 |
+| A 4-hour and an 8-hour trip a day | 11 | 34 | about day 42 |
+| Four 1-hour trips a day | 20 | full | about day 22 |
+
+Choices the plan left open (all in `CFG`):
+- **Foods:** noodles and popcorn = speed; berries and soup = brains; ice cream and cookie = charm; rice ball and pancakes = strength. 3 points a day in total; a favorite counts 1.5, a hated food 0.5.
+- **On the road:** needs stand still. A pet can be called home early, without a find. The next trip waits until the last find is unpacked.
+- **Finds:** 8 hours gives the best odds of a rare sticker, a toy or a hat. A double is 1 crumb, 5 crumbs pick a missing sticker.
+- **Travelling together:** one yes works both ways and can be stopped. Only for friends who haven't blocked each other. Both pets are out, and each finds something.
+- **Pet friends:** ten minutes in one room or a pat counts as one day, a trip adds one more. 3 = friends, 7 = best friends. Counted per pet (owner and generation).
+- **Forms:** top stat, then adventures against play and chat. Today's adults choose once. Shop hats replace the outfit's hat, shades go with it.
+- **Star Colonies:** `L.form` keeps the old three names and never gets worse; the new form is `L.look`.
 
 ---
 
