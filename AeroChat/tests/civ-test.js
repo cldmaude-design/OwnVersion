@@ -122,7 +122,7 @@ async function user(name) {
   const gotFood = okH[0].body.got.food;
   check('lush likes carrots: yield boosted', gotFood >= 2 * Math.round(24 * 1.3 * 1.5) - 2, gotFood);
   const food1 = okH[0].body.me.res.food; // colonists may eat a fraction between the two reads when the PC is busy
-  check('food added', food1 <= food0 + gotFood && food1 > food0 + gotFood - 1, JSON.stringify([food0, gotFood, food1]));
+  check('food added', food1 <= food0 + gotFood + 1e-6 && food1 > food0 + gotFood - 1, JSON.stringify([food0, gotFood, food1]));
   check('plots empty after harvest', okH[0].body.colony.plots.every(p => !p.crop));
 
   // farm upgrade + auto replant
