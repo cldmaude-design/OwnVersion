@@ -279,15 +279,16 @@ const CFG = {
   cargoBiz: 0.05,           // a docked Cargo Ship (at most 3) adds this to the takings of your businesses there
   vaultPer: 0.03, vaultMax: 0.6, // a Resource Storage level, in any colony: this share of your stockpile is out of reach for raiders, up to this much
   waterPer: 0.03, waterMax: 0.3, waterRoom: 3, // a Water Purifier level: crops grow this much faster in its colony, up to this much, and it has room for so many more colonists
+  labDef: 0.015, labDefMax: 0.2, // a Research Lab level: scientists study the raiders, this much more colony defense, up to this much
   perkPartner: [0, 0, 0.5, 0.75], perkMax: 0.4, // a Partner and a Co-owner get this share of a business's perk
   forgeAlien: 3, forgeTitanium: 60, // the Alien Forge: Alien Tech in, Titanium out
   surveyEach: { crystal: 16, titanium: 10, quantum: 3 }, surveyMax: 2, // Long-Range Survey: what an Explorer docked at a colony brings in an hour, and how many count there
   comfortPer: 10, comfortMax: 12, // habitability points past the cap (air, water, climate, parks, decorations): so many are one more building spot, up to this many
   perennialWait: 0.5,       // Perennial Strains: the Auto-Replanter brings a crop in after this share of its usual window
-  factoryBiz: 0.35, factoryCap: 0.5, // a Factory colony holds this much more between visits; businesses on a Factory colony take in this much more
+  factoryBiz: 0.5, factoryCap: 0.5, // a Factory colony holds this much more between visits; businesses on a Factory colony take in this much more
   landFirst: 5000, landCrystal: 120, landGrow: 1.35, landMax: 15, // Money and Crystal buy land: one more building spot in a colony for good, the first for this much, each next one this much more, up to so many
-  farmSell: 0.05,           // harvests on a Farm colony are sold too: this much Money per Food
-  farmRoom: 0.15,           // a Farm colony has this much more room for colonists
+  farmSell: 0.04,           // harvests on a Farm colony are sold too: this much Money per Food
+  farmRoom: 0.1,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
@@ -475,10 +476,10 @@ const TECH24 = {
 const effOf = id => (on(24) && TECH24[id] && TECH24[id].eff) || (TECH[id] || {}).eff || {};
 // stage 24: deep research. p.deep = { line: levels done }. mod = the key in mods(), step = what a level adds to it
 const DEEP = {
-  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 4000, quantum: 250, energy: 6000, money: 4000 }, mod: 'bizMore', step: 0.04, mod2: 'eliteLoot', step2: 0.12, desc: 'New trade contacts: your businesses take in 4% more per level, and elite raids leave 12% more behind, Bubbles too.' },
+  signals: { b: 'explore', name: 'Far Signals', icon: '📡', cost: { science: 4000, quantum: 250, energy: 6000, money: 4000 }, mod: 'bizMore', step: 0.08, mod2: 'eliteLoot', step2: 0.12, desc: 'New trade contacts: your businesses take in 8% more per level, and elite raids leave 12% more behind, Bubbles too.' },
   soil: { b: 'agri', name: 'Living Soil', icon: '🪱', cost: { science: 4000, food: 3000, minerals: 8000, money: 4000 }, mod: 'room', step: 0.06, desc: '+6% room for colonists in every colony per level. More colonists pay more taxes.' },
   optics: { b: 'mining', name: 'Crystal Optics', icon: '💎', cost: { science: 4000, crystal: 1000, minerals: 8000, money: 4000 }, mod: 'income', step: 0.08, desc: '+8% Money from taxes and markets per level.' },
-  frames: { b: 'ships', name: 'Titan Frames', icon: '🔷', cost: { science: 4000, titanium: 900, metal: 6000, money: 4000 }, mod: 'elitePow', step: 0.06, desc: '+6% ship power in elite raids and against the Hive Ark per level.' },
+  frames: { b: 'ships', name: 'Titan Frames', icon: '🔷', cost: { science: 4000, titanium: 900, metal: 6000, money: 4000 }, mod: 'elitePow', step: 0.06, mod2: 'atk', step2: 0.05, desc: '+6% ship power in elite raids and against the Hive Ark per level, and +5% ship attack everywhere.' },
   clocks: { b: 'eng', name: 'Quantum Clocks', icon: '✨', cost: { science: 4000, quantum: 300, energy: 8000, money: 4000 }, mod: 'haste', step: 0.06, mod2: 'make', step2: 0.04, desc: 'Buildings, ships and research go 6% faster per level, and mines, labs and generators make 4% more.' },
   xeno: { b: 'defense', name: 'Xeno Armor', icon: '👾', cost: { science: 4000, alientech: 25, energy: 6000, money: 4000 }, mod: 'colonyDef', step: 0.03, desc: '+3% colony defense per level.' },
 };
@@ -966,7 +967,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (fed ? 1 + CFG.mealBonus : 1) * (R.all || 1) * (damaged(col) ? CFG.fixSlow : 1), 2);
   const cap = Math.round((CFG.bufferBase + storage * CFG.bufferPerStorage) * (1 + (m.storage || 0) + (on(24) && R.mine > 1 ? CFG.factoryCap : 0))) + 250 * cargoN;
   const caps = Object.fromEntries(RES_KEYS.map(k => [k, RES[k].rare ? Math.max(20, Math.round(cap * CFG.rareBufferFactor)) : cap]));
-  const cd = 1 + (m.colonyDef || 0);
+  const cd = 1 + (m.colonyDef || 0) + (on(24) ? Math.min(CFG.labDefMax, CFG.labDef * kindLevels(planet, 'lab')) : 0);
   const def = { core: CFG.baseColonyDefense * cd, turret: turrets * CFG.turretDefense * (1 + (m.turret || 0)) * cd, shield: guards * CFG.shieldDefense * cd, tech: (m.planetDef || 0) * cd };
   const defense = Math.round(def.core + def.turret + def.shield + def.tech);
   return {
@@ -2616,7 +2617,7 @@ const growCost = b => (on(24) ? scaleAmt(BIZ_GROW[b.kind] || BIZ_GROW.post, CFG.
 // what the next level still needs from other players' shares, or 0
 const backNeed = b => { const n = on(24) && CFG.bizNeed[(b.lvl || 1) + 1] || 0; return n && Object.entries(world.players).some(([k, p]) => k !== b.owner && p.home) ? Math.max(0, Math.ceil(n - bizOutside(b))) : 0; };
 // stage 24: every kind of business has a perk for its owner, and a part of it for Partners and Co-owners: the best one you own plus the best one you back
-const BIZ_PERK = { cantina: { step: 0.03, text: 'Money from your taxes and markets' }, yard: { step: 0.04, text: 'off building and upgrading ships' }, lab: { step: 0.04, text: 'off all research' }, post: { step: 0.04, text: 'off what you buy at the Galaxy Market' } };
+const BIZ_PERK = { cantina: { step: 0.03, text: 'Money from your taxes and markets' }, yard: { step: 0.06, text: 'off building and upgrading ships' }, lab: { step: 0.04, text: 'off all research' }, post: { step: 0.04, text: 'off what you buy at the Galaxy Market' } };
 function perkOf(p, kind) {
   if (!on(24) || !p || !world.exch) return 0;
   let own = 0, part = 0;
@@ -3202,6 +3203,7 @@ function staticView() {
     S.ORDERS = { ...ORDERS, seal: { ...ORDERS.seal, desc: `+${pc(CFG.prepOther)} colony defense. If they win, they can steal nothing and can’t destroy the colony.` }, shelter: { ...ORDERS.shelter, desc: `+${pc(CFG.prepOther)} colony defense. If they win, nobody dies and half as much is wrecked.` } };
     const add = (k, t) => { S.BUILD[k] = { ...S.BUILD[k], desc: S.BUILD[k].desc + ' ' + t }; }; S.BUILD = { ...S.BUILD };
     add('storage', `Each level, in any colony, keeps ${pc(CFG.vaultPer)} more of your stockpile out of reach for raiders (up to ${pc(CFG.vaultMax)}).`);
+    add('lab', `Its scientists study the raiders: +${Math.round(1000 * CFG.labDef) / 10}% colony defense per level (up to ${pc(CFG.labDefMax)}).`);
     add('water', `Crops here grow ${pc(CFG.waterPer)} faster per level (up to ${pc(CFG.waterMax)}), and there is room for ${CFG.waterRoom} more colonists per level.`);
     for (const k of ['oxygen', 'water', 'climate', 'park']) add(k, 'In a Paradise it adds Comfort, which opens more building spots.');
     for (const k of Object.keys(BUILD)) if (BUILD[k].decor) add(k, 'Takes no building spot and adds Comfort.');

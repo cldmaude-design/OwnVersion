@@ -130,6 +130,7 @@ m0 = { ...pa.res }; r = A('forge', { n: 2 }); check('the Alien Forge makes Titan
   const c = r => { y(r); return view(A, ha).derived.caps.metal; }; check('a Factory stores more', c('factory') > c()); delete ha.colony.role; }
 { const t = pa.tech; pa.tech = t.filter(x => x !== 'detect' && x !== 'survey'); const r0 = view(A, ha).derived.rates.money; pa.tech = [...pa.tech, 'detect']; const r1 = view(A, ha).derived.rates.money; check('Rare Planet Detection brings Money', r1 > r0 * 1.05, [r0, r1]); pa.tech = t; }
 { const d0 = pa.deep; pa.deep = {}; const t0 = civ._bizTakes(z); pa.deep = { signals: 5 }; check('Far Signals lifts a business', civ._bizTakes(z) > t0); pa.deep = d0; }
+{ setB(ha, [['dome', 5], ['turret', 5]]); const d0 = view(A, ha).derived.defense; setB(ha, [['dome', 5], ['turret', 5], ['lab', 5]]); check('labs help the defense', view(A, ha).derived.defense > d0); }
 { const l = view(A, ha).land; check('land costs Crystal too', l.cost.crystal > 0 && l.cost.money > 0, l.cost); }
 
 // ---- every resource is asked for somewhere

@@ -81,9 +81,9 @@ app.whenReady().then(async () => {
   t = await text('.cv-comfort'); check(/Comfort \d+: \d+ extra building spot/.test(t), 'comfort is explained: ' + t);
 
   // ---------- land and Orbital Assembly ----------
-  await colonyTab('Build'); t = await text('.cv-land'); check(/Buy land/.test(t) && /0 of 10/.test(t), 'land for sale: ' + t);
+  await colonyTab('Build'); t = await text('.cv-land'); check(/Buy land/.test(t) && /0 of 15/.test(t), 'land for sale: ' + t);
   check(await has('.cv-auto input:checked'), 'Orbital Assembly is on'); await shot('2-build');
-  await clicks('buy land', '.cv-land .btn', 'Buy', 1300); check(home.colony.land === 1 && /1 of 10/.test(await text('.cv-land')), 'one spot more');
+  await clicks('buy land', '.cv-land .btn', 'Buy', 1300); check(home.colony.land === 1 && /1 of 15/.test(await text('.cv-land')), 'one spot more');
 
   // ---------- research ----------
   await clicks('open research', '.cv-nav .btn', 'Research', 1500);
