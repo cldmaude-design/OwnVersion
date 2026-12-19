@@ -19,7 +19,7 @@ const MAXHP = { explorer: 46, defender: 148, interceptor: 100, cargo: 74, cruise
 const ship = (id, cls, k, o = {}) => ({ id, cls, name: id, lvl: 1, hp: MAXHP[cls] || 50, hpT: clock, at: pl(k).home, owner: k, mission: null, paint: 'aqua', ...o });
 const fresh = (kind = 'wreck', lvl = 1) => { // one known signal, full ships, an even die
   W.expeditions = []; dice = () => 0.5; W.signals = [{ id: 'gA', kind, lvl, x: 420, y: 330, end: clock + 20 * H, by: {} }, { id: 'gB', kind: 'comet', lvl: 1, x: 700, y: 500, end: clock + 20 * H, by: {} }, { id: 'gC', kind: 'camp', lvl: 3, x: 300, y: 600, end: clock + 20 * H, by: {} }];
-  for (const k of Object.keys(purse)) { const p = pl(k); p.seen = clock; p.tech = []; p.trips = []; p.recap = null; p.ships = []; purse[k] = 0; for (const r of Object.keys(p.res)) p.res[r] = 1000; for (const id of p.colonies) Object.assign(W.planets[id].colony, { pop: 0, t: clock, lastInv: clock, buildings: [] }); }
+  for (const k of Object.keys(purse)) { const p = pl(k); p.seen = clock; p.tech = []; p.trips = 0; p.expTrips = []; p.recap = null; p.ships = []; purse[k] = 0; for (const r of Object.keys(p.res)) p.res[r] = 1000; for (const id of p.colonies) Object.assign(W.planets[id].colony, { pop: 0, t: clock, lastInv: clock, buildings: [] }); }
   W.invasions = []; told.length = 0;
 };
 const fly = k => { clock = Math.max(...pl(k).ships.filter(s => s.mission).map(s => s.mission.arrive)) + 1; for (const p of Object.values(W.players)) p.seen = clock; civ.tick(); };

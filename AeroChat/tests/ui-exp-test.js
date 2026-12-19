@@ -115,7 +115,7 @@ app.whenReady().then(async () => {
   await clicks('Join', '.cv-sigplan .btn', 'Join Bolt', 1600); check(W.expeditions.length === 1 && W.expeditions[0].crew.nova, 'we are in'); check(/Bolt chooses what to do/.test(await text('.cv-expbox')), 'the card says who chooses');
   await clear(); await arrive(); const said = bolt('state').me.exps[0].options[0].chance; check(said === joint, `the chance together is what the plan said (${joint}%)`);
   civ._setRand(() => 0.99); bolt('expchoose', { exp: W.expeditions[0].id, choice: 'ambush' }); civ._setRand(() => 0.5); await wait(1500);
-  check(pn.trips[0].hurt.length === 1 && pn.ships[2].hp < 100 && await js(`return [...document.querySelectorAll('#toasts .toast')].some(t => /Ambush them” went wrong. Your ships are damaged/.test(t.textContent));`), 'it goes wrong, and it says what that means'); await clear();
+  check(pn.expTrips[0].hurt.length === 1 && pn.ships[2].hp < 100 && await js(`return [...document.querySelectorAll('#toasts .toast')].some(t => /Ambush them” went wrong. Your ships are damaged/.test(t.textContent));`), 'it goes wrong, and it says what that means'); await clear();
   await clicks('Hub', '.cv-nav .btn', 'Hub', 1200); check(/went wrong\. Damaged: Buddy s3\. You went with Bolt/.test(await text('.cv-lasttrip')), 'the Hub tells the story: ' + (await text('.cv-lasttrip')));
 
   // ---------- welcome back ----------

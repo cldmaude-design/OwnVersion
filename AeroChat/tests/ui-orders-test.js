@@ -81,11 +81,11 @@ app.whenReady().then(async () => {
   // ---------- orders ----------
   await js(`coloniesBtn.click();`); await wait(1500); await clear();
   await clicks('Hub', '.cv-nav .btn', 'Hub', 1200); await click('.cv-hub .tabs .tab', 'Today');
-  const oc = await text('.cv-orders'); check(/Mo Bubbles, Bubbleton/.test(oc) && /Ada Starling/.test(oc) && /Zip Cogs, Boltburg \(Bolt\)/.test(oc) && /3 of 3 left today/.test(oc) && !/undefined|NaN|\[object/.test(oc), 'the Hub lists two orders and a friend’s: ' + oc);
-  await js(`document.querySelector('.cv-orders').scrollIntoView({ block: 'start' });`); await shot('1-orders'); await clean('orders');
+  const oc = await text('.cv-supply'); check(/Mo Bubbles, Bubbleton/.test(oc) && /Ada Starling/.test(oc) && /Zip Cogs, Boltburg \(Bolt\)/.test(oc) && /3 of 3 left today/.test(oc) && !/undefined|NaN|\[object/.test(oc), 'the Hub lists two orders and a friend’s: ' + oc);
+  await js(`document.querySelector('.cv-supply').scrollIntoView({ block: 'start' });`); await shot('1-orders'); await clean('orders');
   const f0 = pn.res.food, $0 = pn.res.money; await clicks('Give Food', '.cv-order[data-order=oA] .btn.tiny', 'Give 120', 1200); check(near(pn.res.food, f0 - 120) && pn.res.money > $0 + 50 && /120 \/ 120/.test(await text('.cv-order[data-order=oA]')), 'one good at a time'); check(await toasts('/Delivered! You got 🪙/'), 'and it says what you got'); await clear();
   await clicks('the rest', '.cv-order[data-order=oA] .ft .btn', 'Give what I have', 1300); check(pn.orders.list.length === 1 && await toasts('/Order complete! Mo Bubbles says thank you/') && !(await has('.cv-order[data-order=oA]')), 'the order is full, and gone'); await clear();
-  await clicks('Help out', '.cv-order[data-order=oC] .btn', 'Help out', 1300); check(!pb.orders.list.length && /All done|Ada Starling/.test(await text('.cv-orders')), 'a friend is helped');
+  await clicks('Help out', '.cv-order[data-order=oC] .btn', 'Help out', 1300); check(!pb.orders.list.length && /All done|Ada Starling/.test(await text('.cv-supply')), 'a friend is helped');
   pb.orders.list = [order('oD', { food: 90 })]; civ.api('bolt', 'Bolt', { type: 'civ.orderfill', order: 'oB', give: { energy: 60 } }); await wait(1400); check(/60 \/ 60/.test(await text('.cv-order[data-order=oB]')) && /Bolt helped/.test(await text('.cv-order[data-order=oB]')), 'when a friend helps, the card follows by itself'); await clear();
   for (const [a, b] of [[1024, 700], [900, 700]]) { await size(a, b); await clean(`orders at ${a}x${b}`); } await size(1280, 800);
 

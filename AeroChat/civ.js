@@ -2948,7 +2948,7 @@ function expDecide(x, o, t = now(), auto = false) {
     }
     gain(p.res, got); if (bub) award(k, bub);
     const r = { ts: t, kind: x.kind, lvl: x.lvl, choice: o.name, safe: !o.skill, won, auto, got, bub, rare, hurt, lost: bad === 'lost', crew: names.filter(n => n !== p.name), ...(find ? { find } : {}) };
-    p.trips = [r, ...(p.trips || [])].slice(0, 5);
+    p.expTrips = [r, ...(p.expTrips || [])].slice(0, 5); // p.trips is the count of exploring trips (stage 20)
     if (o.skill && won) st(p).expeditions = (st(p).expeditions || 0) + 1;
     logTo(k, SIGNALS[x.kind].icon, `${expName(x)}: ${!o.skill ? `${auto ? 'nobody chose in time, so your ships played it safe' : 'you played it safe'}. You got ${amtText(got)}.`
       : won ? `“${o.name}” worked! You got ${amtText(got)}${bub ? ` and 🫧 ${bub} Bubbles` : ''}.${rare ? ' A rare find!' : ''}${find && find.id ? ` For the museum: ${find.icon} ${find.name}!` : ''}`
@@ -2957,7 +2957,7 @@ function expDecide(x, o, t = now(), auto = false) {
   if (won && x.lvl === 3 && o.skill) broadcast(`${SIGNALS[x.kind].icon} ${names.join(', ')} came home from the ${expName(x)} with full holds.`);
   world.expeditions.splice(world.expeditions.indexOf(x), 1);
   for (const k of Object.keys(x.crew)) notify(k, 'civ', { kind: 'exp' });
-  return world.players[x.lead].trips[0];
+  return world.players[x.lead].expTrips[0];
 }
 // ---------- the discovery museum (stage 10) ----------
 // world.museum = { finds: { id: { by: [names], ts } }, done: { kind: ts } }. One find per expedition, for everyone who was on it. Missing ones come first.
@@ -3091,7 +3091,7 @@ function recapView(key) {
   const raids = p.reports.filter(x => x.ts > r.from && x.ts <= r.to).map(x => ({ name: FACTIONS[x.faction] ? FACTIONS[x.faction].name : 'raiders', faction: x.faction, planet: x.planet, won: !!x.won, helped: !!x.helped }));
   return { ...r, wait, crops, raids, coming: world.invasions.filter(i => i.owner === key && i.status === 'coming').length,
     done: p.log.filter(e => e.ts > r.from && e.ts <= r.to && /^(Research finished|Your new )|( finished on | reached level )/.test(e.text)).map(e => ({ icon: e.icon, text: e.text.replace(/^(Research finished: [^!]+)!.*$/, '$1.') })).slice(0, 8),
-    trips: (p.trips || []).filter(x => x.ts > r.from && x.ts <= r.to), choose: (world.expeditions || []).filter(x => x.lead === key && x.here).length };
+    trips: (p.expTrips || []).filter(x => x.ts > r.from && x.ts <= r.to), choose: (world.expeditions || []).filter(x => x.lead === key && x.here).length };
 }
 function addReport(key, r) {
   const p = world.players[key];
@@ -3565,7 +3565,7 @@ function playerView(key) {
     ...(on(24) ? { alien: { have: p.alien || {}, all: alienSum(p), cost: alienCost(p) }, deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
     ...(on(26) ? { labFast: round(labFast(p), 3), labHaste: round((mods(p).haste || 0) + labFast(p), 3) } : {}), // how much faster research goes: from labs, and in all
     ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
-    ...(on(9) ? { signals: signalsView(key), trips: p.trips || [], exps: (world.expeditions || []).filter(x => x.crew[key]).map(x => expView(x, key)), recap: recapView(key) } : {}), ...(on(10) ? { museum: museumCount() } : {}),
+    ...(on(9) ? { signals: signalsView(key), trips: p.expTrips || [], exps: (world.expeditions || []).filter(x => x.crew[key]).map(x => expView(x, key)), recap: recapView(key) } : {}), ...(on(10) ? { museum: museumCount() } : {}),
   };
 }
 const STATIC = {

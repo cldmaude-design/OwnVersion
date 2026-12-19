@@ -568,6 +568,8 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
     if (X.arkWhen) at(X.arkWhen());
     if (X.exWhen) at(X.exWhen()); // the Exchange's next day or market day
     if (W.event && W.event.status === 'on') at(W.event.end); else at(W.nextEventAt || 0);
+    if (CFG.lightStage >= ((CFG.lateStages || {})[9] || 9)) { for (const g of W.signals || []) at(g.end); for (const x of W.expeditions || []) at(x.arrive + CFG.expWaitHours * H / CFG.speed); } // stage 9 (on with 26)
+    if (CFG.lightStage >= ((CFG.lateStages || {})[10] || 10)) for (const key in W.players) { const ts = W.players[key].colonies.map(id => W.planets[id] && W.planets[id].colony).filter(Boolean).map(c => c.t); if (ts.length) at(Math.min(...ts) + H); } // stage 10: meals are worked out hour by hour (settleMeals)
     for (const key in W.players) { const p = W.players[key]; if (p.research) at(p.research.done); if (p.yard) at(p.yard.done); for (const s of p.ships) if (s.mission) { if (!s.mission.arrived) at(s.mission.arrive); if (s.mission.back) at(s.mission.back); } }
     let k = t === Infinity ? Infinity : Math.max(last + 1, K(t));
     colonies((p, pl) => {
@@ -592,6 +594,7 @@ function runGalaxy(opt, seed, mode = 'fast', story = null) {
   const out = { seed, life: B.bots.map(b => ((W.players[b.key] || {}).ex || {}).life || {}), picks: B.bots.map(b => b.pick), techs: B.bots.map(b => (W.players[b.key] || {}).tech), alien: B.bots.map(b => (W.players[b.key] || {}).alien || {}), deep: B.bots.map(b => (W.players[b.key] || {}).deep || {}), paid: B.bots.map(b => W.players[b.key] ? SIM.paidOf(W.players[b.key].res) : {}), kinds: B.bots.map(b => b.kind), names: B.bots.map(b => b.name), daily, S, stats: B.bots.map(b => (W.players[b.key] || {}).stats), project: W.project ? [W.project.i, W.project.stage] : [0, 1], ark: W.ark ? { n: W.ark.n, open: W.ark.open, dead: W.ark.dead, shield: W.ark.shield, left: W.ark.hp - W.ark.dmg, hp: W.ark.hp } : null, monument: W.monument ? W.monument.tier : null };
   if (opt.print) { // everything that matters to the game, to compare modes; left out: lists that only the page shows
     const w = JSON.parse(JSON.stringify(W)); w.invasions = w.invasions.filter(i => i.status === 'coming'); delete w.news;
+    if (w.museum && !Object.keys(w.museum.done).length && !Object.keys(w.museum.finds).length) delete w.museum; // an empty museum is made by a view
     for (const p of Object.values(w.players)) { delete p.log; if (p.packs && !Object.values(p.packs).some(Boolean)) delete p.packs; if (p.ex && p.ex.life && !Object.values(p.ex.life).some(Boolean)) delete p.ex.life; } // empty records that only a view makes
     for (const p of Object.values(w.planets)) if (p.colony) { delete p.colony.notifiedReady; delete p.colony.wiltWarned; }
     const sorted = (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v; // which field was saved first says nothing about the game
