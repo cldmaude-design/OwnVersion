@@ -4,8 +4,9 @@ rem stage 30 (24 hours without Food before colonists starve, and clearer
 rem What's new notes), stage 31 (every share earns a part, and one
 rem business per colony) and stage 32 (the late game: materials from
 rem businesses, building levels 6 to 10, Wonders and ship levels 6 and 7)
+rem and stage 34 (backing other players pays more, and the Backer's bonus)
 rem live together as one update, without Claude Code.
-rem Stages 26, 27 and 28 are already live.
+rem Stages 26 to 30 are already live. Stage 33 (the chat layout) is NOT in this file.
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
 rem run the quick node tests, show what differs, ask, send, check the page.
@@ -13,10 +14,10 @@ rem It copies every file that changed since the live build fffe416 (stages 26 to
 rem If stage 29, 30 or 31 is already live, its files are simply copied again unchanged.
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title Send Star Colonies stages 29 to 32 live
+title Send Star Colonies stages 29 to 34 live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/stage-32-late-game"
+set "BRANCH=claude/stage-34-business-buff"
 set "BASE=fffe416"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
@@ -24,7 +25,7 @@ set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send Star Colonies stages 29 to 32 live
+echo   Send Star Colonies stages 29 to 34 live
 echo ============================================================
 echo.
 
@@ -55,8 +56,8 @@ if not defined STAMP (
   echo   STOPPED: could not make a date stamp with node.
   goto :end
 )
-set "WORK=%TEMP%\stars-29-32-%STAMP%"
-set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stages-29-32-%STAMP%"
+set "WORK=%TEMP%\stars-29-34-%STAMP%"
+set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stages-29-34-%STAMP%"
 
 echo [2/7] Downloading %BRANCH% from GitHub...
 if exist "%WORK%" rd /s /q "%WORK%"
@@ -167,7 +168,7 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stages 29 to 32 are live. Sign in and check the What's new window,
+  echo   DONE. Stages 29 to 34 are live. Sign in and check the What's new window,
   echo   the buy box at the Galaxy Market and the Food line on a colony's Overview.
   goto :cleanup
 )

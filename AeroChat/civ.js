@@ -98,7 +98,8 @@ const CFG = {
   // 30 gives colonies 24 hours without Food before anybody starves, instead of 2 (HUNGER-GRACE.md). Lowering lightStage to 29 switches it off.
   // 31 pays every stake in another player's business its part of the cut and the perk, in proportion to its size, instead of only from 25,000 Money (STAGE-31-PLAN.md). Lowering lightStage to 30 switches it off.
   // 32 is the late game: every business makes a material, building levels 6 to 10 with a daily upkeep, a Wonder for each planet type and ship levels 6 and 7 (STAGE-32-LATE-GAME.md). Lowering lightStage to 31 switches it off.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 32,
+  // 34 is a small buff to backing other players' businesses: a bigger cut and daily pay for every stake, and a Backer's bonus that lifts your own business's takings for each other player's business you back (STAGE-34-PLAN.md). Lowering lightStage to 32 switches it off. Stage 33 (the chat layout) has no game switch.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 34,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -314,6 +315,12 @@ const CFG = {
   devTop32: 0.5,            // a level above maxLevel counts this much toward raid strength
   wonder32: { money: 30000, alloy: 60, cores: 60, luxury: 60, contracts: 60 }, wonderHours32: 72, wonderMoney32: 0.1, // a Wonder: its cost, its build time, and the extra Money every Wonder adds to its colony
   shipTop32: 7, shipMat32: { alloy: 30, cores: 20 }, // warships and Cargo Ships go up to this level; each level above maxLevel needs these materials x (level - maxLevel)
+  // stage 34: backing other players pays more
+  stakeCut34: [[0, 0], [50000, 0.25]], // [stakeCut31] 0.5% of the takings for every 1,000 Money, up to 25% from 50,000 (was 20%)
+  bizYield34: 0.01,         // [bizYield] what a share in another player's business pays each full day, of its worth (was 0.8%)
+  backFrom34: 5000,         // a stake of at least this Money's worth in another player's business counts for the Backer's bonus
+  backBoost34: 0.02,        // the Backer's bonus: your own businesses take in this much more for each other player's business you back
+  backBoostMax34: 0.1,      // up to this much (5 businesses)
   stakePerk31: [[0, 0], [25000, 0.5], [50000, 0.75]], // [perkPartner] the part of the business's perk: 2% for every 1,000 Money up to 25,000, then 1% for every 1,000 up to 75% at 50,000
   shipTitanium: [0, 0, 20, 60, 150, 400], // Titanium in a ship, by the tier of the research that opens it. Starter ships, Colony Pods and Cargo Ships need none, so nobody gets stuck
   noBuy: ['alientech'],     // the Market buys these from you but never sells them
@@ -2400,7 +2407,15 @@ function stakeAt(pts, v) {
   return pts[pts.length - 1][1];
 }
 // the share of a business's daily takings a stake of this Money's worth gets on top, and its part of the perk. Before stage 31 they jump at the tiers
-const stakeCut = v => (on(31) ? stakeAt(CFG.stakeCut31, v) : CFG.bizCut[CFG.bizTiers.filter(t => v >= t).length]);
+const stakeCut = v => (on(34) ? stakeAt(CFG.stakeCut34, v) : on(31) ? stakeAt(CFG.stakeCut31, v) : CFG.bizCut[CFG.bizTiers.filter(t => v >= t).length]);
+const bizYield = () => (on(34) ? CFG.bizYield34 : CFG.bizYield);
+// stage 34: the Backer's bonus. How many other players' businesses this player backs with at least backFrom34 (on payday: what was held all day), and what that adds to the takings of their own businesses
+function backCount(key, due) {
+  const p = world.players[key]; if (!on(34) || !p || !p.ex || !world.exch) return 0;
+  let n = 0; for (const id in world.exch.biz) { const b = world.exch.biz[id]; if (!b.owner || b.owner === key || b.broke) continue; if ((due ? heldDay(p.ex, id) * payPrice(b) : (p.ex.held[id] || 0) * b.price) >= CFG.backFrom34) n++; }
+  return n;
+}
+const backBoost = (key, due) => Math.min(CFG.backBoostMax34, round(CFG.backBoost34 * backCount(key, due), 3));
 const stakePerk = v => (on(31) ? stakeAt(CFG.stakePerk31, v) : CFG.perkPartner[CFG.bizTiers.filter(t => v >= t).length]);
 const warFreeze = id => { const w = exch().war; return !!w && (w.a === id || w.b === id); };
 function uniqTick(name, taken) { // 4 letters from the name; on a clash a number takes the end (ORI2 ... ORI9, OR10 ... OR99, O100 ...)
@@ -2953,7 +2968,7 @@ const bizTakes = (b, due) => { // due = today's payday: only what was held all d
   // a business whose colony fell makes nothing until somebody lives there again. Its owner can live somewhere else (business deals)
   const base = (on(24) ? CFG.bizTake24 : CFG.bizTake) * payPrice(b) / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b, due)), pl = world.planets[b.planet];
   if (!on(24) || !b.owner) return Math.round(base);
-  return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (mods(world.players[b.owner]).bizMore || 0) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length)) * (bizLow(b) ? CFG.bizLow31 : 1)) : 0;
+  return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (mods(world.players[b.owner]).bizMore || 0) + (on(34) ? backBoost(b.owner, due) : 0) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length)) * (bizLow(b) ? CFG.bizLow31 : 1)) : 0;
 };
 function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners (from stage 31 for every stake, in proportion to its size)
   const o = world.players[b.owner]; if (!o) return;
@@ -2962,7 +2977,7 @@ function mkTake(b) { // a business's takings for the day: the owner, and a cut o
   if (made) { const own = Math.max(1, Math.round(made * CFG.matOwn32)); gain(o.res, { [mat]: own }); life(o.ex || exMe(o)).made = (life(o.ex).made || 0) + own; }
   for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) {
     if (made) { const w = heldDay(p.ex, b.id) * payPrice(b), m = round(made * CFG.matPart32 * stakePerk(w), 2); if (m > 0) { gain(p.res, { [mat]: m }); life(p.ex).mat = round((life(p.ex).mat || 0) + m, 2); } }
-    const cut = Math.round(v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) * (made ? 1 - CFG.matSwap32 : 1) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? CFG.bizYield * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; }
+    const cut = Math.round(v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) * (made ? 1 - CFG.matSwap32 : 1) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? bizYield() * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; }
   }
 }
 const BIZ_GROW = { cantina: { money: 12000, food: 1500 }, yard: { money: 12000, metal: 8000, titanium: 80 }, lab: { money: 12000, science: 2500, crystal: 150 }, post: { money: 12000, minerals: 5000, energy: 5000 } }; // stage 24: every kind grows on something else
@@ -3020,7 +3035,7 @@ function exchView(key) {
     warNext: w ? null : exAt(E.warNext),
     room: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && !bizNoRoom(key, id)).map(id => ({ id, name: world.planets[id].name })),
     ...(on(31) ? { noRoom: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && bizNoRoom(key, id)).map(id => ({ id, name: world.planets[id].name, why: bizNoRoom(key, id) })) } : {}),
-    mineN: Object.values(E.biz).filter(b => b.owner === key).length, ...(on(20) ? dealsView(key) : {}),
+    mineN: Object.values(E.biz).filter(b => b.owner === key).length, ...(on(34) ? { backN: backCount(key), boost: backBoost(key) } : {}), ...(on(20) ? dealsView(key) : {}),
     ...(on(24) ? { cost: bizCostNow(key), perks: Object.fromEntries(Object.keys(BIZ_PERK).map(k => [k, perkOf(p, k)])), sites: Object.fromEntries(p.colonies.map(id => [id, Object.fromEntries(Object.keys(BIZ_KINDS).map(k => [k, bizSite(world.planets[id], k)]))])) } : {}) };
 }
 function dealsView(key) { // the takeover picker, the cost of a new business, offers and bidding wars
@@ -4038,8 +4053,9 @@ function staticView() {
     S.S24 = { forge: [CFG.forgeAlien, CFG.forgeTitanium], comfortPer: CFG.comfortPer, comfortMax: CFG.comfortMax, fixSlow: CFG.fixSlow, wipe: CFG.wipeStrength, tourHours: CFG.tourHours, tourHost: CFG.tourHost };
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
+    if (on(34)) S.EXCH.back = { from: CFG.backFrom34, step: CFG.backBoost34, max: CFG.backBoostMax34 };
     if (on(32)) S.LATE = { top: CFG.top32, from: CFG.maxLevel, upkeep: CFG.upkeep32, matOf: MAT_OF, part: CFG.matPart32, swap: CFG.matSwap32, per: CFG.matPer32, wonders: WONDERS, wonderCost: CFG.wonder32, wonderHours: CFG.wonderHours32, wonderMoney: CFG.wonderMoney32, shipTop: CFG.shipTop32, ships: LATE_SHIPS, mats: LATE_MAT, shipMat: CFG.shipMat32 };
-    S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, ...(on(31) ? { stake: { cut: CFG.stakeCut31, perk: CFG.stakePerk31 }, one: { tier: CFG.tiers[CFG.bizTier31].name, hab: CFG.tiers[CFG.bizTier31].min, low: CFG.bizLow31 } } : {}), yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
+    S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, ...(on(31) ? { stake: { cut: on(34) ? CFG.stakeCut34 : CFG.stakeCut31, perk: CFG.stakePerk31 }, one: { tier: CFG.tiers[CFG.bizTier31].name, hab: CFG.tiers[CFG.bizTier31].min, low: CFG.bizLow31 } } : {}), yield: bizYield(), needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
   if (on(5)) { // descriptions that were no longer true (2026-12-18)
     S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
@@ -5469,4 +5485,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _mkTake: mkTake, _upkeepDay: t => upkeepDay(t), _upCost: upCost, _devOf: devOf, _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal, _sets: SETS };
+module.exports = { _mkTake: mkTake, _backBoost: backBoost, _upkeepDay: t => upkeepDay(t), _upCost: upCost, _devOf: devOf, _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal, _sets: SETS };

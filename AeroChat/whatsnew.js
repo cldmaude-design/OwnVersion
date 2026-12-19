@@ -4,6 +4,15 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'backers34-1', at: Date.parse('2026-12-19T11:00:00Z'), icon: '🤝', title: 'Backing other players pays more',
+    points: [
+      'Shares in other players’ businesses now pay more. A stake of 50,000 Money or more gets 25% of the owner’s daily takings, up from 20%, and smaller stakes grow toward it in the same way.',
+      'Every share in another player’s business now pays 1% of its worth for each full day you hold it, up from 0.8%.',
+      'There is a new Backer’s bonus. For each other player’s business you hold at least 5,000 Money of shares in, your own businesses take in 2% more, up to 10% for five businesses.',
+      'Shares in your own business don’t count toward the Backer’s bonus, so the best way to grow your own business is to back other players.',
+    ],
+  },
+  {
     id: 'late32-1', at: Date.parse('2026-12-19T10:00:00Z'), icon: '🏛️', title: 'The late game: materials, levels 6 to 10 and Wonders',
     points: [
       'Every business now makes a material each day. Shipwrights make Alloy, Lab Supply businesses make Cores, Cantinas make Luxuries and Trading Posts make Contracts.',
