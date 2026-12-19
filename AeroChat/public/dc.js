@@ -171,6 +171,43 @@
   function watchDm() { dmObs.disconnect(); if (dmObj) dmObs.observe(dmObj.log, { childList: true }); }
   function markRail() { if (!rail) return; $('dcFriends').classList.toggle('on', view !== 'room'); $('dcRooms').classList.toggle('on', view === 'room'); }
 
+
+  // ---- channel categories: folding groups of rooms the admin sets up; rooms in none come first; Voice lists who is talking ----
+  const FOLD = 'aeroDcFolded';
+  const folded = () => { try { const v = JSON.parse(localStorage.getItem(FOLD)); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const setFolded = v => { try { localStorage.setItem(FOLD, JSON.stringify(v)); } catch { /* storage off: folds last until reload */ } };
+  let foldMem = null;
+  function groupRooms() {
+    const h = H(), ul = $('rooms'); if (!h || !ul) return;
+    const lis = [...ul.querySelectorAll(':scope > li[data-room]')];
+    const byName = new Map(lis.map(li => [li.dataset.room, li]));
+    const cats = h.S.cats || [], shut = foldMem || (foldMem = folded());
+    const inCat = new Set(cats.flatMap(c => c.rooms));
+    ul.innerHTML = '';
+    for (const li of lis) if (!inCat.has(li.dataset.room)) ul.append(li);
+    for (const c of cats) {
+      const closed = shut.includes(c.id);
+      const hd = el('li', 'group-h dc-cat' + (closed ? ' closed' : '')); hd.dataset.cat = c.id;
+      hd.append(el('span', 'arrow', '▼'), document.createTextNode(c.name));
+      hd.onclick = () => { foldMem = closed ? shut.filter(x => x !== c.id) : [...shut, c.id]; setFolded(foldMem); h.renderRooms(h.S.roomList || []); };
+      ul.append(hd);
+      for (const n of c.rooms) { const li = byName.get(n); if (li && (!closed || li.classList.contains('on'))) ul.append(li); } // a folded category still shows the room you are in
+    }
+    const talking = (h.S.roomList || []).filter(r => r.voice > 0);
+    if (talking.length) {
+      ul.append(el('li', 'group-h dc-cat', 'Voice'));
+      for (const r of talking) {
+        const v = el('li', 'dc-voice'); v.dataset.voice = r.name;
+        const img = el('img', 'room-av'); img.src = '/art/px-i-sound.png'; img.alt = '';
+        const t = el('span', 'who-text'); t.append(el('span', 'nm', r.name), el('span', 'sub', `${r.voice} in voice`));
+        v.append(img, t);
+        const li = byName.get(r.name); if (li) v.onclick = () => li.click();
+        ul.append(v);
+        for (const p of h.S.voiceLists[r.name] || []) ul.append(el('li', 'dc-vp', p.name || String(p)));
+      }
+    }
+  }
+
   function enable() {
     const { app, rooms, stack } = cols();
     html.classList.add('dc', 'dc-room');
@@ -193,6 +230,7 @@
     const row = me.querySelectorAll('.me-row')[1]; // next to the status, so the name keeps its room
     move($('adminBtn'), row);
     move($('prefsBtn'), row);
+    groupRooms();
     plateAll();
     obs = new MutationObserver(plateAll);
     obs.observe($('log'), { childList: true });
@@ -209,6 +247,7 @@
     for (const [n, t] of titles) n.textContent = t;
     titles.length = 0;
     if (rail) { rail.remove(); rail = null; }
+    on = false; const h = H(); if (h && h.S.roomList) h.renderRooms(h.S.roomList); // the plain room list again
     html.classList.remove('dc', 'dc-room', 'dc-home', 'dc-dmview', 'dcdark');
   }
 
@@ -222,6 +261,7 @@
     home: v => go(v ? 'friends' : 'room'),
     dm: key => go('dm', key),
     friends() { if (on && view !== 'room') dmList(); },
+    rooms: groupRooms,
     get view() { return view; }, opening: false,
     get on() { return on; }, get mode() { return mode; }, isNight,
   };

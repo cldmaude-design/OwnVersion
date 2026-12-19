@@ -9,8 +9,8 @@ Written 2026-12-19 for Joey. This file holds every decision so far, the mockup, 
 |---|---|---|
 | 1 | Admin switch (off = Aero Classic Layout by default, one switch for everyone, What's new note the first time it goes on), the layout layer (`public/dc.css`, `public/dc.js`), Light, Dark and Auto in Preferences > General | **Done.** Tests: `layout-test` 17/17, `ui-layout-test` 19/19; the classic chat tests (16 files) still pass |
 | 2 | DMs and Home: the Friends button shows the Direct Messages list (friends and group chats, picture, status, mood, a count of new messages) on the left, the Friends page (Buddy List) or the open DM in the middle, the person's profile on the right (group chats: the members). A new DM counts in the list instead of popping a window. IMs still open in their own window | **Done.** `ui-layout-test` 31/31; DM and chat screen tests still pass |
-| 3 | Channel categories | next |
-| 4 | Threads | |
+| 3 | Channel categories: folding groups of rooms (default Text rooms, Star Colonies, Help), set up in the Admin panel (add, rename, move up and down, delete, and a category picker next to each room); each person's folds are kept on their computer; a folded category still shows the room you are in; a Voice group lists rooms with people in voice | **Done.** `layout-test` 28/28, `ui-layout-test` 35/35 |
+| 4 | Threads | next |
 | 5 | Status and profiles | |
 | 6 | Tests, notes, zip, lessons | |
 
@@ -18,6 +18,10 @@ Written 2026-12-19 for Joey. This file holds every decision so far, the mockup, 
 - Server: `layout = { on, onAt }` saved in `admin.json` next to `removedRooms`. `hello` sends `layout`. Admin action `layout` (`on: true/false`) sends event `layout { on, news }` to everyone online. `layoutNews(acc)` adds the note `whatsnew.js` `module.exports.layout` (not in the dated list) once, for accounts made before `onAt`; `whatsnew.seen` sets `acc.layoutSeen`. Turning it off and on again sends no second note.
 - Page: `AeroDC.set(on)` builds or takes down the layer and puts every moved part back (`moved`, `titles`). `AeroDC.theme('light'|'dark'|'auto')` from `S.settings.prefs.theme` (default `auto`, dark 7 PM to 7 AM on the player's clock, checked each minute). `AeroDC.home(true)` shows the Buddy List in the left column (step 2 turns this into the full DM view). Room lines got `data-from` and a `.colon` span so the layer can group them and drop the colon with CSS.
 - Admin panel: "Chat layout" card at the top, two clicks (the desktop app has no `confirm()`).
+
+### How step 3 works (code map)
+- Server: `cats` (`[{ id, name, rooms }]`, default `DEFAULT_CATS()`) saved in `admin.json`; `catsView()` drops rooms that no longer exist. `hello` and the admin `list` send `cats`; admin actions `catadd`, `catrename`, `catdel`, `catmove` (`dir` -1 or 1), `catroom` (`id` '' = no category) send event `cats` to everyone. At most 12 categories.
+- Page: `S.cats`; `renderRooms` ends with `AeroDC.rooms()`, which regroups the room `li`s it just drew (rooms in no category first). Folds: `localStorage.aeroDcFolded`. Turning the layout off redraws the plain list.
 
 ### How step 2 works (code map)
 - `index.html` hands dc.js what it needs as `window.AeroDCHooks` (S, api, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate).
@@ -75,4 +79,4 @@ Stage 32 is about the **chat**, not Star Colonies. The Star Colonies plan in `ST
 
 ## Prompt for the next chat (paste this)
 
-> Repo: github.com/mickyy212/TestBuild (AeroChat, code in AeroChat/). Read `AeroChat/STAGE-33-PLAN.md` first, then follow `CLAUDE.md`. Stage 33 is the new Discord-style chat layout (the Star Colonies late game is Stage 32, on its own branch). Work on branch `claude/stage-33-chat-layout`. Steps 1 (the admin switch, the layout layer, Light, Dark and Auto) and 2 (DMs and Home) are done; carry on with step 3 (channel categories), then threads, and status and profiles, pushing after each step. Today's layout must stay in the app as the Aero Classic Layout that the admin can switch back to at any time. Never send anything live.
+> Repo: github.com/mickyy212/TestBuild (AeroChat, code in AeroChat/). Read `AeroChat/STAGE-33-PLAN.md` first, then follow `CLAUDE.md`. Stage 33 is the new Discord-style chat layout (the Star Colonies late game is Stage 32, on its own branch). Work on branch `claude/stage-33-chat-layout`. Steps 1 (the admin switch, the layout layer, Light, Dark and Auto), 2 (DMs and Home) and 3 (channel categories) are done; carry on with step 4 (threads), then status and profiles, pushing after each step. Today's layout must stay in the app as the Aero Classic Layout that the admin can switch back to at any time. Never send anything live.

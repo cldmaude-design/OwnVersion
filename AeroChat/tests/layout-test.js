@@ -75,6 +75,29 @@ const login = async (n, create) => (await req('/login', { name: n, password: 'pa
   const again = ek.filter(e => e[0] === 'layout').pop();
   check('turning it on again sends no second note', again && again[1].on === true && !(again[1].news || []).length);
 
+  // channel categories
+  const names = cs => (cs || []).map(c => c.name).join(',');
+  check('default categories', names(hello(eb).cats) === 'Text rooms,Star Colonies,Help' && hello(eb).cats[0].rooms.includes('Lobby'), names(hello(eb).cats));
+  r = await req('/api', { s: s2, type: 'admin', action: 'catadd', name: 'Hangout' });
+  check('only the admin can change categories', r.code === 403);
+  r = await req('/api', { s: boss, type: 'admin', action: 'catadd', name: 'Hangout' });
+  const hang = (r.body.cats || []).find(c => c.name === 'Hangout');
+  check('add a category', r.code === 200 && hang);
+  await wait(150);
+  check('everyone online gets the new categories', ek.some(e => e[0] === 'cats' && names(e[1].cats).includes('Hangout')));
+  r = await req('/api', { s: boss, type: 'admin', action: 'catroom', room: 'Music', id: hang.id });
+  check('a room moves to one category only', r.body.cats.find(c => c.id === hang.id).rooms.includes('Music') && !r.body.cats.find(c => c.name === 'Text rooms').rooms.includes('Music'));
+  r = await req('/api', { s: boss, type: 'admin', action: 'catmove', id: hang.id, dir: -1 });
+  check('move a category up', names(r.body.cats) === 'Text rooms,Star Colonies,Hangout,Help', names(r.body.cats));
+  r = await req('/api', { s: boss, type: 'admin', action: 'catrename', id: hang.id, name: 'Chill' });
+  check('rename a category', names(r.body.cats).includes('Chill'));
+  r = await req('/api', { s: boss, type: 'admin', action: 'catroom', room: 'Gaming', id: '' });
+  check('a room can be in no category', !r.body.cats.some(c => c.rooms.includes('Gaming')));
+  r = await req('/api', { s: boss, type: 'admin', action: 'catadd', name: '   ' });
+  check('a category needs a name', r.code === 400);
+  r = await req('/api', { s: boss, type: 'admin', action: 'catdel', id: 'c2' });
+  check('delete a category', !names(r.body.cats).includes('Star Colonies'));
+
   for (const x of streams) x.destroy();
   srv.stop();
   await wait(300);
@@ -83,6 +106,7 @@ const login = async (n, create) => (await req('/login', { name: n, password: 'pa
   srv = await chat.start({ dataDir: DATA, log: () => {} });
   const s3 = await login('Joe'), e3 = await events(s3);
   check('the switch survives a restart', hello(e3).layout === true);
+  check('categories survive a restart', names(hello(e3).cats) === 'Text rooms,Chill,Help' && hello(e3).cats[1].rooms.includes('Music'), names(hello(e3).cats));
   for (const x of streams) x.destroy();
   srv.stop();
   console.log(failN ? `${failN} failed` : 'all layout checks passed');

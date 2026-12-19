@@ -142,6 +142,10 @@ const FRIEND_MAX = 200;
 // Admin: only this screen name (the host's). AEROCHAT_ADMIN overrides it for tests.
 const ADMIN = (process.env.AEROCHAT_ADMIN || 'auroa').toLowerCase();
 let layout = { on: false, onAt: 0 }; // Stage 33: the admin's switch between the Aero Classic Layout (off) and the new layout (on), for everyone
+// Stage 33: channel categories for the new layout (folding groups of rooms the admin sets up). A room is in one category at most.
+const DEFAULT_CATS = () => [{ id: 'c1', name: 'Text rooms', rooms: ['Lobby', 'Sky Lounge', 'Gaming', 'Music'] }, { id: 'c2', name: 'Star Colonies', rooms: [GALAXY_ROOM] }, { id: 'c3', name: 'Help', rooms: [REQ_ROOM] }];
+let cats = DEFAULT_CATS();
+const catsView = () => cats.map(c => ({ id: c.id, name: c.name, rooms: c.rooms.filter(n => rooms.has(n)) }));
 let removedRooms = []; // default rooms the admin deleted (so they don't come back on restart)
 
 // ---------- invite codes ----------
@@ -194,7 +198,7 @@ function load() {
       rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
   } catch { /* first run */ }
-  try { const a = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')); removedRooms = a.removedRooms || []; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; } catch { /* first run */ }
+  try { const a = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')); removedRooms = a.removedRooms || []; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); } catch { /* first run */ }
   removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
   { const rq = rooms.get(REQ_ROOM); if (rq && rq.topic === REQ_TOPIC_OLD) rq.topic = REQ_TOPIC; // old held-back requests become open posts in the room
     if (rq && rq.pending && rq.pending.length) { for (const m of rq.pending) { const { pending, ...x } = m; x.req = 'open'; rq.messages.push(x); } rq.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); rq.pending = []; } }
@@ -216,7 +220,7 @@ function flush(sync) {
   if (dirty.invites) jobs.push(['invites.json', Object.fromEntries(invites)]);
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
-  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout }]);
+  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
   dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = dirty.roompet = dirty.groups = false;
@@ -943,6 +947,7 @@ function events(req, res, url) {
     friends: friendsView(acc),
     whatsNew: unseenNews(acc),
     layout: layout.on,
+    cats: catsView(),
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
@@ -1753,9 +1758,36 @@ function api(req, res) {
           for (const x of online()) send(x, 'layout', { on, news: layoutNews(x.acc) });
           return json(res, 200, { done: on ? 'The new layout is on for everyone.' : 'Everyone is back on the Aero Classic Layout.', layout: layout.on });
         }
+        if (act.startsWith('cat')) { // Stage 33: channel categories (catadd, catrename, catdel, catmove, catroom)
+          const c = cats.find(x => x.id === String(body.id || ''));
+          const nm = clean(body.name, 24).trim();
+          if (act === 'catadd') {
+            if (!nm) return fail(res, 400, 'Give the category a name.');
+            if (cats.length >= 12) return fail(res, 400, 'There can be at most 12 categories.');
+            let n = cats.length + 1; while (cats.some(x => x.id === 'c' + n)) n++;
+            cats.push({ id: 'c' + n, name: nm, rooms: [] });
+          } else if (act === 'catroom') { // put a room in a category, or in none (id '')
+            const room = String(body.room || '');
+            if (!rooms.has(room)) return fail(res, 404, 'No such room.');
+            if (body.id && !c) return fail(res, 404, 'No such category.');
+            for (const x of cats) x.rooms = x.rooms.filter(n => n !== room);
+            if (c) c.rooms.push(room);
+          } else {
+            if (!c) return fail(res, 404, 'No such category.');
+            if (act === 'catrename') { if (!nm) return fail(res, 400, 'Give the category a name.'); c.name = nm; }
+            else if (act === 'catdel') cats = cats.filter(x => x !== c);
+            else if (act === 'catmove') { const i = cats.indexOf(c), j = i + (Number(body.dir) < 0 ? -1 : 1); if (j >= 0 && j < cats.length) [cats[i], cats[j]] = [cats[j], cats[i]]; }
+            else return fail(res, 400, 'Unknown category action.');
+          }
+          save('admin');
+          const v = catsView();
+          for (const x of online()) send(x, 'cats', { cats: v });
+          return json(res, 200, { done: 'Categories saved.', cats: v });
+        }
         if (act === 'list') {
           return json(res, 200, {
             layout: layout.on,
+            cats: catsView(),
             mods: [...accounts.values()].filter(a => a.role === 'mod').map(a => a.name),
             banned: [...accounts.values()].filter(a => a.banned).map(a => ({ name: a.name, reason: a.banned.reason || '', ts: a.banned.ts })),
             members: [...accounts.values()].map(a => a.name).sort((x, y) => x.localeCompare(y)),

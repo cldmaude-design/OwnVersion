@@ -1383,6 +1383,7 @@
     on('call', d => { if (voice && !blocked(d.from)) voice.onSignal(d); });
     on('voice', d => { S.voiceLists[d.room] = d.list; drawVoiceBtn(); if (voice) voice.onVoice(d); });
     on('vsig', d => { if (voice) voice.onVsig(d); });
+    on('cats', d => { S.cats = d.cats || []; if (window.AeroDC && AeroDC.on) renderRooms(S.roomList || []); if (adminBody) drawAdmin(); });
     on('layout', d => { // Stage 33: the admin switched everyone's layout
       if (window.AeroDC) AeroDC.set(d.on);
       if ((d.news || []).length) showWhatsNew(d.news);
@@ -1445,6 +1446,7 @@
     if (voice) voice.onHello(d);
     S.offset = d.now - Date.now();
     S.settings = mergeSettings(d.me.settings);
+    S.cats = d.cats || []; // Stage 33: channel categories
     S.shop = d.shop || {};
     S.petCat = d.petCat || null;
     S.firstBuddies = true;
@@ -1865,6 +1867,7 @@
       li.oncontextmenu = e => { e.preventDefault(); roomMenu(r, e.clientX, e.clientY); };
       ul.appendChild(li);
     }
+    if (window.AeroDC && AeroDC.on) AeroDC.rooms(); // Stage 33: the new layout groups the rooms into categories
   }
   // ---------- Stage 7 roles: admin + mods get a coloured name and a small tag ----------
   const ROLE_COLOR = { admin: '#b8321f', mod: '#1f8a4c' };
@@ -2442,8 +2445,20 @@
             adminAct('layout', { on: !d.layout });
           } })),
       el('p', { class: 'hint', text: 'This switches everyone at once. The first time the new layout is turned on, everyone gets a note in What’s new that explains it.' }),
+      el('h4', { text: 'Channel categories' }),
+      el('p', { class: 'hint', text: 'Categories are the folding groups of rooms in the new layout. Put each room in one below, next to its name.' }),
+      ...(d.cats || []).map((c, i, all) => el('div', { class: 'card', 'data-cat': c.id }, el('span', { class: 'grow', text: `${c.name} (${c.rooms.length})` }),
+        el('button', { class: 'btn tiny silver', text: '↑', title: 'Move up', disabled: i === 0, onclick: () => adminAct('catmove', { id: c.id, dir: -1 }) }),
+        el('button', { class: 'btn tiny silver', text: '↓', title: 'Move down', disabled: i === all.length - 1, onclick: () => adminAct('catmove', { id: c.id, dir: 1 }) }),
+        el('button', { class: 'btn tiny silver', text: 'Rename', onclick: async () => { const n = await ask({ title: 'Rename category', label: 'New name:', value: c.name }); if (n && n.trim()) adminAct('catrename', { id: c.id, name: n.trim() }); } }),
+        el('button', { class: 'btn tiny silver', text: 'Delete', title: 'Its rooms stay; they just leave the category', onclick: () => adminAct('catdel', { id: c.id }) }))),
+      (() => { const ci = el('input', { type: 'text', maxlength: 24, placeholder: 'New category name', style: { flex: 1 }, id: 'catNameIn' });
+        return el('div', { class: 'card' }, ci, el('button', { class: 'btn tiny green', text: 'Add category', id: 'catAddBtn', onclick: () => { if (ci.value.trim()) adminAct('catadd', { name: ci.value.trim() }); } })); })(),
       el('h4', { text: 'Rooms' }),
       ...d.rooms.map(x => el('div', { class: 'card' }, el('span', { class: 'grow', text: `${x.name} (${x.count})${x.perm ? '' : ' · temporary'}` }),
+        (() => { const sel = el('select', { title: 'Category in the new layout', 'data-catroom': x.name }, el('option', { value: '', text: 'No category' }), ...(d.cats || []).map(c => el('option', { value: c.id, text: c.name })));
+          sel.value = ((d.cats || []).find(c => c.rooms.includes(x.name)) || {}).id || '';
+          sel.onchange = () => adminAct('catroom', { room: x.name, id: sel.value }); return sel; })(),
         x.perm ? null : el('button', { class: 'btn tiny silver', text: 'Keep', onclick: () => adminAct('addroom', { room: x.name }) }),
         el('button', { class: 'btn tiny silver', text: 'Clear chat', onclick: () => adminAct('clearroom', { room: x.name }) }),
         x.name === 'Lobby' || x.name === 'Galaxy News' ? null : el('button', { class: 'btn tiny silver', text: 'Delete', onclick: () => adminAct('delroom', { room: x.name }) }))),
@@ -2732,7 +2747,7 @@
       clearTimeout(dmReadT); dmReadT = setTimeout(() => api('dmread', { with: m.with }, { quiet: true }), 800);
     }
   }
-  window.AeroDCHooks = { S, api, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
+  window.AeroDCHooks = { S, api, renderRooms, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
   function offlineNote(w) { w.log.appendChild(el('div', { class: 'note', text: `${w.name} is offline. They’ll get your message when they sign on.` })); w.log.scrollTop = w.log.scrollHeight; }
   function addIMLine(w, m, note) {
     const div = el('div', { class: 'line' + (m.auto ? ' auto' : '') }, el('span', { class: 'ts', text: fmtTime(m.ts) }));

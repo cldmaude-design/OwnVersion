@@ -62,13 +62,29 @@ app.whenReady().then(async () => {
   await post('/api', { s: bolt, type: 'say', text: 'third line while the layout is on' });
   check(await until(`const l = document.querySelector('#log .line:last-child'); return l && /third line/.test(l.textContent) && l.classList.contains('dc-cont')`), 'new messages get the new look too');
 
+  // channel categories: folding groups of rooms, set up by the admin
+  const order = `return [...document.querySelectorAll('#rooms > li')].map(li => li.dataset.cat ? '[' + li.textContent.replace('▼', '').trim() + ']' : li.dataset.room || '').join(',')`;
+  check(/\[Text rooms\],Lobby.*\[Star Colonies\],Galaxy News,\[Help\],Requests/.test(await js(order)), 'rooms sit in the default categories: ' + await js(order));
+  await js(`document.querySelector('#rooms li[data-cat="c1"]').click();`);
+  check(await js(`return !document.querySelector('#rooms li[data-room="Sky Lounge"]') && !!document.querySelector('#rooms li[data-room="Lobby"]') && document.querySelector('#rooms li[data-cat="c1"]').classList.contains('closed');`), 'folding a category hides its rooms but keeps the room you are in');
+  await js(`document.querySelector('#rooms li[data-cat="c1"]').click();`);
+  check(await js(`return !!document.querySelector('#rooms li[data-room="Sky Lounge"]');`), 'unfolding shows them again');
+  await js(`adminBtn.click();`);
+  await until(`return !!document.getElementById('catNameIn')`);
+  await js(`catNameIn.value = 'Hangout'; catAddBtn.click();`);
+  await until(`return !!document.querySelector('#rooms li.dc-cat') && /Hangout/.test(document.getElementById('rooms').textContent) && !!document.querySelector('select[data-catroom="Music"] option[value="c4"]')`);
+  await js(`const sel = document.querySelector('select[data-catroom="Music"]'); sel.value = 'c4'; sel.dispatchEvent(new Event('change'));`);
+  check(await until(`return /\[Hangout\],Music/.test((() => { ${order} })())`), 'the admin adds a category and puts a room in it');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  await shot('2-categories');
+
   // Light and Dark from Preferences
   await js(`prefsBtn.click();`);
   await until(`return !!document.querySelector('[data-t="general"]')`);
   await js(`document.querySelector('[data-t="general"]').click(); themeSel.value = 'dark'; themeSel.dispatchEvent(new Event('change'));`);
   check(await js(`return document.documentElement.classList.contains('dcdark');`), 'Dark turns the layout dark');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
-  await shot('2-dark');
+  await shot('2b-dark');
   await js(`prefsBtn.click();`);
   await until(`return !!document.getElementById('themeSel')`);
   await js(`document.querySelector('[data-t="general"]').click(); themeSel.value = 'light'; themeSel.dispatchEvent(new Event('change'));`);
@@ -123,7 +139,7 @@ app.whenReady().then(async () => {
   await js(`adminLayoutBtn.click(); adminLayoutBtn.click();`);
   check(await until(`return !document.documentElement.classList.contains('dc') && !document.getElementById('dcRail')`), 'switching back restores the Aero Classic Layout');
   check(await js(`const stack = document.querySelector('#app > .stack'); return stack.contains(document.querySelector('.me-panel')) && document.getElementById('buddies').parentNode.querySelector('.titlebar').contains(prefsBtn) && !document.documentElement.classList.contains('dcdark');`), 'me-panel and buttons are back in the Buddy List');
-  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg');`), 'titles and messages are back to the old look');
+  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg') && !document.querySelector('#rooms .dc-cat') && !!document.querySelector('#rooms li[data-room="Music"]');`), 'titles, rooms and messages are back to the old look');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   await shot('6-classic-again');
   ev.destroy();
