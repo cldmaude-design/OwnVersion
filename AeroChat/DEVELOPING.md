@@ -236,6 +236,10 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A new player's Exchange account (`p.ex`) only exists after their first trade or Exchange view. In a test, call the view once (`X(B)`) before setting `p.ex.held` by hand.
 - A bonus that counts shares must count them the payday way (`heldDay`) when `due` is set, like the cut, or buying just before payday games it.
 - The sim bots buy and sell shares for profit, not for the Backer's bonus, so the sims show the bonus's effect on today's play only. Watch real players for a week before tuning it.
+- A pay change can make bots do more of something and wake an old bug: more paid tours made a whole family go on holiday, and `syncFolk` (stage 27) tried to give a baby to a home with no grown-up and crashed the tick. Run the full usual-mix sim after any change to what pays, and read `c-usual.txt` before trusting an empty summary: sim-sum only fails on a missing file.
+- `hybrid-sim` hides the stack. Rerun the crashing line-up with `SIM_DEBUG=1` to get it.
+- A visitor that walks in a colony (tourists, a CEO) needs no server walking: send who is there in the colony view (`visitorsAt`) and let the page wander them on `sc.geo` (`f` along the ground, `d` down), like `guestLayer` does for presidents.
+- For a model of one player's earnings, seed `Math.random` too, not just `civ._setRand`: some rules use `Math.random`, and unseeded runs don't repeat, so before/after comparisons don't line up.
 
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.

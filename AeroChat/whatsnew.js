@@ -4,12 +4,18 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
-    id: 'backers34-1', at: Date.parse('2026-12-19T11:00:00Z'), icon: '🤝', title: 'Backing other players pays more',
+    id: 'backers34-1', at: Date.parse('2026-12-19T11:00:00Z'), icon: '🤝', title: 'Backing other players pays more, and CEOs come to visit',
     points: [
       'Shares in other players’ businesses now pay more. A stake of 50,000 Money or more gets 25% of the owner’s daily takings, up from 20%, and smaller stakes grow toward it in the same way.',
       'Every share in another player’s business now pays 1% of its worth for each full day you hold it, up from 0.8%.',
       'There is a new Backer’s bonus. For each other player’s business you hold at least 5,000 Money of shares in, your own businesses take in 2% more, up to 10% for five businesses.',
       'Shares in your own business don’t count toward the Backer’s bonus, so the best way to grow your own business is to back other players.',
+      'Every business now has a CEO. On the Exchange, send your CEO on a Tourist Liner to another player’s colony with an investment pitch.',
+      'A pitch asks for 1,000 Money up to 10% of the business’s share value. You can also ask the investor to hold the shares for up to 72 hours before selling.',
+      'The CEO walks around the colony they visit, twice the size of a colonist. The owner of that colony clicks the CEO to see the offer, and it stays open for 24 hours.',
+      'Shares bought through a pitch pay the investor twice the usual cut and daily pay for 7 days, and lift the owner’s takings one and a half times as much. Selling them ends the bonus.',
+      'Tourist Liners pay more. A holiday now earns 6 hours of the colony’s Money, up from 5, and 6 holidays a day are paid, up from 4.',
+      'When tourists or a CEO visit your colony, you can now see them walking around it.',
     ],
   },
   {

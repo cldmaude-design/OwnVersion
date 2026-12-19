@@ -1,6 +1,6 @@
 # What the live server runs (read this first)
 
-**2026-12-19 04:30, stage 34:** `claude/stage-34-business-buff` = stages 29 to 32 plus stage 34 (backing other players pays more, the Backer's bonus, `STAGE-34-PLAN.md`), `CFG.lightStage` 34. Built, not live. It doesn't include stage 33 (the chat layout).
+**2026-12-19 04:30, stage 34:** `claude/stage-34-business-buff` = stages 29 to 32 plus stage 34 (backing other players pays more, the Backer's bonus, CEO investment pitches, Tourist Liners pay more, visitors shown on colonies, `STAGE-34-PLAN.md`), `CFG.lightStage` 34. Built, not live. It doesn't include stage 33 (the chat layout). **It also fixes a tick crash in stage 27 citizen lives (live): a colony whose grown-ups are all on holiday.**
 
 Updated 2026-12-18 15:57 ET by Claude Code on Joey's PC.
 
