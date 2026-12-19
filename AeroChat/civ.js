@@ -95,7 +95,7 @@ const CFG = {
   // 27 is citizen lives: families, homes, births and kids (CITIZEN-LIVES.md). Lowering lightStage to 26 switches it off.
   // 28 is moving people between your own colonies, for Money and Food (CITIZEN-MOVE.md). Lowering lightStage to 27 switches it off.
   // 29 is buying any amount at the Galaxy Market, the way stage 25 sells any amount (MARKET-BUY-ANY.md). Lowering lightStage to 28 switches it off.
-  // 30 gives colonies 24 hours without Food before anybody starves, instead of 2 (HUNGER-GRACE.md). Lowering lightStage to 29 switches it off.
+  // 30 gives colonies 12 hours without Food before anybody starves, instead of 2 (HUNGER-GRACE.md; 24 until 2026-12-19). Lowering lightStage to 29 switches it off.
   // 31 pays every stake in another player's business its part of the cut and the perk, in proportion to its size, instead of only from 25,000 Money (STAGE-31-PLAN.md). Lowering lightStage to 30 switches it off.
   // 32 is the late game: every business makes a material, building levels 6 to 10 with a daily upkeep, a Wonder for each planet type and ship levels 6 and 7 (STAGE-32-LATE-GAME.md). Lowering lightStage to 31 switches it off.
   lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 32,
@@ -365,7 +365,7 @@ const CFG = {
   findChance: [0.4, 0.7, 1], // [0, 0, 0] a risky choice that worked brings home a find for the museum: 1, 2 and 3 stars
   findBubbles: 10,          // instead of a find, once that set is full
   // stage 10's own meal numbers (1 Food an hour, +10%) are left out: stage 24 already makes colonists eat more by colony tier (mealTier)
-  hungerGrace: 24,          // hours without Food before anybody dies (stage 30). From stage 10 on they eat the last of it too: Carrot seeds are free
+  hungerGrace: 12,          // hours without Food before anybody dies (stage 30; was 24 until 2026-12-19). From stage 10 on they eat the last of it too: Carrot seeds are free
   hungerGraceOld: 2,        // the same before stage 30
   hungerRemind: 6,          // stage 30: a reminder when this many hours of the grace are left
   starveRate: 0.05,         // [0] then this share of the colonists is lost per hour…
@@ -1223,11 +1223,11 @@ function wonderStart(key, planet) {
   logTo(key, '🏛️', `Work on the ${W.name} on ${planet.name} has begun. It takes ${CFG.wonderHours32 / 24} days.`);
   return null;
 }
-// Hours without Food before colonists start to starve: 24 from stage 30 on, 2 before. A colony that was already hungry keeps its hours,
-// so the 24 count from when its Food ran out, and anybody already lost stays lost.
+// Hours without Food before colonists start to starve: 12 from stage 30 on, 2 before. A colony that was already hungry keeps its hours,
+// so the hours count from when its Food ran out, and anybody already lost stays lost.
 const hungerGrace = () => (on(30) ? CFG.hungerGrace : CFG.hungerGraceOld);
 const hrsText = n => `${n} hour${n === 1 ? '' : 's'}`;
-// Stage 10: first the hours with a meal, then the hours without. Meals only count for a day after the owner was last here, so a long holiday never starves anybody.
+// Stage 10: first the hours with a meal, then the hours without. Meals only count for a day after the owner was last here, so a long holiday starves for at most a day minus the grace.
 function starve(planet, owner, fed, without) {
   const col = planet.colony, was = Math.max(0, (col.hungry || 0) - 2 * fed), now2 = was + without; // they recover twice as fast as they get hungry
   col.hungry = round(now2, 4);

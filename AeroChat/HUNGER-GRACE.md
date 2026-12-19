@@ -1,5 +1,7 @@
 # 24 hours without Food before starving (Star Colonies stage 30) + clearer What's new notes
 
+**2026-12-19: the grace is now 12 hours (`CFG.hungerGrace` 12), Joey's call.** Note: colonists eat and go hungry only during the first day (`offlineHours` 24) after the owner was last on, so a player away for a day or more with no Food now starves for up to 12 hours (about 45% of colonists, never kids or the last few). With 24 hours a long break never starved anybody. What's new note `hunger12-1`. Back to 24: set `hungerGrace` to 24.
+
 Branch `claude/project-thread-bcj3az`, built on `claude/project-thread-0g10dx` (stage 29), which is built on `fffe416` (stages 26 to 28, live).
 
 ## What it does (behind `on(30)`)

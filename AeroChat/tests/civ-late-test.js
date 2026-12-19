@@ -116,7 +116,7 @@ CFG.lightStage = 32;
 
 // ---------- What's new and the page ----------
 const note = NEWS.find(e => e.id === 'late32-1');
-check('a What’s new note on top about the late game', note && NEWS[0] === note && note.at > NEWS[1].at && note.points.some(p => /Alloy/.test(p) && /Cores/.test(p)) && note.points.some(p => /Wonder/.test(p)) && note.points.some(p => /upkeep/.test(p)));
+check('a What’s new note about the late game, newer than the ones under it', note && note.at > NEWS[NEWS.indexOf(note) + 1].at && note.points.some(p => /Alloy/.test(p) && /Cores/.test(p)) && note.points.some(p => /Wonder/.test(p)) && note.points.some(p => /upkeep/.test(p)));
 check('every point is a whole sentence', NEWS.every(e => e.points.every(p => /^[A-Z🪙👪]/u.test(p) && /[.!?]$/.test(p))), NEWS.flatMap(e => e.points).filter(p => !/[.!?]$/.test(p)));
 { const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'civ-ui.js'), 'utf8');
   check('the page has the upkeep and Wonder box, the material line on the Exchange and tips for each material', /function lateBox/.test(ui) && /Every business also makes a material each day/.test(ui) && /alloy: 'A late-game material made by Shipwrights/.test(ui) && /Upkeep not paid/.test(ui)); }

@@ -4,6 +4,15 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'hunger12-1', at: Date.parse('2026-12-19T09:30:00Z'), icon: '🍽️', title: 'Colonists now go 12 hours without Food, not 24',
+    points: [
+      'If your Food runs out, your colonists now have 12 hours to get more before anyone starves. Until now they had 24 hours.',
+      'You still get a message when your Food is running low, and a reminder 6 hours before your colonists start to starve.',
+      'Colonists eat and go hungry during the first day after you last played. If you leave with no Food, they can starve for up to 12 hours of that day, so keep some crops growing before a break.',
+      'Kids and the last few colonists are never lost to hunger, so a colony can always recover.',
+    ],
+  },
+  {
     id: 'late32-1', at: Date.parse('2026-12-19T09:05:00Z'), icon: '🏛️', title: 'The late game: materials, levels 6 to 10 and Wonders',
     points: [
       'Every business now makes a material each day. Shipwrights make Alloy, Lab Supply businesses make Cores, Cantinas make Luxuries and Trading Posts make Contracts.',
@@ -72,7 +81,7 @@ module.exports = [
     points: [
       'Signals now appear on the Star Map. Send ships on expeditions to them, and choose what your crew does when something happens on the way.',
       'You can fill supply orders at the Hub, collect finds from expeditions for the discovery museum, and throw feasts in your colonies.',
-      'Your colonists now eat Food every hour. If your Food runs out, they start to starve after 24 hours without any, so keep some crops growing. Space Carrot seeds are free.',
+      'Your colonists now eat Food every hour. If your Food runs out, they start to starve after 12 hours without any, so keep some crops growing. Space Carrot seeds are free.',
       'Research Labs make all of your research faster. The highest research tiers now need a lot more Science.',
       'The highest building levels now take much longer to build. A level that raiders knocked down is rebuilt at the old, faster speed.',
     ],
