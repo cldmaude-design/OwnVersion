@@ -4,7 +4,7 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
-    id: 'late32-1', at: Date.parse('2026-12-19T10:00:00Z'), icon: '🏛️', title: 'The late game: materials, levels 6 to 10 and Wonders',
+    id: 'late32-1', at: Date.parse('2026-12-19T09:05:00Z'), icon: '🏛️', title: 'The late game: materials, levels 6 to 10 and Wonders',
     points: [
       'Every business now makes a material each day. Shipwrights make Alloy, Lab Supply businesses make Cores, Cantinas make Luxuries and Trading Posts make Contracts.',
       'The owner of a business keeps most of what it makes. Everyone who holds shares in it gets a part on top, and the bigger the stake, the bigger the part.',
@@ -17,7 +17,7 @@ module.exports = [
     ],
   },
   {
-    id: 'stakes31-1', at: Date.parse('2026-12-19T09:00:00Z'), icon: '🎩', title: 'Every share earns a part, and one business per colony',
+    id: 'stakes31-1', at: Date.parse('2026-12-19T09:04:00Z'), icon: '🎩', title: 'Every share earns a part, and one business per colony',
     points: [
       'Shares in another player’s business now always earn you part of the owner’s daily takings and part of the business’s perk. Until now you got these only from 25,000 Money of shares.',
       'Your part grows with your stake. Each 1,000 Money of shares gets 0.4% of the takings, so 25,000 gets 10% and 50,000 or more gets 20%, the same as Partners and Co-owners got before.',
