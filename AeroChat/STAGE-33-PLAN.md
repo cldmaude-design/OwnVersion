@@ -1,6 +1,6 @@
 # Stage 33: the new chat layout (Discord-style), with the Aero Classic Layout kept
 
-Written 2026-12-19 for Joey. This file holds every decision so far, the mockup, the build progress and the prompt for the next chat.
+Written 2026-12-19 for Joey. **Stage 33 is built and tested, NOT live.** This file holds every decision so far, the mockup, the build progress and the prompt for the next chat.
 
 **Numbering (Joey, 2026-12-19):** this was planned as Stage 32, but another chat built the Star Colonies late game as Stage 32 (`claude/stage-32-late-game`, `CFG.lightStage` 32). The late game keeps 32; **the chat layout is Stage 33**. Branch: `claude/stage-33-chat-layout` (the old `claude/stage-32-chat-layout` holds only the plan).
 
@@ -12,7 +12,7 @@ Written 2026-12-19 for Joey. This file holds every decision so far, the mockup, 
 | 3 | Channel categories: folding groups of rooms (default Text rooms, Star Colonies, Help), set up in the Admin panel (add, rename, move up and down, delete, and a category picker next to each room); each person's folds are kept on their computer; a folded category still shows the room you are in; a Voice group lists rooms with people in voice | **Done.** `layout-test` 28/28, `ui-layout-test` 35/35 |
 | 4 | Threads: hover a room message and pick Thread (🧵); it opens in a side panel in place of the member list, with the message on top and the replies under it; replies arrive live for everyone in the room; the message shows "N replies" and the last reply, and clicking that reopens the thread. Threads are kept (threads.json, 500 replies each) | **Done.** `layout-test` 35/35, `ui-layout-test` 44/44 |
 | 5 | Status and profiles: the member list is grouped (Admin, Mods, Online) with the mood under each name and the status dot on the picture (also in the DM list); clicking a name or picture in the member list, the chat, a DM or a thread opens a profile card (status, mood, About me, Member since, Send an IM, Message for friends, Get Info) instead of an IM window; Escape or a click elsewhere closes it | **Done.** `ui-layout-test` 53/53 |
-| 6 | Tests, notes, zip, lessons | next |
+| 6 | Tests, notes, zip, lessons | **Done.** Rebased on the live late game (`1b90f19`, stages 26 to 32 live). `run.js node` 50/50; all 16 chat screen tests plus `ui-civ-test` and `ui-stage-test` pass (`ui-mention-test` passed on its 2nd try: the known side-by-side flake). Game files are identical to the live branch, so the sim was not re-run. `tools/send-labs-and-citizens-live.bat` sends this branch (base `1b90f19`). Lessons added to `DEVELOPING.md` |
 
 ### How step 1 works (code map)
 - Server: `layout = { on, onAt }` saved in `admin.json` next to `removedRooms`. `hello` sends `layout`. Admin action `layout` (`on: true/false`) sends event `layout { on, news }` to everyone online. `layoutNews(acc)` adds the note `whatsnew.js` `module.exports.layout` (not in the dated list) once, for accounts made before `onAt`; `whatsnew.seen` sets `acc.layoutSeen`. Turning it off and on again sends no second note.
@@ -86,6 +86,11 @@ Stage 32 is about the **chat**, not Star Colonies. The Star Colonies plan in `ST
 - Always save to GitHub first. Then make a zip of the AeroChat files changed since `fffe416`, with `tools/send-labs-and-citizens-live.bat` pointed at the new branch, plus a short README.
 - **Never send anything live.** That needs Joey's yes.
 
+## Sending it live (needs Joey's yes)
+- Double-click `AeroChat/tools/send-labs-and-citizens-live.bat` on Joey's PC. It downloads `claude/stage-33-chat-layout`, copies the files changed since `1b90f19` (server.js, whatsnew.js, public/index.html, public/dc.css, public/dc.js, tests, notes), runs the node tests, shows the dry run, and sends only after YES. `server.js` changes, so the chat restarts for a few seconds.
+- Nothing changes for players until the admin opens Admin > Chat layout and clicks "Turn on the new layout" twice. "Switch back to Aero Classic" (twice) undoes it at any time. Undo the whole update: `node tools/sync.js rollback`.
+- If the live branch moved on after `1b90f19`, rebase this branch onto it first (see the shallow-clone lesson in `DEVELOPING.md`).
+
 ## Prompt for the next chat (paste this)
 
-> Repo: github.com/mickyy212/TestBuild (AeroChat, code in AeroChat/). Read `AeroChat/STAGE-33-PLAN.md` first, then follow `CLAUDE.md`. Stage 33 is the new Discord-style chat layout (the Star Colonies late game is Stage 32, on its own branch). Work on branch `claude/stage-33-chat-layout`. Steps 1 (the admin switch, the layout layer, Light, Dark and Auto), 2 (DMs and Home), 3 (channel categories) and 4 (threads) are done; carry on with step 5 (status and profiles), then step 6 (tests, notes, zip, lessons), pushing after each step. Today's layout must stay in the app as the Aero Classic Layout that the admin can switch back to at any time. Never send anything live.
+> Repo: github.com/mickyy212/TestBuild (AeroChat, code in AeroChat/). Follow `CLAUDE.md`. Stage 33 (the new chat layout behind the admin switch, on `claude/stage-33-chat-layout`) is built and tested but NOT live; read `AeroChat/STAGE-33-PLAN.md` for what it does and how to send it live (only with my yes). For the next stage, read `AeroChat/LIVE-NOW.md` and the lessons in `AeroChat/DEVELOPING.md`, do the efficiency check, check `git branch -r` for a branch that already uses the next stage number (34), and ask me what Stage 34 should be before writing code. Never send anything live without my yes.

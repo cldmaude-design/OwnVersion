@@ -1,30 +1,28 @@
 @echo off
-rem Sends Star Colonies stage 29 (buying any amount at the Galaxy Market),
-rem stage 30 (24 hours without Food before colonists starve, and clearer
-rem What's new notes), stage 31 (every share earns a part, and one
-rem business per colony) and stage 32 (the late game: materials from
-rem businesses, building levels 6 to 10, Wonders and ship levels 6 and 7)
-rem live together as one update, without Claude Code.
-rem Stages 26, 27 and 28 are already live.
+rem Sends Stage 33, the new chat layout, live without Claude Code.
+rem Stages 26 to 32 are already live (live notes: 1b90f19).
+rem Nobody sees a change when it goes live: the admin switch in the Admin panel
+rem (Chat layout) starts on the Aero Classic Layout. The new layout, channel
+rem categories, threads, the Direct Messages view and profile cards show for
+rem everyone only after the admin turns it on.
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
-rem run the quick node tests, show what differs, ask, send, check the page.
-rem It copies every file that changed since the live build fffe416 (stages 26 to 28).
-rem If stage 29, 30 or 31 is already live, its files are simply copied again unchanged.
+rem run the node tests, show what differs, ask, send, check the page.
+rem It copies every file that changed since the live notes commit 1b90f19.
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title Send Star Colonies stages 29 to 32 live
+title Send Stage 33 (the new chat layout) live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/stage-32-late-game"
-set "BASE=fffe416"
+set "BRANCH=claude/stage-33-chat-layout"
+set "BASE=1b90f19"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
 set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send Star Colonies stages 29 to 32 live
+echo   Send Stage 33, the new chat layout, live
 echo ============================================================
 echo.
 
@@ -55,8 +53,8 @@ if not defined STAMP (
   echo   STOPPED: could not make a date stamp with node.
   goto :end
 )
-set "WORK=%TEMP%\stars-29-32-%STAMP%"
-set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stages-29-32-%STAMP%"
+set "WORK=%TEMP%\stage33-%STAMP%"
+set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage33-%STAMP%"
 
 echo [2/7] Downloading %BRANCH% from GitHub...
 if exist "%WORK%" rd /s /q "%WORK%"
@@ -113,7 +111,7 @@ echo.
 
 rem ---- 5. Dry run ----------------------------------------------------------------
 echo [5/7] Comparing with the live server. Nothing is sent yet...
-echo   Expect: civ.js, whatsnew.js and public/civ-ui.js.
+echo   Expect: server.js, whatsnew.js, public/index.html, public/dc.css and public/dc.js.
 echo.
 pushd "%DEPLOY%"
 node tools\sync.js
@@ -129,9 +127,10 @@ echo.
 
 rem ---- 6. Ask --------------------------------------------------------------------
 echo [6/7] Before you send:
-echo   - After this update, colonies with no Food lose nobody for 24 hours.
-echo     A colony that is already out of Food counts its 24 hours from when
-echo     its Food ran out. Colonists already lost do not come back.
+echo   - Nothing changes for players yet. The new layout stays off until the
+echo     admin turns it on in the Admin panel, under Chat layout.
+echo   - When it is turned on, everyone switches at once and gets a note in
+echo     What's new that explains the new layout.
 echo   - Sending restarts the chat for everyone for a few seconds.
 echo     The server's data is backed up first.
 echo.
@@ -167,8 +166,10 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stages 29 to 32 are live. Sign in and check the What's new window,
-  echo   the buy box at the Galaxy Market and the Food line on a colony's Overview.
+  echo   DONE. Stage 33 is live with the Aero Classic Layout still on.
+  echo   To turn on the new layout, sign in as the admin, open Admin, and click
+  echo   "Turn on the new layout" twice. Click "Switch back to Aero Classic"
+  echo   twice to undo it at any time.
   goto :cleanup
 )
 

@@ -230,6 +230,16 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - `tools/sim-sum.js`: a summary (day-28 Money, Money a day = `rates.money`, levels, raids lost) from the `--json` files saves reading the long tables.
 - Screen tests (Electron) are Windows-first and slow. When they must run, run them side by side, one per core (`run.js` does it), and only those the change touches; never one after another.
 
+### Stage 33 (the new chat layout, kept behind an admin switch)
+- Build a new layout as a layer that moves the page's own elements and remembers `[node, parent, next sibling]` for each; turning it off puts them back, so the old tests and the Aero Classic Layout keep working untouched.
+- Give the layer the page's functions through one hooks object (`window.AeroDCHooks`, set after they are defined) and route the old entry points (`openDM`, `renderRooms`, `renderPeople`, `onDM`) with one-line hooks instead of copying code.
+- The pixel look's frame rules (`html.px.hm #app > .stack > .win`, pane backgrounds) beat new panel styles: use id selectors with `!important`. A rule that hides `.stack > .win:last-child` hides whatever you append last: insert new panels before it.
+- The desktop app has no `confirm()`: use a button that asks for a second click.
+- A shallow clone can't rebase across branches: git sees add/add conflicts in every file. Fetch a few commits of the old branch (`git fetch --depth=5 origin <branch>`) so `git merge-base` finds the shared commit first.
+- When the game files are byte-identical to the live branch (`git diff --quiet <live> HEAD -- civ.js pet.js public/civ-ui.js tools`), the sim gives the same numbers: skip it and say why.
+- Another chat built a stage with the same number while this one was planned (32). Check `git branch -r | grep stage-NN` again before naming files and branches.
+- A screen test that changes a status and clicks straight away can read the page's old copy: the profile card now reads the newest status from the server, and the test waits for the dot to change first.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
