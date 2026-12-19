@@ -94,7 +94,8 @@ const CFG = {
   // and The long climb. Lowering lightStage to 25 switches all of it off again.
   // 27 is citizen lives: families, homes, births and kids (CITIZEN-LIVES.md). Lowering lightStage to 26 switches it off.
   // 28 is moving people between your own colonies, for Money and Food (CITIZEN-MOVE.md). Lowering lightStage to 27 switches it off.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 28,
+  // 29 is buying any amount at the Galaxy Market, the way stage 25 sells any amount (MARKET-BUY-ANY.md). Lowering lightStage to 28 switches it off.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 29,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -2203,7 +2204,7 @@ function goodsPrice(r, t = now()) {
 }
 function goodsMove(r, side, lots = 1) {
   if (!on(20)) return;
-  const n = Object.values(world.players).filter(p => p.home).length, st = CFG.goodsStep / (1 + n), f = goodsPrice(r) * (side === 'buy' ? 1 + st : (1 - st) ** lots);
+  const n = Object.values(world.players).filter(p => p.home).length, st = CFG.goodsStep / (1 + n), f = goodsPrice(r) * (side === 'buy' ? (1 + st) ** lots : (1 - st) ** lots); // lots can be a part of one (stage 25 selling, stage 29 buying)
   (world.goods = world.goods || {})[r] = { f: round(Math.max(CFG.goodsLow, Math.min(CFG.goodsTop, f)), on(25) ? 9 : 4), t: now() };
 }
 const buyPrice = (p, r, t = now()) => Math.round(goods()[r][1] * goodsPrice(r, t) * (1 - perkOf(p, 'post'))); // stage 24: a Trading Post of yours gets you better prices
@@ -2219,6 +2220,21 @@ function marketSellAny(p, r, n) {
   pay(p.res, { [r]: n }); gain(p.res, { money: back });
   const x = n / goods()[r][0]; m.sell[r] = Math.max(0, m.sell[r] - x); goodsMove(r, 'sell', x);
   return { sold: n, money: back };
+}
+// stage 29: any amount can be bought too, at the lot's price split into single pieces. How much the Market sells stays the same: the lots left, counted in pieces.
+// The price is rounded up on every buy and goes up a little after each one, so buying a lot in small pieces never costs less than buying it at once.
+// A piece always costs more than selling it pays (marketSell is under 1 minus the best Trading Post perk), so buying and selling never loops.
+const buyRate = (p, r, t = now()) => { const [amt, price] = goods()[r]; return price * goodsPrice(r, t) * (1 - perkOf(p, 'post')) / amt; }; // Money for one piece
+const buyMax = (r, m) => Math.floor(m.buy[r] * goods()[r][0] + 1e-6);
+const buyCost = (p, r, n) => Math.max(1, Math.ceil(n * buyRate(p, r) - 1e-6));
+function marketBuyAny(p, r, n) {
+  if (!Number.isSafeInteger(n) || n < 1) return 'Type how much you want to buy, in whole numbers.';
+  const m = marketFill(p), max = buyMax(r, m), cost = buyCost(p, r, n);
+  if (n > max) return max ? `The Market sells you ${amtText({ [r]: max })} right now. It has more every hour.` : `No ${RES[r].name} left to buy for now. More comes in about ${Math.max(1, Math.round((marketNext(m, 'buy', r) - now()) / H))} h.`;
+  if (!canPay(p.res, { money: cost })) return `${amtText({ [r]: n })} costs ${amtText({ money: cost })}.`;
+  pay(p.res, { money: cost }); gain(p.res, { [r]: n });
+  const x = n / goods()[r][0]; m.buy[r] = Math.max(0, m.buy[r] - x); goodsMove(r, 'buy', x);
+  return { bought: n, money: cost };
 }
 function marketFill(p, t = now()) {
   const m = p.mkt = p.mkt || { at: t, buy: {}, sell: {} }, days = Math.max(0, (t - m.at) / (24 * H));
@@ -2238,7 +2254,7 @@ function marketView(key) {
   const p = world.players[key]; if (!on(16) || !p.home) return null;
   const m = marketFill(p), t = now();
   return { days: CFG.marketDays, sellShare: CFG.marketSell, items: Object.entries(goods()).map(([res, [amt, price, perDay]]) => ({
-    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, ...(on(24) && CFG.noBuy.includes(res) ? { noBuy: true } : {}), buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]), ...(on(25) ? { rate: goodsRate(res), sellMax: sellMax(res, m) } : {}),
+    res, amt, price: buyPrice(p, res, t), sell: Math.round(price * CFG.marketSell * goodsPrice(res, t)), ...(on(20) ? { usual: price } : {}), perDay, ...(on(24) && CFG.noBuy.includes(res) ? { noBuy: true } : {}), buyLeft: Math.floor(m.buy[res]), sellLeft: Math.floor(m.sell[res]), ...(on(25) ? { rate: goodsRate(res), sellMax: sellMax(res, m) } : {}), ...(on(29) && !(on(24) && CFG.noBuy.includes(res)) ? { buyRate: buyRate(p, res, t), buyMax: buyMax(res, m) } : {}),
     buyNext: marketNext(m, 'buy', res, t), sellNext: marketNext(m, 'sell', res, t) })) };
 }
 function marketTrade(key, r, side, n) {
@@ -2247,6 +2263,7 @@ function marketTrade(key, r, side, n) {
   if (!p.home) return 'Settle a home colony first.';
   if (side === 'buy' && on(24) && CFG.noBuy.includes(r)) return `${RES[r].name} can’t be bought. It is won from aliens, mined and found.`;
   if (side === 'sell' && on(25)) return marketSellAny(p, r, n === undefined ? L[0] : Number(n)); // no amount = one lot, as before
+  if (side === 'buy' && on(29)) return marketBuyAny(p, r, n === undefined ? L[0] : Number(n)); // the same for buying, from stage 29
   const m = marketFill(p), amt = L[0], price = buyPrice(p, r), back = Math.round(L[1] * CFG.marketSell * goodsPrice(r));
   if (m[side][r] < 1) return `No ${RES[r].name} left to ${side} for now. Another lot comes in about ${Math.max(1, Math.round((marketNext(m, side, r) - now()) / H))} h.`;
   if (side === 'buy') {
@@ -4634,7 +4651,7 @@ function play(key, name, body) {
       w.rally[key] = Math.max(0, Math.min(1, Number(body.score) || 0));
       save(); return ok(key, null);
     }
-    case 'market': { // buy one lot at the Galaxy Market, or sell one (from stage 25: any amount, n)
+    case 'market': { // buy one lot at the Galaxy Market, or sell one (from stage 25: sell any amount, n; from stage 29: buy any amount too)
       if (!on(16)) return err('Unknown request.');
       const e = marketTrade(key, String(body.res || ''), body.sell ? 'sell' : 'buy', body.n); if (typeof e === 'string') return err(e);
       save(); return ok(key, null, e || {});

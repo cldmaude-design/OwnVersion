@@ -424,7 +424,7 @@ window.AeroCiv = function (A) {
   .rg-pad { font-size: 22px; padding: 4px; } .rg-score { font-weight: 700; margin-bottom: 4px; }
   .cv-market { border: 2px solid #3c8f10; background: linear-gradient(#f4fff0, #e2f7d8); }
   .cv-mkt > div { display: grid; grid-template-columns: 1.1fr 1.3fr 1.1fr; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 12px; }
-  .cv-sellbox { display: grid; gap: 3px; min-width: 0; } .cv-sellbox .r { display: flex; gap: 3px; } .cv-selln { flex: 1; min-width: 0; width: 60px; font: inherit; padding: 2px 4px; border: 2px solid #1b2033; box-sizing: border-box; }
+  .cv-sellbox { display: grid; gap: 3px; min-width: 0; } .cv-sellbox .r { display: flex; gap: 3px; } .cv-selln, .cv-buyn { flex: 1; min-width: 0; width: 60px; font: inherit; padding: 2px 4px; border: 2px solid #1b2033; box-sizing: border-box; }
   .cv-mkt > div.h { font-weight: 700; } .cv-mkt small { color: #5c7086; }
   .cv-pl .cv-arkmark { font-size: 20px; }
   /* month 1: ranks, weekly goals, standing orders, the away report */
@@ -3018,10 +3018,24 @@ window.AeroCiv = function (A) {
     const max = el('button', { class: 'btn tiny cv-sellset', disabled: !most, text: 'Max', onclick: () => { inp.value = sellAmt[it.res] = String(most); show(); } });
     show(); return el('span', { class: 'cv-sellbox' }, el('span', { class: 'r' }, inp, max), btn, note);
   }
+  const buyAmt = {}; // and in its buy boxes
+  function buyBox(it, when) { // stage 29: buy any amount, at the lot's price split into pieces (rounded up)
+    if (buyAmt[it.res] === undefined) buyAmt[it.res] = String(it.amt);
+    const cost = n => Math.max(1, Math.ceil(n * it.buyRate - 1e-6)), money = Math.floor(me.res.money || 0);
+    let most = Math.min(it.buyMax, Math.floor((money + 1e-6) / it.buyRate)); while (most > 0 && cost(most) > money) most--;
+    const inp = el('input', { type: 'number', min: 1, step: 1, class: 'cv-buyn', value: buyAmt[it.res], 'aria-label': `How much ${R(it.res).name} to buy` }), btn = el('button', { class: 'btn tiny buy' }), note = el('small', { class: 'cv-buynote' });
+    const num = () => (/^\d+$/.test(inp.value) ? Number(inp.value) : 0);
+    const show = () => { const n = num(), c = n ? cost(n) : 0; btn.textContent = `Buy · ${amtList({ money: c })}`; btn.disabled = !n || n > it.buyMax || c > money;
+      note.textContent = !it.buyMax ? `None left · ${when(it.buyNext)}` : !n ? 'Type an amount' : n > it.buyMax ? `Sells ${fmtN(it.buyMax)} now` : c > money ? `You have ${amtList({ money })}` : `Sells up to ${fmtN(it.buyMax)}`; };
+    inp.addEventListener('input', () => { buyAmt[it.res] = inp.value; show(); }); inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !btn.disabled) btn.click(); });
+    btn.addEventListener('click', () => { const n = num(); hubAct('market', { res: it.res, n }, b => { ding([660, 880]); toast(`🪙 Bought ${amtList({ [it.res]: n })} for ${amtList({ money: b.money })}.`); }); });
+    const max = el('button', { class: 'btn tiny cv-buyset', disabled: !most, text: 'Max', title: 'As much as the Market sells you and you can pay for', onclick: () => { inp.value = buyAmt[it.res] = String(most); show(); } });
+    show(); return el('span', { class: 'cv-sellbox cv-buybox' }, el('span', { class: 'r' }, inp, max), btn, note);
+  }
   function hubMarket(body) {
     const M = me.market; if (!M) return;
     const sec = el('div', { class: 'cv-sec cv-market' }, el('h4', { text: '🪙 Galaxy Market' }),
-      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${lit(25) ? `Buy a lot with Money, or sell any amount at ${Math.round(M.sellShare * 100)}% of its price: twice as much pays twice as much.` : `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price.`} A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. ${lit(20) ? `Buying a lot lifts its price for everybody, selling one lowers it. Prices drift back about ${Math.round(ST.EXCH.mk.goodsHome * 100)}% a day and stay between ${Math.round((1 - ST.EXCH.mk.goods[0]) * 100)}% under and ${Math.round((ST.EXCH.mk.goods[1] - 1) * 100)}% over the usual.` : 'Prices never change.'} Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${lit(29) ? `Buy any amount with Money, or sell any amount at ${Math.round(M.sellShare * 100)}% of its price. Twice as much costs or pays twice as much, but a buy is rounded up to whole Money.` : lit(25) ? `Buy a lot with Money, or sell any amount at ${Math.round(M.sellShare * 100)}% of its price: twice as much pays twice as much.` : `Buy a lot with Money, or sell one back for ${Math.round(M.sellShare * 100)}% of its price.`} A few lots come in every day for each resource, and the ones you don't use pile up for ${M.days} days, so there's no need to come daily. ${lit(20) ? `Buying a lot lifts its price for everybody, selling one lowers it. Prices drift back about ${Math.round(ST.EXCH.mk.goodsHome * 100)}% a day and stay between ${Math.round((1 - ST.EXCH.mk.goods[0]) * 100)}% under and ${Math.round((ST.EXCH.mk.goods[1] - 1) * 100)}% over the usual.` : 'Prices never change.'} Bought Food may go over your food limit. ${['crystal', 'titanium'].filter(r => !M.items.some(i => i.res === r)).map(r => R(r).name).join(' and ') || 'Nothing'} can't be traded here, so raids stay as hard as they are.` }));
     const tb = el('div', { class: 'cv-mkt' });
     tb.appendChild(el('div', { class: 'h' }, el('span', { text: 'Lot' }), el('span', { text: 'Buy' }), el('span', { text: 'Sell' })));
     const when = t => t ? `next in ${fmtDur(t - now())}` : 'full';
@@ -3029,7 +3043,7 @@ window.AeroCiv = function (A) {
       const lot = amtList({ [it.res]: it.amt });
       tb.appendChild(el('div', { class: 'cv-mrow', 'data-res': it.res },
         el('span', { class: 'lot', title: `${R(it.res).name}: ${fmtN(it.perDay)} lots a day` }, `${lot} ${R(it.res).name}`, it.usual ? el('small', { class: 'cv-goods', style: { color: it.price > it.usual ? '#b3301a' : it.price < it.usual ? '#2f7d14' : '#51657a' }, text: it.price === it.usual ? ' usual price' : ` ${pctTxt(100 * (it.price / it.usual - 1))}` }) : null),
-        it.noBuy ? el('span', { class: 'nobuy', style: { fontSize: '12px', color: '#51657a' }, text: 'Can’t be bought' }) : el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
+        it.noBuy ? el('span', { class: 'nobuy', style: { fontSize: '12px', color: '#51657a' }, text: 'Can’t be bought' }) : it.buyRate ? buyBox(it, when) : el('span', {}, el('button', { class: 'btn tiny buy', disabled: !it.buyLeft || !canPay({ money: it.price }), text: `Buy · ${amtList({ money: it.price })}`,
           onclick: () => hubAct('market', { res: it.res }, () => { ding([660, 880]); toast(`🪙 Bought ${lot}.`); }) }),
           el('small', { text: ` ${it.buyLeft} left · ${when(it.buyNext)}` })),
         it.rate ? sellBox(it) : el('span', {}, el('button', { class: 'btn tiny sell', disabled: !it.sellLeft || !canPay({ [it.res]: it.amt }), text: `Sell · ${amtList({ money: it.sell })}`,
@@ -3669,7 +3683,7 @@ window.AeroCiv = function (A) {
     { id: 'market', icon: '🪙', name: 'Money & the Market', desc: 'Buy and sell resources, and invest.', steps: [
       { go: toCiv, el: () => navBtn('Hub'), t: 'The Hub', text: 'Click Hub.', wait: () => current === 'hub' },
       { stage: 16, el: () => hubTabBtn('Market'), t: 'The Market', text: 'Click Market.', wait: () => current === 'hub' && hubTab === 'market', none: 'The Market isn’t open for you yet. Press Next to keep going.' },
-      { stage: 16, el: () => q('.cv-market'), t: 'Galaxy Market 🪙', get text() { return (lit(25) ? 'Buy a lot of a resource with Money, or sell any amount you like for less.' : 'Buy a lot of a resource with Money, or sell one back for less.') + ' A few lots come in every day and pile up for a few days, so there’s no need to come daily.' + (lit(20) ? ' Buying lifts a price for everybody, and selling lowers it.' : '') + (lit(24) ? ' Crystal and Titanium aren’t sold here, and Alien Tech can only be sold.' : ' Crystal and Titanium aren’t sold here.'); } },
+      { stage: 16, el: () => q('.cv-market'), t: 'Galaxy Market 🪙', get text() { return (lit(29) ? 'Buy or sell any amount of a resource: type how much.' : lit(25) ? 'Buy a lot of a resource with Money, or sell any amount you like for less.' : 'Buy a lot of a resource with Money, or sell one back for less.') + ' A few lots come in every day and pile up for a few days, so there’s no need to come daily.' + (lit(20) ? ' Buying lifts a price for everybody, and selling lowers it.' : '') + (lit(24) ? ' Crystal and Titanium aren’t sold here, and Alien Tech can only be sold.' : ' Crystal and Titanium aren’t sold here.'); } },
       { stage: 17, el: () => hubTabBtn('Exchange'), t: 'The Exchange', text: 'Click Exchange.', wait: () => current === 'hub' && hubTab === 'exchange', none: 'The Exchange isn’t open for you yet. Press Next to keep going.' },
       { stage: 17, el: () => q('.cv-hub .cv-sec'), t: 'Shares and businesses 🎩', get text() { return lit(24) ? 'Buy shares in trading planets and businesses: they pay you for every full day you hold them. Backing another player’s business pays more, and owning one pays the most. A new business starts by taking over one of the AI businesses.' : 'Buy shares in trading planets and businesses, and sell them when the price is right.'; } },
     ] },

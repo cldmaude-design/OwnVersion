@@ -26,4 +26,4 @@ Branch `claude/citizen-move-28`, built on `claude/citizen-lives-27` (stage 27, c
 - **Not run:** the Electron screen tests (`node tests/run.js ui`), on Joey's PC. The new box is only in the People tab.
 
 ## Sending it live
-Not sent. On GitHub this work is on branch `claude/project-thread-3fq3r6` (same commit as `claude/citizen-move-28`). `tools/send-labs-and-citizens-live.bat` now downloads that branch, so it sends stages 26, 27 and 28 together. If it goes live much later than 2026-12-19 06:00 UTC, set `at` in the top entry of `whatsnew.js` to the time it goes live.
+Not sent. Stage 29 (`MARKET-BUY-ANY.md`, branch `claude/project-thread-0g10dx`) is built on top and its send file sends stages 26 to 29 together. On GitHub this work is on branch `claude/project-thread-3fq3r6` (same commit as `claude/citizen-move-28`). `tools/send-labs-and-citizens-live.bat` now downloads that branch, so it sends stages 26, 27 and 28 together. If it goes live much later than 2026-12-19 06:00 UTC, set `at` in the top entry of `whatsnew.js` to the time it goes live.

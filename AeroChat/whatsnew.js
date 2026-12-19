@@ -4,6 +4,15 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'buyany-1', at: Date.parse('2026-12-19T07:00:00Z'), icon: '🪙', title: 'Buy any amount at the Market',
+    points: [
+      'At the 🪙 Galaxy Market you can now buy any amount, not just a whole lot. Type how much you want, or press Max.',
+      'Twice as much costs twice as much: each piece costs its share of the lot\'s price, rounded up to whole Money.',
+      'The Market still sells you as much as before each day: the lots left, counted in single pieces.',
+      'Every buy lifts the price for everybody by its share of a lot, and Alien Tech still can\'t be bought.',
+    ],
+  },
+  {
     id: 'move-1', at: Date.parse('2026-12-19T06:00:00Z'), icon: '🚚', title: 'Move people to your other colonies', open: 'people',
     points: [
       'Send a family, kids and all, or up to 6 grown-ups to another of your colonies by shuttle. Find it in the 👪 People tab.',

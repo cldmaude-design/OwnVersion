@@ -110,6 +110,7 @@ CFG.lightStage = 27; v = view();
 check('stage 27: no shuttle box, and no moving', !v.move && /Unknown request/.test(N('move', { planet: home.id, to: two.id, n: 1 }).error || ''));
 CFG.lightStage = 28;
 // What's new
-check('whatsnew.js: the newest note is about moving, opens the People tab', NEWS[0].id === 'move-1' && NEWS[0].open === 'people' && NEWS[0].at >= NEWS[1].at && NEWS[0].points.some(p => p.includes(String(M.money))));
+const MV = NEWS.findIndex(e => e.id === 'move-1'); // stage 29 put its own note on top
+check('whatsnew.js: a note about moving, newer than citizen lives, opens the People tab', MV >= 0 && NEWS[MV].open === 'people' && NEWS[MV].at >= NEWS[MV + 1].at && NEWS[MV + 1].id === 'citizens-1' && NEWS[MV].points.some(p => p.includes(String(M.money))));
 fs.rmSync(DATA, { recursive: true, force: true }); Date.now = realNow;
 console.log(results.join('\n')); const bad = results.filter(x => x.startsWith('FAIL')).length; console.log(`\n${results.length - bad}/${results.length} passed`); process.exit(bad ? 1 : 0);

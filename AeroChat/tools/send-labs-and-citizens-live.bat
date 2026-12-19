@@ -1,6 +1,7 @@
 @echo off
 rem Sends Star Colonies stage 26 (Research Labs, expeditions, the museum, hunger)
-rem stage 27 (citizen lives) and stage 28 (moving people between your colonies)
+rem stage 27 (citizen lives), stage 28 (moving people between your colonies)
+rem and stage 29 (buying any amount at the Galaxy Market)
 rem live together as one update, without Claude Code.
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
@@ -12,7 +13,7 @@ chcp 65001 >nul
 title Send labs and citizens live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/project-thread-3fq3r6"
+set "BRANCH=claude/project-thread-0g10dx"
 set "BASE=fa9b6f9"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
@@ -20,7 +21,7 @@ set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send labs and citizens live  -  Star Colonies stages 26, 27 and 28
+echo   Send labs and citizens live  -  Star Colonies stages 26 to 29
 echo ============================================================
 echo.
 
@@ -166,7 +167,7 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stages 26, 27 and 28 are live. Sign in and check the What's new
+  echo   DONE. Stages 26, 27, 28 and 29 are live. Sign in and check the What's new
   echo   window, the People tab and its Move box, expeditions on the Star Map and the Hub.
   goto :cleanup
 )
