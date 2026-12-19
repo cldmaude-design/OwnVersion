@@ -55,8 +55,8 @@ check('with Food again they recover twice as fast: 20 hours hungry, 6 fed, 8 lef
 pass(4); check('then they are not hungry at all', home.colony.hungry === 0, home.colony.hungry);
 
 // ---------- What's new and the page ----------
-const top = NEWS[0];
-check('a What’s new note on top about the 24 hours', top.id === 'hunger24-1' && /24 hours/.test(top.title) && top.points.some(p => /24 hours/.test(p)) && top.at >= NEWS[1].at, top.id);
+const top = NEWS.find(e => e.id === 'hunger24-1'), at = NEWS.indexOf(top);
+check('a What’s new note about the 24 hours, newer than the ones under it', top && /24 hours/.test(top.title) && top.points.some(p => /24 hours/.test(p)) && top.at >= NEWS[at + 1].at && (at === 0 || NEWS[at - 1].at >= top.at), at);
 check('the earlier notes keep their ids, so nobody sees them twice', ['buyany-1', 'move-1', 'citizens-1', 'labs-1'].every(id => NEWS.some(e => e.id === id)));
 check('the hunger point in the stage 26 note says 24 hours now', NEWS.find(e => e.id === 'labs-1').points.some(p => /starve after 24 hours/.test(p)));
 check('every point is a whole sentence', NEWS.every(e => e.points.every(p => /^[A-Z🪙👪]/u.test(p) && /[.!?]$/.test(p))), NEWS.flatMap(e => e.points).filter(p => !/[.!?]$/.test(p)));

@@ -4,6 +4,18 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'stakes31-1', at: Date.parse('2026-12-19T09:00:00Z'), icon: '🎩', title: 'Every share earns a part, and one business per colony',
+    points: [
+      'Shares in another player’s business now always earn you part of the owner’s daily takings and part of the business’s perk. Until now you got these only from 25,000 Money of shares.',
+      'Your part grows with your stake. Each 1,000 Money of shares gets 0.4% of the takings, so 25,000 gets 10% and 50,000 or more gets 20%, the same as Partners and Co-owners got before.',
+      'Your part of the perk grows too: 2% of it for each 1,000 Money up to 25,000, then more slowly up to 75% at 50,000. Nobody gets less than before.',
+      'Backer, Partner and Co-owner are still shown next to a business, but now they only say how big your stake is.',
+      'You can now run one business in each of your colonies, and only open it in a Thriving colony or better. Starting a business costs the same as before.',
+      'If a colony drops below Thriving, its business keeps running but takes in only 60% of its usual takings until the colony is Thriving again.',
+      'If you already run more than one business in a colony, you keep them all. You just can’t open another one there.',
+    ],
+  },
+  {
     id: 'hunger24-1', at: Date.parse('2026-12-19T08:00:00Z'), icon: '🍽️', title: 'Colonists can now go 24 hours without Food',
     points: [
       'If your Food runs out, your colonists now have 24 hours to get more before anyone starves. Until now they had only 2 hours.',

@@ -96,7 +96,8 @@ const CFG = {
   // 28 is moving people between your own colonies, for Money and Food (CITIZEN-MOVE.md). Lowering lightStage to 27 switches it off.
   // 29 is buying any amount at the Galaxy Market, the way stage 25 sells any amount (MARKET-BUY-ANY.md). Lowering lightStage to 28 switches it off.
   // 30 gives colonies 24 hours without Food before anybody starves, instead of 2 (HUNGER-GRACE.md). Lowering lightStage to 29 switches it off.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 30,
+  // 31 pays every stake in another player's business its part of the cut and the perk, in proportion to its size, instead of only from 25,000 Money (STAGE-31-PLAN.md). Lowering lightStage to 30 switches it off.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 31,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -215,6 +216,7 @@ const CFG = {
   // Businesses never touch fleets or defenses: only Money and metal go in, only Money comes out.
   bizCost: { money: 20000, metal: 10000 }, // to start a business
   bizPerColony: 3, bizMax: 4, // businesses per colony, and per player
+  bizTier31: 2, bizLow31: 0.6, // stage 31: one business of yours per colony, opened only in a Thriving colony or better (tier 2). Below that it keeps running on this share of its takings
   bizTake: 1500,            // Money a day to the owner at share price 100 (scaled by price / 100), also while away. None while bust
   bizStart: 100,            // a new business's share price
   bizMove: 0.03,            // the daily move, up to this much up or down. It's rolled a day ahead: that's what rumours hear
@@ -297,6 +299,9 @@ const CFG = {
   waterPer: 0.03, waterMax: 0.3, waterRoom: 3, // a Water Purifier level: crops grow this much faster in its colony, up to this much, and it has room for so many more colonists
   labDef: 0.015, labDefMax: 0.2, // a Research Lab level: scientists study the raiders, this much more colony defense, up to this much
   perkPartner: [0, 0, 0.5, 0.75], perkMax: 0.4, // a Partner and a Co-owner get this share of a business's perk
+  // stage 31: a stake's part grows smoothly with its Money's worth, along these points [worth, part], and stays at the last one above it. Every point of the old tiers is kept, so nobody gets less
+  stakeCut31: [[0, 0], [50000, 0.2]],                 // [bizCut] the share of the owner's daily takings paid on top: 0.4% for every 1,000 Money, 10% at 25,000, 20% from 50,000
+  stakePerk31: [[0, 0], [25000, 0.5], [50000, 0.75]], // [perkPartner] the part of the business's perk: 2% for every 1,000 Money up to 25,000, then 1% for every 1,000 up to 75% at 50,000
   shipTitanium: [0, 0, 20, 60, 150, 400], // Titanium in a ship, by the tier of the research that opens it. Starter ships, Colony Pods and Cargo Ships need none, so nobody gets stuck
   noBuy: ['alientech'],     // the Market buys these from you but never sells them
   alienFirst: 60, alienGrow: 1.8, alienMax: 3, alienAll: 3, // Alien upgrades: Alien Tech for the first level, times this for each level owned in any line; the most levels in one line, and in all lines together
@@ -2318,6 +2323,15 @@ function heldIn(p, id) { // Money's worth of one player's shares in one colony
   return v + (X.cs[id] || 0) * (colIndex(id) || 0);
 }
 function tierIn(p, b) { const v = (exMe(p).held[b.id] || 0) * b.price; return CFG.bizTiers.filter(t => v >= t).length; }
+// stage 31: a part that grows in a straight line between the points [Money's worth, part], and stays at the last point after it
+function stakeAt(pts, v) {
+  if (!(v > 0)) return 0;
+  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; if (v < x1) return y0 + (y1 - y0) * (v - x0) / (x1 - x0); }
+  return pts[pts.length - 1][1];
+}
+// the share of a business's daily takings a stake of this Money's worth gets on top, and its part of the perk. Before stage 31 they jump at the tiers
+const stakeCut = v => (on(31) ? stakeAt(CFG.stakeCut31, v) : CFG.bizCut[CFG.bizTiers.filter(t => v >= t).length]);
+const stakePerk = v => (on(31) ? stakeAt(CFG.stakePerk31, v) : CFG.perkPartner[CFG.bizTiers.filter(t => v >= t).length]);
 const warFreeze = id => { const w = exch().war; return !!w && (w.a === id || w.b === id); };
 function uniqTick(name, taken) { // 4 letters from the name; on a clash a number takes the end (ORI2 ... ORI9, OR10 ... OR99, O100 ...)
   const base = (name.replace(/[^A-Za-z]/g, '').toUpperCase() + 'XXXX').slice(0, 4);
@@ -2336,6 +2350,18 @@ const bizCostNow = key => { // stage 24: your first business is cheap and each n
 };
 const bizMinBid = b => Math.round(CFG.bizCost.money * Math.max(1, b.price / CFG.bizStart));
 const bizCount = key => Object.values(exch().biz).filter(b => b.owner === key).length;
+// stage 31: a player runs at most one business per colony, and opens one only in a Thriving colony or better. A business whose colony drops below Thriving keeps running, on less
+const bizMineIn = (key, id) => Object.values(exch().biz).some(b => b.owner === key && b.planet === id);
+const bizLow = b => { if (!on(31) || !b.owner) return false; const pl = world.planets[b.planet]; return !!(pl && pl.colony && derive(pl).tier < CFG.bizTier31); };
+function bizNoRoom(key, id) { // why this colony of yours has no room for a new business of yours, or null
+  const pl = world.planets[id]; if (!pl || !pl.colony) return 'Pick one of your colonies.';
+  if (bizIn(id).length >= CFG.bizPerColony) return `A colony has room for ${CFG.bizPerColony} businesses.`;
+  if (!on(31)) return null;
+  if (bizMineIn(key, id)) return `You already run a business on ${pl.name}. You can run one business in each colony.`;
+  const t = derive(pl).tier; if (t < CFG.bizTier31) return `A new business needs a ${CFG.tiers[CFG.bizTier31].name} colony (habitability ${CFG.tiers[CFG.bizTier31].min} or more). ${pl.name} is ${CFG.tiers[t].name}.`;
+  return null;
+}
+const bizOneMsg = b => `You already run a business on ${exName(b.planet)}. You can run one business in each colony.`;
 function bizClose(b) { const b0 = b.price; // an AI business is taken over: everybody holding its shares is paid out, its traders and fund cash out, it leaves its planet
   const E = exch(), M = E.mk, id = b.planet, L = bizIn(id), i = L.indexOf(b), c = M && M.c[id], ci = colIndex(id);
   // stage 24: the pay-out is what all those shares would fetch together, so nobody drives a price up just before a friend's takeover
@@ -2366,6 +2392,7 @@ function bizOffer(key, bizId, money) {
   if (!bizFull()) return 'Players can buy each other’s businesses once every AI business has been taken over.';
   if (!b || !b.owner || b.owner === key) return 'Pick another player’s business.';
   if (bizCount(key) >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
+  if (on(31) && bizMineIn(key, b.planet)) return bizOneMsg(b);
   if (money < 1) return 'Offer some Money.';
   if (Object.values(E.offers = E.offers || {}).some(o => o.biz === b.id && o.from === key)) return 'You already have an offer on it: take that one back first.';
   if (!canPay(p.res, { money })) return `You don’t have ${amtText({ money })}.`;
@@ -2381,6 +2408,7 @@ function bizAnswer(key, oid, yes) {
   if (!yes) { bizOfferEnd(oid, true); logTo(o.from, '💼', `${world.players[key].name} said no to your offer for ${b.name}. Your ${amtText({ money: o.money })} is back.`, true); return null; }
   if ((E.bw || {})[b.id]) return 'A bidding war is on for it: wait until it ends.';
   if (!buyer || bizCount(o.from) >= CFG.bizMax) { bizOfferEnd(oid, true); return `${buyer ? buyer.name : 'They'} already run${buyer ? 's' : ''} ${CFG.bizMax} businesses. The offer was taken back.`; }
+  if (on(31) && bizMineIn(o.from, b.planet)) { bizOfferEnd(oid, true); return `${buyer.name} already runs a business on ${exName(b.planet)}, and a player can run one in each colony. The offer was taken back.`; }
   bizOfferEnd(oid, false); gain(world.players[key].res, { money: o.money });
   b.owner = o.from;
   for (const [id2, o2] of Object.entries(E.offers)) if (o2.biz === b.id && o2.from === o.from) bizOfferEnd(id2, true);
@@ -2410,6 +2438,7 @@ function bizBid(key, bizId, money) { // start a bidding war, or add to your side
   if (X.bwNext > now()) return `You can start another bidding war in ${Math.ceil((X.bwNext - now()) / H)} h.`;
   if (Object.values(E.bw).some(x => x.by === key)) return 'You already have a bidding war going.';
   if (bizCount(key) >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
+  if (on(31) && bizMineIn(key, b.planet)) return bizOneMsg(b);
   const min = bizMinBid(b); if (money < min) return `To start a bidding war for ${b.name} put in at least ${amtText({ money: min })}.`;
   if (!canPay(p.res, { money })) return `You don’t have ${amtText({ money })}.`;
   pay(p.res, { money }); E.bw[b.id] = { by: key, at: now(), end: now() + CFG.bizBidHours * H, a: money, o: 0 };
@@ -2443,7 +2472,7 @@ function bizStart(key, planetId, name, kind, target) {
   name = String(name || '').replace(/[^\w '&.-]/g, '').trim().slice(0, 24);
   if (name.length < 3) return 'Give it a name of 3 letters or more.';
   if (Object.values(E.biz).some(b => b.name.toLowerCase() === name.toLowerCase() && !(on(20) && !b.owner && b.id === String(target || '')))) return 'That name is taken.';
-  if (bizIn(planetId).length >= CFG.bizPerColony) return `A colony has room for ${CFG.bizPerColony} businesses.`;
+  const room = bizNoRoom(key, planetId); if (room) return room;
   if (Object.values(E.biz).filter(b => b.owner === key).length >= CFG.bizMax) return `You can run ${CFG.bizMax} businesses.`;
   const AI = aiBiz(), tgt = AI.length ? AI.find(b => b.id === String(target || '')) : null, cost = bizCostNow(key);
   if (AI.length && !tgt) return 'Pick the AI business your new one takes over.';
@@ -2838,12 +2867,12 @@ const bizTakes = (b, due) => { // due = today's payday: only what was held all d
   // a business whose colony fell makes nothing until somebody lives there again. Its owner can live somewhere else (business deals)
   const base = (on(24) ? CFG.bizTake24 : CFG.bizTake) * payPrice(b) / 100 * (1 + CFG.bizGrowTake * ((b.lvl || 1) - 1)) * (1 + bizBonus(b, due)), pl = world.planets[b.planet];
   if (!on(24) || !b.owner) return Math.round(base);
-  return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (mods(world.players[b.owner]).bizMore || 0) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length))) : 0;
+  return pl && pl.colony ? Math.round(base * (bizSite(pl, b.kind) + (mods(world.players[b.owner]).bizMore || 0) + (roleOf(pl.colony) === 'factory' ? CFG.factoryBiz : 0) + CFG.cargoBiz * Math.min(3, dockedAt(pl).filter(s => s.cls === 'cargo').length)) * (bizLow(b) ? CFG.bizLow31 : 1)) : 0;
 };
-function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners
+function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners (from stage 31 for every stake, in proportion to its size)
   const o = world.players[b.owner]; if (!o) return;
   const v = bizTakes(b, true); gain(o.res, { money: v });
-  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * CFG.bizCut[on(24) ? CFG.bizTiers.filter(t => heldDay(p.ex, b.id) * payPrice(b) >= t).length : tierIn(p, b)] + (on(24) && v ? CFG.bizYield * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
+  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? CFG.bizYield * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
 }
 const BIZ_GROW = { cantina: { money: 12000, food: 1500 }, yard: { money: 12000, metal: 8000, titanium: 80 }, lab: { money: 12000, science: 2500, crystal: 150 }, post: { money: 12000, minerals: 5000, energy: 5000 } }; // stage 24: every kind grows on something else
 const growCost = b => (on(24) ? scaleAmt(BIZ_GROW[b.kind] || BIZ_GROW.post, CFG.bizGrowX24 ** ((b.lvl || 1) - 1)) : { money: Math.round(CFG.bizGrow * CFG.bizGrowX ** ((b.lvl || 1) - 1)) });
@@ -2858,7 +2887,7 @@ function perkOf(p, kind) {
     const b = world.exch.biz[id]; if (b.kind !== kind || b.broke || !b.owner) continue;
     const pl = world.planets[b.planet]; if (!pl || !pl.colony || !world.players[b.owner]) continue;
     if (world.players[b.owner] === p) own = Math.max(own, b.lvl || 1);
-    else if (p.ex && p.ex.held[id]) part = Math.max(part, (b.lvl || 1) * CFG.perkPartner[tierIn(p, b)]);
+    else if (p.ex && p.ex.held[id]) part = Math.max(part, (b.lvl || 1) * (on(31) ? stakePerk(p.ex.held[id] * b.price) : CFG.perkPartner[tierIn(p, b)]));
   }
   return own || part ? Math.min(CFG.perkMax, round(BIZ_PERK[kind].step * (own + part), 3)) : 0;
 }
@@ -2892,13 +2921,14 @@ function exchView(key) {
   return { day: d, next: exAt(d + 1), savvy: X.savvy, truth: exTruth(X.savvy), talks: CFG.bizTalks - (X.talk[0] === d ? X.talk[1] : 0), round: X.round === d, dbl: X.dbl >= d ? X.dbl : null,
     paper: X.paper === d ? exPaper() : null, rumours: X.rum.slice(0, 6), feed: E.feed.slice(0, on(20) ? 25 : 15), ...(on(20) ? { mk: mkView(key) } : {}),
     biz: Object.values(E.biz).map(b => ({ id: b.id, name: b.name, kind: b.kind, tick: b.tick, planet: b.planet, where: exName(b.planet), owner: (world.players[b.owner] || {}).name, mine: b.owner === key,
-      price: b.price, ch: ch(b, 1), wk: ch(b, 7), hist: b.hist, held: X.held[b.id] || 0, tier: tierIn(p, b), mood: b.mood && b.mood.k, take: b.broke ? 0 : on(20) ? bizTakes(b) : Math.round(CFG.bizTake * b.price / 100),
+      price: b.price, ch: ch(b, 1), wk: ch(b, 7), hist: b.hist, held: X.held[b.id] || 0, tier: tierIn(p, b), ...(on(31) && b.owner && b.owner !== key && X.held[b.id] ? { cut: round(stakeCut(X.held[b.id] * b.price), 4), part: round(stakePerk(X.held[b.id] * b.price), 3) } : {}), mood: b.mood && b.mood.k, take: b.broke ? 0 : on(20) ? bizTakes(b) : Math.round(CFG.bizTake * b.price / 100),
       broke: b.broke ? { day: b.broke.day, by: b.broke.rescue ? (world.players[b.broke.rescue.by] || {}).name : null, lands: b.broke.rescue ? b.broke.rescue.lands : null, self: b.broke.day + CFG.bizSelfDays } : null,
-      lock: X.lock[b.id] > d ? X.lock[b.id] : null })),
+      lock: X.lock[b.id] > d ? X.lock[b.id] : null, ...(bizLow(b) ? { low: true } : {}) })),
     cols, war: w ? { a: w.a, b: w.b, an: world.planets[w.a].name, bn: world.planets[w.b].name, left: w.left, won: w.won, side: w.back[key] || null, odds: Math.round(100 * warOdds(w)), rallied: key in (w.rally || {}),
       backA: Math.round(warBack(w, w.a)), backB: Math.round(warBack(w, w.b)), mine: { [w.a]: Math.round(heldIn(p, w.a) / 10), [w.b]: Math.round(heldIn(p, w.b) / 10) } } : null,
     warNext: w ? null : exAt(E.warNext),
-    room: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && bizIn(id).length < CFG.bizPerColony).map(id => ({ id, name: world.planets[id].name })),
+    room: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && !bizNoRoom(key, id)).map(id => ({ id, name: world.planets[id].name })),
+    ...(on(31) ? { noRoom: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && bizNoRoom(key, id)).map(id => ({ id, name: world.planets[id].name, why: bizNoRoom(key, id) })) } : {}),
     mineN: Object.values(E.biz).filter(b => b.owner === key).length, ...(on(20) ? dealsView(key) : {}),
     ...(on(24) ? { cost: bizCostNow(key), perks: Object.fromEntries(Object.keys(BIZ_PERK).map(k => [k, perkOf(p, k)])), sites: Object.fromEntries(p.colonies.map(id => [id, Object.fromEntries(Object.keys(BIZ_KINDS).map(k => [k, bizSite(world.planets[id], k)]))])) } : {}) };
 }
@@ -3915,7 +3945,7 @@ function staticView() {
     S.S24 = { forge: [CFG.forgeAlien, CFG.forgeTitanium], comfortPer: CFG.comfortPer, comfortMax: CFG.comfortMax, fixSlow: CFG.fixSlow, wipe: CFG.wipeStrength, tourHours: CFG.tourHours, tourHost: CFG.tourHost };
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
-    S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
+    S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, ...(on(31) ? { stake: { cut: CFG.stakeCut31, perk: CFG.stakePerk31 }, one: { tier: CFG.tiers[CFG.bizTier31].name, hab: CFG.tiers[CFG.bizTier31].min, low: CFG.bizLow31 } } : {}), yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
   if (on(5)) { // descriptions that were no longer true (2026-12-18)
     S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
