@@ -210,6 +210,13 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Dearer research alone makes labs needed, but extra labs stay worthless while time is the limit: they also have to make research faster. Test a choice with none, normal and extra (`PICK=skip=lab`, a copy of the sim with more labs in PLAN).
 - Check an old branch for a finished idea before building it: the slow research was already on `claude/aero-pacing`, never merged.
 
+### Stage 26 (porting old stage branches onto the live build)
+- Cherry-pick the old commits with `git checkout --conflict=diff3` and resolve conflict by conflict: the 3-way merge places most of the code by itself.
+- After the merge, look for top-level names defined twice (`grep -oE "^function [a-zA-Z]+" civ.js | sort | uniq -d`): a later `function` silently replaces the earlier one (stage 10's `ordersView` replaced stage 18's).
+- Also look for the same CSS class and the same saved field used by two stages (`.cv-orders`, `p.trips`). The sim's `--verify` found `p.trips`.
+- Hash-check the old stage with both `civ.js` files (`--civ`, `--json`, md5): it proves the new switch changes nothing below it.
+- A test that counts on a feature's own first numbers (30 Food an hour) breaks when later stages changed them: measure the live number in the test instead.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

@@ -9,6 +9,47 @@ The live game stays light Frutiger Aero: planned fixes, clipping and art fixes, 
 **To go live: follow `GO-LIVE.md`.** Stage 8 (war economy) is described in `NEXT-BUILD-HANDOFF.md`; most of the text below is about stages 1 to 7.
 **Not part of this build:** the glassing and the old galaxy (`OLD-GALAXY-HANDOFF.md`, leave it alone).
 
+## Stage 26: the rest of Hybrid (2026-12-19, branch `claude/hybrid-port`, NOT live)
+Cut from the live build (`claude/explore-pacing` at `fa9b6f9`, stage 25). `CFG.lightStage` is 26 there. **Lowering it to 25 gives exactly today's live game** (sim hash check: same md5 at stage 25 for live `civ.js` and this one, regular:1 and casual:3).
+Stages 9 and 10 keep their own `on(9)` / `on(10)` switches, but `CFG.lateStages` makes them wait for lightStage 26 (`stagesOff` is now empty). The page learns the same through `CFG.light.off`.
+
+| Piece | From | What it does | Dials |
+|---|---|---|---|
+| Research labs (rest of 25B) | `claude/research-month` 8adcc0b | Tier 4 / 5 cost 1,200 / 8,000 Science; tier 5 takes 50 h without labs (40 h at stage 25); deep research 9,000 Science and 30% fewer rares; every Research Lab level anywhere makes research 1.5% faster, up to 60% | `techScience25`, `techMins26`, `deepScience25`, `deepRare25`, `labSpeed`, `labSpeedMax` |
+| The long climb | `claude/aero-pacing` d32a7cd (building part only) | Building levels 3, 4, 5 take 4, 35 and 60 times as long. A level that raiders knocked down goes back up at the old speed (`b.top`, `againMs` on the page). Its research and exploring parts were already replaced by stage 25 | `lateBuild` |
+| Stage 9 | `claude/aero-stage9` 3a902e4 | Signals on the Star Map, expeditions with choices, the welcome-back card | `signals`, `exp*`, `recapHours` |
+| Stage 10 | `claude/aero-stage10` 3126fb9, e551e73 | Supply orders, the discovery museum, feasts, colonists who can starve | `order*`, `find*`, `feast*`, `hunger*`, `starve*` |
+
+Choices made while porting (defaults that keep what later stages built; ask Joey if any should change):
+- **Meals:** stage 24's meals stay (0.3 Food an hour × the colony tier, +15%). Stage 10's own numbers (1 an hour, +10%) were for stage 8 and are left out. Starving, warnings, the last Food being eaten and feasts are in.
+- **Crops:** all nine stay. Stage 10 retired Moonberries, Kelp and Starfruit, but Moonberries are a Science source (stage 26 needs more Science) and ocean colonies grow Kelp (stage 24). Every crop gets a job line on its card (`CROP_JOB`); `CROP_OLD` is empty.
+- **Names that clashed with later stages:** stage 10's `ORDERS` is `SUPPLY_ASKS`, its `ordersView` is `suppliesView`, its card is `.cv-supply` (stage 11 has `ORDERS`, `ordersView`, `.cv-orders`). Stage 9's expedition log is `p.expTrips` (`p.trips` counts exploring trips since stage 20). The museum's 🏛 uses the temple icon live already has.
+- **Research descriptions:** stage 9 adds a sentence about expeditions to Scanners, Thrusters, Discovery, Detection and Survey instead of replacing stage 24's text.
+- **Expedition rewards** are stage 9's first numbers (made for a stage 8 economy, e.g. 140 Metal for ★). Small next to a day-14 stockpile: check after real play.
+
+Sim, 80 galaxies, 28 days, stage 25 (live) / stage 26. The bots don't send expeditions, fill orders or throw feasts.
+| | Regular, alone | Three casual |
+|---|---|---|
+| Building levels, day 28 (median) | 518 / 468 | 484 / 352 |
+| Raids won, all 28 days | 88 / 93% | 85 / 91% |
+| Science held, day 28 (median) | 156k / 17k | 100k / 33k |
+| Research tree (30) done, median day | 24 / 23 | 27 / not by 28 (29 of 30) |
+| Food stockpile empty on a visit | 0 / 0% | 3 / 3% |
+
+Play styles (60 galaxies, raids won in weeks 3 and 4, building levels day 28), none = `UNSKILLED=1`, advanced = `SMART_PREP=1 SMART_SUPPLY=1`:
+| | none | some | advanced |
+|---|---|---|---|
+| Regular, stage 25 | 74%, 292 | 85%, 518 | 88%, 513 |
+| Regular, stage 26 | 86%, 261 | 91%, 468 | 93%, 433 |
+| Casual, stage 25 | 75%, 274 | 82%, 484 | 84%, 503 |
+| Casual, stage 26 | 81%, 228 | 90%, 352 | 91%, 353 |
+- Slower top levels mean weaker raids (raid strength grows with levels squared), so raids got easier by 5 to 8 points. `raidSq24` was NOT retuned: that changes how the game plays, so it waits for Joey.
+- Casual players lose about a quarter of their building levels by day 28; regular ones about a tenth.
+- The skill gap shrank: unskilled players gain the most.
+- `--verify --runs 3 --stage 26`: fast and slow sims are identical (the sim now wakes for signals, expedition waits and hourly meals).
+
+Tests: `civ-research25-test` (17), `civ-climb-test` (9), `civ-exp-test` (56), `civ-orders-test` (58), `civ-stage-test` (35, stage 26 rules); `run.js node` 43/43. Screen tests (`ui-exp-test`, `ui-orders-test` and the rest) were NOT run: the cloud session had no Electron. `ui-climb-test` was not ported.
+
 ## Where we are (2026-12-16, eighth chat)
 - **The plan (owner's decision):** finish every stage on this branch first, then go live **once** with all of Hybrid. The stages are now the build order.
 - **Done:** all ten fixes' rules and screens, the stage switch. Stages 1 to 7 finished. Tutorial steps: 2, 3, 5 (industry) and 6 (pet, Emergency Shield) in Survival, 4 in Farming (wilting) and in Mining & collecting (overflow), 5 in Research (pairs), 6 in Ships & exploring (repair), 7 in The Hub (galaxy projects).
@@ -257,7 +298,7 @@ Left out from the mod: guards, bribes, NPC buyers, real-time prices and anything
 Sim (40 galaxies, 28 days; bots open a business when they have 40,000 Money and 20,000 Metal, put spare Money above 40,000 into shares, rescue their own, back their side; stage 16 → 17): raids won from day 15 casual:3 89.7% → 89.0%, regular:1 95.7% → 95.5%, group 96.3% → 96.2%. Bots opened about 3 businesses each by day 28 and bought 12,000 to 47,000 Money in shares. Day-28 Money 44,000 to 46,000 (was 49,000 to 54,000), the rest sits in shares. Stages 8 and 11 to 16 play exactly as at `d2bdbee`. Tests: `civ-exchange-test` (50 checks), `ui-exchange-test` (port 8830), `civ-stage-test`.
 
 ## Stage 25: research lasts about a month and runs on labs (2026-12-18, branch `claude/research-month`)
-Status: the times (8 h / 40 h) went live on 2026-12-18 (25B). The rest below (Science, labs, 50 h) is on `claude/hybrid-port`, **not live**. Owner's wishes: new unlocks for 28 to 30 days; Science must not pile up; building Research Labs must pay. Deep research (stage 24) goes on after the tree.
+Status: the times (8 h / 40 h) went live on 2026-12-18 (25B). The rest below (Science, labs, 50 h) is stage 26 on `claude/hybrid-port`, **not live**. Owner's wishes: new unlocks for 28 to 30 days; Science must not pile up; building Research Labs must pay. Deep research (stage 24) goes on after the tree.
 On top of stage 24 and `claude/tutorial-update`. `CFG.lightStage` is 25 there, so merging turns it on; 24 gives the old research back.
 | | Before | Now | Dial |
 |---|---|---|---|
