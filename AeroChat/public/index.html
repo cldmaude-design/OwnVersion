@@ -669,6 +669,8 @@
 <script src="/pixel.js"></script>
 <script src="/pxpet.js"></script>
 <script src="/pres.js"></script>
+<link rel="stylesheet" href="/dc.css">
+<script src="/dc.js"></script>
 </head>
 <body>
 
@@ -851,7 +853,7 @@
     awayPresets: ['Stepped away from the computer ☁️', 'Grabbing food 🍕 back soon!', 'Sleeping 😴 Leave me a message, %n!', 'In a game 🎮 I’ll reply between rounds.'],
     lastAway: '',
     pounces: [],
-    prefs: { sounds: { im: true, msg: true, join: true, leave: true, buddyIn: true, buddyOut: true, alert: true }, timestamps: true, petsInChat: true, idleMinutes: 10, autoBack: true, muted: false },
+    prefs: { sounds: { im: true, msg: true, join: true, leave: true, buddyIn: true, buddyOut: true, alert: true }, timestamps: true, petsInChat: true, idleMinutes: 10, autoBack: true, muted: false, theme: 'auto' },
     style: { b: false, i: false, u: false, size: 'm', font: 'Segoe UI', color: '#1565c0', bg: '' },
   };
 
@@ -1381,6 +1383,12 @@
     on('call', d => { if (voice && !blocked(d.from)) voice.onSignal(d); });
     on('voice', d => { S.voiceLists[d.room] = d.list; drawVoiceBtn(); if (voice) voice.onVoice(d); });
     on('vsig', d => { if (voice) voice.onVsig(d); });
+    on('layout', d => { // Stage 33: the admin switched everyone's layout
+      if (window.AeroDC) AeroDC.set(d.on);
+      if ((d.news || []).length) showWhatsNew(d.news);
+      else toast(d.on ? 'AeroChat switched to the new layout.' : 'AeroChat switched back to the Aero Classic Layout.');
+      if (adminBody) drawAdmin();
+    });
     on('roles', d => {
       S.roles = d.roles || {};
       S.me.role = S.roles[lower(S.me.name)];
@@ -1467,6 +1475,7 @@
     if ((d.offline || []).length) { sfx('im'); toast(`You have ${d.offline.length} message${d.offline.length > 1 ? 's' : ''} from while you were away.`); }
     S.friends = d.friends || S.friends;
     $('adminBtn').style.display = d.me.admin ? '' : 'none';
+    if (window.AeroDC) { AeroDC.theme(S.settings.prefs.theme); AeroDC.set(d.layout); } // Stage 33: the admin's layout switch
     const unreadFrom = Object.keys(S.friends.unread || {});
     if (unreadFrom.length) toast(`New DMs from ${unreadFrom.join(', ')}. Click them under Friends.`, { ms: 6000 });
     if (S.friends.incoming.length) toast(`🤝 Friend request from ${S.friends.incoming.join(', ')}.`, { ms: 6000 });
@@ -1508,7 +1517,8 @@
     } else {
       if (window.AeroScene) div.appendChild(iconEl(S.iconCache[lower(m.from)] || null, m.from, 22));
       const role = roleOfName(m.from);
-      const who = el('span', { class: 'who' + (role ? ' role-' + role : '') }, m.from, roleChip(m.from), ': ');
+      div.dataset.from = m.from;
+      const who = el('span', { class: 'who' + (role ? ' role-' + role : '') }, m.from, roleChip(m.from), el('span', { class: 'colon', text: ': ' }));
       who.style.color = role ? ROLE_COLOR[role] : (m.style && m.style.color) || '#1565c0';
       if (m.poll) div.append(who, pollBox(m, null));
       else {
@@ -2421,6 +2431,16 @@
     adminBody.innerHTML = '';
     const roomIn = el('input', { type: 'text', maxlength: 24, placeholder: 'New room name', style: { flex: 1 } });
     adminBody.append(
+      el('h4', { text: 'Chat layout' }),
+      el('div', { class: 'card', id: 'adminLayout' },
+        el('span', { class: 'grow', text: d.layout ? 'Everyone is on the new layout.' : 'Everyone is on the Aero Classic Layout.' }),
+        el('button', { class: 'btn tiny ' + (d.layout ? 'silver' : 'green'), id: 'adminLayoutBtn', text: d.layout ? 'Switch back to Aero Classic' : 'Turn on the new layout',
+          onclick: e => { // two clicks: it changes the chat for everyone at once
+            const b = e.currentTarget;
+            if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to switch everyone'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = d.layout ? 'Switch back to Aero Classic' : 'Turn on the new layout'; } }, 4000); return; }
+            adminAct('layout', { on: !d.layout });
+          } })),
+      el('p', { class: 'hint', text: 'This switches everyone at once. The first time the new layout is turned on, everyone gets a note in What’s new that explains it.' }),
       el('h4', { text: 'Rooms' }),
       ...d.rooms.map(x => el('div', { class: 'card' }, el('span', { class: 'grow', text: `${x.name} (${x.count})${x.perm ? '' : ' · temporary'}` }),
         x.perm ? null : el('button', { class: 'btn tiny silver', text: 'Keep', onclick: () => adminAct('addroom', { room: x.name }) }),
@@ -3033,6 +3053,13 @@
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', checked: S.settings.prefs.timestamps, onchange: e => { S.settings.prefs.timestamps = e.target.checked; document.body.classList.toggle('nots', !e.target.checked); saveSettings(); } }), 'Show timestamps'),
         el('label', { class: 'check', style: { marginBottom: '10px' } }, el('input', { type: 'checkbox', id: 'petsInChatIn', checked: S.settings.prefs.petsInChat !== false, onchange: e => { S.settings.prefs.petsInChat = e.target.checked; drawChatPets(true); saveSettings(); } }), 'Show pets in chat'),
         el('div', { class: 'row' }, el('span', { text: 'Show me as idle after' }), idleSel),
+        el('div', { class: 'row', style: { marginTop: '10px' } }, el('span', { text: 'Light or dark' }), (() => {
+          const t = el('select', { id: 'themeSel' }, [['auto', 'Auto (dark at night)'], ['light', 'Light'], ['dark', 'Dark']].map(([v, x]) => el('option', { value: v, text: x })));
+          t.value = S.settings.prefs.theme || 'auto';
+          t.onchange = () => { S.settings.prefs.theme = t.value; if (window.AeroDC) AeroDC.theme(t.value); saveSettings(); };
+          return t;
+        })()),
+        el('p', { class: 'hint', text: 'Light, Dark and Auto change how the new layout looks once the admin turns it on. Auto goes dark from 7 PM to 7 AM by your computer’s clock.' }),
         el('h4', { text: 'Keyboard tips', style: { marginTop: '14px' } }),
         el('p', { class: 'hint', text: 'Enter sends, Shift+Enter makes a new line. Right-click anyone in your lists for more options. Type /help in a room for commands.' }));
     }

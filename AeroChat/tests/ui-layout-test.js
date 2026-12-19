@@ -1,0 +1,103 @@
+// Stage 33: the admin's layout switch on the real page. Classic by default, the new layout for everyone after two clicks,
+// Light and Dark, the rail, Home, and back to the Aero Classic Layout with every part in its old place. Shots: lay-*.png
+process.env.PORT = '8849';
+process.env.AEROCHAT_TEST_SIGNUP = '1';
+process.env.AEROCHAT_ADMIN = 'Nova';
+const { app, BrowserWindow } = require('electron');
+const fs = require('fs'), path = require('path'), http = require('http');
+const OUT = path.join(__dirname, '..');
+const DATA = path.join(OUT, 'uidata-layout');
+fs.rmSync(DATA, { recursive: true, force: true });
+const chat = require('C:/Users/Fekre/aero-chat/server.js');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const errors = [];
+let fails = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++; };
+const BASE = 'http://127.0.0.1:8849';
+function post(p, body) {
+  return new Promise(res => {
+    const d = JSON.stringify(body);
+    const r = http.request({ host: '127.0.0.1', port: 8849, method: 'POST', path: p, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(d) } }, x => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch { res({}); } }); });
+    r.write(d); r.end();
+  });
+}
+process.on('unhandledRejection', e => { console.log('CRASH ' + e.stack); app.exit(1); });
+app.whenReady().then(async () => {
+  await chat.start({ dataDir: DATA, log: () => {} });
+  const w = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
+  w.webContents.on('console-message', e => { if (e.level === 'error') errors.push(`${e.message} (line ${e.lineNumber})`); });
+  const js = code => w.webContents.executeJavaScript(`(async () => { try { ${code} } catch (e) { return 'STEPERR: ' + e.message; } })()`).then(r => { if (typeof r === 'string' && r.startsWith('STEPERR')) { console.log(r); errors.push(r); } return r; });
+  const shot = async n => { await wait(600); fs.writeFileSync(path.join(OUT, `lay-${n}.png`), (await w.webContents.capturePage()).toPNG()); };
+  const until = async (code, ms = 4000) => { for (let t = 0; t < ms; t += 100) { if (await js(code)) return true; await wait(100); } return false; };
+
+  await w.loadURL(`${BASE}/?quiet`);
+  await wait(500);
+  await js(`modeBtn.click(); nameIn.value='Nova'; pwIn.value='bubbles1'; pw2In.value='bubbles1'; signonBtn.click();`);
+  await until(`return document.getElementById('app').classList.contains('on')`);
+  await wait(800);
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session;
+  const ev = http.get({ host: '127.0.0.1', port: 8849, path: '/events?s=' + bolt }, () => {});
+  await wait(600);
+  await post('/api', { s: bolt, type: 'say', text: 'first line from Bolt' });
+  await post('/api', { s: bolt, type: 'say', text: 'second line from Bolt' });
+  await until(`return /second line/.test(document.getElementById('log').textContent)`);
+
+  check(await js(`return !document.documentElement.classList.contains('dc') && !document.getElementById('dcRail');`), 'starts on the Aero Classic Layout');
+  await shot('1-classic');
+
+  // the admin turns the new layout on: two clicks
+  await js(`adminBtn.click();`);
+  await until(`return !!document.getElementById('adminLayoutBtn')`);
+  check(await js(`return /Aero Classic Layout/.test(document.getElementById('adminLayout').textContent);`), 'admin panel shows the Aero Classic Layout is on');
+  await js(`adminLayoutBtn.click();`);
+  check(await js(`return !document.documentElement.classList.contains('dc') && /again/.test(adminLayoutBtn.textContent);`), 'first click only asks to click again');
+  await js(`adminLayoutBtn.click();`);
+  check(await until(`return document.documentElement.classList.contains('dc') && !!document.getElementById('dcRail')`), 'second click turns on the new layout');
+  check(await until(`return [...document.querySelectorAll('.float')].some(f => /new layout/.test(f.textContent))`), 'What’s new explains the new layout');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  check(await js(`return getComputedStyle(document.getElementById('app')).gridTemplateColumns.split(' ').length === 4;`), 'four columns: rail, rooms, chat, members');
+  check(await js(`const c = document.querySelector('#app > .col:nth-child(2)'); return c.contains(document.querySelector('.me-panel')) && document.querySelector('.me-panel').contains(prefsBtn) && document.querySelector('.me-panel').contains(adminBtn);`), 'me-panel with Preferences and Admin sits at the bottom of the left column');
+  check(await js(`const l = [...document.querySelectorAll('#log .line.dc-msg')]; return l.length >= 2 && l[l.length - 1].classList.contains('dc-cont') && !l[l.length - 2].classList.contains('dc-cont');`), 'messages are plates and one person’s lines run together');
+  await post('/api', { s: bolt, type: 'say', text: 'third line while the layout is on' });
+  check(await until(`const l = document.querySelector('#log .line:last-child'); return l && /third line/.test(l.textContent) && l.classList.contains('dc-cont')`), 'new messages get the new look too');
+
+  // Light and Dark from Preferences
+  await js(`prefsBtn.click();`);
+  await until(`return !!document.querySelector('[data-t="general"]')`);
+  await js(`document.querySelector('[data-t="general"]').click(); themeSel.value = 'dark'; themeSel.dispatchEvent(new Event('change'));`);
+  check(await js(`return document.documentElement.classList.contains('dcdark');`), 'Dark turns the layout dark');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  await shot('2-dark');
+  await js(`prefsBtn.click();`);
+  await until(`return !!document.getElementById('themeSel')`);
+  await js(`document.querySelector('[data-t="general"]').click(); themeSel.value = 'light'; themeSel.dispatchEvent(new Event('change'));`);
+  check(await js(`return !document.documentElement.classList.contains('dcdark');`), 'Light turns it light');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  await shot('3-light');
+  check(await js(`return AeroDC.isNight(new Date(2026, 0, 1, 20)) && AeroDC.isNight(new Date(2026, 0, 1, 6)) && !AeroDC.isNight(new Date(2026, 0, 1, 12));`), 'Auto is dark from 7 PM to 7 AM');
+
+  // the rail: Friends opens Home with the Buddy List, AeroChat goes back to the rooms
+  await js(`dcFriends.click();`);
+  check(await js(`return document.querySelector('#app > .col:nth-child(2)').contains(document.getElementById('buddies')) && document.documentElement.classList.contains('dc-home');`), 'Friends opens Home with the Buddy List');
+  await shot('4-home');
+  await js(`dcRooms.click();`);
+  check(await js(`return !document.querySelector('#app > .col:nth-child(2)').contains(document.getElementById('buddies')) && !document.documentElement.classList.contains('dc-home');`), 'AeroChat goes back to the rooms');
+  await js(`dcShop.click();`);
+  check(await until(`return document.querySelectorAll('.float').length > 0`), 'Pet Shop button opens its window');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+
+  // back to the Aero Classic Layout: every part in its old place
+  await js(`adminBtn.click();`);
+  await until(`return !!document.getElementById('adminLayoutBtn') && /new layout\\./.test(document.getElementById('adminLayout').textContent)`);
+  await js(`adminLayoutBtn.click(); adminLayoutBtn.click();`);
+  check(await until(`return !document.documentElement.classList.contains('dc') && !document.getElementById('dcRail')`), 'switching back restores the Aero Classic Layout');
+  check(await js(`const stack = document.querySelector('#app > .stack'); return stack.contains(document.querySelector('.me-panel')) && document.getElementById('buddies').parentNode.querySelector('.titlebar').contains(prefsBtn) && !document.documentElement.classList.contains('dcdark');`), 'me-panel and buttons are back in the Buddy List');
+  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg');`), 'titles and messages are back to the old look');
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  await shot('5-classic-again');
+  ev.destroy();
+  check(!errors.length, 'no console errors ' + errors.join(' | '));
+  console.log(fails ? `${fails} failed` : 'all ui layout checks passed');
+  app.exit(fails ? 1 : 0);
+});

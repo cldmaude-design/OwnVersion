@@ -87,3 +87,18 @@ module.exports = [
     ],
   },
 ];
+
+// Stage 33: the note about the new chat layout. It is not in the list above: the server shows it once to everyone
+// who signed up before the admin first turned the new layout on, at that moment (its `at` is set then).
+module.exports.layout = {
+  id: 'layout33-1', icon: '🧭', title: 'AeroChat has a new layout',
+  points: [
+    'The chat has moved into a new layout. Everything you know is still here, with the same windows, buttons, pictures and pets, but some things are in new places.',
+    'The new column of buttons on the far left takes you to your friends and messages, the chat rooms, My Pet, the Pet Shop, My Little Galaxy and Star Colonies.',
+    'Chat rooms are listed on the left. Your name, status and mood are at the bottom of that column, with your pet just above them.',
+    'Each message now shows the sender’s picture, name and time above what they wrote. Messages someone sends one after another are grouped together.',
+    'The people in your room are listed on the right. Your Buddy List is under the Friends button at the top of the left column.',
+    'You can pick Light, Dark or Auto in Preferences, under General. Auto is light in the day and dark at night, going by the clock on your computer.',
+    'Instant messages still open in their own small window, just like before.',
+  ],
+};

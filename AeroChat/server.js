@@ -14,7 +14,8 @@ const dns = require('dns');
 const civ = require('./civ');
 const petLife = require('./pet');
 const WHATS_NEW = require('./whatsnew'); // What's new notes, newest first: each player sees the ones since they last read it, once
-const unseenNews = acc => { const i = WHATS_NEW.findIndex(e => e.id === acc.newsSeen); return (i < 0 ? WHATS_NEW : WHATS_NEW.slice(0, i)).filter(e => acc.newsSeen || e.at > (acc.created || 0)); }; // the virtual pet's needs, growing up and care
+const layoutNews = acc => layout.on && !acc.layoutSeen && (acc.created || 0) < layout.onAt ? [{ ...WHATS_NEW.layout, at: layout.onAt }] : []; // the new layout's note, once, for people who knew the old one
+const unseenNews = acc => layoutNews(acc).concat((() => { const i = WHATS_NEW.findIndex(e => e.id === acc.newsSeen); return (i < 0 ? WHATS_NEW : WHATS_NEW.slice(0, i)).filter(e => acc.newsSeen || e.at > (acc.created || 0)); })()); // the virtual pet's needs, growing up and care
 
 const PORT = Number(process.env.PORT) || 8790;
 let DATA_DIR = __dirname;
@@ -140,6 +141,7 @@ const DM_FILE_QUOTA = 5 * 1024 * 1024 * 1024; // per sender; their oldest files 
 const FRIEND_MAX = 200;
 // Admin: only this screen name (the host's). AEROCHAT_ADMIN overrides it for tests.
 const ADMIN = (process.env.AEROCHAT_ADMIN || 'auroa').toLowerCase();
+let layout = { on: false, onAt: 0 }; // Stage 33: the admin's switch between the Aero Classic Layout (off) and the new layout (on), for everyone
 let removedRooms = []; // default rooms the admin deleted (so they don't come back on restart)
 
 // ---------- invite codes ----------
@@ -192,7 +194,7 @@ function load() {
       rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
   } catch { /* first run */ }
-  try { removedRooms = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')).removedRooms || []; } catch { /* first run */ }
+  try { const a = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')); removedRooms = a.removedRooms || []; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; } catch { /* first run */ }
   removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
   { const rq = rooms.get(REQ_ROOM); if (rq && rq.topic === REQ_TOPIC_OLD) rq.topic = REQ_TOPIC; // old held-back requests become open posts in the room
     if (rq && rq.pending && rq.pending.length) { for (const m of rq.pending) { const { pending, ...x } = m; x.req = 'open'; rq.messages.push(x); } rq.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); rq.pending = []; } }
@@ -214,7 +216,7 @@ function flush(sync) {
   if (dirty.invites) jobs.push(['invites.json', Object.fromEntries(invites)]);
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
-  if (dirty.admin) jobs.push(['admin.json', { removedRooms }]);
+  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
   dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = dirty.roompet = dirty.groups = false;
@@ -940,6 +942,7 @@ function events(req, res, url) {
     offline: acc.offline || [],
     friends: friendsView(acc),
     whatsNew: unseenNews(acc),
+    layout: layout.on,
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
@@ -982,6 +985,7 @@ function api(req, res) {
     switch (body.type) {
       case 'whatsnew.seen': { // the What's new window was shown: don't show these notes again
         if (WHATS_NEW.length && acc.newsSeen !== WHATS_NEW[0].id) { acc.newsSeen = WHATS_NEW[0].id; save('accounts'); }
+        if (layout.on && !acc.layoutSeen) { acc.layoutSeen = true; save('accounts'); }
         return ok();
       }
       case 'newinvite': { // a one-use code for a friend to make a screen name
@@ -1740,8 +1744,18 @@ function api(req, res) {
           for (const x of online()) if (x.key === tk) send(x, 'toast', { text: act === 'mod' ? 'The admin made you a Mod. You can now pin, delete messages and remove people from rooms.' : 'You are no longer a Mod.' });
           return json(res, 200, { done: act === 'mod' ? `${tacc.name} is now a Mod.` : `${tacc.name} is no longer a Mod.` });
         }
+        if (act === 'layout') { // Stage 33: one switch for everyone; the Aero Classic Layout is the default
+          const on = body.on === true;
+          if (on === layout.on) return json(res, 200, { done: on ? 'The new layout is already on.' : 'The Aero Classic Layout is already on.', layout: layout.on });
+          layout.on = on;
+          if (on && !layout.onAt) layout.onAt = now(); // the note about the new layout goes out the first time it is turned on
+          save('admin');
+          for (const x of online()) send(x, 'layout', { on, news: layoutNews(x.acc) });
+          return json(res, 200, { done: on ? 'The new layout is on for everyone.' : 'Everyone is back on the Aero Classic Layout.', layout: layout.on });
+        }
         if (act === 'list') {
           return json(res, 200, {
+            layout: layout.on,
             mods: [...accounts.values()].filter(a => a.role === 'mod').map(a => a.name),
             banned: [...accounts.values()].filter(a => a.banned).map(a => ({ name: a.name, reason: a.banned.reason || '', ts: a.banned.ts })),
             members: [...accounts.values()].map(a => a.name).sort((x, y) => x.localeCompare(y)),
@@ -1829,7 +1843,7 @@ function handler(req, res) {
     return fs.createReadStream(path.join(__dirname, 'public', 'civ-ui.js')).pipe(res);
   }
   // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/dc.css': 'text/css; charset=utf-8', '/dc.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
   // also img/aNN.jpg: the Stage 4 backdrop and planet photos
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname) || /^\/img\/(a[0-9]{1,3}|insta|wall-[a-z]{1,20})\.(jpg)$/.exec(url.pathname);
   if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {

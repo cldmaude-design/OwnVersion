@@ -1,5 +1,7 @@
 # What the live server runs (read this first)
 
+**Stage 33 (the new chat layout, `claude/stage-33-chat-layout`) is built on top of the live stage 32 and is NOT live.** See `STAGE-33-PLAN.md`.
+
 Updated 2026-12-19 04:15 ET by Claude Code on Joey's PC.
 
 **Live = `claude/stage-32-late-game` 3846bdf: Star Colonies stages 26 to 32, `CFG.lightStage` 32.** Sent 2026-12-19 04:03 ET (09:03 UTC) at d1ccc0d (stages 31 and 32 on top of the live stages 26 to 30), then 04:11 ET (09:11 UTC) 3846bdf: colonists go **12 hours** without Food before starving (was 24, Joey's call; What's new `hunger12-1`). Joey said to send without waiting for a Y.
