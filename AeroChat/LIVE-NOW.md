@@ -3,7 +3,7 @@
 Updated 2026-12-18 15:57 ET by Claude Code on Joey's PC.
 
 **Live = `claude/explore-pacing` tip (7ddd721 game code = Star Colonies 25A + 25B month-long research), `CFG.lightStage` 25, sent 16:01 ET (Joey's yes, usage running out).** Not fully tested: ui-stage/ui-light/ui-choices and `run.js node` were cut short; new `tests/civ-research25-test.js` passed 7/7. Run them next.
-**Ready but NOT live (2026-12-19): `claude/hybrid-port`** = live + stage 26 (Research Labs, stages 9 and 10, the long climb), `CFG.lightStage` 26. See "Stage 26" in `ULTRALIGHT-UPDATE.md`. Screen tests not run yet. Going live needs Joey's yes; `civ.js` changes, so `sync.js server` (restart). At go-live, colonies with no Food start going hungry after 2 hours (stage 10): worth a news line. Undo without a rollback: `CFG.lightStage` 25.
+**Ready but NOT live (2026-12-19): `claude/hybrid-port`** = live + stage 26 (Research Labs, stages 9 and 10, the long climb), `CFG.lightStage` 26. See "Stage 26" in `ULTRALIGHT-UPDATE.md`. All tests pass on it (2026-12-19, cloud): `run.js node` 43/43, `run.js ui` 40/40. New art to copy to the server by hand (`sync.js` skips PNGs): `public/art/px-fl-museum.png`, `px-ic-museum.png`, `px-sky-museum.png`. Going live needs Joey's yes; `civ.js` changes, so `sync.js server` (restart). At go-live, colonies with no Food start going hungry after 2 hours (stage 10): worth a news line. Undo without a rollback: `CFG.lightStage` 25.
 Every later change goes on top of `claude/tutorial-update` (or `claude/stage-24-choices`, they are the same). Nothing goes live without Joey's yes.
 
 ## What is live

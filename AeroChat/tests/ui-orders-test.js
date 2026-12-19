@@ -104,17 +104,17 @@ app.whenReady().then(async () => {
   await clicks('Hub', '.cv-nav .btn', 'Hub', 1200); await clicks('Search the bridge', 'button.cv-opt', 'Search the bridge', 1500); check(/For the museum: 🔔 A Ship’s Bell \(Lost Cargo\)/.test(await text('.cv-foundit')), 'a find: ' + (await text('.cv-foundit'))); await shot('3-find'); await clicks('Nice!', '.cv-trip .btn', 'Nice', 500); civ._setRand(() => 0.5); await clear();
 
   // ---------- food ----------
-  pn.res.food = 3000; home.colony.feast = 0; await colonyTab('Overview'); check(/\+10% production.*They eat \d+/.test(await text('.cv-meals')), 'meals: ' + (await text('.cv-meals')));
+  pn.res.food = 3000; home.colony.feast = 0; await colonyTab('Overview'); check(/\+15% production.*They eat \d+/.test(await text('.cv-meals')), 'meals: ' + (await text('.cv-meals')));
   await clicks('Throw a feast', '.cv-feast .btn', 'Throw a feast', 1000); check(home.colony.feast > Date.now() && /Feast! \+15% production for another (8h 0m|7h)/.test(await text('.cv-feast')), 'a feast: ' + (await text('.cv-feast'))); await clean('feast');
   pn.res.food = 0; home.colony.hungry = 0.5; await click('.cv-nav .btn', 'Map', 900); await colonyTab('Overview'); check(/Nothing to eat!.*In 1h \d+m they start to starve/.test(await text('.cv-meals')), 'hungry: ' + (await text('.cv-meals')));
   home.colony.hungry = 3; await click('.cv-nav .btn', 'Map', 900); await colonyTab('Overview'); check(/Starving! You lose about 5%/.test(await text('.cv-meals')), 'starving: ' + (await text('.cv-meals'))); await js(`document.querySelector('.cv-meals').scrollIntoView({ block: 'center' });`); await shot('7-starving'); await clean('starving'); pn.res.food = 3000; home.colony.hungry = 0;
-  await colonyTab('Farm'); const fm = await text('.cv-side'); check(/Quick and free/.test(fm) && /Galaxy Corn/.test(fm) && !/Moonberries|Kelp|Starfruit/.test(fm), 'six seeds, each with its job'); await js(`const n = [...document.querySelectorAll('.cv-side .pane-title')].find(x => x.textContent === 'Seeds'); if (n) n.scrollIntoView();`); await shot('4-seeds');
+  await colonyTab('Farm'); const fm = await text('.cv-side'); check(/Quick and free/.test(fm) && /Galaxy Corn/.test(fm) && /A little Science/.test(fm), 'every seed with its job (Moonberries stay: they make Science)'); await js(`const n = [...document.querySelectorAll('.cv-side .pane-title')].find(x => x.textContent === 'Seeds'); if (n) n.scrollIntoView();`); await shot('4-seeds');
   pn.cosmetics.push('sky:museum', 'flag:museum'); home.colony.theme = 'museum'; home.colony.flag = 'museum'; await click('.cv-nav .btn', 'Map', 1200); await colonyTab('Overview'); check(await js(`const i = document.querySelector('.px-sky'); return !!i && /px-sky-museum/.test(i.src) && i.naturalWidth > 0;`), 'the Museum Night sky'); await shot('5-sky');
 
   // ---------- tutorial ----------
   const tour = async (chapter, name, sh) => {
     await js(`document.querySelector('.cv-tutbtn').click();`); await wait(600); await js(`[...document.querySelectorAll('.cv-tutmenu .cv-row')].find(r => r.textContent.includes('${chapter}')).querySelector('button').click();`); await wait(900);
-    const steps = []; for (let i = 0; i < 18; i++) {
+    const steps = []; for (let i = 0; i < 30; i++) {
       const t = await js(`const b = document.querySelector('.cv-tut'), n = b && b.querySelector('.next'); return n ? b.querySelector('.ch').textContent.split('· ')[1] + ' ' + b.querySelector('.t').textContent + (b.classList.contains('missing') ? ' MISSING' : '') : '';`);
       if (!t) break; steps.push(t); if (t.includes(name)) await shot(sh); await js(`const n = document.querySelector('.cv-tut .next'); if (n) n.click();`); await wait(800); }
     await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300); return steps;

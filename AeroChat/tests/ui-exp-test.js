@@ -134,7 +134,7 @@ app.whenReady().then(async () => {
       if (!t) break; steps.push(t); if (t.includes(name)) await shot(sh); await js(`const n = document.querySelector('.cv-tut .next'); if (n) n.click();`); await wait(800); }
     await js(`const x = document.querySelector('.cv-tut .x'); if (x) x.click();`); await wait(300); return steps;
   };
-  const hubT = await tour('The Hub', 'Expeditions', '8-tutorial'); check(hubT.some(x => /^5\/13 Expeditions 🛰️$/.test(x)), 'the Hub tour explains expeditions ' + JSON.stringify(hubT));
+  const hubT = await tour('The Hub', 'Expeditions', '8-tutorial'); check(hubT.some(x => /^5\/\d+ Expeditions 🛰️$/.test(x)), 'the Hub tour explains expeditions ' + JSON.stringify(hubT));
   await click('.cv-nav .btn', 'Map', 1500); const shipT = await tour('Ships & exploring', 'Signals', '9-tutorial'); check(shipT.some(x => /Signals from deep space/.test(x) && !/MISSING/.test(x)), 'the ships tour points at a signal ' + JSON.stringify(shipT));
 
   // ---------- classic look ----------

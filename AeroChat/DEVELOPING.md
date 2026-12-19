@@ -216,6 +216,8 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - Also look for the same CSS class and the same saved field used by two stages (`.cv-orders`, `p.trips`). The sim's `--verify` found `p.trips`.
 - Hash-check the old stage with both `civ.js` files (`--civ`, `--json`, md5): it proves the new switch changes nothing below it.
 - A test that counts on a feature's own first numbers (30 Food an hour) breaks when later stages changed them: measure the live number in the test instead.
+- Screen tests already run side by side: `run.js` starts as many as the cores allow minus one (3 on a 4-core cloud box, so `run.js ui` took 9 minutes). Each has its own port and data folder, so `-j6` is safe on a machine with more cores; more than the cores just makes each one slower. Run only the screen tests a change can touch (`run.js exp orders`) while building, and `ui` once at the end.
+- `tour()` in a screen test walks at most N steps: a chapter that grows past it (The Hub is 22 steps at stage 26) cuts the walk short and steps look missing.
 
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
