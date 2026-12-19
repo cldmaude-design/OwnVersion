@@ -1784,7 +1784,7 @@ window.AeroCiv = function (A) {
       const acts = el('div', { class: 'acts' });
       if (!def.decor && b.level < ST.CFG.maxLevel) {
         const cost = buildCost(def.cost, b.level + 1);
-        acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(buildMs(b.kind, b.level + 1))}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
+        acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(b.againMs || buildMs(b.kind, b.level + 1))}`, title: b.againMs ? 'Raiders knocked this down. You built it before, so it goes back up quickly.' : '', onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
       } else if (!def.decor) acts.append(el('span', { style: { fontSize: '11px', color: '#2f7d14', fontWeight: 700 }, text: 'Max level ✨' }));
       acts.append(el('button', { class: 'btn tiny silver', text: 'Remove', title: `Get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost`, onclick: async () => {
         const yes = await A.ask({ title: 'Remove building', label: `Remove your ${def.name}? You get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost. Type YES to confirm.`, ok: 'Remove' });
@@ -3316,7 +3316,7 @@ window.AeroCiv = function (A) {
       { el: () => q('.cv-tree'), place: 'center', t: 'The tech tree', text: 'Six branches of upgrades that last forever. Green ones are done, glowing ones are ready, and 🔒 ones need earlier research first.' },
       { stage: 5, el: () => q('.cv-or'), t: 'One or the other 🔀', text: 'At the bottom of each branch, two upgrades are joined by “or”. You can only have one of them: researching one closes the other for good. Click both to compare them before you choose.' },
       { el: () => q('.cv-tech.avail') || q('.cv-tech.busy'), t: 'Take a look', text: 'Click a glowing one to see what it does.', wait: () => !!q('.cv-tcard') },
-      { el: () => q('.cv-tcard'), t: 'Start researching', get text() { return 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' + (lit(24) ? ' From tier 3 on, research costs Money too.' : '') + (lit(25) ? ' The top two tiers need a lot of Science, so build more Research Labs: every level also makes research faster.' : ''); } },
+      { el: () => q('.cv-tcard'), t: 'Start researching', get text() { return 'This shows the cost and how long it takes. Press Research if you can afford it. One research runs at a time, and Science comes from Research Labs, Moonberries and exploring.' + (lit(24) ? ' From tier 3 on, research costs Money too.' : '') + (lit(26) ? ' The top two tiers need a lot of Science, so build more Research Labs: every level also makes research faster.' : ''); } },
     ] },
     { id: 'ships', icon: '🚀', name: 'Ships & exploring', desc: 'The Hangar and the Star Map.', steps: [
       { go: toCiv, el: () => navBtn('Hangar'), t: 'The Hangar', text: 'Click Hangar.', wait: () => current === 'hangar' },
@@ -3364,6 +3364,7 @@ window.AeroCiv = function (A) {
       { go: toCiv, el: () => navBtn('Research'), t: 'Research', text: 'Click Research.', wait: () => current === 'research' },
       { stage: 24, el: () => q('div.cv-alien'), t: 'Alien upgrades 👾', text: 'Alien Tech buys upgrades that last forever: Military, Business or Industry, each +5% a level. There are only 3 levels in all, so choose. Alien Tech can’t be bought: win it from aliens, mine it on mysterious planets, or find it exploring.' },
       { stage: 24, el: () => q('.cv-deep'), t: 'Deep research 🔬', text: 'Finish the last research of a branch to open its endless line. Every level helps a bit more and costs more, in rare resources and Money too.' },
+      { stage: 26, el: () => q('.cv-tree'), t: 'The long climb ⛰️', text: 'The first days go fast. Building levels 3 to 5 and the top research take hours or days, so start something big before you leave. If raiders knock a building down a level, it goes back up at the old, quick speed.' },
       { stage: 24, go: () => current !== 'hangar' && openHangar(), el: () => q('.cv-hangar > .win:last-child'), t: 'Titanium 🔩', text: 'Warships need Titanium: the more advanced the ship, the more it takes, and upgrades take more each level. Explorers, Defenders, Colony Pods, Cargo Ships and Tourist Liners need none. Titanium comes from level 2 mines.' },
     ] },
     { id: 'pets', icon: '🐾', name: 'Your pet', desc: 'Forms, tricks, games, races, Pebble and eggs.', steps: [

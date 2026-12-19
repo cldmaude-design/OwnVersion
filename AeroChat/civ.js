@@ -86,8 +86,11 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 25,
-  stagesOff: [9, 10],       // never on, whatever lightStage says
+  // 26 is the rest of Hybrid (ULTRALIGHT-UPDATE.md, stage 26): Research Labs, stages 9 and 10 (built before 11, switched on with 26: lateStages)
+  // and The long climb. Lowering lightStage to 25 switches all of it off again.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 26,
+  stagesOff: [],            // never on, whatever lightStage says
+  lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
   absentCooldownHours: 48,  // a colony whose owner is away (mercyHours) is raided at most this often, and never loses buildings
@@ -299,9 +302,13 @@ const CFG = {
   farmRoom: 0.1,           // a Farm colony has this much more room for colonists
   tourHours: 5, tourHost: 0.5, // a holiday earns you this many hours of the Money that colony makes, and the host this share of that
   // stage 25: the research tree lasts about a month (owner, 2026-12-18). Deep research goes on after it
-  techMins25: [0, 5, 15, 40, 480, 3000], // minutes by tier, without labs. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
+  techMins25: [0, 5, 15, 40, 480, 2400], // minutes by tier. Tiers 1 to 3 as before: slowing tier 3 cost 3 to 4 points of raids won in week 2
+  // stage 26: top research costs Science and Research Labs speed it up
+  techMins26: [0, 5, 15, 40, 480, 3000], // minutes by tier, without labs
   techScience25: [0, 30, 90, 200, 1200, 8000], // Science by tier: the top tiers need Research Labs
   deepScience25: 9000, deepRare25: 0.7, // deep research, level 1: this much Science, and this share of its rare resources
+  // stage 26, The long climb (claude/aero-pacing): the first days stay quick, the top levels take days. Raid damage is repaired at the old speed
+  lateBuild: [1, 1, 1, 4, 35, 60], // [all 1] × the build time, by the level being built
   labSpeed: 0.015, labSpeedMax: 0.6, // [0] every Research Lab level, in all colonies, speeds up research by this much, up to this much
   // Galaxy 2.0 (owner, 2026-12-17): a full reset of Star Colonies for every player, Bubbles too, no refund. Only the admin can start it
   // (civ.galaxy2), and only after the world and the accounts are backed up. It never runs by itself.
@@ -507,7 +514,7 @@ const alienCost = p => ({ alientech: Math.round(CFG.alienFirst * CFG.alienGrow *
 const deepOf = id => (String(id).startsWith('deep:') ? DEEP[id.slice(5)] : null);
 const labName = id => (deepOf(id) || TECH[id]).name;
 const deepLocked = (p, k) => (Object.keys(TECH).some(id => TECH[id].b === DEEP[k].b && TECH[id].t === 5 && p.tech.includes(id)) ? null : `Opens with the last research of ${BRANCHES[DEEP[k].b].name}.`);
-const deepBase = k => on(25) ? Object.fromEntries(Object.entries(DEEP[k].cost).map(([r, n]) => [r, r === 'science' ? CFG.deepScience25 : RES[r].rare ? Math.round(n * CFG.deepRare25) : n])) : DEEP[k].cost;
+const deepBase = k => on(26) ? Object.fromEntries(Object.entries(DEEP[k].cost).map(([r, n]) => [r, r === 'science' ? CFG.deepScience25 : RES[r].rare ? Math.round(n * CFG.deepRare25) : n])) : DEEP[k].cost;
 const deepCost = (p, k) => scaleAmt(deepBase(k), CFG.deepGrow ** ((p.deep || {})[k] || 0) * CFG.deepAll ** Object.values(p.deep || {}).reduce((a, b) => a + b, 0));
 const labCost = (p, id) => { const c = deepOf(id) ? deepCost(p, id.slice(5)) : techCost(id), off = perkOf(p, 'lab'); return off ? scaleAmt(c, 1 - off) : c; };
 const shipBase = cls => { // stage 24: the more advanced a ship, the more Titanium it takes
@@ -516,7 +523,7 @@ const shipBase = cls => { // stage 24: the more advanced a ship, the more Titani
 const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(shipBase(cls), 1 - off) : shipBase(cls); };
 const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship); return off ? scaleAmt(c, 1 - off) : c; };
 const labLevels = p => p.colonies.reduce((n, id) => n + (world.planets[id] && world.planets[id].colony ? kindLevels(world.planets[id], 'lab') : 0), 0);
-const labFast = p => on(25) ? Math.min(CFG.labSpeedMax, CFG.labSpeed * labLevels(p)) : 0; // stage 25
+const labFast = p => on(26) ? Math.min(CFG.labSpeedMax, CFG.labSpeed * labLevels(p)) : 0; // stage 26
 const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0) + labFast(p)));
 const PT24 = { crystal: { spots: 3, bonus: '+50% crystal mining, +10% science, 3 more building spots in its caves' }, lush: { room: 0.15, bonus: '+30% crop yields, 15% more room for colonists' }, ocean: { income: 0.4, bonus: 'Grows Bubble Kelp, +40% Money from taxes and markets, Water Purifiers count double' } };
 for (const [id, t] of Object.entries(TECH)) if (t.alt) { t.excludes = [t.alt]; TECH[t.alt].excludes = [id]; }
@@ -679,7 +686,7 @@ let resetBubbles = () => 'the server cannot reset Bubbles'; // (stamp) -> backs 
 let saveTimer = null;
 let rand = Math.random;     // swapped in tests
 const now = () => Date.now();
-const on = stage => CFG.lightStage >= stage && !CFG.stagesOff.includes(stage);        // is this stage of the ultralight update live?
+const on = stage => CFG.lightStage >= (CFG.lateStages[stage] || stage) && !CFG.stagesOff.includes(stage);        // is this stage of the ultralight update live?
 const since = stage => world.light.start[stage];    // when it went live in this world: old crops and colonies get their grace from here
 const H = 3600000;
 
@@ -887,7 +894,8 @@ const levelOf = b => b.level; // working level (an upgrade in progress keeps the
 function tierFor(hab) { let t = 0; CFG.tiers.forEach((x, i) => { if (hab >= x.min) t = i; }); return t; }
 const maxFarm = col => Math.max(0, ...col.buildings.filter(b => b.kind === 'farm').map(levelOf));
 const mineLevel = (res, m) => Math.max(1, MINE[res].level + (m.mineReq || 0));
-const buildMs = (kind, level, m = {}) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) / (1 + (m.haste || 0)) / CFG.speed);
+// top = the highest level this building had before raiders damaged it (stage 26): what you built once goes back up at the old speed
+const buildMs = (kind, level, m = {}, top = 0) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) * (on(26) && level > top ? CFG.lateBuild[level] || 1 : 1) / (1 + (m.haste || 0)) / CFG.speed);
 const builders = m => CFG.builders + (m.builders || 0);
 // how many constructions at once here: a Factory has one builder more, and repairs after a lost raid keep every builder busy (stage 24)
 const landPrice = col => ((col.land || 0) >= CFG.landMax ? null : { money: Math.round(CFG.landFirst * CFG.landGrow ** (col.land || 0)), crystal: Math.round(CFG.landCrystal * CFG.landGrow ** (col.land || 0)) }); // stage 24: the next building spot that Money can buy here
@@ -1072,7 +1080,7 @@ function goOn(planet, b, t) {
   if (!on(24) || !p || p.noAuto || b.done || BUILD[b.kind].decor || b.level >= CFG.maxLevel || t > (p.seen || 0) + CFG.offlineHours * H) return;
   const m = mods(p); if (!m.autoBuild || col.buildings.filter(x => x.done).length >= crewsOf(col, m)) return;
   const cost = buildCost(BUILD[b.kind].cost, b.level + 1); if (!canPay(p.res, cost)) return;
-  pay(p.res, cost); b.started = t; b.done = t + buildMs(b.kind, b.level + 1, m);
+  pay(p.res, cost); b.started = t; b.done = t + buildMs(b.kind, b.level + 1, m, b.top);
 }
 function syncPlots(planet) {
   const col = planet.colony, m = modsOf(col.owner);
@@ -1647,6 +1655,7 @@ function resolveInvasion(inv) {
         const d = pool.filter(b => BUILD[b.kind].defense || BUILD[b.kind].guard);
         const from = d.length && rand() < 0.5 ? d : pool;
         const b = from[Math.floor(rand() * from.length)] || pool[0];
+        if (on(26)) b.top = Math.max(b.top || 0, b.level);
         b.level -= 1;
         damaged.push({ name: BUILD[b.kind].name, icon: BUILD[b.kind].icon, level: b.level });
         if (b.level <= 0) col.buildings.splice(col.buildings.indexOf(b), 1);
@@ -3092,7 +3101,7 @@ function colonyView(planet, viewerKey) {
   const inv = activeInvasion(planet.id);
   const v = {
     planet: planetView(planet, viewerKey), own, owner: col.ownerName, ownerKey: col.owner, founded: col.founded, theme: col.theme || 'day',
-    pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null })),
+    pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null, ...(own && on(26) && b.top > b.level ? { againMs: buildMs(b.kind, b.level + 1, modsOf(col.owner), b.top) } : {}) })),
     plots: col.plots.map(p => { const w = wiltAt(planet, p); return { crop: p.crop, planted: p.planted, ready: p.ready, wilt: w === Infinity ? null : w }; }), farmUp: col.farmUp, derived: d, t: col.t,
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? { ...invasionView(inv), ...(own && on(8) ? { plan: raidPlan(inv) } : {}) } : null,
@@ -3188,7 +3197,7 @@ function playerView(key) {
     ...(on(14) ? { ark: arkView(key), monument: monumentView(key), signal: world.signal || null } : {}),
     ...(on(16) && p.home ? { market: marketView(key) } : {}),
     ...(on(24) ? { alien: { have: p.alien || {}, all: alienSum(p), cost: alienCost(p) }, deep: p.deep || {}, deepNext: Object.fromEntries(Object.keys(DEEP).map(k => [k, { cost: labCost(p, 'deep:' + k), ms: labMs(p, 'deep:' + k), lock: deepLocked(p, k) }])), off: { ship: perkOf(p, 'yard'), lab: perkOf(p, 'lab') } } : {}),
-    ...(on(25) ? { labFast: round(labFast(p), 3), labHaste: round((mods(p).haste || 0) + labFast(p), 3) } : {}), // how much faster research goes: from labs, and in all
+    ...(on(26) ? { labFast: round(labFast(p), 3), labHaste: round((mods(p).haste || 0) + labFast(p), 3) } : {}), // how much faster research goes: from labs, and in all
     ...(on(20) ? { fares: { explore: tripCost(p, 'explore'), colonize: tripCost(p, 'colonize') } } : {}),
   };
 }
@@ -3216,7 +3225,7 @@ const ok = (key, planet, extra = {}) => ({ me: playerView(key), colony: planet ?
 // The rule book as the page gets it: whatever belongs to a later stage is left out, so nothing on screen talks about it.
 const paintLive = k => { const c = COSMETICS['paint:' + k]; return !c || !c.stage || on(c.stage); };
 function staticView() {
-  const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage, off: CFG.stagesOff, order: orderBonus()[0], orderOther: orderBonus()[1] } } };
+  const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage, off: [...CFG.stagesOff, ...Object.keys(CFG.lateStages).map(Number).filter(n => CFG.lightStage >= n && !on(n))], order: orderBonus()[0], orderOther: orderBonus()[1] } } };
   const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
   if (!on(2)) S.PREPS = {};
   if (on(8)) {
@@ -3274,16 +3283,16 @@ function staticView() {
     S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
     S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
   }
-  if (on(25)) S.BUILD = { ...S.BUILD, lab: { ...S.BUILD.lab, desc: S.BUILD.lab.desc + ` Every level, in any colony, also makes your research ${Math.round(1000 * CFG.labSpeed) / 10}% faster (up to ${pc(CFG.labSpeedMax)}).` } };
-  if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { cost: { ...x.cost, science: CFG.techScience25[t] }, mins: tierMins(t) });
+  if (on(26)) S.BUILD = { ...S.BUILD, lab: { ...S.BUILD.lab, desc: S.BUILD.lab.desc + ` Every level, in any colony, also makes your research ${Math.round(1000 * CFG.labSpeed) / 10}% faster (up to ${pc(CFG.labSpeedMax)}).` } };
+  if (on(25)) S.TIER_COST = S.TIER_COST.map((x, t) => x && { cost: on(26) ? { ...x.cost, science: CFG.techScience25[t] } : x.cost, mins: tierMins(t) });
   if (!on(24)) S.SHIPS = Object.fromEntries(Object.entries(SHIPS).filter(([, v]) => !v.stage));
   if (!on(5)) S.TECH = Object.fromEntries(Object.entries(TECH).filter(([, t]) => !t.alt).map(([k, { excludes, ...t }]) => [k, t]));
   return S;
 }
 const techCost = id => { const t = TECH[id].t, c = tierCost(t), m = on(24) ? CFG.techMoney[t] : 0; return m ? { ...c, money: m } : c; };
 // stage 25: what a tier costs and how long it takes
-const tierCost = t => on(25) ? { ...TIER_COST[t].cost, science: CFG.techScience25[t] } : TIER_COST[t].cost;
-const tierMins = t => on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stage 25
+const tierCost = t => on(26) ? { ...TIER_COST[t].cost, science: CFG.techScience25[t] } : TIER_COST[t].cost;
+const tierMins = t => on(26) ? CFG.techMins26[t] : on(25) ? CFG.techMins25[t] : TIER_COST[t].mins; // stages 25 and 26
 const techMs = id => Math.round(tierMins(TECH[id].t) * 60000 / CFG.speed);
 function shipBuildMs(cls, planet, m) { return Math.round(SHIPS[cls].mins * 60000 * (1 - 0.08 * (spaceportLevel(planet) - 1)) * (1 + (m.shipBuild || 0)) / (1 + (m.haste || 0)) / CFG.speed); }
 const shipUpgradeCost = s => {
@@ -3385,7 +3394,7 @@ function api(key, name, body) {
       const cost = buildCost(d.cost, b.level + 1);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
-      b.started = now(); b.done = b.started + buildMs(b.kind, b.level + 1, m);
+      b.started = now(); b.done = b.started + buildMs(b.kind, b.level + 1, m, b.top);
       save();
       return ok(key, planet);
     }

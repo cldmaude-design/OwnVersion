@@ -128,20 +128,21 @@ const RULES = { // rule: [its stage, is it on?]
   'packs, Commander and the new sky': [13, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ROLES || b.PACKS || b.COSMETICS['sky:forge'] || b.THEMES.forge || (s && s.ranks[2].open)); }],
   'the Galaxy Exchange': [17, g => { const b = g.N('state', { static: true }).static; return !!(b.EXCH || (g.N('hub').hub || {}).exchange || !/Unknown request/.test(g.N('extalk').error || '')); }],
   'the Galaxy Market': [16, g => { const b = g.N('state', { static: true }).static; return !!(b.MARKET || 'market' in g.N('state').me || !/Unknown request/.test(g.N('market', { res: 'metal' }).error || '')); }],
-  'the research tree lasts a month': [25, g => { const b = g.N('state', { static: true }).static; return b.TIER_COST[5].mins === 3000 && b.TIER_COST[4].cost.science === 1200 && b.TIER_COST[3].mins === 40; }],
-  'Science-heavy research, and labs that speed it up': [25, g => { reset(g, [...BASE, ['lab', 5], ['lab', 5]]); g.pn.tech = ['deepspace']; g.pn.research = null; Object.assign(g.pn.res, { science: 9999, titanium: 999, quantum: 99, alientech: 99, money: 9999 });
+  'the research tree lasts a month': [25, g => { const b = g.N('state', { static: true }).static; return [2400, 3000].includes(b.TIER_COST[5].mins) && b.TIER_COST[3].mins === 40; }],
+  'Science-heavy research, and labs that speed it up': [26, g => { reset(g, [...BASE, ['lab', 5], ['lab', 5]]); g.pn.tech = ['deepspace']; g.pn.research = null; Object.assign(g.pn.res, { science: 9999, titanium: 999, quantum: 99, alientech: 99, money: 9999 });
     const before = g.pn.res.science, r = g.N('research', { tech: 'survey' }), R = g.pn.research; return !r.error && Math.round(before - g.pn.res.science) === 8000 && Math.abs((R.done - R.started) - 3000 * 60000 / 1.15) < 1000 && g.N('state').me.labFast === 0.15; }],
+  'the long climb: slow top building levels': [26, g => { reset(g, BASE); const t = g.N('colony', { planet: g.home.id }).colony.buildMs.dome; return t[4] / t[3] > 2; }],
   'patrol weeks after the month': [15, g => { const s = g.N('hub').hub.season; return !!s && s.weeks.some(w => w.patrol); }],
   'the Hive Ark, the monument and Hero': [14, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ARK || b.COSMETICS['flag:ark'] || b.THEMES.starfall || 'ark' in g.N('state').me || (s && s.ranks[3].open) || !/Unknown request/.test(g.N('monument').error || '')); }],
   'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25, 26]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }
 { const g = go(3), h = g.N('state', { static: true }).static.FACTIONS.robot.counterHint; check('the Null Legion hint leaves out the EMP Grid until stage 5', !/EMP/.test(h) && /Turrets count/.test(h) && /EMP/.test(go(5).N('state', { static: true }).static.FACTIONS.robot.counterHint), h); }
 
-{ // 9 and 10 are reserved: stage 11 must not switch them on
+{ // 9 and 10 switch on with stage 26 (lateStages): stage 11 must not switch them on
   const g = go(11), st = g.W.light.start, L = g.N('state', { static: true }).static.CFG.light;
   check('stage 11 leaves 9 and 10 off: no clock for them, and the page knows', st[8] && st[11] && !st[9] && !st[10] && !st[12] && L.stage === 11 && L.off.join() === '9,10', JSON.stringify([st, L]));
   const before = Object.entries(RULES).filter(([, [, f]]) => f(go(8))).map(([n]) => n).join();
