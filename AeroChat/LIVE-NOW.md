@@ -1,11 +1,15 @@
 # What the live server runs (read this first)
 
-Updated 2026-12-18 15:57 ET by Claude Code on Joey's PC.
+Updated 2026-12-19 04:15 ET by Claude Code on Joey's PC.
 
-**Live = `claude/explore-pacing` tip (7ddd721 game code = Star Colonies 25A + 25B month-long research), `CFG.lightStage` 25, sent 16:01 ET (Joey's yes, usage running out).** Not fully tested: ui-stage/ui-light/ui-choices and `run.js node` were cut short; new `tests/civ-research25-test.js` passed 7/7. Run them next.
-**Ready but NOT live (2026-12-19): `claude/hybrid-port`** = live + stage 26 (Research Labs, stages 9 and 10, the long climb), `CFG.lightStage` 26. See "Stage 26" in `ULTRALIGHT-UPDATE.md`. All tests pass on it (2026-12-19, cloud): `run.js node` 43/43, `run.js ui` 40/40. New art: `public/art/px-fl-museum.png`, `px-ic-museum.png`, `px-sky-museum.png` (`sync.js server` sends PNGs in public/art; only `sync.js repo` skips them).
-**Ready but NOT live (2026-12-19): `claude/stage-32-late-game`** = stages 29 to 32 on top of the live stages 26 to 28 (`CFG.lightStage` 32). Stage 32 is the late game (`STAGE-32-LATE-GAME.md`). `tools/send-labs-and-citizens-live.bat` sends it; going live needs Joey's yes. Undo without a rollback: `CFG.lightStage` 31.
-**Easiest way to send it live: double-click `AeroChat/Send Live.bat` on Joey's PC** (`tools/send-live.ps1`): it downloads the branch named at its top, backs up and copies the changed files into `C:\Users\Fekre\aero-chat`, shows `node tools/sync.js`, and runs `node tools/sync.js server` only after a Y. Going live needs Joey's yes; `civ.js` changes, so `sync.js server` (restart). At go-live, colonies with no Food start going hungry after 2 hours (stage 10): worth a news line. Undo without a rollback: `CFG.lightStage` 25.
+**Live = `claude/stage-32-late-game` 3846bdf: Star Colonies stages 26 to 32, `CFG.lightStage` 32.** Sent 2026-12-19 04:03 ET (09:03 UTC) at d1ccc0d (stages 31 and 32 on top of the live stages 26 to 30), then 04:11 ET (09:11 UTC) 3846bdf: colonists go **12 hours** without Food before starving (was 24, Joey's call; What's new `hunger12-1`). Joey said to send without waiting for a Y.
+- Server data backups: `/opt/aerochat/backups/2026-12-19-09-03` (before stages 31 and 32), `/opt/aerochat/backups/2026-12-19-09-11` (before 12 hours). PC deploy-file backups: `C:\Users\Fekre\aero-chat-backup-before-stages-31-32-2026-12-19-09-02`, `C:\Users\Fekre\aero-chat-backup-before-hunger12-2026-12-19-09-10`.
+- Tests on 3846bdf: `run.js node` 49/49; screen tests ui-civ, ui-civ34, ui-civ56, ui-civtut, ui-market, ui-stage, ui-light all pass (some on the second try, the usual parallel flakiness).
+- Checked on the server: lightStage 32, notes `stakes31-1`, `late32-1`, `hunger12-1` in whatsnew.js, page 200. Not yet checked in a browser (Chrome extension was off).
+- Know: with 12 hours, a player away a day or more with no Food starves for up to 12 hours (about 45%, never kids or the last few); colonists eat only during the first day after they were last on (`offlineHours`).
+- Undo: `node tools/sync.js rollback` (one step back), or `CFG.lightStage` 30 (stages 31 and 32 off), or `hungerGrace` 24.
+- NOT live: `claude/stage-33-chat-layout` (new chat layout, still being built).
+
 Every later change goes on top of `claude/tutorial-update` (or `claude/stage-24-choices`, they are the same). Nothing goes live without Joey's yes.
 
 ## What is live
