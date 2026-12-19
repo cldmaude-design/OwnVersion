@@ -24,5 +24,17 @@ Branch `claude/stage-34-business-buff`, on top of `claude/stage-32-late-game` (s
 - `whatsnew.js`: note `backers34-1`. Set its `at` to the time it goes live.
 - `tests/civ-back-test.js`: 22 checks.
 
-## Sims
-See the table in the commit notes and below (filled in at the end of the stage).
+## Sims (40 galaxies, 28 days, seed 1; day-28 averages per player from `tools/sim-sum.js`)
+| Line-up | Money | Money a day | Building levels | Levels above 5 | Raids | Raids lost |
+|---|---|---|---|---|---|---|
+| Usual mix, before | 25,981 | 4,422 | 506.7 | 21.5 | 57.9 | 5.5% |
+| Usual mix, after | 25,552 | 4,319 | 505.9 | 21.8 | 58.0 | 5.5% |
+| 6 casual, before | 16,712 | 1,977 | 363.6 | 1.0 | 52.1 | 7.8% |
+| 6 casual, after | 16,532 | 1,962 | 360.5 | 1.0 | 52.1 | 8.0% |
+| `SMART_PREP=1`, before | 24,664 | 4,486 | 513.3 | 23.4 | 58.3 | 4.7% |
+| `SMART_PREP=1`, after | 24,479 | 4,509 | 514.0 | 23.4 | 58.3 | 4.7% |
+
+Everything moves by 2% or less, inside chance. The bots trade shares for profit and don't chase the Backer's bonus, so the sims show only that the economy stays fair; real players who back others will get more. Stage 32 is unchanged: `--stage 32` gives identical sim output with the old and new code (6 galaxies, 14 days, md5).
+
+## Tests
+`node tests/run.js node`: 50 of 50. `civ-back-test` is new (22 checks). `civ-late-test` now finds its What's new note by name instead of expecting it on top.

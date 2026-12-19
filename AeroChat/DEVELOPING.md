@@ -230,6 +230,13 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - `tools/sim-sum.js`: a summary (day-28 Money, Money a day = `rates.money`, levels, raids lost) from the `--json` files saves reading the long tables.
 - Screen tests (Electron) are Windows-first and slow. When they must run, run them side by side, one per core (`run.js` does it), and only those the change touches; never one after another.
 
+### Stage 34 (backing other players pays more, the Backer's bonus)
+- Two lines can carry the same stage number (32 was the late game on one branch and the chat layout on another). A stage with no game switch (`on(N)` never used) can share a number with no harm, but rename one of them early and say in the plan file which branch is which, so the send file never mixes them.
+- A small buff to a stage-31 rule is one new CFG row and one `on(34) ? new : old` in the helper (`stakeCut`, `bizYield()`); the page and the view already read the helper, so their numbers follow without new code.
+- A new player's Exchange account (`p.ex`) only exists after their first trade or Exchange view. In a test, call the view once (`X(B)`) before setting `p.ex.held` by hand.
+- A bonus that counts shares must count them the payday way (`heldDay`) when `due` is set, like the cut, or buying just before payday games it.
+- The sim bots buy and sell shares for profit, not for the Backer's bonus, so the sims show the bonus's effect on today's play only. Watch real players for a week before tuning it.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

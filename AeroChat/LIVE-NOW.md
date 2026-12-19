@@ -1,5 +1,7 @@
 # What the live server runs (read this first)
 
+**2026-12-19 04:30, stage 34:** `claude/stage-34-business-buff` = stages 29 to 32 plus stage 34 (backing other players pays more, the Backer's bonus, `STAGE-34-PLAN.md`), `CFG.lightStage` 34. Built, not live. It doesn't include stage 33 (the chat layout).
+
 Updated 2026-12-18 15:57 ET by Claude Code on Joey's PC.
 
 **Live = `claude/explore-pacing` tip (7ddd721 game code = Star Colonies 25A + 25B month-long research), `CFG.lightStage` 25, sent 16:01 ET (Joey's yes, usage running out).** Not fully tested: ui-stage/ui-light/ui-choices and `run.js node` were cut short; new `tests/civ-research25-test.js` passed 7/7. Run them next.

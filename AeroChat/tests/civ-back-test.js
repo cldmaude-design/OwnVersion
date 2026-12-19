@@ -8,7 +8,7 @@ const DATA = path.join(__dirname, 'testdata-civback');
 fs.rmSync(DATA, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
 const civ = require('C:/Users/Fekre/aero-chat/civ.js');
 const NEWS = require('C:/Users/Fekre/aero-chat/whatsnew.js');
-const UI = fs.readFileSync('C:/Users/Fekre/aero-chat/public/civ-ui.js', 'utf8');
+const UI = fs.readFileSync(path.join(__dirname, '..', 'public', 'civ-ui.js'), 'utf8');
 const H = 3600000; let clock = new Date(2026, 11, 21, 12).getTime(); Date.now = () => clock;
 const results = [], check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x !== '' && !c ? ' — ' + (typeof x === 'string' ? x : JSON.stringify(x)) : ''}`);
 process.on('uncaughtException', e => { console.log(results.join('\n')); console.log('CRASH ' + e.stack); process.exit(1); });
