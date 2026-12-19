@@ -199,3 +199,29 @@ html.dc.dcdark.dcdark.dcdark #app #dcThread .dc-thlog { background: #0b1d3a !imp
 html.dc.dcdark.dcdark.dcdark #app #dcThread .line .who { color: #8fd6fa !important; }
 html.dc.dcdark.dcdark.dcdark #app #dcThread .line .msg-body, html.dc.dcdark.dcdark.dcdark #app #dcThread .line .msg-body * { color: #e6f3ff !important; }
 html.dc.dcdark.dcdark.dcdark #app #dcThread .dc-thform input { background: #0a1f3b !important; }
+/* ---------- Stage 33 step 5: status dots on pictures, moods, and the profile card ---------- */
+html.dc :is(#people, #dcDms) li { position: relative; }
+html.dc :is(#people, #dcDms) li > .st { position: absolute; left: 30px; top: 26px; z-index: 2; width: 12px !important; height: 12px !important; margin: 0 !important; border: 2px solid #fff !important; box-sizing: border-box; }
+html.dc #dcDms li > .st { left: 32px; top: 28px; }
+html.dc.dcdark.dcdark.dcdark :is(#people, #dcDms) li > .st { border-color: #0d2544 !important; }
+html.dc #people li .sub { display: block; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.dc :is(#people li[data-name], #log .line .who, #log .line > .bicon, .dc-dmpart .line .who, .dc-dmpart .line > .bicon) { cursor: pointer; }
+html.dc #log .line .who:hover, html.dc .dc-dmpart .line .who:hover { text-decoration: underline; }
+.dc-card { position: fixed; z-index: 9000; width: 260px; background: #fff url(/art/px-strip-reef.png) 50% 100% / 100% auto no-repeat; image-rendering: pixelated; border: 3px solid #1d4f8f; box-shadow: 4px 4px 0 rgba(10, 40, 90, .35); padding-bottom: 50px; font-family: inherit; }
+.dc-card .dc-pbanner { height: 64px; background: #f9c08a url(/art/px-sky-sunset.png) 50% 60% / cover no-repeat; border-bottom: 2px solid #1d4f8f; }
+.dc-card .dc-pav { position: relative; margin: -34px 0 0 12px; width: 68px; height: 68px; border: 3px solid #1d4f8f; background: #fff; padding: 2px; box-sizing: border-box; }
+.dc-card .dc-pav .bicon, .dc-card .dc-pav img { width: 58px !important; height: 58px !important; }
+.dc-card .dc-pav > .st { position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; border: 3px solid #fff; box-sizing: border-box; margin: 0; }
+.dc-card .dc-pname { margin: 6px 12px 0; font-size: 18px; font-weight: 800; color: #0b2a5c; display: flex; align-items: center; gap: 6px; }
+.dc-card .dc-pst { margin: 0 12px; font-size: 12px; color: #3d6584; font-weight: 700; }
+.dc-card .dc-pmood { margin: 4px 12px 0; font-size: 13px; color: #0b2a5c; font-style: italic; }
+.dc-card .dc-plab { margin: 10px 12px 2px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #1d4f8f; }
+.dc-card .dc-ptx { margin: 0 12px; font-size: 13px; color: #0b2a5c; max-height: 90px; overflow-y: auto; white-space: pre-wrap; }
+.dc-card .dc-pbtns { display: flex; gap: 6px; margin: 12px 12px 0; flex-wrap: wrap; }
+html.dcdark .dc-card { background-color: #0d2544; border-color: #4a7fc0; }
+html.dcdark .dc-card :is(.dc-pname, .dc-ptx, .dc-pmood) { color: #e6f3ff; }
+html.dcdark .dc-card .dc-pst { color: #a9cdea; }
+html.dcdark .dc-card .dc-plab { color: #8fd6fa; }
+html.dcdark .dc-card .dc-pav { background: #0d2544; border-color: #4a7fc0; }
+.dc-card .dc-pmood:empty { display: none; }
+.dc-card { padding-bottom: 76px !important; }

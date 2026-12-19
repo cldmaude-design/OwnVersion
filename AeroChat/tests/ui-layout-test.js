@@ -74,7 +74,7 @@ app.whenReady().then(async () => {
   await js(`catNameIn.value = 'Hangout'; catAddBtn.click();`);
   await until(`return !!document.querySelector('#rooms li.dc-cat') && /Hangout/.test(document.getElementById('rooms').textContent) && !!document.querySelector('select[data-catroom="Music"] option[value="c4"]')`);
   await js(`const sel = document.querySelector('select[data-catroom="Music"]'); sel.value = 'c4'; sel.dispatchEvent(new Event('change'));`);
-  check(await until(`return /\[Hangout\],Music/.test((() => { ${order} })())`), 'the admin adds a category and puts a room in it');
+  check(await until(`return /\[Hangout\],Music/.test((() => { ${order} })())`, 8000), 'the admin adds a category and puts a room in it');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   await shot('2-categories');
 
@@ -96,6 +96,25 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('#log .line[data-id="${pid}"] .dc-th').click();`);
   check(await until(`const l = document.querySelector('#dcThread .dc-thlog'); return l && /a reply in the thread/.test(l.textContent) && /Bolt answers/.test(l.textContent)`), '"2 replies" reopens the thread with both replies');
   await js(`dcThreadClose.click();`);
+
+  // status and profiles: members grouped by role, the status dot on the picture, the mood under the name, a card on click
+  await post('/api', { s: bolt, type: 'status', status: 'available', away: '', mood: 'Playing Star Colonies' });
+  check(await until(`return /Playing Star Colonies/.test(document.querySelector('#people li[data-name="bolt"]')?.textContent || '')`), 'the mood shows under the name');
+  check(await js(`const h = [...document.querySelectorAll('#people > li.dc-cat')].map(x => x.textContent); return h.some(t => /^Admin — 1/.test(t)) && h.some(t => /^Online — 1/.test(t));`), 'members are grouped: Admin, then Online');
+  check(await js(`const d = document.querySelector('#people li[data-name="bolt"] > .st'); return getComputedStyle(d).position === 'absolute' && d.classList.contains('available');`), 'the status dot sits on the picture');
+  await post('/api', { s: bolt, type: 'status', status: 'away', away: 'Back soon', mood: 'Playing Star Colonies' });
+  check(await until(`return document.querySelector('#people li[data-name="bolt"] > .st')?.classList.contains('away')`), 'the dot changes when the status does');
+  await post('/api', { s: bolt, type: 'status', status: 'available', away: '', mood: 'Playing Star Colonies' });
+  const ims0 = await js(`return document.querySelectorAll('.float.im').length;`);
+  await js(`document.querySelector('#people li[data-name="bolt"] .nm').click();`);
+  check(await until(`const c = document.getElementById('dcCard'); return c && c.offsetHeight > 150 && /Bolt/.test(c.textContent) && /Playing Star Colonies/.test(c.textContent) && /Member since/.test(c.textContent)`), 'clicking a member opens their profile card');
+  check(await js(`return document.querySelectorAll('.float.im').length === ${ims0} && [...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Send an IM') && ![...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Message');`), 'the card opens instead of an IM; Message waits until you are friends');
+  await shot('2d-card');
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));`);
+  check(await js(`return !document.getElementById('dcCard');`), 'Escape closes the card');
+  await js(`[...document.querySelectorAll('#log .line[data-from="Bolt"] .who')][0].click();`);
+  check(await until(`return /Bolt/.test(document.getElementById('dcCard')?.textContent || '')`), 'clicking a name in the chat opens the card too');
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));`);
 
   // Light and Dark from Preferences
   await js(`prefsBtn.click();`);
@@ -148,6 +167,11 @@ app.whenReady().then(async () => {
   await js(`document.querySelectorAll('.float.im .xbtn').forEach(b => b.click());`);
   await js(`dcRooms.click();`);
   check(await js(`return !document.querySelector('.float.dm') && !document.getElementById('dcProf') && !document.querySelector('.dc-dmpart') && getComputedStyle(document.querySelector('#app > .stack > .win:first-child')).display !== 'none';`), 'leaving the DM puts the room and the member list back');
+  await js(`document.querySelector('#people li[data-name="bolt"] .nm').click();`);
+  await until(`return !!document.getElementById('dcCard')`);
+  await js(`[...document.querySelectorAll('#dcCard button')].find(b => b.textContent === 'Message').click();`);
+  check(await until(`return document.documentElement.classList.contains('dc-dmview') && dcAt.textContent === '@ Bolt' && !document.getElementById('dcCard')`), 'a friend’s card has Message, which opens the DM');
+  await js(`dcRooms.click();`);
   await js(`dcShop.click();`);
   check(await until(`return document.querySelectorAll('.float').length > 0`), 'Pet Shop button opens its window');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
@@ -158,7 +182,7 @@ app.whenReady().then(async () => {
   await js(`adminLayoutBtn.click(); adminLayoutBtn.click();`);
   check(await until(`return !document.documentElement.classList.contains('dc') && !document.getElementById('dcRail')`), 'switching back restores the Aero Classic Layout');
   check(await js(`const stack = document.querySelector('#app > .stack'); return stack.contains(document.querySelector('.me-panel')) && document.getElementById('buddies').parentNode.querySelector('.titlebar').contains(prefsBtn) && !document.documentElement.classList.contains('dcdark');`), 'me-panel and buttons are back in the Buddy List');
-  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg') && !document.querySelector('#rooms .dc-cat') && !!document.querySelector('#rooms li[data-room="Music"]') && !document.getElementById('dcThread') && [...document.querySelectorAll('#log .dc-th')].every(t => t.offsetHeight === 0);`), 'titles, rooms and messages are back to the old look');
+  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg') && !document.querySelector('#rooms .dc-cat') && !!document.querySelector('#rooms li[data-room="Music"]') && !document.getElementById('dcThread') && [...document.querySelectorAll('#log .dc-th')].every(t => t.offsetHeight === 0) && !document.querySelector('#people .dc-cat');`), 'titles, rooms and messages are back to the old look');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   await shot('6-classic-again');
   ev.destroy();

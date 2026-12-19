@@ -11,13 +11,17 @@ Written 2026-12-19 for Joey. This file holds every decision so far, the mockup, 
 | 2 | DMs and Home: the Friends button shows the Direct Messages list (friends and group chats, picture, status, mood, a count of new messages) on the left, the Friends page (Buddy List) or the open DM in the middle, the person's profile on the right (group chats: the members). A new DM counts in the list instead of popping a window. IMs still open in their own window | **Done.** `ui-layout-test` 31/31; DM and chat screen tests still pass |
 | 3 | Channel categories: folding groups of rooms (default Text rooms, Star Colonies, Help), set up in the Admin panel (add, rename, move up and down, delete, and a category picker next to each room); each person's folds are kept on their computer; a folded category still shows the room you are in; a Voice group lists rooms with people in voice | **Done.** `layout-test` 28/28, `ui-layout-test` 35/35 |
 | 4 | Threads: hover a room message and pick Thread (🧵); it opens in a side panel in place of the member list, with the message on top and the replies under it; replies arrive live for everyone in the room; the message shows "N replies" and the last reply, and clicking that reopens the thread. Threads are kept (threads.json, 500 replies each) | **Done.** `layout-test` 35/35, `ui-layout-test` 44/44 |
-| 5 | Status and profiles | next |
-| 6 | Tests, notes, zip, lessons | |
+| 5 | Status and profiles: the member list is grouped (Admin, Mods, Online) with the mood under each name and the status dot on the picture (also in the DM list); clicking a name or picture in the member list, the chat, a DM or a thread opens a profile card (status, mood, About me, Member since, Send an IM, Message for friends, Get Info) instead of an IM window; Escape or a click elsewhere closes it | **Done.** `ui-layout-test` 53/53 |
+| 6 | Tests, notes, zip, lessons | next |
 
 ### How step 1 works (code map)
 - Server: `layout = { on, onAt }` saved in `admin.json` next to `removedRooms`. `hello` sends `layout`. Admin action `layout` (`on: true/false`) sends event `layout { on, news }` to everyone online. `layoutNews(acc)` adds the note `whatsnew.js` `module.exports.layout` (not in the dated list) once, for accounts made before `onAt`; `whatsnew.seen` sets `acc.layoutSeen`. Turning it off and on again sends no second note.
 - Page: `AeroDC.set(on)` builds or takes down the layer and puts every moved part back (`moved`, `titles`). `AeroDC.theme('light'|'dark'|'auto')` from `S.settings.prefs.theme` (default `auto`, dark 7 PM to 7 AM on the player's clock, checked each minute). `AeroDC.home(true)` shows the Buddy List in the left column (step 2 turns this into the full DM view). Room lines got `data-from` and a `.colon` span so the layer can group them and drop the colon with CSS.
 - Admin panel: "Chat layout" card at the top, two clicks (the desktop app has no `confirm()`).
+
+### How step 5 works (code map)
+- `renderPeople` ends with `AeroDC.people()` (groups by `S.roles`). The dot is the row's own `.st`, moved onto the picture by CSS.
+- dc.js listens for clicks (capture phase) on `#people li`, and on `.who` / `.bicon` of room, DM and thread lines, and opens `#dcCard`; it fills About me, Member since and the newest status and mood from api `info`.
 
 ### How step 4 works (code map)
 - Server: `threads` Map `'room|msgId'` -> replies, saved in `threads.json`. Api type `thread`, `action: 'get'` (returns `parent` and `list`) or `'say'`; only for a message in the room you are in. A reply sends `thread { room, id, msg }` and `msgupd { room, id, thread: { n, last } }` to the room; the summary is kept on the message (`m.thread`, saved with the room).

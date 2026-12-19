@@ -215,7 +215,7 @@
   function tline(m, parent) {
     const h = H();
     const d = el('div', 'line dc-msg' + (parent ? ' dc-thparent' : ''));
-    d.dataset.id = m.id;
+    d.dataset.id = m.id; d.dataset.from = m.from;
     const who = el('span', 'who', m.from); if (m.style && m.style.color) who.style.color = m.style.color;
     const body = el('span', 'msg-body'); h.richText(body, m.text || '');
     d.append(h.iconEl((h.S.online.get(h.lower(m.from)) || {}).icon || h.S.iconCache[h.lower(m.from)] || null, m.from, 22), who, el('span', 'ts', h.fmtTime(m.ts)), body);
@@ -264,6 +264,69 @@
     thr.log.append(tline(d.msg)); thr.log.scrollTop = thr.log.scrollHeight;
   }
 
+
+  // ---- status and profiles: the member list grouped by role, a status dot on each picture, and a profile card on click ----
+  function groupPeople() {
+    const h = H(), ul = $('people'); if (!h || !ul) return;
+    const lis = [...ul.querySelectorAll(':scope > li[data-name]')];
+    const role = li => h.S.roles[li.dataset.name] || '';
+    ul.innerHTML = '';
+    for (const [label, pick] of [['Admin', li => role(li) === 'admin'], ['Mods', li => role(li) === 'mod'], ['Online', li => !role(li)]]) {
+      const group = lis.filter(pick);
+      if (!group.length) continue;
+      ul.append(el('li', 'group-h dc-cat', `${label} — ${group.length}`));
+      for (const li of group) ul.append(li);
+    }
+  }
+  function closeCard() { const c = $('dcCard'); if (c) c.remove(); }
+  function card(name, x, y) {
+    const h = H(); closeCard();
+    const k = h.lower(name), p = h.S.online.get(k) || (h.S.peopleList || []).find(q => h.lower(q.name) === k);
+    const me = h.S.me && h.lower(h.S.me.name) === k;
+    const c = el('div', 'dc-card'); c.id = 'dcCard';
+    const av = el('div', 'dc-pav'); av.append(h.iconEl(p ? p.icon : h.S.iconCache[k] || null, name, 64));
+    const dot = el('span', 'st ' + h.stateOf(p)); av.append(dot);
+    const nm = el('div', 'dc-pname', name);
+    const r = h.S.roles[k]; if (r) nm.append(el('span', 'role-chip rc-' + r, r === 'admin' ? 'ADMIN' : 'MOD'));
+    const sub = h.subLine(p);
+    const about = el('div', 'dc-ptx', '…'), since = el('div', 'dc-ptx', '');
+    const btns = el('div', 'dc-pbtns');
+    if (!me) {
+      const im = el('button', 'btn small', 'Send an IM'); im.onclick = () => { closeCard(); h.openIM(name).input.focus(); }; btns.append(im);
+      if (h.isFriendN(name)) { const dm = el('button', 'btn small', 'Message'); dm.onclick = () => { closeCard(); go('dm', name); }; btns.append(dm); }
+    }
+    const info = el('button', 'btn small silver', 'Get Info'); info.onclick = () => { closeCard(); h.openInfo(name); }; btns.append(info);
+    const LABEL = { available: 'Online', away: 'Away', busy: 'Busy', idle: 'Idle', invisible: 'Invisible', offline: 'Offline' };
+    const stEl = el('div', 'dc-pst', LABEL[h.stateOf(p)] || 'Online'), moodEl = el('div', 'dc-pmood', sub.text || '');
+    c.append(el('div', 'dc-pbanner'), av, nm, stEl, moodEl, el('div', 'dc-plab', 'About me'), about, el('div', 'dc-plab', 'Member since'), since, btns);
+    document.body.append(c);
+    const w = 260, ht = c.offsetHeight || 320;
+    c.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w - 12 < 8 ? x + 12 : x - w - 12)) + 'px';
+    c.style.top = Math.max(8, Math.min(innerHeight - ht - 8, y - 40)) + 'px';
+    h.api('info', { name }, { quiet: true }).then(res => {
+      if (!res.ok || !c.isConnected) return;
+      about.textContent = res.body.profile || 'Nothing here yet.';
+      since.textContent = res.body.created ? h.fmtDate(res.body.created) : '';
+      const q = res.body.online ? { status: res.body.status, away: res.body.away, mood: res.body.mood, idleSince: res.body.idleSince } : null; // the newest status and mood
+      const st = h.stateOf(q); stEl.textContent = LABEL[st] || 'Online'; dot.className = 'st ' + st; moodEl.textContent = h.subLine(q).text || '';
+    });
+  }
+  // a click on a name or picture in the member list, the chat or the DM list opens the card (instead of an IM window)
+  document.addEventListener('click', e => {
+    if (!on) return;
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    if ($('dcCard') && !t.closest('#dcCard')) closeCard();
+    const li = t.closest('#people li[data-name]');
+    const line = !li && t.closest('#log .line[data-from], .dc-dmpart .line[data-from], #dcThread .line');
+    const onName = line && t.closest('.who, .bicon');
+    if (!li && !onName) return;
+    const name = li ? (H().S.peopleList || []).map(p => p.name).find(n => H().lower(n) === li.dataset.name) || li.dataset.name : line.dataset.from || line.querySelector('.who').firstChild.textContent;
+    e.stopPropagation(); e.preventDefault();
+    card(name, e.clientX, e.clientY);
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
   function enable() {
     const { app, rooms, stack } = cols();
     html.classList.add('dc', 'dc-room');
@@ -286,7 +349,7 @@
     const row = me.querySelectorAll('.me-row')[1]; // next to the status, so the name keeps its room
     move($('adminBtn'), row);
     move($('prefsBtn'), row);
-    groupRooms();
+    groupRooms(); groupPeople();
     plateAll();
     obs = new MutationObserver(plateAll);
     obs.observe($('log'), { childList: true });
@@ -303,7 +366,7 @@
     for (const [n, t] of titles) n.textContent = t;
     titles.length = 0;
     if (rail) { rail.remove(); rail = null; }
-    on = false; const h = H(); if (h && h.S.roomList) h.renderRooms(h.S.roomList); // the plain room list again
+    on = false; closeCard(); const h = H(); if (h && h.S.roomList) h.renderRooms(h.S.roomList); if (h && h.S.peopleList) h.renderPeople(h.S.peopleList); // the plain lists again
     html.classList.remove('dc', 'dc-room', 'dc-home', 'dc-dmview', 'dcdark');
   }
 
@@ -319,6 +382,7 @@
     friends() { if (on && view !== 'room') dmList(); },
     rooms: groupRooms,
     thread: openThread, threadMsg, closeThread,
+    people: groupPeople, card,
     get view() { return view; }, opening: false,
     get on() { return on; }, get mode() { return mode; }, isNight,
   };

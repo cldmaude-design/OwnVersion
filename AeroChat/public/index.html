@@ -1912,6 +1912,7 @@
     for (const p of list) ul.appendChild(personRow(p, { extra: blocked(p.name) ? el('span', { class: 'count', text: 'blocked' }) : null }));
     $('hereCount').textContent = list.length;
     drawChatPets(S.freshRoom); S.freshRoom = false;
+    if (window.AeroDC && AeroDC.on) AeroDC.people(); // Stage 33: the member list grouped by role
   }
 
   function onBuddies(list) {
@@ -2754,7 +2755,7 @@
       clearTimeout(dmReadT); dmReadT = setTimeout(() => api('dmread', { with: m.with }, { quiet: true }), 800);
     }
   }
-  window.AeroDCHooks = { S, api, renderRooms, richText, fmtTime, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
+  window.AeroDCHooks = { S, api, renderRooms, renderPeople, richText, fmtTime, isFriendN, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
   function offlineNote(w) { w.log.appendChild(el('div', { class: 'note', text: `${w.name} is offline. They’ll get your message when they sign on.` })); w.log.scrollTop = w.log.scrollHeight; }
   function addIMLine(w, m, note) {
     const div = el('div', { class: 'line' + (m.auto ? ' auto' : '') }, el('span', { class: 'ts', text: fmtTime(m.ts) }));
