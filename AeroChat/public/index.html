@@ -1932,6 +1932,7 @@
     for (const [k, w] of ims) w.refreshHead();
   }
   function renderBuddies(arrivals = new Set(), departures = new Set()) {
+    if (window.AeroDC && AeroDC.on) queueMicrotask(() => AeroDC.friends()); // Stage 33: the Direct Messages list follows the Buddy List
     const ul = $('buddies'); ul.innerHTML = '';
     const me = S.me ? lower(S.me.name) : '';
     const grouped = new Set();
@@ -2570,9 +2571,11 @@
     if (m.sys) return el('div', { class: 'line dm-sys', 'data-id': m.id, text: `${fmtTime(m.ts)} · ${m.from} ${m.text}` });
     const mine = S.me && lower(m.from) === lower(S.me.name);
     const div = el('div', { class: 'line', 'data-id': m.id }, el('span', { class: 'ts', text: fmtTime(m.ts) }));
-    const who = el('span', { class: 'who', text: m.from + ': ' });
+    const pic = iconEl(mine ? S.me.icon : (S.online.get(lower(m.from)) || {}).icon || S.iconCache[lower(m.from)] || null, m.from, 22);
+    pic.classList.add('dm-pic'); div.dataset.from = m.from; // Stage 33: the picture shows only in the new layout
+    const who = el('span', { class: 'who' }, m.from, el('span', { class: 'colon', text: ': ' }));
     who.style.color = (m.style && m.style.color) || (mine ? '#1565c0' : '#c2185b');
-    div.appendChild(who);
+    div.append(pic, who);
     if (m.file) div.appendChild(el('span', { class: 'dm-file' }, '📎', el('b', { text: m.file.name }), el('span', { class: 'sz', text: fmtSize(m.file.size) }),
       /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
       el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file', onclick: () => saveDmFile(m.file) })));
@@ -2602,6 +2605,7 @@
     x.send(file);
   }
   function openDM(name) {
+    if (window.AeroDC && AeroDC.on && !AeroDC.opening) return AeroDC.dm(name); // Stage 33: DMs open in the middle of the new layout
     const k = lower(name);
     if (dmWins.has(k)) { const w = dmWins.get(k); w.el.style.zIndex = ++zTop; return w; }
     const grp = isGroupN(name);
@@ -2711,6 +2715,14 @@
   function onDM(m) {
     const mine = lower(m.from) === lower(S.me.name);
     if (!mine && blocked(m.from)) return;
+    if (window.AeroDC && AeroDC.on && !dmWins.has(lower(m.with))) { // Stage 33: the new layout counts it in the Direct Messages list instead
+      if (mine) return;
+      if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
+      sfx('im'); renderBuddies();
+      if (document.hidden) bumpTitle();
+      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.text);
+      return;
+    }
     const w = openDM(m.with);
     w.add(m);
     if (!mine) {
@@ -2720,6 +2732,7 @@
       clearTimeout(dmReadT); dmReadT = setTimeout(() => api('dmread', { with: m.with }, { quiet: true }), 800);
     }
   }
+  window.AeroDCHooks = { S, api, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
   function offlineNote(w) { w.log.appendChild(el('div', { class: 'note', text: `${w.name} is offline. They’ll get your message when they sign on.` })); w.log.scrollTop = w.log.scrollHeight; }
   function addIMLine(w, m, note) {
     const div = el('div', { class: 'line' + (m.auto ? ' auto' : '') }, el('span', { class: 'ts', text: fmtTime(m.ts) }));

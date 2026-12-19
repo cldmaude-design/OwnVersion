@@ -77,12 +77,42 @@ app.whenReady().then(async () => {
   await shot('3-light');
   check(await js(`return AeroDC.isNight(new Date(2026, 0, 1, 20)) && AeroDC.isNight(new Date(2026, 0, 1, 6)) && !AeroDC.isNight(new Date(2026, 0, 1, 12));`), 'Auto is dark from 7 PM to 7 AM');
 
-  // the rail: Friends opens Home with the Buddy List, AeroChat goes back to the rooms
+  // Home: Friends shows the Direct Messages list on the left and the Friends page (Buddy List) in the middle
+  await post('/api', { s: bolt, type: 'friend', action: 'request', name: 'Nova' });
+  await wait(300);
+  await until(`return !!document.querySelector('#buddies li.freq button')`);
+  await js(`[...document.querySelectorAll('#buddies li.freq button')].find(b => b.textContent === 'Accept').click();`);
+  await wait(400);
   await js(`dcFriends.click();`);
-  check(await js(`return document.querySelector('#app > .col:nth-child(2)').contains(document.getElementById('buddies')) && document.documentElement.classList.contains('dc-home');`), 'Friends opens Home with the Buddy List');
+  check(await js(`return document.querySelector('#app > .col:nth-child(3)').contains(document.getElementById('buddies')) && document.documentElement.classList.contains('dc-home') && getComputedStyle(document.getElementById('log')).display === 'none';`), 'Friends opens Home with the Buddy List in the middle');
+  check(await until(`return !!document.querySelector('#dcDms li[data-dm="Bolt"]')`), 'the Direct Messages list on the left has Bolt');
+  check(await js(`return getComputedStyle(document.getElementById('rooms')).display === 'none' && dcAt.textContent === 'Friends';`), 'the room list makes way for the DM list');
   await shot('4-home');
   await js(`dcRooms.click();`);
-  check(await js(`return !document.querySelector('#app > .col:nth-child(2)').contains(document.getElementById('buddies')) && !document.documentElement.classList.contains('dc-home');`), 'AeroChat goes back to the rooms');
+  check(await js(`return !document.querySelector('#app > .col:nth-child(3)').contains(document.getElementById('buddies')) && !document.documentElement.classList.contains('dc-home') && !document.getElementById('dcDms') && getComputedStyle(document.getElementById('log')).display !== 'none';`), 'AeroChat goes back to the rooms with every part in place');
+
+  // a DM while you are in a room: no window pops up, the DM list counts it
+  await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'psst, a DM for you' });
+  await wait(700);
+  check(await js(`return !document.querySelector('.win.dm') && !document.querySelector('.float.dm');`), 'a new DM does not pop up a window in the new layout');
+  await js(`dcFriends.click();`);
+  check(await until(`const b = document.querySelector('#dcDms li[data-dm="Bolt"] .dc-badge'); return b && b.textContent === '1'`), 'the DM list shows 1 new message from Bolt');
+  await js(`document.querySelector('#dcDms li[data-dm="Bolt"]').click();`);
+  check(await until(`const l = document.querySelector('#app > .col:nth-child(3) .dc-dmpart.imlog'); return l && /psst, a DM for you/.test(l.textContent)`), 'the DM fills the middle like a room');
+  check(await js(`return dcAt.textContent === '@ Bolt' && getComputedStyle(document.querySelector('.float.dm')).display === 'none' && !document.querySelector('#dcDms li[data-dm="Bolt"] .dc-badge');`), 'the title says @ Bolt, the window stays hidden and the count is gone');
+  check(await until(`const p = document.getElementById('dcProf'); return p && p.offsetWidth > 100 && p.offsetHeight > 100 && /Bolt/.test(p.textContent) && /Member since/.test(p.textContent) && getComputedStyle(document.querySelector('#app > .stack > .win:first-child')).display === 'none'`), 'Bolt’s profile is on the right');
+  await js(`const f = document.querySelector('#app > .col:nth-child(3) form.dc-dmpart'); f.querySelector('input[type=text]').value = 'got it, thanks'; f.requestSubmit();`);
+  check(await until(`return /got it, thanks/.test(document.querySelector('.dc-dmpart.imlog').textContent)`), 'replying from the middle works');
+  await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'one more' });
+  await post('/api', { s: bolt, type: 'dm', to: 'Nova', text: 'and another' });
+  check(await until(`const l = [...document.querySelectorAll('.dc-dmpart.imlog .line.dc-msg')]; return l.length >= 4 && /and another/.test(l[l.length - 1].textContent) && l[l.length - 1].classList.contains('dc-cont')`), 'DMs are plates and one person’s lines run together');
+  check(await js(`const p = document.querySelector('.dc-dmpart.imlog .line.dc-msg:not(.dc-cont) .dm-pic'); return !!p && getComputedStyle(p).display !== 'none';`), 'DM lines show the sender’s picture');
+  await shot('5-dm');
+  await js(`document.querySelector('#dcProf .btn').click();`);
+  check(await until(`return [...document.querySelectorAll('.float.im')].some(w => getComputedStyle(w).display !== 'none')`), 'IMs still open in their own window');
+  await js(`document.querySelectorAll('.float.im .xbtn').forEach(b => b.click());`);
+  await js(`dcRooms.click();`);
+  check(await js(`return !document.querySelector('.float.dm') && !document.getElementById('dcProf') && !document.querySelector('.dc-dmpart') && getComputedStyle(document.querySelector('#app > .stack > .win:first-child')).display !== 'none';`), 'leaving the DM puts the room and the member list back');
   await js(`dcShop.click();`);
   check(await until(`return document.querySelectorAll('.float').length > 0`), 'Pet Shop button opens its window');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
@@ -95,7 +125,7 @@ app.whenReady().then(async () => {
   check(await js(`const stack = document.querySelector('#app > .stack'); return stack.contains(document.querySelector('.me-panel')) && document.getElementById('buddies').parentNode.querySelector('.titlebar').contains(prefsBtn) && !document.documentElement.classList.contains('dcdark');`), 'me-panel and buttons are back in the Buddy List');
   check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg');`), 'titles and messages are back to the old look');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
-  await shot('5-classic-again');
+  await shot('6-classic-again');
   ev.destroy();
   check(!errors.length, 'no console errors ' + errors.join(' | '));
   console.log(fails ? `${fails} failed` : 'all ui layout checks passed');

@@ -4,7 +4,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const html = document.documentElement;
-  let on = false, mode = 'auto', home = false, rail = null, obs = null, timer = null;
+  let on = false, mode = 'auto', rail = null, obs = null, timer = null;
   const moved = []; // [element, parent, next sibling] to put back
   const titles = []; // [element, old text]
 
@@ -34,29 +34,142 @@
   }
   const sep = () => { const d = document.createElement('div'); d.className = 'dc-sep'; return d; };
   const click = id => () => { const b = $(id); if (b) b.click(); };
-  function markRail() { if (!rail) return; $('dcFriends').classList.toggle('on', home); $('dcRooms').classList.toggle('on', !home); }
 
-  // ---- Home: the Buddy List in the left column (Stage 33 step 2 makes this the full Direct Messages view) ----
-  const homeParts = [];
-  function setHome(v) {
-    if (!on || v === home) return;
-    home = v;
+  // ---- Home (Friends button): the Direct Messages list on the left; in the middle the Friends page (the Buddy List)
+  // or the open DM, which fills the middle like a room; on the right that person's profile. IMs stay in their own windows.
+  const H = () => window.AeroDCHooks;
+  let view = 'room', dmName = '', dmObj = null;
+  const homeParts = []; // Buddy List parts moved for the Friends page
+  const dmParts = []; // the DM window's parts moved into the middle
+  const put = list => { for (const [n, p, nx] of list.reverse()) p.insertBefore(n, nx && nx.parentNode === p ? nx : null); list.length = 0; };
+  const chatCol = () => cols().app.children[2];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function dmList() {
+    const h = H(); if (!h || !h.S.friends) return;
+    let ul = $('dcDms');
+    if (!ul) { ul = el('ul', 'list'); ul.id = 'dcDms'; const { rooms } = cols(); rooms.insertBefore(ul, rooms.querySelector('.pet-pod')); }
+    ul.innerHTML = '';
+    const f = h.S.friends;
+    const fr = el('li', 'dc-friends' + (view === 'friends' ? ' on' : ''));
+    fr.innerHTML = '<img class="room-av" src="/art/px-i-dir.png" alt="">';
+    fr.append(el('span', 'who-text', 'Friends'));
+    if ((f.incoming || []).length) fr.append(el('span', 'dc-badge', String(f.incoming.length)));
+    fr.onclick = () => go('friends');
+    ul.append(fr);
+    const head = el('li', 'group-h', 'Direct Messages');
+    const plus = el('span', 'dc-plus', '＋'); plus.title = 'New group chat'; plus.onclick = e => { e.stopPropagation(); const b = $('newGroupBtn'); if (b) b.click(); };
+    head.append(plus); ul.append(head);
+    const row = (key, title, sub, pic, n, state) => {
+      const li = el('li', 'dc-dm' + (view === 'dm' && h.lower(dmName) === h.lower(key) ? ' on' : ''));
+      li.dataset.dm = key;
+      if (state) li.append(el('span', 'st ' + state));
+      li.append(pic);
+      const t = el('span', 'who-text'); t.append(el('span', 'nm', title), el('span', 'sub', sub)); li.append(t);
+      if (n) li.append(el('span', 'dc-badge', String(n)));
+      li.onclick = () => go('dm', key);
+      ul.append(li);
+    };
+    const on = n => h.S.online.get(h.lower(n));
+    const friends = [...(f.friends || [])].sort((a, b) => (on(a) ? 0 : 1) - (on(b) ? 0 : 1) || a.localeCompare(b));
+    for (const n of friends) { const p = on(n); row(n, n, p ? h.subLine(p).text || 'Online' : 'Offline', h.iconEl(p ? p.icon : h.S.iconCache[h.lower(n)] || null, n, 32), (f.unread || {})[n] || 0, h.stateOf(p)); }
+    for (const g of f.groups || []) { const pic = el('img', 'room-av dc-grp'); pic.src = '/art/px-i-chat.png'; pic.alt = ''; row(g.id, h.groupTitle(g), `${g.members.length} members`, pic, g.unread || 0, ''); }
+    if (!friends.length && !(f.groups || []).length) ul.append(el('li', 'empty', 'Add friends to send them messages here.'));
+  }
+
+  function profile(key) {
+    const h = H(); const { stack } = cols();
+    let box = $('dcProf'); if (box) box.remove();
+    box = el('div', 'win'); box.id = 'dcProf';
+    stack.insertBefore(box, stack.children[1]); // between the member list and the Buddy List, which the layout keeps hidden
+    if (h.isGroupN(key)) {
+      const g = h.groupOf(key);
+      box.append(el('div', 'dc-pbanner'), el('div', 'dc-pname', g ? h.groupTitle(g) : 'Group chat'), el('div', 'dc-plab', 'Members'));
+      for (const m of g ? g.members : []) box.append(el('div', 'dc-ptx', m));
+      return;
+    }
+    const p = h.S.online.get(h.lower(key));
+    const av = el('div', 'dc-pav'); av.append(h.iconEl(p ? p.icon : h.S.iconCache[h.lower(key)] || null, key, 64));
+    const st = el('div', 'dc-pst', p ? h.subLine(p).text || 'Online' : 'Offline');
+    const about = el('div', 'dc-ptx', '…'), since = el('div', 'dc-ptx', '');
+    const btns = el('div', 'dc-pbtns');
+    const b1 = el('button', 'btn small', 'Send an IM'); b1.onclick = () => h.openIM(key).input.focus();
+    const b2 = el('button', 'btn small silver', 'Get Info'); b2.onclick = () => h.openInfo(key);
+    btns.append(b1, b2);
+    box.append(el('div', 'dc-pbanner'), av, el('div', 'dc-pname', key), st, el('div', 'dc-plab', 'About me'), about, el('div', 'dc-plab', 'Member since'), since, btns);
+    h.api('info', { name: key }, { quiet: true }).then(r => {
+      if (!r.ok || !box.isConnected) return;
+      about.textContent = r.body.profile || 'Nothing here yet.';
+      since.textContent = r.body.created ? h.fmtDate(r.body.created) : '';
+    });
+  }
+
+  function leaveDm() {
+    if (!dmObj) return;
+    dmObs.disconnect();
+    const w = dmObj.el;
+    for (const [n] of dmParts) n.classList.remove('dc-dmpart', 'dc-solo');
+    put(dmParts);
+    w.style.display = '';
+    dmObj = null; dmName = '';
+    if (w.close) w.close();
+    const p = $('dcProf'); if (p) p.remove();
+  }
+  function leaveFriends() { for (const [n] of homeParts) n.classList.remove('dc-fpart'); put(homeParts); }
+  function hideRoom(v) { const c = chatCol(); for (const x of [...c.children].slice(1)) if (!x.classList.contains('dc-dmpart') && !x.classList.contains('dc-fpart')) x.classList.toggle('dc-hide', v); }
+  function atTitle(text) {
+    const g = chatCol().querySelector('.titlebar .grow');
+    let at = $('dcAt'); if (!at) { at = el('span'); at.id = 'dcAt'; g.prepend(at); }
+    at.textContent = text;
+  }
+
+  // view: 'room' (chat rooms), 'friends' (the Friends page) or 'dm' (one DM or group chat, key = name or group id)
+  function go(v, key) {
+    if (!on) return;
+    const h = H();
+    if (v === 'dm' && view === 'dm' && dmObj && h.lower(dmName) === h.lower(key)) return dmObj;
+    leaveDm(); leaveFriends();
+    view = v;
+    html.classList.toggle('dc-home', v !== 'room'); html.classList.toggle('dc-room', v === 'room'); html.classList.toggle('dc-dmview', v === 'dm');
     const { rooms, stack } = cols();
     const t = rooms.querySelector('.titlebar .grow');
-    if (home) {
-      const bar = stack.querySelector('#buddies').parentNode.querySelector('.titlebar');
-      homeParts.length = 0;
-      for (const b of [...bar.querySelectorAll('.tb-btn')]) { homeParts.push([b, b.parentNode, b.nextSibling]); rooms.querySelector('.titlebar').appendChild(b); }
-      const bl = $('buddies'); homeParts.push([bl, bl.parentNode, bl.nextSibling]); rooms.insertBefore(bl, rooms.querySelector('.pet-pod'));
-      t.textContent = 'Friends';
+    hideRoom(v !== 'room');
+    if (v === 'room') { t.textContent = 'AeroChat'; const l = $('dcDms'); if (l) l.remove(); const a = $('dcAt'); if (a) a.remove(); markRail(); return; }
+    t.textContent = 'Direct Messages';
+    if (v === 'friends') {
+      const c = chatCol();
+      const bar = $('buddies').parentNode.querySelector('.titlebar');
+      const tools = el('div', 'dc-ftools dc-fpart');
+      homeParts.push([tools, c, null]); c.append(tools);
+      for (const b of [...bar.querySelectorAll('.tb-btn')]) { homeParts.push([b, b.parentNode, b.nextSibling]); tools.append(b); }
+      const bl = $('buddies'); homeParts.push([bl, bl.parentNode, bl.nextSibling]); bl.classList.add('dc-fpart'); c.append(bl);
+      atTitle('Friends');
     } else {
-      for (const [n, p, nx] of homeParts.reverse()) p.insertBefore(n, nx && nx.parentNode === p ? nx : null);
-      homeParts.length = 0;
-      t.textContent = 'AeroChat';
+      window.AeroDC.opening = true;
+      try { dmObj = h.openDM(key); } finally { window.AeroDC.opening = false; }
+      dmName = key;
+      const c = chatCol(), w = dmObj.el;
+      for (const part of [...w.children].slice(1)) { dmParts.push([part, w, part.nextSibling]); part.classList.add('dc-dmpart'); part.classList.toggle('dc-solo', !h.isGroupN(key)); c.append(part); }
+      w.style.display = 'none';
+      const g = h.isGroupN(key) && h.groupOf(key);
+      atTitle(h.isGroupN(key) ? (g ? h.groupTitle(g) : 'Group chat') : '@ ' + key);
+      plateDm(); watchDm();
+      profile(key);
     }
-    html.classList.toggle('dc-home', home); html.classList.toggle('dc-room', !home);
-    markRail();
+    dmList(); markRail();
+    return dmObj;
   }
+  function plateDm() {
+    if (!dmObj) return;
+    let prev = '';
+    for (const l of dmObj.log.children) {
+      if (!l.classList.contains('line') || l.classList.contains('dm-sys') || !l.dataset.from) { prev = ''; continue; }
+      l.classList.add('dc-msg'); l.classList.toggle('dc-cont', l.dataset.from === prev); prev = l.dataset.from;
+    }
+  }
+  const dmObs = new MutationObserver(() => plateDm());
+  function watchDm() { dmObs.disconnect(); if (dmObj) dmObs.observe(dmObj.log, { childList: true }); }
+  function markRail() { if (!rail) return; $('dcFriends').classList.toggle('on', view !== 'room'); $('dcRooms').classList.toggle('on', view === 'room'); }
 
   function enable() {
     const { app, rooms, stack } = cols();
@@ -64,13 +177,13 @@
     rail = document.createElement('nav');
     rail.id = 'dcRail'; rail.className = 'col win'; rail.setAttribute('aria-label', 'Places');
     rail.append(
-      orb('dcFriends', 'Friends and messages', 'px-i-chat.png', () => setHome(true)), sep(),
-      orb('dcRooms', 'AeroChat chat rooms', 'px-i-r-lobby.png', () => setHome(false)),
+      orb('dcFriends', 'Friends and messages', 'px-i-chat.png', () => go(view === 'dm' ? 'dm' : 'friends', dmName)), sep(),
+      orb('dcRooms', 'AeroChat chat rooms', 'px-i-r-lobby.png', () => go('room')),
       orb('dcPet', 'My Pet', 'px-i-heart.png', click('habitat')),
       orb('dcShop', 'Pet Shop', 'px-i-shop.png', click('petShopBtn')),
       orb('dcGalaxy', 'My Little Galaxy', 'px-i-galaxy.png', click('galaxyBtn')),
       orb('dcColonies', 'Star Colonies', 'px-i-rocket.png', click('coloniesBtn')), sep(),
-      orb('dcNewRoom', 'Create a room', 'px-i-add.png', () => { setHome(false); const i = $('newRoomIn'); if (i) i.focus(); }));
+      orb('dcNewRoom', 'Create a room', 'px-i-add.png', () => { go('room'); const i = $('newRoomIn'); if (i) i.focus(); }));
     app.insertBefore(rail, rooms);
     retitle(rooms.querySelector('.titlebar .grow'), 'AeroChat');
     retitle(stack.querySelector('#people').parentNode.querySelector('.titlebar .grow'), 'Members');
@@ -88,7 +201,7 @@
   }
 
   function disable() {
-    setHome(false);
+    go('room');
     if (obs) { obs.disconnect(); obs = null; }
     unplate();
     for (const [n, p, nx] of moved.reverse()) p.insertBefore(n, nx && nx.parentNode === p ? nx : null);
@@ -96,7 +209,7 @@
     for (const [n, t] of titles) n.textContent = t;
     titles.length = 0;
     if (rail) { rail.remove(); rail = null; }
-    html.classList.remove('dc', 'dc-room', 'dc-home', 'dcdark');
+    html.classList.remove('dc', 'dc-room', 'dc-home', 'dc-dmview', 'dcdark');
   }
 
   // ---- Light, Dark or Auto (Auto: dark from 7 PM to 7 AM on this computer's clock) ----
@@ -106,7 +219,10 @@
   window.AeroDC = {
     set(v) { v = !!v; if (v === on) return; on = v; if (on) enable(); else disable(); },
     theme(t) { mode = ['light', 'dark', 'auto'].includes(t) ? t : 'auto'; applyTheme(); if (!timer) timer = setInterval(applyTheme, 60000); },
-    home: setHome,
+    home: v => go(v ? 'friends' : 'room'),
+    dm: key => go('dm', key),
+    friends() { if (on && view !== 'room') dmList(); },
+    get view() { return view; }, opening: false,
     get on() { return on; }, get mode() { return mode; }, isNight,
   };
 })();

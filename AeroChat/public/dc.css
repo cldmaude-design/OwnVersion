@@ -105,7 +105,7 @@ html.dc .dc-badge { background: #d23a1e; color: #fff; font-size: 11px; font-weig
 html.dc #dcDms { flex: 1 1 auto; background: #fff url(/art/px-strip-meadow.png) 50% 100% / 100% auto no-repeat !important; image-rendering: pixelated; padding-bottom: 64px !important; }
 html.dc.dc-dmview #buddies { display: none !important; }
 html.dc #app .dc-dmpart.imlog { flex: 1 1 auto; min-height: 0; background: #f9c6c6 url(/art/px-lagoon.png) 50% 100% / cover no-repeat !important; image-rendering: pixelated; padding: 6px 4px !important; font-size: 14px; }
-html.dc .dc-dmpart.im-head { display: none !important; }
+html.dc .dc-dmpart.im-head.dc-solo { display: none !important; } /* a one-to-one DM shows the person on the right instead; group chats keep their buttons */
 html.dc #dcAt { font-weight: 700; }
 html.dc #dcProf { flex: 1; overflow: hidden; background: #fff url(/art/px-strip-reef.png) 50% 100% / 100% auto no-repeat; image-rendering: pixelated; display: flex; flex-direction: column; }
 html.dc .dc-pbanner { height: 70px; background: url(/art/px-sky-sunset.png) 50% 60% / cover; image-rendering: pixelated; border-bottom: 2px solid #1d4f8f; }
@@ -140,3 +140,34 @@ html.dc.dcdark.dcdark.dcdark .float .titlebar { background: linear-gradient(#4a7
 html.dc.dcdark.dcdark.dcdark .float { border-image: none !important; border: 3px solid #4a7fc0 !important; background: #0d2544 !important; }
 html.dc.dcdark.dcdark.dcdark .float .im-head .fbtn, html.dc.dcdark.dcdark.dcdark .float .im-head * { color: #e6f3ff !important; }
 html.dc .me-panel .me-row select { min-width: 0; }
+/* ---------- Stage 33 step 2: Home, the Friends page and DMs in the middle ---------- */
+.dm-pic { display: none !important; } /* DM pictures show only in the new layout */
+html.dc .dc-dmpart .line > .dm-pic { display: block !important; }
+html.dc .dc-dmpart .line.dc-msg { width: auto !important; max-width: none !important; display: grid !important; grid-template-columns: 40px auto 1fr; column-gap: 10px; align-items: baseline; padding: 6px 10px !important; }
+html.dc .dc-dmpart .line > .who .colon { display: none; }
+html.dc .dc-dmpart .line > .dm-file, html.dc .dc-dmpart .line > .poll { grid-column: 2 / 4; grid-row: 2; }
+html.dc .dc-dmpart .line.dc-cont > .dm-file, html.dc .dc-dmpart .line.dc-cont > .poll { grid-column: 2; grid-row: 1; }
+html.dc.dc-home #roomTitle, html.dc.dc-home #roomTopic, html.dc.dc-home #app > .col:nth-child(3) > .titlebar > .tb-btn { display: none !important; }
+html.dc:not(.dc-home) #dcAt { display: none; }
+html.dc #dcAt::before { content: none; }
+html.dc.dc-dmview #app > .stack > .win:first-child { display: none !important; }
+html.dc #dcProf { flex: 1 1 auto !important; min-height: 0; overflow-y: auto; }
+html.dc .dc-pbtns { display: flex; gap: 6px; margin: 14px 12px; flex-wrap: wrap; }
+html.dc #dcDms li { cursor: pointer; }
+html.dc #dcDms .st { flex: none; }
+html.dc #dcDms li.empty { cursor: default; font-size: 12px; }
+html.dc .dc-ftools { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 2px solid #1d4f8f; background: rgba(255, 255, 255, .85); }
+html.dc .dc-ftools .tb-btn { color: #0b2a5c !important; text-shadow: none !important; }
+html.dc #app > .col:nth-child(3) > #buddies { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+html.dc.dcdark.dcdark.dcdark .dc-ftools { background: #0d2544 !important; }
+html.dc.dcdark.dcdark.dcdark .dc-ftools .tb-btn { color: #e6f3ff !important; }
+html.dc.dcdark.dcdark.dcdark #dcDms li .nm, html.dc.dcdark.dcdark.dcdark #dcDms .who-text { color: #e3f1ff !important; }
+/* the profile card on the right: weightier than the pixel frame rules */
+html.dc #app #dcProf { background: #fff url(/art/px-strip-reef.png) 50% 100% / 100% auto no-repeat !important; }
+html.dc #app #dcProf .dc-pbanner { flex: none; height: 70px !important; background: #f9c08a url(/art/px-sky-sunset.png) 50% 60% / cover no-repeat !important; image-rendering: pixelated; border-bottom: 2px solid #1d4f8f !important; }
+html.dc #app #dcProf .dc-pav { margin: -34px 0 0 12px !important; }
+html.dc #app #dcProf :is(.dc-pname, .dc-pst, .dc-plab, .dc-ptx) { margin-left: 12px !important; margin-right: 12px !important; }
+html.dc #app #dcProf .dc-pname { margin-top: 6px !important; }
+html.dc #app #dcProf .dc-plab { margin-top: 12px !important; }
+html.dc.dcdark.dcdark.dcdark #app #dcProf { background: #0d2544 url(/art/px-sky-starry.png) 50% 100% / 100% auto no-repeat !important; }
+html.dc #app #dcProf .dc-pbtns { margin: 14px 12px !important; }
