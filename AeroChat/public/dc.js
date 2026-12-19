@@ -21,7 +21,7 @@
     line.classList.toggle('dc-cont', !!from && from === prev);
     return from;
   }
-  function plateAll() { let prev = ''; for (const l of $('log').children) prev = l.classList.contains('line') ? plate(l, prev) : ''; }
+  function plateAll() { if (thr && H() && H().S.room !== thr.room) closeThread(); let prev = ''; for (const l of $('log').children) prev = l.classList.contains('line') ? plate(l, prev) : ''; }
   function unplate() { for (const l of document.querySelectorAll('#log .line')) l.classList.remove('dc-msg', 'dc-cont'); }
 
   // ---- the rail on the far left ----
@@ -129,6 +129,7 @@
     const h = H();
     if (v === 'dm' && view === 'dm' && dmObj && h.lower(dmName) === h.lower(key)) return dmObj;
     leaveDm(); leaveFriends();
+    if (v !== 'room') closeThread();
     view = v;
     html.classList.toggle('dc-home', v !== 'room'); html.classList.toggle('dc-room', v === 'room'); html.classList.toggle('dc-dmview', v === 'dm');
     const { rooms, stack } = cols();
@@ -208,6 +209,61 @@
     }
   }
 
+
+  // ---- threads: start one from any room message; it opens in a side panel in place of the member list ----
+  let thr = null; // { room, id, log }
+  function tline(m, parent) {
+    const h = H();
+    const d = el('div', 'line dc-msg' + (parent ? ' dc-thparent' : ''));
+    d.dataset.id = m.id;
+    const who = el('span', 'who', m.from); if (m.style && m.style.color) who.style.color = m.style.color;
+    const body = el('span', 'msg-body'); h.richText(body, m.text || '');
+    d.append(h.iconEl((h.S.online.get(h.lower(m.from)) || {}).icon || h.S.iconCache[h.lower(m.from)] || null, m.from, 22), who, el('span', 'ts', h.fmtTime(m.ts)), body);
+    return d;
+  }
+  function closeThread() {
+    if (!thr) return;
+    const b = $('dcThread'); if (b) b.remove();
+    thr = null; html.classList.remove('dc-thread');
+  }
+  async function openThread(m) {
+    const h = H(); if (!on || !h || !m || !m.id) return;
+    if (view !== 'room') go('room');
+    closeThread();
+    const { stack } = cols();
+    const box = el('div', 'win'); box.id = 'dcThread';
+    const bar = el('div', 'titlebar'); bar.append(el('span', 'orb'), el('span', 'grow', 'Thread'));
+    const x = el('button', 'tb-btn', '✕'); x.id = 'dcThreadClose'; x.title = 'Close the thread'; x.onclick = closeThread; bar.append(x);
+    const log = el('div', 'dc-thlog');
+    const form = document.createElement('form'); form.className = 'dc-thform';
+    const input = el('input'); input.type = 'text'; input.maxLength = 2000; input.placeholder = 'Reply in the thread…'; input.id = 'dcThreadIn';
+    form.append(input, el('button', 'btn small green', 'Send'));
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const t = input.value.trim(); if (!t) return;
+      input.value = '';
+      const r = await h.api('thread', { action: 'say', id: m.id, text: t, style: h.S.settings.style });
+      if (!r.ok) input.value = t;
+    };
+    box.append(bar, log, form);
+    stack.insertBefore(box, stack.children[1]); // in place of the member list, which hides while a thread is open
+    html.classList.add('dc-thread');
+    thr = { room: h.S.room, id: m.id, log };
+    log.append(tline(m, true), el('div', 'dc-thsep', 'Replies'));
+    input.focus();
+    const r = await h.api('thread', { action: 'get', id: m.id }, { quiet: true });
+    if (!thr || thr.id !== m.id) return;
+    if (!r.ok) return closeThread();
+    for (const x of r.body.list) if (!log.querySelector(`[data-id="${x.id}"]`)) log.append(tline(x));
+    if (!r.body.list.length) log.append(el('div', 'dc-thnone', 'No replies yet. Start the thread!'));
+    log.scrollTop = log.scrollHeight;
+  }
+  function threadMsg(d) {
+    if (!thr || d.room !== thr.room || d.id !== thr.id || thr.log.querySelector(`[data-id="${d.msg.id}"]`)) return;
+    const none = thr.log.querySelector('.dc-thnone'); if (none) none.remove();
+    thr.log.append(tline(d.msg)); thr.log.scrollTop = thr.log.scrollHeight;
+  }
+
   function enable() {
     const { app, rooms, stack } = cols();
     html.classList.add('dc', 'dc-room');
@@ -239,7 +295,7 @@
   }
 
   function disable() {
-    go('room');
+    go('room'); closeThread();
     if (obs) { obs.disconnect(); obs = null; }
     unplate();
     for (const [n, p, nx] of moved.reverse()) p.insertBefore(n, nx && nx.parentNode === p ? nx : null);
@@ -262,6 +318,7 @@
     dm: key => go('dm', key),
     friends() { if (on && view !== 'room') dmList(); },
     rooms: groupRooms,
+    thread: openThread, threadMsg, closeThread,
     get view() { return view; }, opening: false,
     get on() { return on; }, get mode() { return mode; }, isNight,
   };

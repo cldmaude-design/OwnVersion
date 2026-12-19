@@ -78,6 +78,25 @@ app.whenReady().then(async () => {
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   await shot('2-categories');
 
+  // threads: start one from a message, it opens beside the chat in place of the member list
+  const pid = await js(`const l = [...document.querySelectorAll('#log .line.dc-msg')].find(x => /first line from Bolt/.test(x.textContent)); l.dispatchEvent(new MouseEvent('mouseenter')); return l.dataset.id;`);
+  check(await until(`return !![...document.querySelectorAll('.msg-tools button')].find(b => /^Thread/.test(b.title))`), 'hovering a message offers Thread');
+  await js(`[...document.querySelectorAll('.msg-tools button')].find(b => /^Thread/.test(b.title)).click();`);
+  check(await until(`const t = document.getElementById('dcThread'); return t && t.offsetWidth > 100 && /first line from Bolt/.test(t.textContent) && /No replies yet/.test(t.textContent)`), 'the thread opens in a side panel with the message');
+  check(await js(`return getComputedStyle(document.querySelector('#app > .stack > .win:first-child')).display === 'none';`), 'the member list makes way for the thread');
+  await js(`dcThreadIn.value = 'a reply in the thread'; dcThreadIn.form.requestSubmit();`);
+  check(await until(`return /a reply in the thread/.test(document.querySelector('#dcThread .dc-thlog').textContent) && !/No replies yet/.test(document.querySelector('#dcThread .dc-thlog').textContent)`), 'replying in the thread works');
+  check(await until(`const t = document.querySelector('#log .line[data-id="${pid}"] .dc-th'); return t && /1 reply/.test(t.textContent) && t.offsetHeight > 0`), 'the message shows 1 reply under it');
+  await post('/api', { s: bolt, type: 'thread', action: 'say', id: pid, text: 'Bolt answers in the thread' });
+  check(await until(`return /Bolt answers in the thread/.test(document.querySelector('#dcThread .dc-thlog').textContent)`), 'other people’s replies arrive live');
+  await shot('2c-thread');
+  await js(`dcThreadClose.click();`);
+  check(await js(`return !document.getElementById('dcThread') && getComputedStyle(document.querySelector('#app > .stack > .win:first-child')).display !== 'none';`), 'closing the thread brings the member list back');
+  check(await until(`const t = document.querySelector('#log .line[data-id="${pid}"] .dc-th'); return t && /2 replies/.test(t.textContent)`), 'the count goes up to 2 replies');
+  await js(`document.querySelector('#log .line[data-id="${pid}"] .dc-th').click();`);
+  check(await until(`const l = document.querySelector('#dcThread .dc-thlog'); return l && /a reply in the thread/.test(l.textContent) && /Bolt answers/.test(l.textContent)`), '"2 replies" reopens the thread with both replies');
+  await js(`dcThreadClose.click();`);
+
   // Light and Dark from Preferences
   await js(`prefsBtn.click();`);
   await until(`return !!document.querySelector('[data-t="general"]')`);
@@ -139,7 +158,7 @@ app.whenReady().then(async () => {
   await js(`adminLayoutBtn.click(); adminLayoutBtn.click();`);
   check(await until(`return !document.documentElement.classList.contains('dc') && !document.getElementById('dcRail')`), 'switching back restores the Aero Classic Layout');
   check(await js(`const stack = document.querySelector('#app > .stack'); return stack.contains(document.querySelector('.me-panel')) && document.getElementById('buddies').parentNode.querySelector('.titlebar').contains(prefsBtn) && !document.documentElement.classList.contains('dcdark');`), 'me-panel and buttons are back in the Buddy List');
-  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg') && !document.querySelector('#rooms .dc-cat') && !!document.querySelector('#rooms li[data-room="Music"]');`), 'titles, rooms and messages are back to the old look');
+  check(await js(`return document.querySelector('#app > .col .titlebar .grow').textContent === 'Chat Rooms' && /People Here/.test(document.querySelector('#app > .stack .titlebar').textContent) && !document.querySelector('#log .dc-msg') && !document.querySelector('#rooms .dc-cat') && !!document.querySelector('#rooms li[data-room="Music"]') && !document.getElementById('dcThread') && [...document.querySelectorAll('#log .dc-th')].every(t => t.offsetHeight === 0);`), 'titles, rooms and messages are back to the old look');
   await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
   await shot('6-classic-again');
   ev.destroy();

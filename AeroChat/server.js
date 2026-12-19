@@ -131,6 +131,7 @@ const sessions = new Map(); // token -> session
 const loginFails = new Map();
 const invites = new Map();  // code -> { by, made }
 // Friends + persistent DMs (separate from IMs, which stay live-only)
+const threads = new Map(); // Stage 33: 'room|msgId' -> thread replies [{ id, from, text, style, ts }] (threads.json); the parent message keeps a summary in m.thread
 const dms = new Map();      // 'a|b' (lower names, sorted) -> [{ id, from, text, style, ts, file? }]
 const groups = new Map();   // Stage 5 group DMs: 'g:<id>' -> { id, name, members: [lower names], owner, created }; messages in dms under the same id
 const GROUP_MAX = 10;
@@ -208,8 +209,9 @@ function load() {
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dmfiles.json'), 'utf8')))) dmFiles.set(k, v); } catch { /* first run */ }
   try { roomPet = JSON.parse(fs.readFileSync(file('roompet.json'), 'utf8')); } catch { /* first run */ }
   try { for (const g of JSON.parse(fs.readFileSync(file('groups.json'), 'utf8'))) groups.set(g.id, g); } catch { /* first run */ }
+  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('threads.json'), 'utf8')))) threads.set(k, v); } catch { /* first run */ }
 }
-const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, admin: false, roompet: false, groups: false };
+const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, admin: false, roompet: false, groups: false, threads: false };
 let roomPet = null; // the Lobby's own pet (stage 23), in roompet.json
 let saveTimer = null;
 function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
@@ -223,7 +225,8 @@ function flush(sync) {
   if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
-  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = dirty.roompet = dirty.groups = false;
+  if (dirty.threads) jobs.push(['threads.json', Object.fromEntries(threads)]);
+  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = dirty.roompet = dirty.groups = dirty.threads = false;
   for (const [name, data] of jobs) {
     const f = file(name), json = JSON.stringify(data);
     if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
@@ -1534,6 +1537,26 @@ function api(req, res) {
         const start = Math.max(0, end - 100);
         if (!body.before && acc.dmUnread && acc.dmUnread[uk]) { delete acc.dmUnread[uk]; save('accounts'); }
         return json(res, 200, { list: arr.slice(start, end), more: start > 0, friend: c.member, group: c.group ? groupView(c.group, acc) : undefined });
+      }
+      case 'thread': { // Stage 33: a thread on a message in the room you are in (action 'get' or 'say')
+        const r = s.room && rooms.get(s.room);
+        const m = r && r.messages.find(x => x.id === String(body.id || '') && !x.sys);
+        if (!m) return fail(res, 404, 'That message is gone.');
+        const key = r.name + '|' + m.id;
+        if (body.action === 'get') return json(res, 200, { list: threads.get(key) || [], parent: m });
+        if (body.action !== 'say') return fail(res, 400, 'Unknown thread action.');
+        const text = cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
+        if (!text) return ok();
+        const err = rateOk(); if (err) return fail(res, 429, err);
+        const reply = { id: rand(6), from: acc.name, text, style: cleanStyle(body.style), ts: now() };
+        const list = threads.get(key) || [];
+        list.push(reply);
+        if (list.length > 500) list.splice(0, list.length - 500);
+        threads.set(key, list);
+        m.thread = { n: (m.thread ? m.thread.n : 0) + 1, last: { from: acc.name, text: text.slice(0, 80), ts: reply.ts } };
+        save('threads'); save('rooms');
+        for (const x of online()) if (x.room === r.name) { send(x, 'thread', { room: r.name, id: m.id, msg: reply }); send(x, 'msgupd', { room: r.name, id: m.id, thread: m.thread }); }
+        return json(res, 200, { id: reply.id });
       }
       case 'msgact': { // react / edit / delete on a room message (no 'with') or a DM (with: friend's name)
         const act = String(body.act || ''), id = String(body.id || '');

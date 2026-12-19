@@ -1370,7 +1370,7 @@
       const div = log && log.querySelector(`.line[data-id="${CSS.escape(d.id)}"]`);
       if (!div || !div._m) return;
       const m = div._m;
-      for (const k of ['re', 'text', 'edited', 'mentions', 'poll', 'pinned']) if (k in d) m[k] = d[k];
+      for (const k of ['re', 'text', 'edited', 'mentions', 'poll', 'pinned', 'thread']) if (k in d) m[k] = d[k];
       if (!m.pinned) delete m.pinned;
       if (m.re && !Object.keys(m.re).length) delete m.re;
       if (div.classList.contains('editing') && !('text' in d)) return;
@@ -1383,6 +1383,7 @@
     on('call', d => { if (voice && !blocked(d.from)) voice.onSignal(d); });
     on('voice', d => { S.voiceLists[d.room] = d.list; drawVoiceBtn(); if (voice) voice.onVoice(d); });
     on('vsig', d => { if (voice) voice.onVsig(d); });
+    on('thread', d => { if (window.AeroDC && AeroDC.on) AeroDC.threadMsg(d); }); // Stage 33: a reply in a thread
     on('cats', d => { S.cats = d.cats || []; if (window.AeroDC && AeroDC.on) renderRooms(S.roomList || []); if (adminBody) drawAdmin(); });
     on('layout', d => { // Stage 33: the admin switched everyone's layout
       if (window.AeroDC) AeroDC.set(d.on);
@@ -1604,6 +1605,11 @@
       }
       div.appendChild(row);
     }
+    if (m.thread && !withName) { // Stage 33: "N replies" under a message with a thread (shown in the new layout only)
+      const t = el('div', { class: 'dc-th', title: 'Open the thread', onclick: e => { e.stopPropagation(); if (window.AeroDC && AeroDC.on) AeroDC.thread(m); } },
+        el('b', { text: `${m.thread.n} ${m.thread.n === 1 ? 'reply' : 'replies'}` }), el('span', { text: ` ${m.thread.last.from}: ${m.thread.last.text}` }));
+      div.appendChild(t);
+    }
     const mineM = S.me && lower(m.from) === lower(S.me.name);
     if (mineM || (S.me && (S.me.admin || S.me.role) && !withName)) div.oncontextmenu = e => { e.preventDefault(); hideTools(); menu([{ icon: '🗑', label: 'Delete message', click: () => msgAct(m, withName, 'del') }], e.clientX, e.clientY); };
     div.addEventListener('mouseenter', () => showTools(div, m, withName));
@@ -1622,6 +1628,7 @@
     const btn = (text, title, fn) => msgTools.appendChild(el('button', { class: 'fbtn', title, text, 'data-pop': '', onclick: e => fn(e.currentTarget, e) }));
     if (open) btn('😊', 'React (add an emoji)', b => emojiPicker(b, t => msgAct(m, withName, 'react', { emoji: t.trim() })));
     if (open) btn('↩', 'Reply', () => { hideTools(); startReply(m, withName); });
+    if (!withName && window.AeroDC && AeroDC.on) btn('🧵', 'Thread: reply in a thread beside the chat', () => { hideTools(); AeroDC.thread(m); }); // Stage 33
     if (mine && !m.file && !m.poll) btn('✏️', 'Edit', () => { hideTools(); startEdit(div, m, withName); });
     if (!withName && S.canPin) btn(m.pinned ? '📍' : '📌', m.pinned ? 'Unpin' : 'Pin (adds it to this room’s pin list)', () => { hideTools(); api('pin', { id: m.id, on: !m.pinned }); });
     if (mine || ((S.me.admin || S.me.role) && !withName)) btn('🗑', 'Delete', () => { hideTools(); msgAct(m, withName, 'del'); });
@@ -2747,7 +2754,7 @@
       clearTimeout(dmReadT); dmReadT = setTimeout(() => api('dmread', { with: m.with }, { quiet: true }), 800);
     }
   }
-  window.AeroDCHooks = { S, api, renderRooms, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
+  window.AeroDCHooks = { S, api, renderRooms, richText, fmtTime, openDM, openIM, openInfo, dmWins, iconEl, stateOf, subLine, groupOf, groupTitle, isGroupN, lower, fmtDate }; // Stage 33: what dc.js needs from the page
   function offlineNote(w) { w.log.appendChild(el('div', { class: 'note', text: `${w.name} is offline. They’ll get your message when they sign on.` })); w.log.scrollTop = w.log.scrollHeight; }
   function addIMLine(w, m, note) {
     const div = el('div', { class: 'line' + (m.auto ? ' auto' : '') }, el('span', { class: 'ts', text: fmtTime(m.ts) }));

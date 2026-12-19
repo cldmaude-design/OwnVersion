@@ -98,6 +98,24 @@ const login = async (n, create) => (await req('/login', { name: n, password: 'pa
   r = await req('/api', { s: boss, type: 'admin', action: 'catdel', id: 'c2' });
   check('delete a category', !names(r.body.cats).includes('Star Colonies'));
 
+  // threads
+  await req('/api', { s: kim, type: 'say', text: 'who wants to start a thread?' });
+  await wait(150);
+  const parent = (ek.filter(e => e[0] === 'msg' && e[1].text === 'who wants to start a thread?').pop() || [])[1];
+  check('room messages have ids for threads', parent && parent.id);
+  r = await req('/api', { s: boss, type: 'thread', action: 'say', id: parent.id, text: 'me! here is the first reply' });
+  await wait(150);
+  check('reply in a thread', r.code === 200 && r.body.id);
+  const tev = ek.find(e => e[0] === 'thread' && e[1].id === parent.id);
+  check('everyone in the room gets the reply', tev && tev[1].msg.text === 'me! here is the first reply' && tev[1].msg.from === 'Boss');
+  const sum = ek.filter(e => e[0] === 'msgupd' && e[1].id === parent.id).pop();
+  check('the message shows how many replies it has', sum && sum[1].thread.n === 1 && sum[1].thread.last.from === 'Boss');
+  await req('/api', { s: kim, type: 'thread', action: 'say', id: parent.id, text: 'second reply' });
+  r = await req('/api', { s: kim, type: 'thread', action: 'get', id: parent.id });
+  check('open a thread: the message and its replies', r.code === 200 && r.body.parent.id === parent.id && r.body.list.map(x => x.text).join('|') === 'me! here is the first reply|second reply' && r.body.parent.thread.n === 2);
+  r = await req('/api', { s: kim, type: 'thread', action: 'get', id: 'nope' });
+  check('a thread needs a real message', r.code === 404);
+
   for (const x of streams) x.destroy();
   srv.stop();
   await wait(300);
@@ -106,6 +124,8 @@ const login = async (n, create) => (await req('/login', { name: n, password: 'pa
   srv = await chat.start({ dataDir: DATA, log: () => {} });
   const s3 = await login('Joe'), e3 = await events(s3);
   check('the switch survives a restart', hello(e3).layout === true);
+  r = await req('/api', { s: s3, type: 'thread', action: 'get', id: parent.id });
+  check('threads survive a restart', r.code === 200 && r.body.list.length === 2 && r.body.parent.thread.n === 2, JSON.stringify(r.body).slice(0, 200));
   check('categories survive a restart', names(hello(e3).cats) === 'Text rooms,Chill,Help' && hello(e3).cats[1].rooms.includes('Music'), names(hello(e3).cats));
   for (const x of streams) x.destroy();
   srv.stop();

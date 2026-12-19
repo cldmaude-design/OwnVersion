@@ -171,3 +171,31 @@ html.dc #app #dcProf .dc-pname { margin-top: 6px !important; }
 html.dc #app #dcProf .dc-plab { margin-top: 12px !important; }
 html.dc.dcdark.dcdark.dcdark #app #dcProf { background: #0d2544 url(/art/px-sky-starry.png) 50% 100% / 100% auto no-repeat !important; }
 html.dc #app #dcProf .dc-pbtns { margin: 14px 12px !important; }
+/* ---------- Stage 33 step 4: threads ---------- */
+.dc-th { display: none; } /* "N replies" shows only in the new layout */
+html.dc #log .line > .dc-th { display: block; cursor: pointer; }
+html.dc #log .line > .dc-th:hover { border-color: #1f72b8; }
+html.dc.dc-thread #app > .stack > .win:first-child { display: none !important; }
+html.dc #app #dcThread { flex: 1 1 auto !important; min-height: 0; display: flex; flex-direction: column; background: #fff !important; }
+html.dc #dcThread .dc-thlog { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px; background: #eef6fd; }
+html.dc #dcThread .line.dc-msg { display: grid !important; grid-template-columns: 30px auto 1fr; column-gap: 8px; align-items: baseline; padding: 5px 8px !important; margin-bottom: 4px; background: #fff; border: 2px solid rgba(29, 79, 143, .45); font-size: 13px; }
+html.dc #dcThread .line > .bicon { grid-row: 1 / 3; align-self: start; }
+html.dc #dcThread .line > .who { font-weight: 700; }
+html.dc #dcThread .line > .ts { font-size: 11px; color: #5a7c9a; }
+html.dc #dcThread .line > .msg-body { grid-column: 2 / 4; }
+html.dc #dcThread .dc-thparent { border-color: #1f72b8 !important; background: #d6f1ff !important; }
+html.dc #dcThread .dc-thsep, html.dc #dcThread .dc-thnone { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #1d4f8f; margin: 8px 4px 4px; }
+html.dc #dcThread .dc-thnone { text-transform: none; font-weight: 600; letter-spacing: 0; }
+html.dc #dcThread .dc-thform { display: flex; gap: 6px; padding: 6px; border-top: 2px solid #1d4f8f; }
+html.dc #dcThread .dc-thform input { flex: 1; min-width: 0; }
+html.dc.dcdark.dcdark.dcdark #app #dcThread { background: #0d2544 !important; }
+html.dc.dcdark.dcdark.dcdark #dcThread .dc-thlog { background: #0b1d3a; }
+html.dc.dcdark.dcdark.dcdark #dcThread .line.dc-msg { background: rgba(10, 30, 60, .93); color: #e6f3ff; border-color: rgba(120, 190, 255, .55); }
+html.dc.dcdark.dcdark.dcdark #dcThread .dc-thparent { background: #1f5a94 !important; }
+html.dc.dcdark.dcdark.dcdark #dcThread :is(.dc-thsep, .dc-thnone, .ts) { color: #9cc3e6; }
+html.dc.dcdark.dcdark.dcdark #dcThread .dc-thform { background: #0d2544; }
+html.dc #app #dcThread .dc-thlog { background: #eef6fd !important; }
+html.dc.dcdark.dcdark.dcdark #app #dcThread .dc-thlog { background: #0b1d3a !important; }
+html.dc.dcdark.dcdark.dcdark #app #dcThread .line .who { color: #8fd6fa !important; }
+html.dc.dcdark.dcdark.dcdark #app #dcThread .line .msg-body, html.dc.dcdark.dcdark.dcdark #app #dcThread .line .msg-body * { color: #e6f3ff !important; }
+html.dc.dcdark.dcdark.dcdark #app #dcThread .dc-thform input { background: #0a1f3b !important; }
