@@ -1966,6 +1966,7 @@ window.AeroCiv = function (A) {
       el('b', { text: 'Grown-ups' }), el('span', { text: `${F.adults} · ${d.crew} jobs, buildings at ${Math.round(d.crewEff * 100)}%` }),
       el('b', { text: 'Kids' }), el('span', { text: `${F.kids.length} · safe in raids, start work at ${F.workAge}` })));
     body.appendChild(top);
+    if (c.move) body.appendChild(moveBox(c));
     const hs = el('div', { class: 'cv-sec cv-folk' }, el('h4', { text: '🏠 Homes' }), el('p', { style: { fontSize: '12px', margin: '0 0 6px', color: '#3d6584' }, text: `Each dome level is a home for up to ${F.cap} people. Kids are in bold. Click someone to meet them.` }));
     for (const h of F.homes) {
       const names = el('div', {});
@@ -1986,6 +1987,30 @@ window.AeroCiv = function (A) {
     }
     if (F.lost.length) body.appendChild(el('div', { class: 'cv-sec' }, el('h4', { text: '🕯️ Remembered' }), el('div', { class: 'cv-log' }, F.lost.slice(0, 5).map(x => el('div', {}, `${x.name}, ${x.trait}. ${x.cause === 'hunger' ? 'Lost to hunger' : 'Lost to the ' + x.faction}. `, el('small', { text: new Date(x.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }))))));
   }
+  // ---------- moving to another colony (stage 28) ----------
+  let moveSel = { from: null, to: '', who: '' }; // kept while the screen redraws
+  function moveBox(c) {
+    const M = c.move, F = c.folk, sec = el('div', { class: 'cv-sec cv-move' }, el('h4', { text: '🚚 Move to another colony' }));
+    const price = (adults, kids) => { const k = adults + kids * M.kidShare; return { money: Math.round(M.each * k), food: Math.round(M.food * k) }; };
+    sec.appendChild(el('p', { style: { fontSize: '12px', margin: '0 0 6px', color: '#3d6584' }, text: `A shuttle takes a family, kids and all, or up to ${M.seats} grown-ups. Each grown-up costs ${amtList(price(1, 0))}, kids half. Grown-ups start work as soon as they land. ${c.planet.name} keeps at least ${M.keep} colonists.` }));
+    for (const tr of M.trips) sec.appendChild(el('div', { class: 'cv-warn', style: { background: '#e9f7ff', borderColor: '#9fd6f2', color: '#10304f' }, text: `🚚 ${tr.names.length <= 3 ? tr.names.map(x => x.split(' ')[0]).join(', ') : tr.n + ' people'} ${tr.out ? 'flying to ' + tr.to : 'coming from ' + tr.from} · lands in ${fmtDur(tr.arrive - now())}` }));
+    if (!M.dests.length) { sec.appendChild(el('i', { style: { fontSize: '12px' }, text: 'Found another colony first, then you can move people there.' })); return sec; }
+    if (moveSel.from !== c.planet.id) moveSel = { from: c.planet.id, to: '', who: '' };
+    const dest = M.dests.find(d => d.id === moveSel.to) || M.dests.find(d => d.room > 0) || M.dests[0]; moveSel.to = dest.id;
+    const fams = F.homes.map((h, i) => ({ i, h, kids: h.members.filter(m => m.kid).length, adults: h.members.filter(m => !m.kid).length })).filter(x => x.h.members.length);
+    const opts = [...fams.map(x => [`home:${x.i}`, `${x.h.name} (${x.h.label}): ${x.adults} grown-up${x.adults === 1 ? '' : 's'}${x.kids ? `, ${x.kids} kid${x.kids === 1 ? '' : 's'}` : ''}`, x.adults, x.kids]),
+      ...Array.from({ length: Math.min(M.seats, F.adults) }, (_, k) => [`n:${k + 1}`, `${k + 1} grown-up${k ? 's' : ''}, no kids`, k + 1, 0])];
+    const pick = opts.find(o => o[0] === moveSel.who) || opts[0]; moveSel.who = pick[0];
+    const n = pick[2] + pick[3], cost = price(pick[2], pick[3]);
+    const why = M.raid ? 'Raiders are on their way here.' : dest.raid ? `Raiders are on their way to ${dest.name}.` : M.busy >= M.atOnce ? `${M.atOnce} shuttles are flying already. Wait until one lands.` : dest.room < n ? (dest.room ? `${dest.name} has room for ${dest.room} more.` : `${dest.name} has no room. Build Habitat Dome levels there first.`) : Math.floor(c.pop) - n < M.keep ? `${c.planet.name} has to keep ${M.keep} colonists.` : '';
+    sec.appendChild(el('div', { class: 'row', style: { fontSize: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' } },
+      'To ', el('select', { class: 'cv-move-to', onchange: e => { moveSel.to = e.target.value; drawColony(); } }, M.dests.map(d => el('option', { value: d.id, selected: d.id === dest.id, text: `${d.name} (room for ${d.room}, ${fmtDur(d.ms)})` }))),
+      'Who ', el('select', { class: 'cv-move-who', onchange: e => { moveSel.who = e.target.value; drawColony(); } }, opts.map(o => el('option', { value: o[0], selected: o[0] === pick[0], text: o[1] })))));
+    sec.appendChild(el('div', { class: 'row', style: { fontSize: '12px', marginTop: '4px' } },
+      el('button', { class: 'btn tiny green cv-move-go', disabled: !!why || !canPay(cost), text: `🚚 Send the shuttle · ${fmtDur(dest.ms)}`, onclick: () => act('move', { to: dest.id, ...(pick[0].startsWith('home:') ? { home: Number(pick[0].slice(5)) } : { n: Number(pick[0].slice(2)) }) }).then(r => { if (r) { moveSel.who = ''; toast(`🚚 ${r.moved === 1 ? 'They are' : r.moved + ' people are'} on the way to ${dest.name}. They land in ${fmtDur(r.eta)}.`); } }) }),
+      ' ', costEl(cost), why ? el('div', { style: { color: '#7a4b00', marginTop: '3px' }, text: why }) : null));
+    return sec;
+  }
   function openCitizen(m, c) {
     document.querySelectorAll('.cv-citizen').forEach(x => x.remove());
     const F = c.folk, h = F.homes[m.home] || { name: '?', label: '' }, fam = h.members.filter(x => x.id !== m.id);
@@ -2002,7 +2027,7 @@ window.AeroCiv = function (A) {
           ...(m.parents ? [el('b', { text: 'Parents' }), el('span', { text: m.parents.join(' and ') })] : []),
           el('b', { text: 'Family' }), el('span', { text: fam.length ? fam.map(x => x.name.split(' ')[0] + (x.kid ? ` (${x.age})` : '')).join(', ') : 'Lives alone' }),
           el('b', { text: 'Job' }), el('span', { text: m.kid ? `None yet: starts work in ${ago(m.inWork * 60000)}` : m.job ? m.job : 'Free: helps where needed' }),
-          el('b', { text: 'Here for' }), el('span', { text: m.born ? `Born here ${ago(now() - m.born)} ago` : `${m.here} days, one of the first settlers` }),
+          el('b', { text: 'Here for' }), el('span', { text: m.moved ? `Moved here from ${m.from || 'another colony'} ${ago(now() - m.moved)} ago` : m.born ? `Born here ${ago(now() - m.born)} ago` : `${m.here} days, one of the first settlers` }),
           el('b', { text: 'Raids' }), el('span', { text: m.kid ? 'Always safe: kids hide in the domes' : `Lived through ${(me.reports || []).filter(r => r.planetId === c.planet.id).length}` })),
         el('div', { class: 'cv-warn', style: { background: '#e9f7ff', borderColor: '#9fd6f2', color: '#10304f' }, text: m.age < 4 ? '🍼 Right now: napping at home in a bubble pod.' : m.kid ? `🧒 Right now: playing near the ${h.label.startsWith('Dome') ? 'dome' : 'pod'}.` : m.job ? `🔧 Right now: working at the ${m.job}.` : '🌿 Right now: a day off.' })));
     document.body.appendChild(w);

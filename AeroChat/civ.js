@@ -36,6 +36,10 @@ const CFG = {
   visit: { greetShare: 0.1, greetHours: 1, greetMin: 100, greetMax: 1000, greetEveryH: 24, hostMoney: 5 }, // before stage 24: greetShare of the hourly Money, once per president per day. // greet = the Handshake button next to the owner's president: that president's Money income for greetHours (new money, not taken from them), between greetMin and greetMax, once per president every greetEveryH hours
   // tourist ships (stage D): a Tourist Liner takes some colonists on holiday to a friend's colony. Fares for the sender, spending for the host.
   tour: { seats: 6, keepHome: 2, stayMin: 20, farePer: 3, spendPer: 5, tierBonus: 0.25, paidTrips: 4, hostDailyCap: 150 },
+  // moving (stage 28): a shuttle takes one family, kids and all, or up to 6 grown-ups to another of your own colonies. Each grown-up costs
+  // `money` Money or `hours` of your Money per hour, whichever is more, and `food` Food for the trip; a kid costs kidShare of that.
+  // Grown-ups are worth it: a baby takes 12 hours to start work. The colony they leave keeps `keep` colonists, a grown-up among them.
+  move: { money: 75, hours: 0.5, food: 20, kidShare: 0.5, seats: 6, keep: 2, atOnce: 2, spd: 6, boardMin: 3 },
   // president outfits (stage B): Money price of each style; 0 = free. Colours and hair are always free.
   presPrices: {
     suit: [0, 0, 40, 70, 150, 50, 100, 90],   // office suit, jumpsuit, tuxedo, space suit, royal robe, lab coat, admiral uniform, gala dress
@@ -89,7 +93,8 @@ const CFG = {
   // 26 is the rest of Hybrid (ULTRALIGHT-UPDATE.md, stage 26): Research Labs, stages 9 and 10 (built before 11, switched on with 26: lateStages)
   // and The long climb. Lowering lightStage to 25 switches all of it off again.
   // 27 is citizen lives: families, homes, births and kids (CITIZEN-LIVES.md). Lowering lightStage to 26 switches it off.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 27,
+  // 28 is moving people between your own colonies, for Money and Food (CITIZEN-MOVE.md). Lowering lightStage to 27 switches it off.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 28,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -1418,6 +1423,7 @@ function settlePlayer(key, t = now()) {
     st(p).shipsBuilt++;
     logTo(key, SHIPS[y.cls].icon, `Your new ${SHIPS[y.cls].name} is ready at ${world.planets[y.at] ? world.planets[y.at].name : 'the spaceport'}!`);
   }
+  for (const mv of [...(p.moves || [])]) if (mv.arrive <= t) moveArrive(p, key, mv, t); // stage 28 shuttles land even if the stage was switched off again: nobody is left in space
   for (const s of [...p.ships]) {
     s.owner = key;
     healShip(s, p, t);
@@ -3558,9 +3564,77 @@ function folkTourBack(pl, people, back) {
   const homes = folkHomes(pl), list = (people || []).slice(0, back);
   for (const p of list) { const old = col.folk.filter(q => q.home === p.home).length < FOLK.homeCap ? p.home : null; p.home = old ?? homes.map((_, k) => k).find(k => col.folk.filter(q => q.home === k).length < FOLK.homeCap) ?? 0; col.folk.push(p); }
 }
+// ---------- moving between colonies (stage 28) ----------
+// A shuttle takes a whole home (kids go with their family) or some grown-ups (never a home's last grown-up with kids) to another
+// of your colonies. They pay on boarding, are away for the flight (no taxes, no work) and move into a home with room when they land.
+const moveEach = key => Math.max(CFG.move.money, Math.round(moneyPerHour(key) * CFG.move.hours)); // Money per grown-up
+function movePrice(key, adults, kids) {
+  const k = adults + kids * CFG.move.kidShare;
+  return { money: Math.round(moveEach(key) * k), food: Math.round(CFG.move.food * k) };
+}
+const movesOf = p => p.moves || []; // read only: a view must not add an empty list to the save
+const movingTo = (p, id) => movesOf(p).filter(m => m.to === id).reduce((a, m) => a + m.folk.length, 0);
+const moveMs = (a, b) => travelMs(dist(a, b), CFG.move.spd) + Math.round(CFG.move.boardMin * 60000 / CFG.speed);
+const moveRoom = (p, pl) => Math.max(0, Math.floor(derive(pl).housing - pl.colony.pop + 1e-9) - movingTo(p, pl.id)); // room left, after the shuttles already on the way
+function movePick(pl, body) { // who boards: { go } or { e }
+  const col = pl.colony, t = now(), homes = syncFolk(pl);
+  if (body.home != null && body.home !== '') {
+    const h = Math.floor(Number(body.home));
+    if (!(h >= 0 && h < homes.length)) return { e: 'No such home.' };
+    const fam = col.folk.filter(p => p.home === h);
+    if (!fam.length) return { e: 'Nobody lives in that home.' };
+    if (fam.length > CFG.move.seats) return { e: `A shuttle has ${CFG.move.seats} seats.` };
+    return { go: fam };
+  }
+  const n = Math.floor(Number(body.n));
+  if (!(n >= 1 && n <= CFG.move.seats)) return { e: `A shuttle takes 1 to ${CFG.move.seats} grown-ups.` };
+  const go = [];
+  for (const p of [...col.folk].reverse()) { // the newest grown-ups first; a home with kids keeps one grown-up
+    if (go.length >= n || isKid(p, t)) continue;
+    const kids = col.folk.some(q => q.home === p.home && isKid(q, t)), bigs = col.folk.filter(q => q.home === p.home && !isKid(q, t) && !go.includes(q)).length;
+    if (kids && bigs <= 1) continue;
+    go.push(p);
+  }
+  if (go.length < n) return { e: go.length ? `Only ${go.length} grown-up${go.length === 1 ? '' : 's'} can go: every family with kids keeps a grown-up at home.` : 'Nobody can go: every grown-up here is the last one at home with kids. Move a whole family instead.' };
+  return { go };
+}
+function folkMoveIn(pl, people, from) { // new neighbours: one home together if there is one with room, else wherever there is room
+  if (!people.length) return;
+  const col = pl.colony, t = now(), homes = syncFolk(pl), inHome = h => col.folk.filter(q => q.home === h).length, ids = homes.map((_, h) => h);
+  const whole = ids.filter(h => inHome(h) + people.length <= FOLK.homeCap).sort((a, b) => inHome(a) - inHome(b))[0];
+  for (const x of people) {
+    x.home = whole ?? ids.filter(h => inHome(h) < FOLK.homeCap).sort((a, b) => inHome(a) - inHome(b))[0] ?? 0;
+    x.moved = t; x.from = from;
+    col.folk.push(x);
+  }
+  col.pop = round(col.pop + people.length, 3);
+}
+function moveArrive(p, key, mv, t) {
+  p.moves.splice(p.moves.indexOf(mv), 1); if (!p.moves.length) delete p.moves;
+  const to = world.planets[mv.to], from = world.planets[mv.from], mine = pl => pl && pl.colony && pl.colony.owner === key;
+  const room = pl => { settle(pl, t); return Math.max(0, Math.floor(derive(pl).housing - pl.colony.pop + 1e-9)); };
+  const fit = (pl, list) => { if (!list.length || !mine(pl)) return []; const r = room(pl); return r >= list.length ? list : list.some(x => isKid(x, t)) ? [] : list.slice(0, r); }; // a family with kids stays together
+  const landed = fit(to, mv.folk), rest = mv.folk.filter(x => !landed.includes(x)), back = fit(from, rest), gone = rest.filter(x => !back.includes(x));
+  folkMoveIn(to, landed, from ? from.name : '');
+  if (mine(from)) folkMoveIn(from, back, from.name);
+  const who = list => list.length <= 3 ? list.map(fullName).join(', ').replace(/, ([^,]*)$/, ' and $1') : `${list.length} people`;
+  if (landed.length) logTo(key, '🚚', `${who(landed)} moved in on ${to.name}${landed.length > 1 ? ', in a home together' : ''}. Welcome to the neighbourhood!`);
+  if (back.length) logTo(key, '🚚', `${to && to.colony ? to.name + ' had no room' : 'Their new colony is gone'}, so ${who(back)} flew back to ${from.name}.`, true);
+  if (gone.length) logTo(key, '🚚', `${who(gone)} found no room anywhere and settled on another world.`, true);
+  notify(key, 'civ', { kind: 'colony', planet: mv.to });
+}
+function moveView(planet) { // the People tab's shuttle box
+  const col = planet.colony, p = world.players[col.owner], t = now(), M = CFG.move;
+  const name = id => (world.planets[id] || {}).name || 'a lost colony';
+  return {
+    each: moveEach(col.owner), food: M.food, kidShare: M.kidShare, seats: M.seats, keep: M.keep, atOnce: M.atOnce, busy: movesOf(p).length, raid: !!activeInvasion(planet.id),
+    dests: p.colonies.filter(id => id !== planet.id && world.planets[id] && world.planets[id].colony).map(id => { const pl = world.planets[id]; return { id, name: pl.name, room: moveRoom(p, pl), ms: moveMs(planet, pl), raid: !!activeInvasion(id) }; }),
+    trips: movesOf(p).filter(m => m.to === planet.id || m.from === planet.id).map(m => ({ n: m.folk.length, kids: m.folk.filter(x => isKid(x, t)).length, names: m.folk.map(fullName), out: m.from === planet.id, from: name(m.from), to: name(m.to), arrive: m.arrive })),
+  };
+}
 function folkView(pl) {
   const col = pl.colony, t = now(), homes = syncFolk(pl), jobs = folkJobs(pl);
-  const person = p => ({ id: p.id, name: fullName(p), age: folkAge(p, t), kid: isKid(p, t), trait: p.trait, job: jobs[p.id] || null, home: p.home, inWork: isKid(p, t) ? Math.max(0, Math.round((FOLK.workAge - (p.age0 + (t - p.t0) / FOLK.yearMs)) * 60)) : 0, here: Math.max(0, Math.floor((t - (p.born || col.founded)) / 864e5)), born: p.born || null, parents: p.parents || null, grown: p.grown || null, tn: TRAITS[p.trait].name, td: TRAITS[p.trait].desc, suit: hashStr(p.last) % 6 }); // a family wears one suit colour
+  const person = p => ({ id: p.id, name: fullName(p), age: folkAge(p, t), kid: isKid(p, t), trait: p.trait, job: jobs[p.id] || null, home: p.home, inWork: isKid(p, t) ? Math.max(0, Math.round((FOLK.workAge - (p.age0 + (t - p.t0) / FOLK.yearMs)) * 60)) : 0, here: Math.max(0, Math.floor((t - (p.born || col.founded)) / 864e5)), born: p.born || null, moved: p.moved || null, from: p.from || null, parents: p.parents || null, grown: p.grown || null, tn: TRAITS[p.trait].name, td: TRAITS[p.trait].desc, suit: hashStr(p.last) % 6 }); // a family wears one suit colour
   const people = col.folk.map(person), d = derive(pl);
   return {
     workAge: FOLK.workAge, cap: FOLK.homeCap,
@@ -3637,6 +3711,7 @@ function colonyView(planet, viewerKey) {
     v.suits = Object.fromEntries(walk.slice(0, 14).map(m => [m.name, m.suit]));
   }
   if (own) {
+    if (on(28) && v.folk) v.move = moveView(planet);
     if (on(10)) v.feast = { until: feasting(col) ? col.feast : 0, cost: feastCost(col), hours: CFG.feastHours, bonus: CFG.feastBonus };
     if (on(10)) v.hunger = { hours: col.hungry || 0, grace: CFG.hungerGrace, rate: CFG.starveRate, floor: CFG.starveFloor };
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
@@ -4662,6 +4737,32 @@ function play(key, name, body) {
       save();
       return ok(key, null, { ...r, gave: give, hub: hubView(key) });
     }
+    case 'move': { // stage 28: a family (body.home) or some grown-ups (body.n) take a shuttle to another of your colonies (body.to), for Money and Food
+      if (!on(28)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const to = get(world.planets, body.to), M = CFG.move;
+      if (!to || !to.colony || to.colony.owner !== key) return err('Pick another of your own colonies.');
+      if (to.id === planet.id) return err('They already live there.');
+      for (const x of [planet, to]) if (activeInvasion(x.id)) return err(`Raiders are on their way to ${x.name}. Nobody can move until the raid is over.`);
+      if (movesOf(me).length >= M.atOnce) return err(`You can have ${M.atOnce} shuttles on the way at once. Wait until one lands.`);
+      settle(to);
+      const pick = movePick(planet, body); if (pick.e) return err(pick.e);
+      const col = planet.colony, t = now(), go = pick.go, kids = go.filter(x => isKid(x, t)).length, left = col.folk.filter(x => !go.includes(x));
+      if (Math.floor(col.pop + 1e-9) - go.length < M.keep || !left.some(x => !isKid(x, t))) return err(`${planet.name} has to keep at least ${M.keep} colonists, with a grown-up among them.`);
+      const room = moveRoom(me, to);
+      if (room < go.length) return err(room ? `${to.name} has room for ${room} more. Build Habitat Dome levels there to make room for ${go.length}.` : `${to.name} has no room. Build Habitat Dome levels there first.`);
+      const cost = movePrice(key, go.length - kids, kids);
+      if (!canPay(me.res, cost)) return err(`Moving ${go.length === 1 ? 'them' : 'these ' + go.length} costs ${amtText(cost)}.`);
+      pay(me.res, cost);
+      col.folk = left; col.pop = round(col.pop - go.length, 3);
+      folkOrphans(planet);
+      const ms = moveMs(planet, to);
+      (me.moves = me.moves || []).push({ id: 'mv' + t.toString(36) + movesOf(me).length, from: planet.id, to: to.id, folk: go, depart: t, arrive: t + ms, cost });
+      st(me).moved = (st(me).moved || 0) + go.length;
+      logTo(key, '🚚', `${go.length <= 3 ? go.map(fullName).join(', ').replace(/, ([^,]*)$/, ' and $1') : go.length + ' colonists'} left ${planet.name} for ${to.name}${kids ? `, kids and all` : ''}. Paid ${amtText(cost)}.`);
+      save();
+      return ok(key, planet, { eta: ms, cost, moved: go.length });
+    }
     case 'feast': { // Food for a while of extra production
       if (!on(10)) return err('Unknown request.');
       [planet, e] = ownColony(key, body.planet); if (e) return e;
@@ -5123,7 +5224,7 @@ function tick() {
   let changed = resolveDue(t);
   if (exTick(t)) changed = true;
   for (const [key, p] of Object.entries(world.players)) {
-    const due = (p.research && p.research.done <= t) || (p.yard && p.yard.done <= t) || (p.ships || []).some(s => s.mission && ((!s.mission.arrived && s.mission.arrive <= t) || (s.mission.back && s.mission.back <= t)));
+    const due = (p.research && p.research.done <= t) || (p.yard && p.yard.done <= t) || (p.ships || []).some(s => s.mission && ((!s.mission.arrived && s.mission.arrive <= t) || (s.mission.back && s.mission.back <= t))) || (p.moves || []).some(m => m.arrive <= t);
     if (due) { settlePlayer(key, t); changed = true; notify(key, 'civ', { kind: 'player' }); }
   }
   for (const p of Object.values(world.planets)) {

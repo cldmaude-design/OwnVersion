@@ -4,6 +4,16 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'move-1', at: Date.parse('2026-12-19T06:00:00Z'), icon: '🚚', title: 'Move people to your other colonies', open: 'people',
+    points: [
+      'Send a family, kids and all, or up to 6 grown-ups to another of your colonies by shuttle. Find it in the 👪 People tab.',
+      'It costs Money and Food for each person: 🪙 75 per grown-up, or half an hour of your Money income if that is more, and 🌽 20. Kids travel at half price.',
+      'Grown-ups start work as soon as they land, so it is the quick way to staff a new colony. A baby takes 12 hours to start work.',
+      'The new colony needs a free home for them, and the old one keeps at least 2 colonists, with a grown-up.',
+      'Nobody can move while raiders are on their way to either colony, and you can have 2 shuttles flying at once.',
+    ],
+  },
+  {
     id: 'citizens-1', at: Date.parse('2026-12-19T05:00:00Z'), icon: '👪', title: 'Your colonists have lives now', open: 'people',
     points: [
       'Every colonist has a name, an age, a family and a home. Each Habitat Dome level is one family\'s home. Meet them in the new 👪 People tab.',
