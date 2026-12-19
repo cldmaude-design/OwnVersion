@@ -12,7 +12,9 @@ const https = require('https');
 const net = require('net');
 const dns = require('dns');
 const civ = require('./civ');
-const petLife = require('./pet'); // the virtual pet's needs, growing up and care
+const petLife = require('./pet');
+const WHATS_NEW = require('./whatsnew'); // What's new notes, newest first: each player sees the ones since they last read it, once
+const unseenNews = acc => { const i = WHATS_NEW.findIndex(e => e.id === acc.newsSeen); return (i < 0 ? WHATS_NEW : WHATS_NEW.slice(0, i)).filter(e => acc.newsSeen || e.at > (acc.created || 0)); }; // the virtual pet's needs, growing up and care
 
 const PORT = Number(process.env.PORT) || 8790;
 let DATA_DIR = __dirname;
@@ -937,6 +939,7 @@ function events(req, res, url) {
     shop: SHOP, petCat: petLife.on(22) ? petLife.CATALOG : null,
     offline: acc.offline || [],
     friends: friendsView(acc),
+    whatsNew: unseenNews(acc),
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
   const target = s.room && rooms.has(s.room) && countIn(s.room) < ROOM_CAP && !kickedFrom(s, rooms.get(s.room)) ? s.room : pickLobby(s);
@@ -977,6 +980,10 @@ function api(req, res) {
     };
 
     switch (body.type) {
+      case 'whatsnew.seen': { // the What's new window was shown: don't show these notes again
+        if (WHATS_NEW.length && acc.newsSeen !== WHATS_NEW[0].id) { acc.newsSeen = WHATS_NEW[0].id; save('accounts'); }
+        return ok();
+      }
       case 'newinvite': { // a one-use code for a friend to make a screen name
         pruneInvites();
         const mine = [...invites.entries()].filter(([, v]) => v.by === s.key);

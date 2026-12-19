@@ -141,11 +141,16 @@ const RULES = { // rule: [its stage, is it on?]
   'Science-heavy research, and labs that speed it up': [26, g => { reset(g, [...BASE, ['lab', 5], ['lab', 5]]); g.pn.tech = ['deepspace']; g.pn.research = null; Object.assign(g.pn.res, { science: 9999, titanium: 999, quantum: 99, alientech: 99, money: 9999 });
     const before = g.pn.res.science, r = g.N('research', { tech: 'survey' }), R = g.pn.research; return !r.error && Math.round(before - g.pn.res.science) === 8000 && Math.abs((R.done - R.started) - 3000 * 60000 / 1.15) < 1000 && g.N('state').me.labFast === 0.15; }],
   'the long climb: slow top building levels': [26, g => { reset(g, BASE); const t = g.N('colony', { planet: g.home.id }).colony.buildMs.dome; return t[4] / t[3] > 2; }],
+  'citizens: people with homes, families and ages': [27, g => { reset(g, BASE); const f = g.N('colony', { planet: g.home.id }).colony.folk; return !!f && f.homes.length > 0; }],
+  'citizens: raid reports name who was lost, kids are safe': [27, g => { reset(g, BASE); const i = civ._spawn(g.home.id, 'blob'); i.strength = 999; i.hitAt = clock - 1; g.N('state'); const r = g.pn.reports[0]; return !!r && 'lostFolk' in r && 'kidsSafe' in r; }],
+  'citizens: hunger takes a grown-up, never the kids or the last grown-up': [27, g => { reset(g, BASE, { pop: 5 }); g.N('colony', { planet: g.home.id }); g.home.colony.hungry = 50; g.pn.res.food = 0; g.pn.seen = clock; g.home.colony.t = clock - 3 * H; if (g.W.light.start[10]) g.W.light.start[10] = clock - 99 * H;
+    (g.home.colony.folk || []).forEach((p, k) => Object.assign(p, k < 2 ? { age0: 30, t0: clock, born: null } : { age0: 0, t0: clock, born: clock, parents: [] })); civ._settle(g.home);
+    const v = g.home.colony.pop >= 4 && (g.home.colony.lost || []).some(x => x.cause === 'hunger'); delete g.home.colony.hungry; return v; }],
   'patrol weeks after the month': [15, g => { const s = g.N('hub').hub.season; return !!s && s.weeks.some(w => w.patrol); }],
   'the Hive Ark, the monument and Hero': [14, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ARK || b.COSMETICS['flag:ark'] || b.THEMES.starfall || 'ark' in g.N('state').me || (s && s.ranks[3].open) || !/Unknown request/.test(g.N('monument').error || '')); }],
   'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25, 26]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25, 26, 27]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }
