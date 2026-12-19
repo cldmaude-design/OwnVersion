@@ -1,8 +1,17 @@
 # What the live server runs (read this first)
 
-**Stage 33 (the new chat layout, `claude/stage-33-chat-layout`) is built on top of the live stage 32 and is NOT live.** See `STAGE-33-PLAN.md`.
+Updated 2026-12-19 13:38 ET by Claude Code on Joey's PC.
 
-Updated 2026-12-19 04:15 ET by Claude Code on Joey's PC.
+**Live = `claude/stage-33-chat-layout` d53f01c: Star Colonies stages 26 to 32 (`CFG.lightStage` 32) + Stage 33, the new chat layout behind the admin switch.** Sent 2026-12-19 13:37 ET (18:37 UTC) with `tools/send-labs-and-citizens-live.bat` (stopped at its YES prompt after the dry run, then `node tools/sync.js server`; Joey said to send it as soon as it was ready). See `STAGE-33-PLAN.md`.
+- **The layout switch is still OFF**: everyone sees the Aero Classic Layout. The server has no `admin.json` yet, so `layout.on` is false. Joey turns it on himself (Admin > Chat layout > "Turn on the new layout", twice). Don't turn it on without his yes.
+- Sent 5 files: server.js, whatsnew.js (note `layout33-1`), public/index.html, public/dc.css, public/dc.js. Checked before sending: live branch still at 1b90f19, deploy folder = 1b90f19 (line endings aside), server "in sync".
+- Server data backup: `/opt/aerochat/backups/2026-12-19-18-37`. PC deploy-file backup: `C:\Users\Fekre\aero-chat-backup-before-stage33-2026-12-19-18-37`.
+- Tests on d53f01c: `run.js node` 50/50 (in the worktree, and again in the deploy folder by the send file); chat screen tests (ui-layout-test + UI_OTHER) 14/14, with ui-handmade, ui-pet-together and ui-pixel3 passing on the second try (parallel flakiness).
+- Checked after: service active, page 200, live index.html has the "Chat layout" card, dc.css served. Not checked in a browser (Chrome extension was off).
+- Undo: `node tools/sync.js rollback` (back to stages 26 to 32 without Stage 33).
+- NOT live: `claude/stage-34-business-buff` (built on stage 32 without Stage 33; rebase it onto this branch before sending).
+
+## Before Stage 33 (as of 2026-12-19 04:15 ET)
 
 **Live = `claude/stage-32-late-game` 3846bdf: Star Colonies stages 26 to 32, `CFG.lightStage` 32.** Sent 2026-12-19 04:03 ET (09:03 UTC) at d1ccc0d (stages 31 and 32 on top of the live stages 26 to 30), then 04:11 ET (09:11 UTC) 3846bdf: colonists go **12 hours** without Food before starving (was 24, Joey's call; What's new `hunger12-1`). Joey said to send without waiting for a Y.
 - Server data backups: `/opt/aerochat/backups/2026-12-19-09-03` (before stages 31 and 32), `/opt/aerochat/backups/2026-12-19-09-11` (before 12 hours). PC deploy-file backups: `C:\Users\Fekre\aero-chat-backup-before-stages-31-32-2026-12-19-09-02`, `C:\Users\Fekre\aero-chat-backup-before-hunger12-2026-12-19-09-10`.
