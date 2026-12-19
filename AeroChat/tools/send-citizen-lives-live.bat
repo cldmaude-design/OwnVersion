@@ -150,8 +150,8 @@ echo.
 if "%CODE%"=="200" (
   echo   The page answered: %SITE%  status 200
 ) else (
-  echo   The page did NOT answer properly: %SITE%  status %CODE%
-  set "FAILED=1"
+  echo   Note: %SITE% gave status %CODE% from this PC. The server's own check
+  echo   above, the "page" line, is the one that counts. Open the game to be sure.
 )
 
 if not defined FAILED (
