@@ -2,7 +2,7 @@
 //   node tools/sync.js            -> list differences only
 //   node tools/sync.js repo       -> copy changed files into the repo folder (then commit there)
 //   node tools/sync.js hot        -> copy changed page files (public/*) to the live server: live now, no restart
-//   node tools/sync.js server     -> copy changed page + server files (server.js, civ.js, pet.js), back up the data, restart (a few seconds)
+//   node tools/sync.js server     -> copy changed page + server files (server.js, civ.js, pet.js, whatsnew.js), back up the data, restart (a few seconds)
 //   node tools/sync.js rollback   -> put back the code from before the last hot/server push and restart
 // The live chat runs on the DigitalOcean server (since 2026-12-17), reached over Tailscale with the key below.
 // The working copy (this folder) is the source of truth.
@@ -12,7 +12,7 @@ const REPO = 'C:/Users/Fekre/Downloads/OutThereSharedWrecks/AeroChat';
 const KEY = path.join(process.env.USERPROFILE || '', '.ssh', 'aerochat_hetzner');
 const HOST = 'root@100.77.8.53'; // the server's Tailscale address
 const APP = '/opt/aerochat/app';
-const SERVER_FILES = ['server.js', 'civ.js', 'pet.js']; // changing these needs a restart
+const SERVER_FILES = ['server.js', 'civ.js', 'pet.js', 'whatsnew.js']; // changing these needs a restart (server.js loads whatsnew.js)
 const SKIP = /^(node_modules|dist|data-backup|uidata-|testdata-|\.runlogs|.*\.png$|.*\.json$|.*\.exe$)/;
 
 function ssh(cmd, input) {
