@@ -4,6 +4,8 @@
 - Read AeroChat/DEVELOPING.md before changing anything.
 - One task at a time, each done in the most efficient way. Keep output and chat context small.
 - One stage per chat. End it with a ready-to-paste prompt for a new chat, which picks up the next stage.
-- Safety check: at 15 minutes or more on one task, stop and look for a faster way that is still accurate. Accurate enough is fine, perfect is not needed. Tell Joey in one line what is left and how long it takes.
+- Safety check: at 10 minutes on one task (and every 10 minutes after), stop and look for a faster way that is still accurate. Accurate enough is fine, perfect is not needed. Tell Joey in one line what is left and how long it takes.
+- At 25 minutes or more on one task: full stop before finishing it, and talk about efficiencies with Joey first.
+- Don't waste usage: run long jobs (sims) in the background on a frozen copy of the code while you write the next part; run screen tests side by side (one per core, see DEVELOPING.md).
 - If something runs long, stop and look for a faster way. How: "When something runs long" in AeroChat/DEVELOPING.md.
 - When a stage is done, add what you learned to "Lessons from each stage" in AeroChat/DEVELOPING.md and push it. Read that section before a new stage.

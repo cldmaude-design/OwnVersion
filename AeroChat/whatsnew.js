@@ -4,6 +4,19 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'late32-1', at: Date.parse('2026-12-19T10:00:00Z'), icon: '🏛️', title: 'The late game: materials, levels 6 to 10 and Wonders',
+    points: [
+      'Every business now makes a material each day. Shipwrights make Alloy, Lab Supply businesses make Cores, Cantinas make Luxuries and Trading Posts make Contracts.',
+      'The owner of a business keeps most of what it makes. Everyone who holds shares in it gets a part on top, and the bigger the stake, the bigger the part.',
+      'Shareholders now get a quarter of their daily cut in that material instead of Money.',
+      'Materials can’t be bought at the Galaxy Market or traded. To get a kind you don’t make, buy shares in a business that makes it.',
+      'In a Thriving colony or better, buildings can now go up to level 10. Each level above 5 needs materials, and costs 50 Money a day in upkeep.',
+      'If you can’t pay the upkeep, those buildings work at level 5 until a day it is paid. Nothing is lost.',
+      'Each colony can build one Wonder, and each planet type has its own. It takes three days and needs all four materials, and it gives the colony a lasting bonus.',
+      'Warships and Cargo Ships can now be upgraded to level 7 with Alloy and Cores.',
+    ],
+  },
+  {
     id: 'stakes31-1', at: Date.parse('2026-12-19T09:00:00Z'), icon: '🎩', title: 'Every share earns a part, and one business per colony',
     points: [
       'Shares in another player’s business now always earn you part of the owner’s daily takings and part of the business’s perk. Until now you got these only from 25,000 Money of shares.',

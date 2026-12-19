@@ -104,8 +104,8 @@ CFG.lightStage = 31; const t31 = civ._bizTakes(n2);
 check('switching stage 31 on keeps both, and only lowers the takings below Thriving', E.biz[n2.id] && E.biz[z.id] && near(t31, t30 * 0.6, Math.max(2, t30 * 0.05)), [t30, t31]);
 
 // ---------- What's new and the page ----------
-const top = NEWS[0];
-check('a What’s new note on top about stakes and one business per colony', top.id === 'stakes31-1' && top.at > NEWS[1].at && top.points.some(p => /0\.4% of the takings/.test(p)) && top.points.some(p => /one business in each of your colonies/.test(p)) && top.points.some(p => /60%/.test(p)) && top.points.some(p => /keep them all/.test(p)));
+const top = NEWS.find(e => e.id === 'stakes31-1'), next = NEWS[NEWS.indexOf(top) + 1];
+check('a What’s new note about stakes and one business per colony, newer than the one before', top && top.at > next.at && top.points.some(p => /0\.4% of the takings/.test(p)) && top.points.some(p => /one business in each of your colonies/.test(p)) && top.points.some(p => /60%/.test(p)) && top.points.some(p => /keep them all/.test(p)));
 check('every point is a whole sentence', NEWS.every(e => e.points.every(p => /^[A-Z🪙👪]/u.test(p) && /[.!?]$/.test(p))), NEWS.flatMap(e => e.points).filter(p => !/[.!?]$/.test(p)));
 { const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'civ-ui.js'), 'utf8');
   check('the page says every share earns a part, and the colony rule', /Every share earns a part/.test(ui) && /One business of yours in each colony/.test(ui) && /takes in \$\{Math\.round\(K\.one\.low \* 100\)\}% of its usual takings/.test(ui) && /X\.noRoom/.test(ui)); }

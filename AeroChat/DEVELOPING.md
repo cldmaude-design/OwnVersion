@@ -80,7 +80,7 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 ## When something runs long: stop and look for a faster way (Joey's rule, always)
 - Before a job of more than 2 minutes: say how long it will take, and ask first if a smaller run answers the same question.
 - A job that takes twice as long as expected is probably stuck. Look at its output, stop it, find out why. Don't just wait.
-- **Safety check, at 15 minutes or more on one task (and every 15 minutes after):** stop and look for a faster way that still gives an accurate answer. It doesn't have to be perfect: a smaller sample or a narrower test is fine if it can't change the decision. Tell Joey in one line what is left and how long it takes.
+- **Safety check, at 10 minutes on one task (and every 10 minutes after); full stop at 25 minutes to talk about efficiencies with Joey (his rule since 2026-12-19):** stop and look for a faster way that still gives an accurate answer. It doesn't have to be perfect: a smaller sample or a narrower test is fine if it can't change the decision. Tell Joey in one line what is left and how long it takes.
 
 ## Lessons from each stage (add yours when a stage is done, push it with the stage, read it before the next)
 ### Stage 13
@@ -218,6 +218,17 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - A test that counts on a feature's own first numbers (30 Food an hour) breaks when later stages changed them: measure the live number in the test instead.
 - Screen tests already run side by side: `run.js` starts as many as the cores allow minus one (3 on a 4-core cloud box, so `run.js ui` took 9 minutes). Each has its own port and data folder, so `-j6` is safe on a machine with more cores; more than the cores just makes each one slower. Run only the screen tests a change can touch (`run.js exp orders`) while building, and `ui` once at the end.
 - `tour()` in a screen test walks at most N steps: a chapter that grows past it (The Hub is 22 steps at stage 26) cuts the walk short and steps look missing.
+
+### Stage 32 (the late game: materials, levels 6 to 10, Wonders, ship levels 6 and 7)
+- Run the before-sims in the background against a frozen copy (`cp civ.js /tmp/sim/civ31.js`, `--civ /tmp/sim/civ31.js`), and write code meanwhile. The sim reads civ.js fresh for every galaxy, so editing the real file during a run spoils it. The same goes for the after-runs: copy civ.js and the sim first.
+- Timings on 2 cloud cores, 40 galaxies x 28 days: usual mix 3m15s, 6 casual 1m06s, `SMART_PREP=1` about 3m. All three, one after another: about 7.5 minutes. Tune with 4 galaxies (40 s); only the final numbers need 40.
+- Proving a lower stage is unchanged needs no json: run the old sim with the old civ.js and the new sim with the new civ.js at `--stage 31`, 6 galaxies x 14 days, drop the timing lines (`grep -v "Hybrid Sim:\|^Work:"`), md5 both. About 1 minute.
+- New player resources that only exist from one stage on: add them to `RES` with a flag (`mat: true`) and keep `RES_KEYS` the old list (`filter(k => !RES[k].mat)`). Every loop over resources (storage caps, starting resources, away summaries) stays exactly as it was, and the hash check passes.
+- A time that changes a colony's numbers (a Wonder finishing) goes into `settle()` like a feast ending: `advance()` up to it, flip it, `continue`. Then fast and slow sims agree without a new line in `wake()`.
+- A flag that changes the working level (`b.lapse`) and anything that changes `derive()` (`col.wonder.on`) must be added to the sim's derive memo (`put(...)` in hybrid-sim.js), or the sim keeps the old numbers.
+- Check a new bot rule for side effects on the old game: letting ships go above 5 from level 3 also let bots spend Money on levels 4 and 5, which old bots never did, and casual Money fell 15%. Late rules for bots start from where the old bots stop (level 5).
+- `tools/sim-sum.js`: a summary (day-28 Money, Money a day = `rates.money`, levels, raids lost) from the `--json` files saves reading the long tables.
+- Screen tests (Electron) are Windows-first and slow. When they must run, run them side by side, one per core (`run.js` does it), and only those the change touches; never one after another.
 
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.

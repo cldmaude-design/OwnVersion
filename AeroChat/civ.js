@@ -97,7 +97,8 @@ const CFG = {
   // 29 is buying any amount at the Galaxy Market, the way stage 25 sells any amount (MARKET-BUY-ANY.md). Lowering lightStage to 28 switches it off.
   // 30 gives colonies 24 hours without Food before anybody starves, instead of 2 (HUNGER-GRACE.md). Lowering lightStage to 29 switches it off.
   // 31 pays every stake in another player's business its part of the cut and the perk, in proportion to its size, instead of only from 25,000 Money (STAGE-31-PLAN.md). Lowering lightStage to 30 switches it off.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 31,
+  // 32 is the late game: every business makes a material, building levels 6 to 10 with a daily upkeep, a Wonder for each planet type and ship levels 6 and 7 (STAGE-32-LATE-GAME.md). Lowering lightStage to 31 switches it off.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 32,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -301,6 +302,18 @@ const CFG = {
   perkPartner: [0, 0, 0.5, 0.75], perkMax: 0.4, // a Partner and a Co-owner get this share of a business's perk
   // stage 31: a stake's part grows smoothly with its Money's worth, along these points [worth, part], and stays at the last one above it. Every point of the old tiers is kept, so nobody gets less
   stakeCut31: [[0, 0], [50000, 0.2]],                 // [bizCut] the share of the owner's daily takings paid on top: 0.4% for every 1,000 Money, 10% at 25,000, 20% from 50,000
+  // stage 32: the late game. Materials come only from businesses: the owner makes them, and every stake gets a part, along the stage 31 perk line
+  matPer32: 100,            // a business makes 1 of its material for every this much Money it takes in a day (at least its level, none while it makes nothing)
+  matOwn32: 0.6,            // the owner keeps this share of what the business makes
+  matPart32: 1,             // a shareholder gets this x the stake's perk part (stakePerk31) of what the business makes, on top: 20% at 10,000 Money, 50% at 25,000, 75% from 50,000
+  matSwap32: 0.25,          // and this share of the shareholder's Money cut is paid in that material instead
+  top32: 10,                // building levels go up to this one; levels above maxLevel need materials and Money every day
+  lvlMat32: 10,             // of each material a building's level needs: this x (level - maxLevel)
+  upkeep32: 50,             // Money a day for every building level above maxLevel. Unpaid: those buildings work at maxLevel until the next payday that is paid
+  topTime32: 1,             // a level above maxLevel takes this x the time of the top old level
+  devTop32: 0.5,            // a level above maxLevel counts this much toward raid strength
+  wonder32: { money: 30000, alloy: 60, cores: 60, luxury: 60, contracts: 60 }, wonderHours32: 72, wonderMoney32: 0.1, // a Wonder: its cost, its build time, and the extra Money every Wonder adds to its colony
+  shipTop32: 7, shipMat32: { alloy: 30, cores: 20 }, // warships and Cargo Ships go up to this level; each level above maxLevel needs these materials x (level - maxLevel)
   stakePerk31: [[0, 0], [25000, 0.5], [50000, 0.75]], // [perkPartner] the part of the business's perk: 2% for every 1,000 Money up to 25,000, then 1% for every 1,000 up to 75% at 50,000
   shipTitanium: [0, 0, 20, 60, 150, 400], // Titanium in a ship, by the tier of the research that opens it. Starter ships, Colony Pods and Cargo Ships need none, so nobody gets stuck
   noBuy: ['alientech'],     // the Market buys these from you but never sells them
@@ -386,8 +399,13 @@ const RES = {
   alientech: { name: 'Alien Tech', icon: '👾', rare: true },
   science: { name: 'Science', icon: '🧪' },
   money: { name: 'Money', icon: '🪙' },
+  // stage 32: late-game materials, made only by businesses. Never sold at the Market, never traded, never stolen
+  alloy: { name: 'Alloy', icon: '🔨', rare: true, mat: true },
+  cores: { name: 'Cores', icon: '🔮', rare: true, mat: true },
+  luxury: { name: 'Luxuries', icon: '🎁', rare: true, mat: true },
+  contracts: { name: 'Contracts', icon: '📜', rare: true, mat: true },
 };
-const RES_KEYS = Object.keys(RES);
+const RES_KEYS = Object.keys(RES).filter(k => !RES[k].mat);
 
 // Planet types. farm = crop yield multiplier; mine = per-resource mining multiplier;
 // energy/science = generator/lab multipliers. Deposits: [resource, richness 1-3].
@@ -576,7 +594,7 @@ const shipBase = cls => { // stage 24: the more advanced a ship, the more Titani
   const c = SHIPS[cls], ti = on(24) && c.tech ? CFG.shipTitanium[TECH[c.tech].t] : 0; return ti ? { ...c.cost, titanium: ti } : c.cost;
 };
 const shipCost = (p, cls) => { const off = perkOf(p, 'yard'); return off ? scaleAmt(shipBase(cls), 1 - off) : shipBase(cls); };
-const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship); return off ? scaleAmt(c, 1 - off) : c; };
+const shipUpCost = (p, ship) => { const off = perkOf(p, 'yard'), c = shipUpgradeCost(ship), x = off ? scaleAmt(c, 1 - off) : c; if (on(32) && ship.lvl >= CFG.maxLevel) for (const [k, v] of Object.entries(CFG.shipMat32)) x[k] = v * (ship.lvl + 1 - CFG.maxLevel); return x; }; // stage 32: levels above 5 need materials (the Shipwright perk takes nothing off them)
 const labLevels = p => p.colonies.reduce((n, id) => n + (world.planets[id] && world.planets[id].colony ? kindLevels(world.planets[id], 'lab') : 0), 0);
 const labFast = p => on(26) ? Math.min(CFG.labSpeedMax, CFG.labSpeed * labLevels(p)) : 0; // stage 26
 const labMs = (p, id) => Math.round((deepOf(id) ? Math.round(CFG.deepMins * 60000 / CFG.speed) : techMs(id)) / (1 + (mods(p).haste || 0) + labFast(p)));
@@ -803,6 +821,23 @@ const on = stage => CFG.lightStage >= (CFG.lateStages[stage] || stage) && !CFG.s
 const since = stage => world.light.start[stage];    // when it went live in this world: old crops and colonies get their grace from here
 const H = 3600000;
 
+// stage 32: what building levels 6 to 10 need, by building (every level needs these, times its level above 5)
+const LATE_MAT = {
+  dome: ['luxury', 'cores'], farm: ['luxury', 'alloy'], oxygen: ['luxury', 'cores'], water: ['luxury', 'cores'], climate: ['luxury', 'cores', 'contracts'],
+  mine: ['alloy', 'cores'], solar: ['alloy', 'cores'], storage: ['alloy', 'contracts'], market: ['contracts', 'luxury'], spaceport: ['contracts', 'alloy'],
+  lab: ['cores', 'contracts'], turret: ['alloy', 'cores', 'contracts'], shield: ['alloy', 'cores', 'contracts'], park: ['luxury', 'contracts'],
+};
+const LATE_SHIPS = ['defender', 'interceptor', 'burner', 'lancer', 'tender', 'cruiser', 'cargo']; // warships and Cargo Ships
+// stage 32: one Wonder for each planet type. more = this much more of these, room = more housing; every Wonder also adds wonderMoney32 Money
+const WONDERS = {
+  lush: { name: 'Hanging Gardens', icon: '🌿', more: {}, room: 0.25, text: '25% more room for colonists' },
+  crystal: { name: 'Prism Spire', icon: '💎', more: { crystal: 0.3, science: 0.2 }, text: '30% more Crystal and 20% more Science' },
+  ocean: { name: 'Tide Engine', icon: '💧', more: { energy: 0.3, minerals: 0.3 }, text: '30% more Energy and Minerals' },
+  desert: { name: 'Sun Forge', icon: '🔆', more: { metal: 0.3, titanium: 0.3 }, text: '30% more Metal and Titanium' },
+  frozen: { name: 'Deep Ice Observatory', icon: '🔭', more: { science: 0.3, quantum: 0.3 }, text: '30% more Science and Quantum Fragments' },
+  volcanic: { name: 'Magma Foundry', icon: '🔥', more: { titanium: 0.3, energy: 0.3 }, text: '30% more Titanium and Energy' },
+  mystery: { name: 'Beacon of the Ancients', icon: '🛸', more: { alientech: 0.5, science: 0.2 }, text: '50% more Alien Tech and 20% more Science' },
+};
 // ---------- helpers ----------
 function rng(seed) { // mulberry32
   let a = seed >>> 0;
@@ -819,6 +854,16 @@ function buildCost(cost, level) {
   if (on(24) && level >= CFG.buildRareFrom) { const top = Math.max(c.metal || 0, c.food || 0, c.minerals || 0); c.crystal = (c.crystal || 0) + Math.round(CFG.buildCrystal * top); if (level >= CFG.maxLevel) c.quantum = (c.quantum || 0) + Math.max(1, Math.round(CFG.buildQuantum * top)); }
   return c;
 }
+// stage 32: the top building level, what the next level of a building costs (materials above maxLevel), and the daily upkeep
+const buildTop = () => (on(32) ? CFG.top32 : CFG.maxLevel);
+function upCost(kind, level) {
+  if (!(on(32) && level > CFG.maxLevel)) return buildCost(BUILD[kind].cost, level);
+  const c = buildCost(BUILD[kind].cost, level), n = CFG.lvlMat32 * (level - CFG.maxLevel);
+  for (const k of LATE_MAT[kind] || ['alloy', 'cores']) c[k] = n;
+  return c;
+}
+const upkeepOf = col => (on(32) ? col.buildings.reduce((a, b) => a + Math.max(0, b.level - CFG.maxLevel), 0) * CFG.upkeep32 : 0);
+const shipTop = s => (on(32) && LATE_SHIPS.includes(s.cls) ? CFG.shipTop32 : CFG.maxLevel);
 const oldBuildCost = (cost, level) => { const c = scaleCost(cost, level); if (level >= CFG.buildMoneyFrom) c.money = (c.money || 0) + Math.round(CFG.buildMoney * Math.max(c.metal || 0, c.food || 0, c.minerals || 0)); return c; }; // stage 20's price
 function canPay(res, cost) { return Object.entries(cost).every(([k, v]) => (res[k] || 0) >= v); }
 function pay(res, cost) { for (const [k, v] of Object.entries(cost)) res[k] = round((res[k] || 0) - v, 3); }
@@ -1004,12 +1049,13 @@ function fleetCap(p) {
 const spaceportLevel = planet => Math.max(0, ...planet.colony.buildings.filter(b => b.kind === 'spaceport').map(b => b.level));
 
 // ---------- colony math ----------
-const levelOf = b => b.level; // working level (an upgrade in progress keeps the old level working)
+const levelOf = b => (b.lapse && b.level > CFG.maxLevel ? CFG.maxLevel : b.level); // working level (an upgrade in progress keeps the old level working; stage 32: unpaid upkeep keeps late levels at maxLevel)
 function tierFor(hab) { let t = 0; CFG.tiers.forEach((x, i) => { if (hab >= x.min) t = i; }); return t; }
 const maxFarm = col => Math.max(0, ...col.buildings.filter(b => b.kind === 'farm').map(levelOf));
 const mineLevel = (res, m) => Math.max(1, MINE[res].level + (m.mineReq || 0));
 // top = the highest level this building had before raiders damaged it (stage 26): what you built once goes back up at the old speed
-const buildMs = (kind, level, m = {}, top = 0) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) * (on(26) && level > top ? CFG.lateBuild[level] || 1 : 1) / (1 + (m.haste || 0)) / CFG.speed);
+const buildMs = (kind, level, m = {}, top = 0) => (on(32) && level > CFG.maxLevel ? Math.round(buildMs0(kind, CFG.maxLevel, m, 0) * CFG.topTime32) : buildMs0(kind, level, m, top));
+const buildMs0 = (kind, level, m = {}, top = 0) => Math.round(BUILD[kind].mins * 60000 * CFG.timeGrowth ** (level - 1) * (1 + (m.buildTime || 0)) * (on(26) && level > top ? CFG.lateBuild[level] || 1 : 1) / (1 + (m.haste || 0)) / CFG.speed);
 const builders = m => CFG.builders + (m.builders || 0);
 // how many constructions at once here: a Factory has one builder more, and repairs after a lost raid keep every builder busy (stage 24)
 const landPrice = col => ((col.land || 0) >= CFG.landMax ? null : { money: Math.round(CFG.landFirst * CFG.landGrow ** (col.land || 0)), crystal: Math.round(CFG.landCrystal * CFG.landGrow ** (col.land || 0)) }); // stage 24: the next building spot that Money can buy here
@@ -1066,6 +1112,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
   let supply = 0, demand = 0, crew = 0, housing = CFG.basePop, plots = 0, storage = 0, turrets = 0, guards = 0;
   const hab = { housing: 0, food: 0, energy: 0, env: 0, tech: 0, infra: 0, pet: petBonus(col.owner, planet.id).hab || 0, industry: 0 };
   const R = ROLES[roleOf(col)] || {}; // stage 13
+  const WD = on(32) && col.wonder && col.wonder.on ? WONDERS[planet.type] : null; // stage 32
   const dirty = on(5) && !m.cleanMine && (col.founded >= since(5) || now() >= since(5) + CFG.industryGraceHours * H);
   for (const b of col.buildings) {
     const L = levelOf(b), d = BUILD[b.kind];
@@ -1081,7 +1128,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
     if (dirty) hab.industry -= (CFG.industryHab[b.kind] || 0) * L;
     for (const [k, v] of Object.entries(d.hab || {})) hab[k] += v * L * (T.doubleHab === b.kind ? 2 : 1);
   }
-  if (on(24)) housing = Math.round((housing + CFG.waterRoom * kindLevels(planet, 'water')) * (1 + (R.crop > 1 ? CFG.farmRoom : 0) + (m.room || 0) + ((PT24[planet.type] || {}).room || 0)));
+  if (on(24)) housing = Math.round((housing + CFG.waterRoom * kindLevels(planet, 'water')) * (1 + (R.crop > 1 ? CFG.farmRoom : 0) + (m.room || 0) + ((PT24[planet.type] || {}).room || 0) + (WD && WD.room || 0)));
   const airy = Math.max(0, hab.env - CFG.habCaps.env), over = Math.max(0, hab.infra - CFG.habCaps.infra); // stage 24: what the caps cut off
   let nice = 0; if (on(24)) for (const b of col.buildings) if (b.kind === 'park' || BUILD[b.kind].decor) nice += (BUILD[b.kind].hab.infra || 0) * levelOf(b);
   const comfort = on(24) ? airy + Math.min(nice, over) : 0, spots = Math.min(CFG.comfortMax, Math.floor(comfort / CFG.comfortPer)), caves = on(24) && (PT24[planet.type] || {}).spots || 0;
@@ -1115,6 +1162,7 @@ function derive(planet, fed = fedNow(planet.colony)) {
     if (m.make) for (const k of Object.keys(rates)) if (k !== 'money') rates[k] *= 1 + m.make;
     if (m.survey) { const n = Math.min(CFG.surveyMax, docked.filter(s => s.cls === 'explorer').length); if (n) for (const [k, v] of Object.entries(CFG.surveyEach)) rates[k] = (rates[k] || 0) + v * n; }
   }
+  if (WD) { for (const [k, v] of Object.entries(WD.more)) if (rates[k]) rates[k] *= 1 + v; if (rates.money) rates.money *= 1 + CFG.wonderMoney32; }
   if (prep === 'divert') for (const r of [...planet.deposits.map(x => x.res), 'science']) delete rates[r];
   if (prep === 'evacuate') for (const k of Object.keys(rates)) delete rates[k];
   for (const k of Object.keys(rates)) rates[k] = round(rates[k] * (1 + (fed ? mealPlus() : 0) + (feasting(col) ? CFG.feastBonus : 0)) * (R.all || 1) * (damaged(col) ? CFG.fixSlow : 1), 2);
@@ -1144,17 +1192,36 @@ function settle(planet, t = now()) {
       const w = Math.min(...col.plots.filter(p => p.crop).map(p => wiltAt(planet, p)).filter(w => w > col.t));
       if (w < end && !(feasting(col) && col.feast < w)) { advance(planet, w - col.t); col.t = w; autoHarvest(planet, w, crops); continue; }
     }
+    if (on(32) && col.wonder && !col.wonder.on && col.wonder.at > col.t && col.wonder.at < end) { advance(planet, col.wonder.at - col.t); col.t = col.wonder.at; wonderDone(planet); continue; } // stage 32: a Wonder works from the moment it is done
     if (feasting(col) && col.feast < end) { advance(planet, col.feast - col.t); col.t = col.feast; continue; } // stage 10: the party is over: the rest at the normal rate
     advance(planet, end - col.t);
     col.t = end;
     if (next && !turn && !mend) { finish(planet, next); goOn(planet, next, col.t); }
   }
   for (const b of col.buildings) if (b.done && b.done <= col.t) finish(planet, b);
+  if (on(32) && col.wonder && !col.wonder.on && col.wonder.at <= Math.max(col.t, t)) { if (col.wonder.at > col.t) { advance(planet, col.wonder.at - col.t); col.t = col.wonder.at; } wonderDone(planet); }
   col.t = Math.max(col.t, t);
   if (col.fix && col.fix.until <= t) repaired(planet);
   if (roleDue(col, t)) roleWork(planet, t);
   if (on(4) && col.farmUp.includes('replant')) autoHarvest(planet, t, auto ? crops : null);
   if (crops.n) logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${crops.n} crop${crops.n === 1 ? '' : 's'} before ${crops.n === 1 ? 'it' : 'they'} wilted: ${amtText(crops.got)}.`);
+}
+// stage 32: a Wonder, one per colony, built over wonderHours32 in a Thriving colony or better
+function wonderDone(planet) {
+  const col = planet.colony, W = WONDERS[planet.type]; col.wonder.on = true;
+  logTo(col.owner, '🏛️', `The ${W.name} on ${planet.name} is finished. The colony now has ${W.text} and ${Math.round(CFG.wonderMoney32 * 100)}% more Money.`);
+}
+function wonderStart(key, planet) {
+  const p = world.players[key], col = planet.colony, W = WONDERS[planet.type];
+  if (!W) return 'This planet has no Wonder.';
+  if (col.wonder) return col.wonder.on ? `The ${W.name} already stands here.` : `The ${W.name} is already being built here.`;
+  if (tierFor(derive(planet).habTotal) < CFG.bizTier31) return `A Wonder needs a Thriving colony or better. Raise the habitability of ${planet.name} first.`;
+  const cost = CFG.wonder32;
+  if (!canPay(p.res, cost)) return `The ${W.name} needs ${shortBy(p.res, cost)} more. Materials come from businesses: back other players’ businesses to get the kinds you don’t make.`;
+  settle(planet); pay(p.res, cost);
+  col.wonder = { kind: planet.type, at: now() + CFG.wonderHours32 * H / CFG.speed, on: false };
+  logTo(key, '🏛️', `Work on the ${W.name} on ${planet.name} has begun. It takes ${CFG.wonderHours32 / 24} days.`);
+  return null;
 }
 // Hours without Food before colonists start to starve: 24 from stage 30 on, 2 before. A colony that was already hungry keeps its hours,
 // so the 24 count from when its Food ran out, and anybody already lost stays lost.
@@ -1398,7 +1465,8 @@ function shipPos(s) {
 }
 function shipView(s, m) {
   const st = shipStats(s, m);
-  return { id: s.id, cls: s.cls, name: s.name, lvl: s.lvl, hp: Math.floor(s.hp), paint: s.paint, at: s.at, mission: s.mission, stats: st, pos: shipPos(s) };
+  const p = on(32) && s.lvl >= CFG.maxLevel && s.lvl < shipTop(s) ? world.players[s.owner] : null;
+  return { id: s.id, cls: s.cls, name: s.name, lvl: s.lvl, hp: Math.floor(s.hp), paint: s.paint, at: s.at, mission: s.mission, stats: st, pos: shipPos(s), ...(on(32) ? { top: shipTop(s), ...(p ? { up: shipUpCost(p, s) } : {}) } : {}) };
 }
 // passive repair while docked
 function healShip(s, p, t) {
@@ -1545,7 +1613,7 @@ function toursAt(planetId) {
 }
 
 // ---------- aliens ----------
-function devOf(col) { return col.buildings.reduce((a, b) => a + b.level, 0); }
+function devOf(col) { return col.buildings.reduce((a, b) => a + (on(32) && b.level > CFG.maxLevel ? CFG.maxLevel + CFG.devTop32 * (b.level - CFG.maxLevel) : b.level), 0); }
 function activeInvasion(planetId) { return world.invasions.find(i => i.planet === planetId && i.status === 'coming'); }
 const raidersOf = (planet, dev) => Object.entries(FACTIONS).filter(([, f]) => dev >= f.minDev && !(on(3) && f.immuneOn || []).includes(planet.type)).map(([k, f]) => [k, f.likes.includes(planet.type) ? 3 : 1]); // who can come here, and how likely
 const orderBonus = () => (on(18) ? [CFG.orderMatch18, CFG.orderOther18] : [CFG.orderMatch, CFG.orderOther]); // a standing order: against the aliens it is made for, against the rest
@@ -2295,6 +2363,8 @@ function marketTrade(key, r, side, n) {
 // p.ex = { held: { id: shares }, cs: { planet: colony shares }, savvy, talk: [day, n], round, paper, dbl, lock: { id: day }, rum: [], traded }
 const BIZ_KINDS = { cantina: { name: 'Cantina', icon: '🏮' }, yard: { name: 'Shipwright', icon: '🔧' }, lab: { name: 'Lab Supply', icon: '🧪' }, post: { name: 'Trading Post', icon: '📦' } }, BIZ_PORT_KINDS = { mine: { name: 'Mining Company', icon: '⛏️' } }; // mining companies only on the trading planets
 const BIZ_TIER = ['', 'Backer', 'Partner', 'Co-owner'];
+// stage 32: the material each kind of business makes
+const MAT_OF = { yard: 'alloy', lab: 'cores', cantina: 'luxury', post: 'contracts', mine: 'alloy' };
 function exch() { return world.exch = world.exch || { day: 0, n: 0, biz: {}, feed: [], raids: {}, war: null, warNext: CFG.bizWarEvery }; }
 const exDay = (t = now()) => Math.floor((t - since(17)) / (24 * H));
 const exAt = d => since(17) + d * 24 * H; // when day d's settle runs
@@ -2620,10 +2690,26 @@ function exSettle() { // one day on the Exchange
     if (div >= 1) { gain(p.res, { money: div }); if (on(20)) life(X).pay += div; logTo(k, '🪙', `Dividends from the Galaxy Exchange: ${amtText({ money: div })}${X.dbl >= d ? ' (doubled for your rescue)' : ''}.`); }
     if (on(24)) X.low = { ...X.held };
   }
+  if (on(32)) upkeepDay(exAt(d));
   if (!E.war && d >= E.warNext) { // the two biggest colony tickers clash
     const C = Object.values(world.planets).filter(pl => pl.colony && colIndex(pl.id) !== null).map(pl => [pl.id, bizIn(pl.id).reduce((a, b) => a + b.price, 0)]).sort((x, y) => y[1] - x[1]);
     if (C.length >= 2) { const [a, b] = [C[0][0], C[1][0]]; E.war = { a, b, left: CFG.bizWarDays, won: [], back: {}, rally: {}, start: d }; exNews(`⚔️ PRICE WAR: ${world.planets[a].name} and ${world.planets[b].name} go head to head for ${CFG.bizWarDays} days. Pick a side; nobody can sell shares there until it ends.`, 'war'); }
     else E.warNext = d + 1;
+  }
+}
+// stage 32: every building level above 5 costs Money each day. Paid in full, or none of it: then those buildings work at level 5 until a payday is paid
+function upkeepDay(t) {
+  for (const [k, p] of Object.entries(world.players)) {
+    const cols = p.colonies.map(id => world.planets[id]).filter(pl => pl && pl.colony && pl.colony.owner === k);
+    const due = cols.reduce((a, pl) => a + upkeepOf(pl.colony), 0);
+    if (!due) continue;
+    for (const pl of cols) settle(pl, Math.min(t, now())); // up to now at the old working levels
+    const paid = (p.res.money || 0) >= due, was = cols.some(pl => pl.colony.buildings.some(b => b.lapse));
+    if (paid) pay(p.res, { money: due });
+    for (const pl of cols) for (const b of pl.colony.buildings) if (b.level > CFG.maxLevel) { if (paid) delete b.lapse; else b.lapse = true; }
+    p.upkeep = { due, paid, d: exch().day };
+    if (!paid) logTo(k, '🏚️', `You couldn’t pay today’s upkeep of ${amtText({ money: due })} for your buildings above level ${CFG.maxLevel}, so they work at level ${CFG.maxLevel} until a day it is paid.`);
+    else if (was) logTo(k, '🏗️', `Upkeep paid (${amtText({ money: due })}): your buildings above level ${CFG.maxLevel} work at full strength again.`);
   }
 }
 function exTick(t) {
@@ -2872,7 +2958,12 @@ const bizTakes = (b, due) => { // due = today's payday: only what was held all d
 function mkTake(b) { // a business's takings for the day: the owner, and a cut on top for Partners and Co-owners (from stage 31 for every stake, in proportion to its size)
   const o = world.players[b.owner]; if (!o) return;
   const v = bizTakes(b, true); gain(o.res, { money: v });
-  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) { const cut = Math.round(v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? CFG.bizYield * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; } }
+  const mat = on(32) && MAT_OF[b.kind], made = mat && v > 0 ? Math.max(b.lvl || 1, Math.round(v / CFG.matPer32)) : 0; // stage 32: the owner keeps matOwn32 of what it makes, and every stake gets a part on top
+  if (made) { const own = Math.max(1, Math.round(made * CFG.matOwn32)); gain(o.res, { [mat]: own }); life(o.ex || exMe(o)).made = (life(o.ex).made || 0) + own; }
+  for (const [k, p] of Object.entries(world.players)) if (k !== b.owner && p.ex) {
+    if (made) { const w = heldDay(p.ex, b.id) * payPrice(b), m = round(made * CFG.matPart32 * stakePerk(w), 2); if (m > 0) { gain(p.res, { [mat]: m }); life(p.ex).mat = round((life(p.ex).mat || 0) + m, 2); } }
+    const cut = Math.round(v * (on(24) ? stakeCut(heldDay(p.ex, b.id) * payPrice(b)) * (made ? 1 - CFG.matSwap32 : 1) : CFG.bizCut[tierIn(p, b)]) + (on(24) && v ? CFG.bizYield * heldDay(p.ex, b.id) * payPrice(b) : 0)); if (cut) { gain(p.res, { money: cut }); life(p.ex).pay += cut; }
+  }
 }
 const BIZ_GROW = { cantina: { money: 12000, food: 1500 }, yard: { money: 12000, metal: 8000, titanium: 80 }, lab: { money: 12000, science: 2500, crystal: 150 }, post: { money: 12000, minerals: 5000, energy: 5000 } }; // stage 24: every kind grows on something else
 const growCost = b => (on(24) ? scaleAmt(BIZ_GROW[b.kind] || BIZ_GROW.post, CFG.bizGrowX24 ** ((b.lvl || 1) - 1)) : { money: Math.round(CFG.bizGrow * CFG.bizGrowX ** ((b.lvl || 1) - 1)) });
@@ -3373,7 +3464,7 @@ function cleanAmt(o) {
   if (!o || typeof o !== 'object') return {};
   const out = {};
   for (const [k, v] of Object.entries(o)) {
-    if (!has(RES, k)) return null;
+    if (!has(RES, k) || RES[k].mat) return null;
     const n = Math.floor(Number(v));
     if (!Number.isFinite(n) || n < 0 || n > 100000) return null;
     if (n > 0) out[k] = n;
@@ -3747,7 +3838,7 @@ function colonyView(planet, viewerKey) {
   const inv = activeInvasion(planet.id);
   const v = {
     planet: planetView(planet, viewerKey), own, owner: col.ownerName, ownerKey: col.owner, founded: col.founded, theme: col.theme || 'day',
-    pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null, ...(own && on(26) && b.top > b.level ? { againMs: buildMs(b.kind, b.level + 1, modsOf(col.owner), b.top) } : {}) })),
+    pop: round(col.pop, 2), buildings: col.buildings.map(b => ({ id: b.id, kind: b.kind, level: b.level, done: b.done, started: b.started, dep: b.dep ?? null, ...(own && on(26) && b.top > b.level ? { againMs: buildMs(b.kind, b.level + 1, modsOf(col.owner), b.top) } : {}), ...(own && on(32) && !BUILD[b.kind].decor && b.level >= CFG.maxLevel ? { ...(b.level < CFG.top32 ? { up: upCost(b.kind, b.level + 1), upMs: buildMs(b.kind, b.level + 1, modsOf(col.owner)) } : {}), ...(b.lapse ? { lapse: 1 } : {}) } : {}) })),
     plots: col.plots.map(p => { const w = wiltAt(planet, p); return { crop: p.crop, planted: p.planted, ready: p.ready, wilt: w === Infinity ? null : w }; }), farmUp: col.farmUp, derived: d, t: col.t,
     docked: dockedAt(planet).map(s => ({ id: s.id, cls: s.cls, name: s.name, paint: s.paint })),
     invasion: inv ? { ...invasionView(inv), ...(own && on(8) ? { plan: raidPlan(inv) } : {}) } : null,
@@ -3756,6 +3847,7 @@ function colonyView(planet, viewerKey) {
     cheered: !!viewerKey && !!world.players[viewerKey] && (world.players[viewerKey].cheered || {})[planet.id] === dayKey(),
   };
   if (on(13) && (roleOf(col) || col.look)) v.look = col.look || roleOf(col); // how it looks, for every visitor
+  if (on(32)) { v.wonder = col.wonder ? { on: !!col.wonder.on, at: col.wonder.at } : null; if (own) v.upkeep = upkeepOf(col); }
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
   if (on(27)) { // citizen lives: everyone has a home, a family and an age
     v.folk = folkView(planet);
@@ -3884,6 +3976,7 @@ const ok = (key, planet, extra = {}) => ({ me: playerView(key), colony: planet ?
 const paintLive = k => { const c = COSMETICS['paint:' + k]; return !c || !c.stage || on(c.stage); };
 function staticView() {
   const S = { ...STATIC, CFG: { ...STATIC.CFG, light: { ...STATIC.CFG.light, stage: CFG.lightStage, off: [...CFG.stagesOff, ...Object.keys(CFG.lateStages).map(Number).filter(n => CFG.lightStage >= n && !on(n))], order: orderBonus()[0], orderOther: orderBonus()[1] } } };
+  if (!on(32)) S.RES = Object.fromEntries(Object.entries(RES).filter(([, v]) => !v.mat)); // stage 32's materials
   const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
   if (!on(2)) S.PREPS = {};
   if (on(8)) {
@@ -3945,6 +4038,7 @@ function staticView() {
     S.S24 = { forge: [CFG.forgeAlien, CFG.forgeTitanium], comfortPer: CFG.comfortPer, comfortMax: CFG.comfortMax, fixSlow: CFG.fixSlow, wipe: CFG.wipeStrength, tourHours: CFG.tourHours, tourHost: CFG.tourHost };
     S.TIER_COST = TIER_COST.map((x, i) => (x && CFG.techMoney[i] ? { ...x, cost: { ...x.cost, money: CFG.techMoney[i] } } : x));
     S.CFG.upMoney = { ...S.CFG.upMoney, build: CFG.buildMoney24, buildFrom: CFG.buildMoneyFrom24 }; S.CFG.upRare = { from: CFG.buildRareFrom, crystal: CFG.buildCrystal, quantum: CFG.buildQuantum };
+    if (on(32)) S.LATE = { top: CFG.top32, from: CFG.maxLevel, upkeep: CFG.upkeep32, matOf: MAT_OF, part: CFG.matPart32, swap: CFG.matSwap32, per: CFG.matPer32, wonders: WONDERS, wonderCost: CFG.wonder32, wonderHours: CFG.wonderHours32, wonderMoney: CFG.wonderMoney32, shipTop: CFG.shipTop32, ships: LATE_SHIPS, mats: LATE_MAT, shipMat: CFG.shipMat32 };
     S.EXCH = { ...S.EXCH, take: CFG.bizTake24, mk: { ...S.EXCH.mk, backMax: CFG.bizBackMax24 }, perks: BIZ_PERK, perkPart: CFG.perkPartner, ...(on(31) ? { stake: { cut: CFG.stakeCut31, perk: CFG.stakePerk31 }, one: { tier: CFG.tiers[CFG.bizTier31].name, hab: CFG.tiers[CFG.bizTier31].min, low: CFG.bizLow31 } } : {}), yield: CFG.bizYield, needs: CFG.bizNeed, sites: Object.fromEntries(Object.entries(BIZ_SITE).map(([k, v]) => [k, v.text])) };
   }
   if (on(5)) { // descriptions that were no longer true (2026-12-18)
@@ -4070,12 +4164,20 @@ function play(key, name, body) {
       const d = BUILD[b.kind];
       if (d.decor) return err('Decorations don’t have levels.');
       if (b.done) return err('It’s already being built.');
-      if (b.level >= CFG.maxLevel) return err('Already at the top level!');
+      if (b.level >= buildTop()) return err('Already at the top level!');
+      if (on(32) && b.level >= CFG.maxLevel && tierFor(derive(planet).habTotal) < CFG.bizTier31) return err(`Levels above ${CFG.maxLevel} need a Thriving colony or better.`);
       if (col.buildings.filter(x => x.done).length >= crewsOf(col, m)) return err(damaged(col) ? 'Your builders are repairing the colony after the raid. Wait, or pay for the repairs.' : 'Your builders are busy. Wait for the current construction to finish.');
-      const cost = buildCost(d.cost, b.level + 1);
-      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
+      const cost = upCost(b.kind, b.level + 1);
+      if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.${on(32) && Object.keys(cost).some(k => RES[k].mat) && Object.keys(cost).some(k => RES[k].mat && (me.res[k] || 0) < cost[k]) ? ' Materials come from businesses: run one, or buy shares in other players’ businesses.' : ''}`);
       pay(me.res, cost);
       b.started = now(); b.done = b.started + buildMs(b.kind, b.level + 1, m, b.top);
+      save();
+      return ok(key, planet);
+    }
+    case 'wonder': { // stage 32: start this colony's Wonder
+      if (!on(32)) return err('Unknown request.');
+      [planet, e] = ownColony(key, body.planet); if (e) return e;
+      const w = wonderStart(key, planet); if (w) return err(w);
       save();
       return ok(key, planet);
     }
@@ -4083,7 +4185,7 @@ function play(key, name, body) {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       const col = planet.colony, i = col.buildings.findIndex(x => x.id === body.building), b = col.buildings[i];
       if (!b || !b.done) return err('Nothing is being built there.');
-      gain(me.res, on(24) && b.started < since(24) ? oldBuildCost(BUILD[b.kind].cost, b.level + 1) : buildCost(BUILD[b.kind].cost, b.level + 1)); // a construction from before stage 24 gives back what it cost then
+      gain(me.res, on(24) && b.started < since(24) ? oldBuildCost(BUILD[b.kind].cost, b.level + 1) : upCost(b.kind, b.level + 1)); // a construction from before stage 24 gives back what it cost then
       if (b.level === 0) col.buildings.splice(i, 1); else b.done = null;
       save();
       return ok(key, planet);
@@ -4362,7 +4464,7 @@ function play(key, name, body) {
     case 'shipupgrade': {
       [ship, e] = ownShip(me, body.ship); if (e) return e;
       if (ship.mission) return err('Wait until the ship is home.');
-      if (ship.lvl >= CFG.maxLevel) return err('Already at the top level!');
+      if (ship.lvl >= shipTop(ship)) return err(on(32) && !LATE_SHIPS.includes(ship.cls) ? 'Only warships and Cargo Ships go above level 5.' : 'Already at the top level!');
       const cost = shipUpCost(me, ship);
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
@@ -5096,7 +5198,7 @@ function play(key, name, body) {
       const payAmt = cleanAmt(body.pay);
       if (!payAmt || !Object.keys(payAmt).length) return err('Pick what you pay upfront.');
       const res = String(body.res || ''), share = Math.floor(Number(body.share)), hours = Math.floor(Number(body.hours));
-      if (!has(RES, res)) return err('Pick a resource.');
+      if (!has(RES, res) || RES[res].mat) return err('Pick a resource.');
       if (!(share >= CFG.contractMinShare && share <= CFG.contractMaxShare)) return err(`The share must be ${CFG.contractMinShare}–${CFG.contractMaxShare}%.`);
       if (!(hours >= CFG.contractMinHours && hours <= CFG.contractMaxHours)) return err(`The contract must last ${CFG.contractMinHours}–${CFG.contractMaxHours} hours.`);
       const toKey = clean(body.to, 24).toLowerCase();
@@ -5367,4 +5469,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal, _sets: SETS };
+module.exports = { _mkTake: mkTake, _upkeepDay: t => upkeepDay(t), _upCost: upCost, _devOf: devOf, _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick, _signal: addSignal, _sets: SETS };

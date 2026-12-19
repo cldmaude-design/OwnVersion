@@ -73,6 +73,8 @@ Not sent. `tools/send-labs-and-citizens-live.bat` downloads this branch and copi
 
 ## Part 2: only planned (not built)
 
+**Built as stage 32 on `claude/stage-32-late-game`: see `STAGE-32-LATE-GAME.md`.**
+
 The aim: give Money and investing a use after the build list is done, and make players need each other's businesses.
 
 ### A late-game material from each kind of business

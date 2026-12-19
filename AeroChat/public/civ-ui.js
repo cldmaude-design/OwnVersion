@@ -1800,6 +1800,7 @@ window.AeroCiv = function (A) {
     const d = c.derived, P = c.planet, busy = c.buildings.filter(b => b.done).length >= d.builders;
     body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584', marginTop: 0 }, text: `${d.slotsUsed} of ${d.slots} building spots used. Raise habitability for more spots. Your builders work on ${d.builders > 1 ? `${d.builders} things` : 'one thing'} at a time.` }));
     if (c.fix) body.appendChild(fixBox(c));
+    if (ST.LATE && c.own) body.appendChild(lateBox(c, d, P));
     if (c.land) body.appendChild(el('div', { class: 'cv-row cv-land' }, el('div', { class: 'ic', text: '🪐' }), el('div', { class: 'grow' }, el('b', { text: 'Buy land' }), el('div', { text: `One more building spot here, for good. Bought so far: ${c.land.n} of ${c.land.max}.` })),
       el('div', { class: 'acts' }, c.land.cost ? [el('button', { class: 'btn tiny green', disabled: !canPay(c.land.cost), text: '🪐 Buy', onclick: () => act('land') }), costEl(c.land.cost)] : el('span', { style: { fontSize: '11px', fontWeight: 700 }, text: 'All bought ✨' }))));
     if (c.autoBuild !== undefined) { const box = el('input', { type: 'checkbox', checked: c.autoBuild, onchange: () => act('autobuild', { on: box.checked }) }); body.appendChild(el('label', { class: 'cv-auto', style: { fontSize: '12px', display: 'block', margin: '0 0 6px' } }, box, ' Orbital Assembly: crews go on with the next level by themselves.')); }
@@ -1826,16 +1827,16 @@ window.AeroCiv = function (A) {
     for (const b of c.buildings.filter(x => !x.done)) {
       const def = ST.BUILD[b.kind];
       const acts = el('div', { class: 'acts' });
-      if (!def.decor && b.level < ST.CFG.maxLevel) {
-        const cost = buildCost(def.cost, b.level + 1);
-        acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(b.againMs || buildMs(b.kind, b.level + 1))}`, title: b.againMs ? 'Raiders knocked this down. You built it before, so it goes back up quickly.' : '', onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
+      if (!def.decor && (b.level < ST.CFG.maxLevel || b.up)) {
+        const cost = b.up || buildCost(def.cost, b.level + 1);
+        acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1} · ${fmtDur(b.againMs || b.upMs || buildMs(b.kind, b.level + 1))}`, title: b.againMs ? 'Raiders knocked this down. You built it before, so it goes back up quickly.' : '', onclick: () => act('upgrade', { building: b.id }) }), costEl(cost));
       } else if (!def.decor) acts.append(el('span', { style: { fontSize: '11px', color: '#2f7d14', fontWeight: 700 }, text: 'Max level ✨' }));
       acts.append(el('button', { class: 'btn tiny silver', text: 'Remove', title: `Get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost`, onclick: async () => {
         const yes = await A.ask({ title: 'Remove building', label: `Remove your ${def.name}? You get back ${Math.round(ST.CFG.demolishRefund * 100)}% of what it cost. Type YES to confirm.`, ok: 'Remove' });
         if (yes && /^yes$/i.test(yes.trim())) act('demolish', { building: b.id });
       } }));
       yours.appendChild(el('div', { class: 'cv-row' + (window.AeroScene ? ' ph-bcard' : ''), 'data-b': b.id }, window.AeroScene && !PX() ? el('img', { class: 'ph-bimg', src: AeroScene.IMG(BLD_PHOTO[b.kind] || 'a43'), alt: '' }) : null, PX() ? el('div', { class: 'ic' }, pxImg('px-b-' + b.kind, 40)) : el('div', { class: 'ic', text: def.icon }),
-        el('div', { class: 'grow' }, el('b', { text: def.name + (def.decor ? '' : ` · Lv ${b.level}`) }), el('div', { text: effectText(b.kind, b.level, P) })), acts));
+        el('div', { class: 'grow' }, el('b', { text: def.name + (def.decor ? '' : ` · Lv ${b.level}`) }), el('div', { text: effectText(b.kind, b.level, P) }), b.lapse ? el('div', { class: 'cv-lapse', text: `Upkeep not paid: it works at level ${ST.LATE.from} until a day it is paid.` }) : null), acts));
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '10px 0 4px' }, text: 'Build something new' }));
     const grid = el('div', { class: 'cv-grid' });
@@ -1944,7 +1945,7 @@ window.AeroCiv = function (A) {
       const dep = b.dep != null ? P.deposits[b.dep] : null;
       const acts = el('div', { class: 'acts' });
       if (b.done) acts.appendChild(el('span', { style: { fontSize: '11px' }, text: '🏗️ building…' }));
-      else if (b.level < ST.CFG.maxLevel) { const cost = buildCost(ST.BUILD.mine.cost, b.level + 1); acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost)); }
+      else if (b.level < ST.CFG.maxLevel || b.up) { const cost = b.up || buildCost(ST.BUILD.mine.cost, b.level + 1); acts.append(el('button', { class: 'btn tiny green', disabled: busy || !canPay(cost), text: `⬆ Level ${b.level + 1}`, onclick: () => act('upgrade', { building: b.id }) }), costEl(cost)); }
       const rate = dep && b.level ? Math.round(ST.MINE[dep.res].rate * dep.rich * b.level * (ST.PTYPES[P.type].mine[dep.res] || 1) * d.powerEff * d.crewEff * (1 + ST.CFG.tiers[d.tier].bonus)) : 0;
       body.appendChild(el('div', { class: 'cv-row', 'data-b': b.id }, el('div', { class: 'ic', text: '⛏️' }),
         el('div', { class: 'grow' }, el('b', { text: `Mining Facility · Lv ${b.level}` }), el('div', { style: { margin: '3px 0' } }, 'Digging: ', sel),
@@ -2222,7 +2223,7 @@ window.AeroCiv = function (A) {
       const upd = () => { status.textContent = shipStatus(s); }; upd(); live.push(upd);
       const acts = el('div', { class: 'cv-sacts' });
       if (!s.mission) {
-        if (s.lvl < ST.CFG.maxLevel) { let cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])), U = ST.CFG.upMoney; if (U && s.lvl >= U.shipFrom) cost.money = (cost.money || 0) + Math.round(U.ship * (cost.metal || 0)); cost = cutCost(cost, perkOff('ship')); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
+        if (s.lvl < (s.top || ST.CFG.maxLevel)) { let cost = Object.fromEntries(Object.entries(c.cost).map(([k, v]) => [k, Math.max(1, Math.round(v * .6 * ST.CFG.shipUpgradeGrowth ** (s.lvl - 1)))])), U = ST.CFG.upMoney; if (U && s.lvl >= U.shipFrom) cost.money = (cost.money || 0) + Math.round(U.ship * (cost.metal || 0)); cost = s.up || cutCost(cost, perkOff('ship')); acts.append(el('button', { class: 'btn tiny green', disabled: !canPay(cost), text: `⬆ Level ${s.lvl + 1}`, onclick: () => shipAct('shipupgrade', { ship: s.id }) }), costEl(cost)); }
         const miss = Math.ceil(st.maxHp - s.hp);
         if (miss > 0) acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ metal: miss * ST.CFG.repairCostPerHp }), text: `🔧 Repair now · 🔩 ${miss * ST.CFG.repairCostPerHp}`, onclick: () => shipAct('shiprepair', { ship: s.id }) }));
         if (miss > 0) { const mc = Math.max(1, Math.ceil(miss * (ST.CFG.repairMoneyPerHp || 0.5))); acts.append(el('button', { class: 'btn tiny', disabled: !canPay({ money: mc }), title: 'Pay with Money instead of Metal', text: `🔧 Repair · 🪙 ${mc}`, onclick: () => shipAct('shiprepair', { ship: s.id, pay: 'money' }) })); }
@@ -3112,6 +3113,7 @@ window.AeroCiv = function (A) {
       const on = Object.entries(X.perks).filter(([, v]) => v > 0).map(([k, v]) => `${K.kinds[k].icon} ${Math.round(v * 100)}% ${K.perks[k].text}`);
       body.appendChild(el('div', { class: 'cv-sec cv-perks' }, el('h4', { text: '🪙 Where your Money works' }),
         el('p', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: K.stake ? `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next. Every share earns a part: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, plus a cut of the owner’s daily takings and a part of the business’s perk. Both grow with your stake: each 1,000 Money of shares gets ${(stakeStep(K.stake.cut) * 100).toFixed(1)}% of the takings, up to ${Math.round(K.stake.cut[K.stake.cut.length - 1][1] * 100)}% at ${fmtN(K.stake.cut[K.stake.cut.length - 1][0])}, and ${Math.round(stakeStep(K.stake.perk) * 100)}% of the perk, up to ${Math.round(K.stake.perk[K.stake.perk.length - 1][1] * 100)}%. Backer, Partner and Co-owner now only say how big a stake is. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` : `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, and Partners and Co-owners get a cut and a part of the perk. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` }),
+        ST.LATE ? el('p', { class: 'cv-mats', style: { fontSize: '12px', margin: '0 0 4px' }, text: `3. Every business also makes a material each day: Shipwrights make Alloy, Lab Supply businesses make Cores, Cantinas make Luxuries and Trading Posts make Contracts. The owner keeps all of it. Each shareholder gets a part on top, which grows with the stake, and a quarter of their Money cut is paid in that material instead. Building levels above 5, Wonders and ship levels above 5 need a mix of materials, so back the kinds of business you don’t run.` }) : null,
         el('p', { style: { fontSize: '12px', margin: 0, fontWeight: 700 }, text: on.length ? `Your perks: ${on.join(' · ')}` : K.stake ? 'No perks yet: open a business, or buy shares in another player’s business.' : 'No perks yet: open a business, or become a Partner in one.' })));
     }
     // ---- start a business
@@ -3219,7 +3221,7 @@ window.AeroCiv = function (A) {
           const r = el('div', { class: 'cv-tick live' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
             el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name}${b.owner && !b.mine ? ` · ${b.owner}` : ''}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
             el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: cls(db), text: ` ${pctTxt(db)}` }), el('small', { text: ` · week ${pctTxt(wb)}` }), spark(z.h, wb >= 0)),
-            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}` : b.owner && b.cut ? ` · your cut 🪙 ${fmtN(Math.round(b.take * b.cut))} a day (${(Math.round(b.cut * 1000) / 10)}% of its takings) and ${Math.round(b.part * 100)}% of its perk` : b.owner && !K.stake && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
+            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}` : b.owner && b.cut ? ` · your cut 🪙 ${fmtN(Math.round(b.take * b.cut * (lateMat(b) ? 1 - ST.LATE.swap : 1)))} a day (${(Math.round(b.cut * 1000) / 10)}% of its takings${lateMat(b) ? `, a quarter of it paid in ${R(lateMat(b)).name}` : ''})${lateMat(b) ? `, about ${R(lateMat(b)).icon} ${fmtN(Math.round(10 * lateMade(b) * ST.LATE.part * b.part) / 10)} ${R(lateMat(b)).name} a day` : ''} and ${Math.round(b.part * 100)}% of its perk` : b.owner && !K.stake && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
           if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny rescue', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => toast(`🚀 Help is on its way to ${b.name}.`)) })));
           else {
             const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
@@ -3258,7 +3260,7 @@ window.AeroCiv = function (A) {
     raf = requestAnimationFrame(step);
   }
   function hubTrade(body) {
-    const resKeys = Object.keys(ST.RES);
+    const resKeys = Object.keys(ST.RES).filter(k => !ST.RES[k].mat);
     const rows = (label) => {
       const wrap = el('div', { class: 'cv-trow' }, el('b', { text: label }));
       const list = [];
@@ -3507,7 +3509,26 @@ window.AeroCiv = function (A) {
   // =====================================================================
   // Tutorial (opened from the 📖 Tutorial button) and hover tips
   // =====================================================================
+  // stage 32: the late game in a colony: what levels above 5 cost each day, and its Wonder
+  function lateBox(c, d, P) {
+    const L = ST.LATE, W = L.wonders[P.type], box = el('div', { class: 'cv-sec cv-late' });
+    box.appendChild(el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: c.upkeep ? `Your buildings above level ${L.from} here cost ${fmtN(c.upkeep)} Money a day in upkeep. If you can’t pay it, they work at level ${L.from} until a day it is paid.` : `In a Thriving colony or better, buildings can go up to level ${L.top}. Each level above ${L.from} needs materials from businesses and costs ${L.upkeep} Money a day in upkeep.` }));
+    if (!W) return box;
+    const w = c.wonder, cost = L.wonderCost, thriving = d.tier >= 2;
+    const what = `It gives this colony ${W.text} and ${Math.round(L.wonderMoney * 100)}% more Money, for good.`;
+    box.appendChild(el('div', { class: 'cv-row cv-wonder' }, el('div', { class: 'ic', text: W.icon }), el('div', { class: 'grow' }, el('b', { text: `Wonder: ${W.name}` }),
+      el('div', { text: w && w.on ? `Finished. This colony has ${W.text} and ${Math.round(L.wonderMoney * 100)}% more Money.` : w ? `Being built. It is ready in ${fmtDur(Math.max(0, w.at - now()))}. ${what}` : `Each colony can build one Wonder, and it takes ${L.wonderHours / 24} days. ${what} It needs a mix of materials, so you will need shares in businesses that make the kinds you don’t.` })),
+      w ? null : el('div', { class: 'acts' }, el('button', { class: 'btn tiny green', disabled: !thriving || !canPay(cost), title: thriving ? '' : 'Your colony must be Thriving or better.', text: `${W.icon} Build it`, onclick: () => act('wonder') }), costEl(cost))));
+    return box;
+  }
+  // stage 32: the material a business makes, and about how much a day (from its takings)
+  const lateMat = b => ST.LATE && b && ST.LATE.matOf[b.kind];
+  const lateMade = b => (b.take > 0 ? Math.max(b.lvl || 1, Math.round(b.take / ST.LATE.per)) : 0);
   const RES_TIP = {
+    alloy: 'A late-game material made by Shipwrights. It is used for building levels above 5, Wonders and ship levels above 5. Buy shares in a Shipwright to get some.',
+    cores: 'A late-game material made by Lab Supply businesses. It is used for building levels above 5, Wonders and ship levels above 5. Buy shares in a Lab Supply to get some.',
+    luxury: 'A late-game material made by Cantinas. It is used for building levels above 5 and Wonders. Buy shares in a Cantina to get some.',
+    contracts: 'A late-game material made by Trading Posts. It is used for building levels above 5 and Wonders. Buy shares in a Trading Post to get some.',
     get food() { return 'Feeds your colonists. Grown on farms, and spent on seeds, Colony Pods and trades.' + (lit(8) ? ` ${lit(10) ? `Colonists eat every hour. If there is none left, they start to starve after ${LT().hungerGrace || 2} hours.` : `Colonists eat a little every hour, but never your last ${LT().mealReserve}.`} The nicer the colony, the more they eat. Harvests fill your food store up to ${me.foodCap}; each Resource Storage level makes room for ${LT().foodCapPerStorage} more. Food you already have is never taken away.` : '') + (lit(10) ? ' Feasts and supply orders use it too, and orders pay best for Food.' : ''); },
     energy: 'Made by Energy Generators. Most buildings, research and ships need some.',
     metal: 'Dug by mines. The main building material for buildings and ships.',

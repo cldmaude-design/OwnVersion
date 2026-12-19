@@ -147,6 +147,7 @@ m0 = { ...pa.res }; r = A('forge', { n: 2 }); check('the Alien Forge makes Titan
 // ---- every resource is asked for somewhere
 { const S = A('state', { static: true }).static, need = {}, add = c => { for (const k in c) need[k] = (need[k] || 0) + 1; };
   for (const k of ['BUILD', 'SHIPS', 'FARM_UP']) for (const x of Object.values(S[k])) add(x.cost); for (const t of S.TIER_COST) if (t) add(t.cost); for (const x of Object.values(me().deepNext)) add(x.cost);
+  if (S.LATE) { add(S.LATE.wonderCost); add(S.LATE.shipMat); for (const l of Object.values(S.LATE.mats)) add(Object.fromEntries(l.map(k => [k, 1]))); } // stage 32: materials go into levels 6 to 10, Wonders and ship levels 6 and 7
   check('every resource has at least two uses', Object.keys(S.RES).every(k => need[k] >= 2), need); }
 
 // ---- off below stage 24
