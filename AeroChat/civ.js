@@ -95,7 +95,8 @@ const CFG = {
   // 27 is citizen lives: families, homes, births and kids (CITIZEN-LIVES.md). Lowering lightStage to 26 switches it off.
   // 28 is moving people between your own colonies, for Money and Food (CITIZEN-MOVE.md). Lowering lightStage to 27 switches it off.
   // 29 is buying any amount at the Galaxy Market, the way stage 25 sells any amount (MARKET-BUY-ANY.md). Lowering lightStage to 28 switches it off.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 29,
+  // 30 gives colonies 24 hours without Food before anybody starves, instead of 2 (HUNGER-GRACE.md). Lowering lightStage to 29 switches it off.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 30,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -346,7 +347,9 @@ const CFG = {
   findChance: [0.4, 0.7, 1], // [0, 0, 0] a risky choice that worked brings home a find for the museum: 1, 2 and 3 stars
   findBubbles: 10,          // instead of a find, once that set is full
   // stage 10's own meal numbers (1 Food an hour, +10%) are left out: stage 24 already makes colonists eat more by colony tier (mealTier)
-  hungerGrace: 2,           // hours without Food before anybody dies. From stage 10 on they eat the last of it too: Carrot seeds are free
+  hungerGrace: 24,          // hours without Food before anybody dies (stage 30). From stage 10 on they eat the last of it too: Carrot seeds are free
+  hungerGraceOld: 2,        // the same before stage 30
+  hungerRemind: 6,          // stage 30: a reminder when this many hours of the grace are left
   starveRate: 0.05,         // [0] then this share of the colonists is lost per hour…
   starveFloor: 2,           // …but the last few hold on, so a colony can always recover
   hungerWarn: 4,            // hours of Food left when the owner gets a warning
@@ -1148,19 +1151,24 @@ function settle(planet, t = now()) {
   if (on(4) && col.farmUp.includes('replant')) autoHarvest(planet, t, auto ? crops : null);
   if (crops.n) logTo(col.owner, '🔁', `The Auto-Replanter on ${planet.name} brought in ${crops.n} crop${crops.n === 1 ? '' : 's'} before ${crops.n === 1 ? 'it' : 'they'} wilted: ${amtText(crops.got)}.`);
 }
+// Hours without Food before colonists start to starve: 24 from stage 30 on, 2 before. A colony that was already hungry keeps its hours,
+// so the 24 count from when its Food ran out, and anybody already lost stays lost.
+const hungerGrace = () => (on(30) ? CFG.hungerGrace : CFG.hungerGraceOld);
+const hrsText = n => `${n} hour${n === 1 ? '' : 's'}`;
 // Stage 10: first the hours with a meal, then the hours without. Meals only count for a day after the owner was last here, so a long holiday never starves anybody.
 function starve(planet, owner, fed, without) {
   const col = planet.colony, was = Math.max(0, (col.hungry || 0) - 2 * fed), now2 = was + without; // they recover twice as fast as they get hungry
   col.hungry = round(now2, 4);
   if (!now2) { col.starved = 0; return; }
-  const deadly = Math.max(0, now2 - Math.max(was, CFG.hungerGrace));
+  const grace = hungerGrace(), deadly = Math.max(0, now2 - Math.max(was, grace));
+  if (on(30) && was < grace - CFG.hungerRemind && now2 >= grace - CFG.hungerRemind && now2 < grace) logTo(col.owner, '🍽️', `Colonists on ${planet.name} have had no Food for ${hrsText(Math.floor(now2))}. They start to starve in about ${hrsText(Math.max(1, Math.round(grace - now2)))} unless they get some. Space Carrot seeds are free.`, true);
   let left = Math.max(Math.min(col.pop, CFG.starveFloor), col.pop * Math.exp(-CFG.starveRate * deadly));
   if (on(27) && col.folk) left = Math.max(left, Math.min(col.pop, folkFloor(planet))); // stage 27: hunger never takes kids or the last grown-up, the same as raids
   const lost = col.pop - left;
   if (lost <= 0) return;
   const before = col.starved || 0;
   col.pop = round(left, 3); col.starved = before + lost; owner.starved = round((owner.starved || 0) + lost, 3);
-  if (before < 1 && col.starved >= 1) logTo(col.owner, '💀', `Colonists on ${planet.name} are starving! Plant Space Carrots, the seeds are free.`, true);
+  if (before < 1 && col.starved >= 1) logTo(col.owner, '💀', `Colonists on ${planet.name} are starving after ${hrsText(grace)} without Food. Some of them are lost every hour until they have Food again. Plant Space Carrots: the seeds are free.`, true);
   if (on(27) && col.folk) folkStarve(planet);
 }
 // Colonies share one stockpile, so they are worked out hour by hour side by side: no colony eats a whole night's Food before the others get any.
@@ -1171,7 +1179,7 @@ function settleMeals(keys, t = now()) {
     const from = Math.max(t - 48 * H, Math.min(...homes.map(pl => pl.colony.t)));
     if (t - from >= H) { did = true; for (let q = from + H; q < t; q += H) for (const pl of homes) if (pl.colony.t < q) settle(pl, q); for (const pl of homes) settle(pl, t); }
     const eats = t < (p.seen || 0) + CFG.offlineHours * H ? homes.reduce((a, pl) => a + pl.colony.pop * mealEats(derive(pl).tier), 0) : 0, hours = eats ? (p.res.food || 0) / eats : Infinity;
-    if (hours < CFG.hungerWarn && !p.foodWarned) { p.foodWarned = true; did = true; logTo(key, '🍽️', p.res.food > 0 ? `Your colonists have Food for about ${Math.max(1, Math.round(hours))} more hour${Math.round(hours) > 1 ? 's' : ''}. After that they go hungry.` : 'Your colonists have nothing to eat! Harvest or plant something soon.', true); }
+    if (hours < CFG.hungerWarn && !p.foodWarned) { p.foodWarned = true; did = true; logTo(key, '🍽️', p.res.food > 0 ? `Your colonists have Food for about ${hrsText(Math.max(1, Math.round(hours)))} more. If it runs out, they start to starve after ${hrsText(hungerGrace())} without any.` : `Your colonists have run out of Food. They start to starve after ${hrsText(hungerGrace())} without any, so harvest or plant something soon. Space Carrot seeds are free.`, true); }
     else if (hours > CFG.hungerWarn * 2 && p.foodWarned) p.foodWarned = false;
   }
   return did;
@@ -3730,7 +3738,7 @@ function colonyView(planet, viewerKey) {
   if (own) {
     if (on(28) && v.folk) v.move = moveView(planet);
     if (on(10)) v.feast = { until: feasting(col) ? col.feast : 0, cost: feastCost(col), hours: CFG.feastHours, bonus: CFG.feastBonus };
-    if (on(10)) v.hunger = { hours: col.hungry || 0, grace: CFG.hungerGrace, rate: CFG.starveRate, floor: CFG.starveFloor };
+    if (on(10)) v.hunger = { hours: col.hungry || 0, grace: hungerGrace(), rate: CFG.starveRate, floor: CFG.starveFloor };
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
     if (on(11)) v.orders = holding(planet, () => ordersPage(planet));
     if (on(19)) { v.guards = !!col.guards; if (col.calmTo > now()) v.calmTo = col.calmTo; }
@@ -3861,7 +3869,7 @@ function staticView() {
     S.SETS = each(SETS, ({ perk, ...g }) => g); S.FINDS = { chance: CFG.findChance, bubbles: CFG.findBubbles };
     S.ORDER = { helps: CFG.orderHelps, bubbles: CFG.orderBubbles, perDay: CFG.ordersPerDay, worth: CFG.orderWorth, money: CFG.orderMoney };
     S.CROPS = each(CROPS, c => ({ ...c })); for (const k of Object.keys(CROPS)) if (CROP_OLD[k]) S.CROPS[k].old = true; else S.CROPS[k].job = CROP_JOB[k];
-    S.CFG.light = { ...S.CFG.light, mealReserve: 0 }; // from stage 10 they eat the last Food too
+    S.CFG.light = { ...S.CFG.light, mealReserve: 0, hungerGrace: hungerGrace() }; // from stage 10 they eat the last Food too, and starve after this many hours without
   } else {
     S.COSMETICS = Object.fromEntries(Object.entries(COSMETICS).filter(([k]) => !MUSEUM_GIFTS.includes(k)));
     const { museum: _, ...skies } = THEMES; S.THEMES = skies;

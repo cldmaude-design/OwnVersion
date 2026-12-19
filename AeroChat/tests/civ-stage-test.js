@@ -118,7 +118,7 @@ const RULES = { // rule: [its stage, is it on?]
   'the museum': [26, g => { const h = g.N('hub').hub, S = g.N('state', { static: true }).static; return !!h.museum && !!S.SETS && !!S.COSMETICS['flag:museum'] && !!S.THEMES.museum; }],
   'museum perks': [26, g => { const a = civ._derive(g.home).defense; g.W.museum = { finds: {}, done: { camp: 1 } }; const b = civ._derive(g.home).defense; g.W.museum = { finds: {}, done: {} }; return b > a; }],
   'feasts': [26, g => { reset(g, BASE); g.pn.res.food = 5000; return !g.N('feast', { planet: g.home.id }).error; }],
-  'starving': [26, g => { reset(g, BASE); g.home.colony.hungry = 5; g.home.colony.pop = 20; g.pn.res.food = 0; g.pn.seen = clock; g.home.colony.t = clock - 3 * H; if (g.W.light.start[10]) g.W.light.start[10] = clock - 99 * H; civ._settle(g.home); const v = g.home.colony.pop < 19; delete g.home.colony.hungry; return v; }],
+  'starving': [26, g => { reset(g, BASE); g.home.colony.hungry = 30; g.home.colony.pop = 20; g.pn.res.food = 0; g.pn.seen = clock; g.home.colony.t = clock - 3 * H; if (g.W.light.start[10]) g.W.light.start[10] = clock - 99 * H; civ._settle(g.home); const v = g.home.colony.pop < 19; delete g.home.colony.hungry; return v; }],
   'every crop has a job on its card': [26, g => { const S = g.N('state', { static: true }).static; return Object.values(S.CROPS).every(c => c.job); }],
   'project perks': [7, g => { g.W.perks = { colonies: 1 }; const a = g.N('state').me.maxColonies; g.W.perks = {}; return a > g.N('state').me.maxColonies; }],
   'softer raids on small players': [11, g => { reset(g, [['dome', 1], ['solar', 1]]); const i = civ._spawn(g.home.id, 'blob'); return i.ease < 1; }],
@@ -147,12 +147,13 @@ const RULES = { // rule: [its stage, is it on?]
     (g.home.colony.folk || []).forEach((p, k) => Object.assign(p, k < 2 ? { age0: 30, t0: clock, born: null } : { age0: 0, t0: clock, born: clock, parents: [] })); civ._settle(g.home);
     const v = g.home.colony.pop >= 4 && (g.home.colony.lost || []).some(x => x.cause === 'hunger'); delete g.home.colony.hungry; return v; }],
   'moving: a shuttle between your own colonies, for Money and Food': [28, g => { reset(g, BASE); return !!g.N('colony', { planet: g.home.id }).colony.move && !/Unknown request/.test(g.N('move', { planet: g.home.id, to: 'nowhere', n: 1 }).error || ''); }],
+  '24 hours without Food before starving': [30, g => { reset(g, BASE); g.home.colony.hungry = 5; g.home.colony.pop = 20; g.pn.res.food = 0; g.pn.seen = clock; g.home.colony.t = clock - 3 * H; if (g.W.light.start[10]) g.W.light.start[10] = clock - 99 * H; civ._settle(g.home); const h = (g.N('colony', { planet: g.home.id }).colony || {}).hunger, v = g.home.colony.pop >= 20 && !!h && h.grace === 24; delete g.home.colony.hungry; return v; }],
   'buying any amount at the Market': [29, g => { reset(g, BASE); const it = (g.N('state').me.market || { items: [] }).items.find(x => x.res === 'metal'); return !!it && 'buyMax' in it; }],
   'patrol weeks after the month': [15, g => { const s = g.N('hub').hub.season; return !!s && s.weeks.some(w => w.patrol); }],
   'the Hive Ark, the monument and Hero': [14, g => { const b = g.N('state', { static: true }).static, s = g.N('hub').hub.season; return !!(b.ARK || b.COSMETICS['flag:ark'] || b.THEMES.starfall || 'ark' in g.N('state').me || (s && s.ranks[3].open) || !/Unknown request/.test(g.N('monument').error || '')); }],
   'the twists and the new paint in the rule book': [12, g => { const b = g.N('state', { static: true }).static; return !!(b.TWISTS || b.PAINTS.crimson || b.COSMETICS['flag:storm'] || b.THEMES.ion); }],
 };
-for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25, 26, 27, 28, 29]) {
+for (const s of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 24, 25, 26, 27, 28, 29, 30]) {
   const g = go(s), wrong = Object.entries(RULES).filter(([, [from, f]]) => !!f(g) !== s >= from).map(([n]) => n);
   check(`stage ${s}: ${Object.values(RULES).filter(([from]) => s >= from).length} of ${Object.keys(RULES).length} rules on, the later ones off`, !wrong.length, wrong.join(', '));
 }

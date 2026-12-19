@@ -1,27 +1,27 @@
 @echo off
-rem Sends Star Colonies stage 26 (Research Labs, expeditions, the museum, hunger)
-rem stage 27 (citizen lives), stage 28 (moving people between your colonies)
-rem and stage 29 (buying any amount at the Galaxy Market)
-rem live together as one update, without Claude Code.
+rem Sends Star Colonies stage 29 (buying any amount at the Galaxy Market) and
+rem stage 30 (24 hours without Food before colonists starve, and clearer
+rem What's new notes) live together as one update, without Claude Code.
+rem Stages 26, 27 and 28 are already live.
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
 rem run the quick node tests, show what differs, ask, send, check the page.
-rem It copies every file that changed since the live build fa9b6f9, so it also
-rem tidies up the half-copied files from the earlier citizen lives try.
+rem It copies every file that changed since the live build fffe416 (stages 26 to 28).
+rem If stage 29 is already live, its files are simply copied again unchanged.
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title Send labs and citizens live
+title Send Star Colonies stages 29 and 30 live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/project-thread-0g10dx"
-set "BASE=fa9b6f9"
+set "BRANCH=claude/project-thread-bcj3az"
+set "BASE=fffe416"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
 set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send labs and citizens live  -  Star Colonies stages 26 to 29
+echo   Send Star Colonies stages 29 and 30 live
 echo ============================================================
 echo.
 
@@ -52,8 +52,8 @@ if not defined STAMP (
   echo   STOPPED: could not make a date stamp with node.
   goto :end
 )
-set "WORK=%TEMP%\labs-citizens-%STAMP%"
-set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-labs-citizens-%STAMP%"
+set "WORK=%TEMP%\stars-29-30-%STAMP%"
+set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stages-29-30-%STAMP%"
 
 echo [2/7] Downloading %BRANCH% from GitHub...
 if exist "%WORK%" rd /s /q "%WORK%"
@@ -92,8 +92,6 @@ if defined FAILED (
   goto :end
 )
 echo   Copied %COUNT% file^(s^). Files that were new are listed in new-files.txt in the backup folder.
-echo   If you ran the earlier citizen lives file, its backup folder
-echo   aero-chat-backup-before-citizens-... still has the files from before both tries.
 echo.
 
 rem ---- 4. Quick tests ------------------------------------------------------------
@@ -112,8 +110,7 @@ echo.
 
 rem ---- 5. Dry run ----------------------------------------------------------------
 echo [5/7] Comparing with the live server. Nothing is sent yet...
-echo   Expect: civ.js, server.js, whatsnew.js, public/art.js, public/civ-ui.js,
-echo   public/index.html and the museum, kid and baby pictures.
+echo   Expect: civ.js, whatsnew.js and public/civ-ui.js.
 echo.
 pushd "%DEPLOY%"
 node tools\sync.js
@@ -129,9 +126,9 @@ echo.
 
 rem ---- 6. Ask --------------------------------------------------------------------
 echo [6/7] Before you send:
-echo   - Hunger comes with this update. Colonies with no Food start losing
-echo     colonists 2 hours after it goes live. Kids and the last grown-up are
-echo     always safe. Space Carrot seeds are free.
+echo   - After this update, colonies with no Food lose nobody for 24 hours.
+echo     A colony that is already out of Food counts its 24 hours from when
+echo     its Food ran out. Colonists already lost do not come back.
 echo   - Sending restarts the chat for everyone for a few seconds.
 echo     The server's data is backed up first.
 echo.
@@ -167,8 +164,8 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stages 26, 27, 28 and 29 are live. Sign in and check the What's new
-  echo   window, the People tab and its Move box, expeditions on the Star Map and the Hub.
+  echo   DONE. Stages 29 and 30 are live. Sign in and check the What's new window,
+  echo   the buy box at the Galaxy Market and the Food line on a colony's Overview.
   goto :cleanup
 )
 

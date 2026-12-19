@@ -4,42 +4,52 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'hunger24-1', at: Date.parse('2026-12-19T08:00:00Z'), icon: '🍽️', title: 'Colonists can now go 24 hours without Food',
+    points: [
+      'If your Food runs out, your colonists now have 24 hours to get more before anyone starves. Until now they had only 2 hours.',
+      'The 24 hours start when your Food runs out. A colony that was already going without Food keeps the hours it has used, and colonists who were already lost do not come back.',
+      'You get a message when your Food is running low, and a reminder 6 hours before your colonists start to starve. The colony screen shows how long is left.',
+      'Once your colonists have Food again, they recover from hunger twice as fast as they got hungry.',
+      'Colonists only eat and go hungry during the first day after you last played. After that, the clock stops until you come back.',
+    ],
+  },
+  {
     id: 'buyany-1', at: Date.parse('2026-12-19T07:00:00Z'), icon: '🪙', title: 'Buy any amount at the Market',
     points: [
-      'At the 🪙 Galaxy Market you can now buy any amount, not just a whole lot. Type how much you want, or press Max.',
-      'Twice as much costs twice as much: each piece costs its share of the lot\'s price, rounded up to whole Money.',
-      'The Market still sells you as much as before each day: the lots left, counted in single pieces.',
-      'Every buy lifts the price for everybody by its share of a lot, and Alien Tech still can\'t be bought.',
+      'At the 🪙 Galaxy Market you can now buy any amount of a good, not only whole lots. Type the amount you want, or press Max to buy as much as you can.',
+      'Every piece costs the same however much you buy, so twice as much costs twice as much. Each purchase is rounded up to whole Money.',
+      'The Market sells you the same total amount each day as before. It is now counted in single pieces instead of lots.',
+      'Every purchase raises the price a little for everyone, more for bigger purchases. Alien Tech still cannot be bought.',
     ],
   },
   {
     id: 'move-1', at: Date.parse('2026-12-19T06:00:00Z'), icon: '🚚', title: 'Move people to your other colonies', open: 'people',
     points: [
-      'Send a family, kids and all, or up to 6 grown-ups to another of your colonies by shuttle. Find it in the 👪 People tab.',
-      'It costs Money and Food for each person: 🪙 75 per grown-up, or half an hour of your Money income if that is more, and 🌽 20. Kids travel at half price.',
-      'Grown-ups start work as soon as they land, so it is the quick way to staff a new colony. A baby takes 12 hours to start work.',
-      'The new colony needs a free home for them, and the old one keeps at least 2 colonists, with a grown-up.',
-      'Nobody can move while raiders are on their way to either colony, and you can have 2 shuttles flying at once.',
+      'You can now send a family, kids included, or up to 6 grown-ups to another of your colonies by shuttle. You will find this in the 👪 People tab.',
+      'Each grown-up costs 🪙 75 Money, or half an hour of your Money income if that is more, plus 🌽 20 Food. Kids travel at half price.',
+      'Grown-ups start working as soon as they land, so moving people is the quickest way to staff a new colony. A baby starts working when it turns 12, which takes 12 hours.',
+      'The colony they move to needs a free home for them. The colony they leave always keeps at least 2 colonists, including a grown-up.',
+      'Nobody can move while raiders are on their way to either colony. You can have up to 2 shuttles flying at the same time.',
     ],
   },
   {
     id: 'citizens-1', at: Date.parse('2026-12-19T05:00:00Z'), icon: '👪', title: 'Your colonists have lives now', open: 'people',
     points: [
-      'Every colonist has a name, an age, a family and a home. Each Habitat Dome level is one family\'s home. Meet them in the new 👪 People tab.',
-      'New colonists are born now, to families with room at home. Build more dome levels to make room for babies.',
-      'Kids grow up fast: 1 colony year is 1 hour, and they start work at 12.',
-      'Kids are always safe in raids and are fed first when Food runs out. Raid reports name the grown-ups who were lost.',
+      'Every colonist now has a name, an age, a family and a home. Meet them in the new 👪 People tab.',
+      'Each level of a Habitat Dome is a home for one family. Babies are born to families that have room at home, so build more dome levels to make room for them.',
+      'Kids grow up fast: one year of their life takes one hour, and they start working at age 12.',
+      'Raiders never take kids, and when Food runs out the kids are fed first. Raid reports now name the grown-ups who were lost.',
       'Kids and babies have their own look, and each family wears its own suit colour.',
     ],
   },
   {
     id: 'labs-1', at: Date.parse('2026-12-19T04:59:00Z'), icon: '🔬', title: 'Expeditions, the museum and Research Labs',
     points: [
-      'Signals show up on the Star Map. Send ships on expeditions and pick what they do when something happens.',
-      'Fill supply orders at the Hub, collect finds for the discovery museum and throw feasts.',
-      'If your Food runs out, colonists start to starve after 2 hours, so keep some crops growing. Space Carrot seeds are free.',
-      'Research Labs make all your research faster, and the top research tiers need a lot more Science.',
-      'The top building levels take much longer. A level that raiders knocked down goes back up at the old speed.',
+      'Signals now appear on the Star Map. Send ships on expeditions to them, and choose what your crew does when something happens on the way.',
+      'You can fill supply orders at the Hub, collect finds from expeditions for the discovery museum, and throw feasts in your colonies.',
+      'Your colonists now eat Food every hour. If your Food runs out, they start to starve after 24 hours without any, so keep some crops growing. Space Carrot seeds are free.',
+      'Research Labs make all of your research faster. The highest research tiers now need a lot more Science.',
+      'The highest building levels now take much longer to build. A level that raiders knocked down is rebuilt at the old, faster speed.',
     ],
   },
 ];

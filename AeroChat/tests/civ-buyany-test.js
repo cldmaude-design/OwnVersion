@@ -54,7 +54,7 @@ const withPost = it('metal'); delete W.exch.biz.zz;
 check('a Trading Post of yours makes every piece cheaper', withPost.buyRate < i0.buyRate && withPost.buyRate > i0.rate, [withPost.buyRate, i0.buyRate]);
 
 // ---------- what's new ----------
-check('a What’s new note about it, at the top', NEWS[0].id === 'buyany-1' && /any amount/i.test(NEWS[0].title) && NEWS[0].points.length >= 2, NEWS[0].id);
+{ const BA = NEWS.find(e => e.id === 'buyany-1'); check('a What’s new note about it (stage 30 put its own on top)', !!BA && /any amount/i.test(BA.title) && BA.points.length >= 2); }
 
 // ---------- stage 28 ----------
 CFG.lightStage = 28; refill(); r = N('market', { res: 'metal', n: 5 });
