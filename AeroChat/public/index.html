@@ -1112,6 +1112,22 @@
   function flashWin(w) { w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); }
 
   // A small form dialog (window.prompt doesn't work in the desktop app).
+  // What's new: the updates since this player last read it, shown once after signing in (notes live in whatsnew.js)
+  function showWhatsNew(list) {
+    const lines = list.reduce((n, e) => n + 2 + e.points.length * 1.7, 0);
+    const { el: w } = makeWindow('whatsnew', { title: '✨ What’s new in AeroChat', width: 440, height: Math.min(innerHeight - 40, 150 + lines * 20), x: innerWidth / 2 - 220, y: 70 });
+    const body = el('div', { class: 'body', style: { overflowY: 'auto', flex: '1', background: 'rgba(255,255,255,.82)' } });
+    for (const e of list) body.append(
+      el('h4', { style: { margin: '2px 0 2px', color: 'var(--aqua-deep)', fontSize: '15px' }, text: `${e.icon} ${e.title}` }),
+      el('div', { style: { fontSize: '11px', color: 'var(--ink-soft)', marginBottom: '4px' }, text: new Date(e.at).toLocaleDateString([], { month: 'long', day: 'numeric' }) }),
+      el('ul', { style: { margin: '0 0 10px', paddingLeft: '18px', fontSize: '13px' } }, e.points.map(t => el('li', { style: { marginBottom: '4px' }, text: t }))));
+    const go = list.find(e => e.open === 'people');
+    const foot = el('div', { style: { display: 'flex', gap: '6px', justifyContent: 'flex-end', padding: '8px 12px', background: 'rgba(255,255,255,.9)' } },
+      go && civ ? el('button', { class: 'btn small', text: '👪 Meet your colonists', onclick: () => { w.close(); civ.openPeople(); } }) : null,
+      el('button', { class: 'btn small green', text: 'Got it', onclick: () => w.close() }));
+    w.append(body, foot);
+    api('whatsnew.seen', {}, { quiet: true }); // shown once: it won't come back at the next sign-in
+  }
   function ask({ title, label, value = '', placeholder = '', multiline = false, ok = 'OK', extra = null }) {
     return new Promise(resolve => {
       const id = 'ask' + Math.random();
@@ -1443,6 +1459,7 @@
     } else if (S.status !== 'available' || S.mood) {
       api('status', { status: S.status, away: S.away, mood: S.mood }, { quiet: true }); // restore after reconnect
     }
+    if (first && (d.whatsNew || []).length) setTimeout(() => showWhatsNew(d.whatsNew), 900);
     for (const m of d.offline || []) {
       const w = openIM(m.from);
       addIMLine(w, m, `sent ${fmtDate(m.ts)} ${fmtTime(m.ts)} while you were offline`);

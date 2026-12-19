@@ -86,7 +86,7 @@ const CFG = {
   // --- the ultralight update (ULTRALIGHT-UPDATE.md). It goes live in stages: the rules of later stages are off, and their buttons hidden. ---
   // 1 look only, 2 raids, 3 factions, 4 farming, 5 choices, 6 Bubbles and pet, 7 projects, 8 war economy. 9 and 10 are reserved (stagesOff).
   // 11 to 14 are the weeks of month 1 (MONTH): 11 ranks, goals and standing orders, 12 elite raids, 13 colony roles, 14 the Hive Ark. See on(). Tests can override it with AEROCHAT_LIGHT_STAGE.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 25,
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 26, // 26: citizen lives (families, homes, births, kids)
   stagesOff: [9, 10],       // never on, whatever lightStage says
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
   // Every rule has a dial here; the value in brackets switches it off.
@@ -1352,6 +1352,7 @@ function tourReturn(p, key, s, ms, t) {
   if (home && home.colony && home.colony.owner === key) {
     settle(home, t);
     const room = Math.max(0, derive(home).housing - home.colony.pop), back = Math.min(ms.tourists, room);
+    if (on(26)) folkTourBack(home, ms.folk, back); // the same people come home, not new babies
     home.colony.pop = round(home.colony.pop + back, 3);
     logTo(key, '🛳️', `${s.name} brought ${back} happy tourists home to ${home.name}.${back < ms.tourists ? ' ' + (ms.tourists - back) + ' found no room and moved away.' : ''}`);
   } else logTo(key, '🛳️', `${s.name} came back, but its tourists’ home colony is gone. They settled somewhere else.`);
@@ -1629,8 +1630,10 @@ function resolveInvasion(inv) {
     } else {
       // 3) colonists killed
       const killed = prepIs(inv) === 'shelter' ? 0 : Math.min(Math.max(0, col.pop - 1), Math.floor(col.pop * (CFG.raidPopLoss[0] + CFG.raidPopLoss[1] * sev) * (m.fortify ? 0.5 : 1)));
-      col.pop = round(col.pop - killed, 3);
-      report.killed = killed;
+      const fk = on(26) ? folkKill(planet, killed, inv.faction) : { n: killed }; // stage 26: kids are safe, raids only take grown-ups
+      col.pop = round(col.pop - fk.n, 3);
+      report.killed = fk.n;
+      if (on(26)) Object.assign(report, { lostFolk: fk.lost, kidsSafe: fk.kidsSafe, kidsMoved: fk.moved });
       // 4) buildings knocked down a level (outposts can lose them entirely; the home always keeps level 1)
       const hits = on(24) ? lossHits(inv, col, sev * (m.fortify ? 0.5 : 1), soft) : (on(2) && away) || part ? 0 : Math.max(1, Math.round(CFG.raidBuildingHits * sev * (m.fortify ? 0.5 : 1)));
       const damaged = [];
@@ -3039,6 +3042,136 @@ function citizensOf(pl, all = false) {
   for (let i = 0; i < (all ? n : Math.min(n, 30)); i++) out.push({ id: pl.id + '-' + i, name: FIRST[Math.floor(r() * FIRST.length)] + ' ' + LAST[Math.floor(r() * LAST.length)], trait: keys[Math.floor(r() * keys.length)], colony: pl.name });
   return out;
 }
+// ---------- citizen lives (stage 26) ----------
+// Every colonist is a person with a home, a family and an age. Nobody arrives from nowhere any more: every new colonist
+// is born, to a grown-up in a home with room. Kids grow 1 year an hour and start work at 12. Raids only take grown-ups.
+// The numbers (pop, growth per hour, housing, crew) are exactly today's: this only names, sorts and ages them.
+const FOLK = { workAge: 12, yearMs: 3600000, homeCap: 6 };
+function folkHomes(pl) {
+  const col = pl.colony, d = derive(pl), out = [];
+  const pods = Math.max(1, Math.ceil(CFG.basePop / FOLK.homeCap));
+  for (let i = 0; i < pods; i++) out.push({ label: 'Landing pod', icon: '🏠' });
+  col.buildings.filter(b => b.kind === 'dome').forEach((b, n) => { for (let l = 1; l <= b.level; l++) out.push({ label: `Dome ${n + 1}, level ${l}`, icon: '🏠' }); });
+  while (out.length * FOLK.homeCap < d.housing) out.push({ label: 'Spare rooms', icon: '🏠' });
+  return out;
+}
+const folkAge = (p, t = now()) => { const yrs = (t - p.t0) / FOLK.yearMs; return p.age0 < FOLK.workAge ? Math.floor(Math.min(p.age0 + yrs, FOLK.workAge + Math.max(0, p.age0 + yrs - FOLK.workAge) / 24)) : Math.floor(p.age0 + yrs / 24); };
+const isKid = (p, t) => folkAge(p, t) < FOLK.workAge;
+const fullName = p => `${p.first} ${p.last}`;
+function folkPerson(r, home, last, age0, t) {
+  const keys = Object.keys(TRAITS);
+  return { id: 'f' + Math.floor(r() * 1e9).toString(36), first: FIRST[Math.floor(r() * FIRST.length)], last, age0, t0: t, home, trait: keys[Math.floor(r() * keys.length)], born: age0 === 0 ? t : null };
+}
+// a quiet line in the colony log: births happen about 3 times an hour, too often for a popup each
+function folkLog(key, icon, text) { const p = world.players[key]; if (!p) return; p.log.unshift({ ts: now(), icon, text, alert: false }); p.log.length = Math.min(p.log.length, CFG.logMax); }
+function syncFolk(pl) {
+  const col = pl.colony, t = now(), homes = folkHomes(pl), r = rng(hashStr(pl.id + ':folk:' + (col.folkN || 0) + ':' + (col.folk ? col.folk.length : 0)));
+  const n = Math.max(1, Math.floor(col.pop));
+  const inHome = h => col.folk.filter(p => p.home === h).length, bigsIn = h => col.folk.filter(p => p.home === h && !isKid(p, t));
+  if (!col.folk) { // first time (a new colony, or one from before this feature): everyone here is a grown-up, in families
+    col.folk = []; col.lost = col.lost || [];
+    let h = 0;
+    while (col.folk.length < n) {
+      const last = LAST[Math.floor(r() * LAST.length)], size = Math.min(n - col.folk.length, 2 + Math.floor(r() * 3));
+      for (let i = 0; i < size; i++) col.folk.push(folkPerson(r, Math.min(h, homes.length - 1), last, 20 + Math.floor(r() * 40), t));
+      h++;
+    }
+  }
+  for (const p of col.folk) if (p.home >= homes.length) p.home = homes.map((_, k) => k).find(k => inHome(k) < FOLK.homeCap) ?? 0; // a lost dome: move in where there's room
+  // fewer colonists than people (housing shrank, a dome was knocked down): grown-ups without kids at home move away first, never kids
+  while (col.folk.length > n) {
+    const bigs = col.folk.filter(p => !isKid(p, t)), lone = bigs.filter(p => !col.folk.some(q => q.home === p.home && isKid(q, t)) || bigsIn(p.home).length > 1);
+    const p = (lone.length ? lone : bigs.length ? bigs : col.folk).slice(-1)[0];
+    col.folk.splice(col.folk.indexOf(p), 1); folkLog(col.owner, '🧳', `${fullName(p)} found no room on ${pl.name} and moved away.`);
+  }
+  // every new colonist is a baby, born to a grown-up in a home with room
+  while (col.folk.length < n) {
+    col.folkN = (col.folkN || 0) + 1;
+    let fam = homes.map((_, h) => h).filter(h => inHome(h) < FOLK.homeCap && bigsIn(h).length);
+    if (!fam.length) { // the grown-ups' homes are full: a couple (or one grown-up) moves into an empty home first
+      const empty = homes.map((_, h) => h).find(h => inHome(h) === 0);
+      if (empty == null) break; // no room at all: can't happen while pop < housing, but never make a baby with no home
+      const from = homes.map((_, h) => h).filter(h => bigsIn(h).length).sort((a, b) => inHome(b) - inHome(a))[0], movers = bigsIn(from).slice(-2);
+      movers.forEach(p => { p.home = empty; }); folkLog(col.owner, '🏠', `${movers.map(fullName).join(' and ')} moved into a home of their own (${homes[empty].label}).`);
+      fam = [empty];
+    }
+    const h = fam.sort((a, b) => inHome(a) - inHome(b))[0], parents = bigsIn(h).slice(0, 2), b = folkPerson(r, h, parents[0].last, 0, t);
+    b.parents = parents.map(p => p.first);
+    col.folk.push(b);
+    folkLog(col.owner, '🍼', `${fullName(b)} was born on ${pl.name}, to ${b.parents.join(' and ')}.`);
+  }
+  for (const p of col.folk) if (p.age0 < FOLK.workAge && !p.grown && !isKid(p, t)) {
+    p.grown = t;
+    const job = folkJobs(pl)[p.id];
+    logTo(col.owner, '🎂', `${fullName(p)} turned ${FOLK.workAge} and started work${job ? ' at the ' + job : ''}.`);
+    const empty = homes.map((_, k) => k).find(k => inHome(k) === 0);
+    if (empty != null) { p.home = empty; folkLog(col.owner, '🏠', `${fullName(p)} moved into a home of their own (${homes[empty].label}).`); }
+  }
+  return homes;
+}
+function folkJobs(pl) {
+  const col = pl.colony, t = now(), out = {}, slots = [];
+  for (const b of col.buildings) { const c = (BUILD[b.kind].crew || 0) * b.level; for (let i = 0; i < c; i++) slots.push(BUILD[b.kind].name); }
+  let k = 0;
+  for (const p of col.folk || []) if (!isKid(p, t) && k < slots.length) out[p.id] = slots[k++];
+  return out;
+}
+// kids left with no grown-up at home move in with a family that has room
+function folkOrphans(pl) {
+  const col = pl.colony, t = now(), homes = folkHomes(pl), moved = [];
+  for (let h = 0; h < homes.length; h++) {
+    const here = col.folk.filter(p => p.home === h);
+    if (!here.length || here.some(p => !isKid(p, t))) continue;
+    const to = homes.map((_, k) => k).filter(k => k !== h && col.folk.some(p => p.home === k && !isKid(p, t)) && col.folk.filter(p => p.home === k).length + here.length <= FOLK.homeCap)[0];
+    if (to == null) continue;
+    here.forEach(p => { p.home = to; });
+    moved.push(`${here.map(p => p.first).join(' and ')} moved in with the ${col.folk.find(p => p.home === to && !isKid(p, t)).last} family`);
+  }
+  return moved;
+}
+// raids take grown-ups only; returns who was lost
+function folkKill(pl, killed, faction) {
+  const col = pl.colony, t = now(); syncFolk(pl);
+  const adults = col.folk.filter(p => !isKid(p, t)), take = [];
+  const n = Math.min(killed, Math.max(0, adults.length - 1));
+  for (let i = 0; i < n; i++) take.push(adults.splice(Math.floor(rand() * adults.length), 1)[0]);
+  col.folk = col.folk.filter(p => !take.includes(p));
+  const lost = take.map(p => ({ name: fullName(p), trait: TRAITS[p.trait].name, age: folkAge(p, t), kids: col.folk.filter(q => isKid(q, t) && q.last === p.last && (q.parents || []).includes(p.first)).map(q => `${q.first} (${folkAge(q, t)})`), ts: t, faction: FACTIONS[faction].name }));
+  col.lost = [...lost, ...(col.lost || [])].slice(0, 12);
+  return { n, lost, kidsSafe: col.folk.filter(p => isKid(p, t)).length, moved: folkOrphans(pl) };
+}
+// tourists: grown-ups go, kids stay home; a home with kids keeps at least one grown-up
+function folkTourGo(pl, n) {
+  const col = pl.colony, t = now(); syncFolk(pl);
+  const go = [];
+  for (const p of [...col.folk].reverse()) {
+    if (go.length >= n || isKid(p, t)) continue;
+    const kids = col.folk.some(q => q.home === p.home && isKid(q, t)), bigs = col.folk.filter(q => q.home === p.home && !isKid(q, t) && !go.includes(q)).length;
+    if (kids && bigs <= 1) continue;
+    go.push(p);
+  }
+  while (go.length < n) { const p = col.folk.find(q => !isKid(q, t) && !go.includes(q)); if (!p) break; go.push(p); }
+  col.folk = col.folk.filter(p => !go.includes(p));
+  return go;
+}
+function folkTourBack(pl, people, back) {
+  const col = pl.colony; syncFolk(pl);
+  const homes = folkHomes(pl), list = (people || []).slice(0, back);
+  for (const p of list) { const old = col.folk.filter(q => q.home === p.home).length < FOLK.homeCap ? p.home : null; p.home = old ?? homes.map((_, k) => k).find(k => col.folk.filter(q => q.home === k).length < FOLK.homeCap) ?? 0; col.folk.push(p); }
+}
+function folkView(pl) {
+  const col = pl.colony, t = now(), homes = syncFolk(pl), jobs = folkJobs(pl);
+  const person = p => ({ id: p.id, name: fullName(p), age: folkAge(p, t), kid: isKid(p, t), trait: p.trait, job: jobs[p.id] || null, home: p.home, inWork: isKid(p, t) ? Math.max(0, Math.round((FOLK.workAge - (p.age0 + (t - p.t0) / FOLK.yearMs)) * 60)) : 0, here: Math.max(0, Math.floor((t - (p.born || col.founded)) / 864e5)), born: p.born || null, parents: p.parents || null, grown: p.grown || null, tn: TRAITS[p.trait].name, td: TRAITS[p.trait].desc, suit: hashStr(p.last) % 6 }); // a family wears one suit colour
+  const people = col.folk.map(person), d = derive(pl);
+  return {
+    workAge: FOLK.workAge, cap: FOLK.homeCap,
+    homes: homes.map((h, i) => { const m = people.filter(p => p.home === i), ln = {}; m.forEach(p => { const l = p.name.split(' ')[1]; ln[l] = (ln[l] || 0) + 1; }); const top = Object.entries(ln).sort((a, b) => b[1] - a[1])[0]; return { ...h, name: m.length ? (top && top[1] >= 2 ? `${top[0]} home` : 'Shared home') : 'Empty home', members: m }; }),
+    kids: people.filter(p => p.kid).sort((a, b) => b.age - a.age), adults: people.filter(p => !p.kid).length, lost: col.lost || [],
+    births: people.filter(p => p.born).sort((a, b) => b.born - a.born).slice(0, 4),
+    nextBirth: Math.floor(col.pop) < d.housing ? Math.max(1, Math.round((1 - (col.pop % 1)) / Math.max(0.001, CFG.popGrowthPerHour * Math.max(0.2, d.habTotal / 50) * (1 + CFG.mealGrowth * (d.fed ? 1 : 0))) * 60)) : null,
+    full: Math.floor(col.pop) >= d.housing,
+  };
+}
 const petHome = key => { const p = world.players[key]; return p.petAt && p.colonies.includes(p.petAt) ? p.petAt : p.home; };
 
 // ---------- the galaxy project ----------
@@ -3096,6 +3229,14 @@ function colonyView(planet, viewerKey) {
   };
   if (on(13) && (roleOf(col) || col.look)) v.look = col.look || roleOf(col); // how it looks, for every visitor
   v.people = citizensOf(planet).slice(0, 14).map(c => c.name);
+  if (on(26)) { // citizen lives: everyone has a home, a family and an age
+    v.folk = folkView(planet);
+    const walk = v.folk.homes.flatMap(h => h.members).filter(m => m.age >= 4); // babies stay home in their bubble pods
+    walk.sort((a, b) => (b.kid ? 1 : 0) - (a.kid ? 1 : 0)); // the kids are out playing, so they're in the sample you see
+    v.people = walk.slice(0, 14).map(c => c.name);
+    v.kidNames = v.folk.kids.filter(k => k.age >= 4).map(k => k.name);
+    v.suits = Object.fromEntries(walk.slice(0, 14).map(m => [m.name, m.suit]));
+  }
   if (own) {
     if (on(6)) { v.pet = petHome(col.owner) === planet.id; v.shieldReady = (col.shieldUsed || '') !== dayKey(); }
     if (on(11)) v.orders = holding(planet, () => ordersPage(planet));
@@ -3756,9 +3897,10 @@ function api(key, name, body) {
       if (kind === 'tour') {
         const n = Math.min(CFG.tour.seats, Math.floor(from.colony.pop - CFG.tour.keepHome));
         if (n < 1) return err(`${from.name} needs more than ${CFG.tour.keepHome} colonists before anyone can go on holiday.`);
+        const folkGo = on(26) ? folkTourGo(from, n) : undefined; // grown-ups go on holiday, kids stay home
         from.colony.pop = round(from.colony.pop - n, 3);
         const stay = Math.round(CFG.tour.stayMin * 60000 / CFG.speed);
-        ship.mission = { type: 'tour', from: ship.at, to: target.id, home: ship.at, tourists: n, depart: t0, arrive: t0 + go, leave: t0 + go + stay, back: t0 + 2 * go + stay };
+        ship.mission = { type: 'tour', folk: folkGo, from: ship.at, to: target.id, home: ship.at, tourists: n, depart: t0, arrive: t0 + go, leave: t0 + go + stay, back: t0 + 2 * go + stay };
         logTo(key, '🛳️', `${ship.name} left ${from.name} with ${n} tourists for ${target.colony.ownerName}’s colony ${target.name}.`);
         save();
         return ok(key, null, { eta: go, tourists: n });
@@ -4550,4 +4692,4 @@ function init({ dataDir, notify: n, broadcast: b, award: a, spend: sp, petOf: po
   tickTimer.unref();
 }
 
-module.exports = { _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };
+module.exports = { _folk: pl => syncFolk(pl), _shipBase: shipBase, _mods: mods, _bizTakes: bizTakes, _mkStep: mkStep, _exRaid: exRaid, _mkInit: mkInit, _tripCost: tripCost, _goodsPrice: goodsPrice, _buildCost: buildCost, _odds: raidOdds, init, api, flush, summary, colonyNames, tick, _world: () => world, _cfg: CFG, _factions: FACTIONS, _defense: defensePower, _attack: attackPower, _derive: derive, _settle: settle, _spawn: (id, f) => spawnInvasion(world.planets[id], f), _setRand: f => { rand = f || Math.random; }, _startEvent: k => startEvent(k), _finishEvent: ok => finishEvent(ok), _moneyPerHour: k => moneyPerHour(k), _presLoc: k => presLoc(k), _fleetPower: k => fleetPower(world.players[k]), _ships: SHIPS, _patrol: k => patrolWeek(k), _exch: () => exch(), _exSettle: () => exSettle(), _uniqTick: uniqTick };

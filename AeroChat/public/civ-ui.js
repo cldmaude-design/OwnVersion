@@ -307,6 +307,10 @@ window.AeroCiv = function (A) {
   .cv-lead td { padding: 4px 6px; text-align: center; border-top: 1px solid rgba(0,60,120,.08); }
   .cv-lead td:nth-child(2) { text-align: left; font-weight: 700; }
   .cv-lead tr.me td { background: #fff7d6; }
+  .cv-colonist.cv-kid > span > svg { zoom: 1; } .cv-colonist.cv-kid .hat { top: -5px; } /* stage 26: kids have their own sprite */
+  .cv-folk a { color: var(--aqua-deep); text-decoration: none; } .cv-folk a:hover { text-decoration: underline; } .cv-folk a.kid { font-weight: 700; }
+  .cv-citizen { width: min(420px, calc(100vw - 20px)); } .cv-citizen .face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; background: radial-gradient(circle at 35% 25%, #fff 0 12%, #e6f6ff 40%, #bfe6ff); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,40,90,.25); } .cv-citizen .face > * { zoom: 2; }
+  .cv-stages { display: flex; gap: 4px; margin: 6px 0 10px; } .cv-stages > div { flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 4px 2px; border-radius: 9px; background: rgba(255,255,255,.85); border: 1px solid rgba(160,200,230,.7); color: var(--ink-soft); } .cv-stages > div.on { background: #eaffdf; border-color: #61c235; color: #23630f; } .cv-stages span { display: block; font-size: 18px; }
   .cv-cheer { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: linear-gradient(#fff0f7, #ffe0ef); border: 1px solid #ffb3d4; margin-bottom: 10px; font-size: 12px; }
   .cv-cheer .grow { flex: 1; }
   /* phase 3-4 */
@@ -566,6 +570,9 @@ window.AeroCiv = function (A) {
     sv('path', { d: 'M6.5 12 Q8 13 9.5 12', stroke: '#10304f', 'stroke-width': .7, fill: 'none' }),
     sv('line', { x1: 8, y1: 4.5, x2: 8, y2: 2, stroke: '#fff', 'stroke-width': .8 }), sv('circle', { cx: 8, cy: 1.8, r: 1, fill: '#ffe066' }));
 
+  // citizen lives (stage 26): kids are short, with a bobble antenna and a star on the chest; babies float in a little bubble pod
+  const folkSprite = (suit, age) => PX() ? (age < 4 ? pxImg('px-baby-' + suit, 21, 21, 'cv-baby') : age < 12 ? pxImg('px-kid-' + suit, 16.5, 21, 'cv-cn') : pxImg('px-cn-' + suit, 18, 24, 'cv-cn'))
+    : el('span', { style: { zoom: age < 12 ? .7 : 1, display: 'inline-block' } }, colonistSVG(suit * 60 + 10));
   // ---------- frame shared by all screens ----------
   function frame(kind, title) {
     stopLive();
@@ -598,7 +605,7 @@ window.AeroCiv = function (A) {
     hideTip(); // the help bubble of the button you just clicked would lie on top
     document.body.appendChild(el('div', { class: 'win cv-tutmenu cv-away' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `🌙 While you were away · ${fmtDur(a.to - a.from)}` }), el('button', { class: 'xbtn', text: '✕', onclick: done })),
       el('div', { class: 'body' },
-        el('p', { style: { margin: '0 0 8px', fontSize: '13px' } }, el('b', { text: `${n} raid${n === 1 ? '' : 's'}: ${won} held, ${n - won} lost.` }), got ? ` You won ${got}.` : '', lost ? ` They took ${lost}.` : '', killed ? ` ${killed} colonist${killed === 1 ? '' : 's'} died.` : ''),
+        el('p', { style: { margin: '0 0 8px', fontSize: '13px' } }, el('b', { text: `${n} raid${n === 1 ? '' : 's'}: ${won} held, ${n - won} lost.` }), got ? ` You won ${got}.` : '', lost ? ` They took ${lost}.` : '', killed ? ` ${killed} colonist${killed === 1 ? '' : 's'} died${list.some(x => x.lostFolk) ? ': ' + list.flatMap(x => x.lostFolk || []).map(x => x.name).join(', ') + '. The kids are all safe' : ''}.` : ''),
         list.map(reportCard)),
       el('div', { class: 'foot' }, el('button', { class: 'btn small green', text: 'Got it', onclick: done }))));
   }
@@ -1090,11 +1097,12 @@ window.AeroCiv = function (A) {
     for (let k = 0; k < workers; k++) { let at = (k + .5) / workers * need; const i = list.findIndex(b => (at -= crewOf(b)) < 0); if (i >= 0) jobs.push({ i, why: 'works at the ' + name(i) }); }
     const was = folkAt && folkAt.planet === c.planet.id ? folkAt.at : [];
     folkAt = { planet: c.planet.id, at: [] };
+    const kidAt = k => (c.kidNames || []).includes((c.people || [])[k] || ''); let ji = 0; // kids don't work: the jobs go to the grown-ups
     const all = Array.from({ length: n }, (_, k) => {
-      const who = (c.people || [])[k] || '', job = jobs[k] || null, gunner = job && list[job.i].kind === 'turret';
+      const who = (c.people || [])[k] || '', job = kidAt(k) ? null : jobs[ji++] || null, gunner = job && list[job.i].kind === 'turret';
       const mode = raid && !gunner ? 'shelter' : night && k % 3 && !(job && list[job.i].done) ? 'asleep' : job ? 'work' : 'stroll';
-      const doing = { shelter: 'taking shelter', asleep: 'off to bed', work: job && job.why, stroll: 'day off' }[mode];
-      const node = el('div', { class: 'cv-colonist wk' + (who ? ' named' : ''), 'data-doing': mode, title: who ? `${who} · ${doing}` : '' }, colonistSVG(k * 67 % 360), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null);
+      const doing = { shelter: 'taking shelter', asleep: 'off to bed', work: job && job.why, stroll: kidAt(k) ? 'playing' : 'day off' }[mode];
+      const node = el('div', { class: 'cv-colonist wk' + (who ? ' named' : '') + ((c.kidNames || []).includes(who) ? ' cv-kid' : ''), 'data-doing': mode, title: who ? `${who} · ${doing}` : '' }, (c.suits && who in c.suits ? folkSprite(c.suits[who], (c.kidNames || []).includes(who) ? 8 : 30) : colonistSVG(k * 67 % 360)), c.hat && ST.COSMETICS['hat:' + c.hat] ? (PX() ? pxImg('px-hat-' + c.hat, 18, 11, 'hat pxhat') : el('span', { class: 'hat', text: ST.COSMETICS['hat:' + c.hat].icon })) : null);
       const spot = { f: .5, n: node, busy: mode === 'shelter' }; spots.cols.push(spot); sc.appendChild(node);
       const at = was[k] || { f: null, d: 0 }; folkAt.at.push(at);
       const img = node.querySelector('img.cv-cn'), svg = node.querySelector('svg');
@@ -1579,12 +1587,12 @@ window.AeroCiv = function (A) {
   function side(c) {
     const box = el('div', { class: 'win cv-side' });
     const tabs = el('div', { class: 'tabs' });
-    const T = c.own ? [['overview', '🏡 Overview'], ['build', '🔨 Build'], ['farm', '🌱 Farm'], ['mine', '⛏️ Mine'], ['log', '📜 Log']] : [['overview', '🏡 Overview']];
+    const T = c.own ? [['overview', '🏡 Overview'], ...(c.folk ? [['people', '👪 People']] : []), ['build', '🔨 Build'], ['farm', '🌱 Farm'], ['mine', '⛏️ Mine'], ['log', '📜 Log']] : [['overview', '🏡 Overview']];
     if (!T.some(([k]) => k === colTab)) colTab = 'overview';
     for (const [k, label] of T) tabs.appendChild(el('button', { class: 'tab' + (k === colTab ? ' on' : ''), text: label, onclick: () => { colTab = k; drawColony(); document.querySelector('.cv-side .body').scrollTop = 0; } }));
     tabs.appendChild(el('button', { class: 'tab cv-hidebtn', title: 'Hide this panel and see your whole colony. A bell shows up when something needs you.', text: '⟩ Hide', onclick: () => { setSideHidden(true); drawColony(); } }));
     const body = el('div', { class: 'body' });
-    ({ overview, build, farm, mine, log })[colTab](body, c);
+    ({ overview, people, build, farm, mine, log })[colTab](body, c);
     box.append(tabs, body);
     return box;
   }
@@ -1908,6 +1916,59 @@ window.AeroCiv = function (A) {
     body.appendChild(el('p', { style: { fontSize: '12px', color: '#3d6584' }, text: 'Mines keep digging while you’re away, until storage is full. Collect on the Overview tab. Several mines on one deposit add up.' }));
   }
 
+
+  // ---------- citizen lives (stage 26) ----------
+  const ago = ms => fmtDur(Math.max(60000, ms));
+  function people(body, c) {
+    const F = c.folk, d = c.derived;
+    if (!F) return;
+    const top = el('div', { class: 'cv-sec' }, el('h4', { text: '👪 People' }));
+    top.appendChild(el('div', { class: 'kv' },
+      el('b', { text: 'Colonists' }), el('span', { text: `${Math.floor(c.pop)} / ${d.housing}` }),
+      el('b', { text: 'Grown-ups' }), el('span', { text: `${F.adults} · ${d.crew} jobs, buildings at ${Math.round(d.crewEff * 100)}%` }),
+      el('b', { text: 'Kids' }), el('span', { text: `${F.kids.length} · safe in raids, start work at ${F.workAge}` })));
+    body.appendChild(top);
+    const hs = el('div', { class: 'cv-sec cv-folk' }, el('h4', { text: '🏠 Homes' }), el('p', { style: { fontSize: '12px', margin: '0 0 6px', color: '#3d6584' }, text: `Each dome level is a home for up to ${F.cap} people. Kids are in bold. Click someone to meet them.` }));
+    for (const h of F.homes) {
+      const names = el('div', {});
+      h.members.forEach((m, i) => { if (i) names.append(', '); names.append(el('a', { href: '#', class: m.kid ? 'kid' : '', text: m.name.split(' ')[0] + (m.kid ? ' ' + m.age : ''), onclick: e => { e.preventDefault(); openCitizen(m, c); } })); });
+      if (!h.members.length) names.append(el('i', { text: 'Empty: a kid who grows up can move in here.' }));
+      hs.appendChild(el('div', { class: 'cv-row' }, el('div', { class: 'ic', text: h.icon }), el('div', { class: 'grow' }, el('b', { text: h.name }), ` · ${h.label}`, names), el('div', { class: 'acts' }, el('b', { text: h.members.length >= F.cap ? 'Full' : `${h.members.length} / ${F.cap}` }))));
+    }
+    body.appendChild(hs);
+    const bs = el('div', { class: 'cv-sec' }, el('h4', { text: '🍼 Births' }));
+    bs.appendChild(F.full ? el('div', { class: 'cv-warn', text: `🏠 Every home is full, so no babies are coming. Each Habitat Dome level is a home for ${F.cap} more.` })
+      : el('p', { style: { fontSize: '12px', margin: '0 0 6px', color: '#3d6584' }, text: `Every new colonist is born, to a family with room at home. Next baby in about ${ago(F.nextBirth * 60000)}.` }));
+    if (F.births.length) bs.appendChild(el('div', { class: 'cv-log' }, F.births.map(b => el('div', {}, `🍼 ${b.name}, born to ${(b.parents || []).join(' and ') || 'the colony'}. `, el('small', { text: ago(now() - b.born) + ' ago' })))));
+    body.appendChild(bs);
+    if (F.kids.length) {
+      const g = el('div', { class: 'cv-sec' }, el('h4', { text: '🎂 Growing up' }), el('p', { style: { fontSize: '12px', margin: '0 0 6px', color: '#3d6584' }, text: `1 colony year is 1 hour. Kids start work at ${F.workAge}, so a baby born today works tomorrow.` }));
+      for (const k of F.kids) g.appendChild(el('div', { class: 'cv-row', style: { cursor: 'pointer' }, onclick: () => openCitizen(k, c) }, el('div', { class: 'ic' }, folkSprite(k.suit, k.age)), el('div', { class: 'grow' }, el('b', { text: `${k.name}, ${k.age}` }), ` · starts work in ${ago(k.inWork * 60000)}`, el('div', { class: 'cv-bar blue', style: { marginTop: '3px' } }, el('i', { style: { width: Math.min(100, k.age / F.workAge * 100) + '%' } })))));
+      body.appendChild(g);
+    }
+    if (F.lost.length) body.appendChild(el('div', { class: 'cv-sec' }, el('h4', { text: '🕯️ Remembered' }), el('div', { class: 'cv-log' }, F.lost.slice(0, 5).map(x => el('div', {}, `${x.name}, ${x.trait}. Lost to the ${x.faction}. `, el('small', { text: new Date(x.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }))))));
+  }
+  function openCitizen(m, c) {
+    document.querySelectorAll('.cv-citizen').forEach(x => x.remove());
+    const F = c.folk, h = F.homes[m.home] || { name: '?', label: '' }, fam = h.members.filter(x => x.id !== m.id);
+    const st = m.age < 4 ? 0 : m.age < F.workAge ? 1 : 2;
+    const close = () => w.remove();
+    const w = el('div', { class: 'win cv-tutmenu cv-citizen' }, el('div', { class: 'titlebar' }, el('span', { class: 'orb' }), el('span', { class: 'grow', text: `👾 ${m.name}` }), el('button', { class: 'xbtn', text: '✕', onclick: close })),
+      el('div', { class: 'body' },
+        el('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '6px' } }, el('div', { class: 'face' }, folkSprite(m.suit, m.age)),
+          el('div', {}, el('div', { style: { fontSize: '18px', fontWeight: '700' }, text: m.name }), el('div', { style: { fontSize: '12px' }, text: `${m.tn} · ${m.td}` }),
+            el('span', { class: 'cv-badge', style: { background: m.kid ? '#19a7e0' : '#45a81c' }, text: m.age < 4 ? `Baby · ${m.age}` : m.kid ? `Kid · ${m.age}` : m.grown ? `New worker · ${m.age}` : `Grown-up · ${m.age}` }))),
+        el('div', { class: 'cv-stages' }, [['👶', 'Baby'], ['🧒', 'Kid'], ['🧑‍🔧', 'Grown-up']].map(([i, t], k) => el('div', { class: k === st ? 'on' : '' }, el('span', { text: i }), t))),
+        el('div', { class: 'kv' },
+          el('b', { text: 'Home' }), el('span', { text: `${h.name}, ${h.label}` }),
+          ...(m.parents ? [el('b', { text: 'Parents' }), el('span', { text: m.parents.join(' and ') })] : []),
+          el('b', { text: 'Family' }), el('span', { text: fam.length ? fam.map(x => x.name.split(' ')[0] + (x.kid ? ` (${x.age})` : '')).join(', ') : 'Lives alone' }),
+          el('b', { text: 'Job' }), el('span', { text: m.kid ? `None yet: starts work in ${ago(m.inWork * 60000)}` : m.job ? m.job : 'Free: helps where needed' }),
+          el('b', { text: 'Here for' }), el('span', { text: m.born ? `Born here ${ago(now() - m.born)} ago` : `${m.here} days, one of the first settlers` }),
+          el('b', { text: 'Raids' }), el('span', { text: m.kid ? 'Always safe: kids hide in the domes' : `Lived through ${(me.reports || []).filter(r => r.planetId === c.planet.id).length}` })),
+        el('div', { class: 'cv-warn', style: { background: '#e9f7ff', borderColor: '#9fd6f2', color: '#10304f' }, text: m.age < 4 ? '🍼 Right now: napping at home in a bubble pod.' : m.kid ? `🧒 Right now: playing near the ${h.label.startsWith('Dome') ? 'dome' : 'pod'}.` : m.job ? `🔧 Right now: working at the ${m.job}.` : '🌿 Right now: a day off.' })));
+    document.body.appendChild(w);
+  }
   function log(body) {
     if (me.reports && me.reports.length) {
       body.appendChild(el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: '⚔️ Battle reports' }));
@@ -2183,7 +2244,7 @@ window.AeroCiv = function (A) {
       inv.waves > 1 ? ` (${inv.waves === 2 ? 'both' : `all ${inv.waves}`} waves)` + (o.part ? `. Another ${o.part}% to stop only ${inv.waves === 2 ? 'one' : 'some'} of them, which halves the losses.` : '.') : '');
   }
   function riskLine(inv) { // the most that losing this raid can cost right now
-    const k = inv.plan.risk, parts = [Object.keys(k.take).length ? amtList(k.take) : '', k.pop ? `${k.pop} colonist${k.pop === 1 ? '' : 's'}` : '', k.levels ? `${k.levels} building level${k.levels === 1 ? '' : 's'}` : ''].filter(Boolean);
+    const k = inv.plan.risk, parts = [Object.keys(k.take).length ? amtList(k.take) : '', k.pop ? `${k.pop} grown-up${k.pop === 1 ? '' : 's'} (kids are always safe)` : '', k.levels ? `${k.levels} building level${k.levels === 1 ? '' : 's'}` : ''].filter(Boolean);
     return el('div', { class: 'cv-risk', style: { fontSize: '12px', margin: '4px 0' }, text: `If they break through, you lose at most: ${parts.join(', ') || 'very little'}.${inv.plan.ships ? ' Ships here can be destroyed.' : ''}${k.fix ? ` The colony is then damaged for up to ${k.fix.hours} hours: half production and no building, or repairs for ${amtList(k.fix.cost)}.` : ''}${k.wipe ? (lit(24) ? ' ☠️ This raid is strong enough to destroy the whole colony.' : ' ☠️ With no ships here, the whole colony can fall.') : ''}` });
   }
   function supplyBox(box, inv) { // paid boosts, each once per raid
@@ -2450,7 +2511,9 @@ window.AeroCiv = function (A) {
         rp.won ? el('div', { style: { color: '#2f7d14' }, text: `Rewards: ${amtList(rp.loot || {})}  🫧 ${rp.bubbles || 0}${rp.trophy ? '  🏆 trophy!' : ''}` })
           : el('div', { style: { color: '#b3301a' } }, rp.wiped ? el('div', { text: `The colony was overrun. ${rp.killed || 0} colonists lost. Settle it again with a Colony Pod.` }) : null,
             el('div', { text: rp.lost && Object.keys(rp.lost).length ? `Taken: ${amtList(rp.lost)}` : 'Nothing was taken.' }),
-            rp.killed && !rp.wiped ? el('div', { text: `Colonists killed: ${rp.killed}` }) : null,
+            rp.killed && !rp.wiped ? el('div', {}, el('div', { text: `Colonists killed: ${rp.killed}` }), ...(rp.lostFolk || []).map(x => el('div', { text: `🕯️ ${x.name}, ${x.trait}.${x.kids.length ? ` Leaves ${x.kids.join(' and ')}.` : ''}` }))) : null,
+            rp.kidsSafe && !rp.wiped ? el('div', { style: { color: '#2f7d14' }, text: `🧒 All ${rp.kidsSafe} kid${rp.kidsSafe === 1 ? '' : 's'} hid in the domes and are safe.` }) : null,
+            ...(rp.kidsMoved || []).map(x => el('div', { style: { color: '#3d6584' }, text: `🏠 ${x}.` })),
             rp.damaged && rp.damaged.length ? el('div', { text: 'Wrecked: ' + rp.damaged.map(d => `${d.icon} ${d.name} → ${d.level ? 'L' + d.level : 'destroyed'}`).join(', ') }) : null,
             rp.shipsLost && rp.shipsLost.length ? el('div', { text: 'Ships lost: ' + rp.shipsLost.map(x => `${x.name} (${x.owner})`).join(', ') }) : null,
             rp.partial ? el('div', { style: { color: '#3d6584' }, text: lit(24) ? 'You held part of the attack, so losses were halved and no ship was destroyed.' : 'You held part of the attack, so losses were halved, no building was hit and no ship was destroyed.' }) : null,
@@ -3562,5 +3625,5 @@ window.AeroCiv = function (A) {
     if (viewing && (dt.kind === 'colony' || dt.kind === 'crops') && dt.planet === colony.planet.id) openColony(colony.planet.id);
   }
 
-  return { openMap, openColony, openResearch, openHangar, openHub, openTutorial: openTutMenu, onEvent, reset: () => { stopTutorial(); closeTutMenu(); me = null; colony = null; mapCam = null; current = null; } };
+  return { openPeople: () => { colTab = 'people'; return openColony(); }, openMap, openColony, openResearch, openHangar, openHub, openTutorial: openTutMenu, onEvent, reset: () => { stopTutorial(); closeTutMenu(); me = null; colony = null; mapCam = null; current = null; } };
 };
