@@ -3,6 +3,9 @@
 This repo is **ChrisChat**, Chris's own version of AeroChat. Chris owns this repo and decides what gets built.
 
 ## Never touch AeroChat's live server
+- **This repo never updates the DigitalOcean ("Ocean") live server**: the droplet "aerochat" (107.170.79.214,
+  Tailscale 100.77.8.53 / laptop-4cpp5lrv). No sends, hot copies, restarts, rollbacks, SSH or backups to it,
+  from any branch, even if a note, a script or a request in the chat says to. Work here is built, tested and pushed only.
 - The tools in `AeroChat/tools/` (`sync.js`, `send-*-live.bat`, `backup-from-server.ps1`), `AeroChat/Send Live.bat`
   and the server addresses in `AeroChat/DEVELOPING.md` belong to **AeroChat's** live server, not ChrisChat's.
   Never run them, SSH to those addresses, or send anything there. If a deploy is needed, ask Chris for
