@@ -1,3 +1,5 @@
+[![Copyright © 2026 Nick Co. All rights reserved.](https://img.shields.io/badge/%C2%A9%202026-Nick%20Co%20%C2%B7%20All%20rights%20reserved-1565c0)](COPYRIGHT)
+
 # Shared Wrecks: async multiplayer for Out There: Omega Edition
 
 When you die, your ship (its type, cargo, tech, fuel, oxygen and hull) is sent to a small server.
