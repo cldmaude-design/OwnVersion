@@ -1,5 +1,21 @@
 # What the live server runs (read this first)
 
+Updated 2026-12-20 01:25 ET by Claude Code on Joey's PC.
+
+**Live = `claude/stage-34-live` 218fc86: Star Colonies stage 34 (`CFG.lightStage` 34) + page-speed + the admin "Show all feature notices" button, on top of stages 26 to 33 (d53f01c).** Sent 2026-12-20 01:22 ET (06:22 UTC) with `tools/send-labs-and-citizens-live.bat` (BRANCH=claude/stage-34-live, BASE=9bf19e4; stopped at its YES prompt after the dry run, list checked, then `node tools/sync.js server`). Joey's prompt was the yes.
+- **Stage 34:** backing other players' businesses pays more + the Backer's bonus, CEO pitches, Tourist Liners pay more, visitors show on colonies, fix for the stage 27 tick crash, rewards grow with the player (daily crate, co-op events, expeditions, explorer finds, visitor tip, up to 20x), finish builds with Science, tourist button text. What's new: `backers34-1`, `grow34-1` (dated 06:21 UTC). See `STAGE-34-PLAN.md`.
+- **Page-speed** (`claude/page-speed` 9bf19e4) was already live since 2026-12-20 01:04 ET (06:04 UTC, backup `/opt/aerochat/backups/2026-12-20-06-04`): page files with version tags (304 when unchanged) and brotli/gzip. First load ~1.13 MB -> ~0.27 MB, repeat load ~0. What's new `speed-1`. `tests/static-cache-test.js` (port 8840).
+- **New: admin "✨ Show all feature notices"** button at the top of the Admin window (admin action `whatsnew`; reuses the What's new window and doesn't mark notes read). Checked in admin-test and ui-layout-test.
+- **The chat layout switch is still OFF** (`admin.json` "on": false). Joey turns it on himself.
+- Sent 5 files: civ.js, public/civ-ui.js, whatsnew.js, server.js, public/index.html. Before: live = deploy folder = 9bf19e4 (line endings aside), server "in sync".
+- Server data backup: `/opt/aerochat/backups/2026-12-20-06-22`. PC deploy-file backup: `C:\Users\Fekre\aero-chat-backup-before-stage34-2026-12-20-06-21`.
+- Tests on the merged branch (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`): `run.js node` 54/54 (and 54/54 again in the deploy folder by the send file); screen tests ui-tour, ui-civ, ui-market, ui-light, ui-layout, ui-dm 6/6, all first try. Stage 32 sim (`AEROCHAT_LIGHT_STAGE=32 --runs 6 --days 28 --seed 1 --json`) hash-identical to d53f01c (9b1cb227...).
+- Checked after: service active, page 200, live civ.js `lightStage: ... || 34` with no env override, grow34 present, whatsnew.js has backers34-1, grow34-1, speed-1, server "in sync", no errors in the log. Not checked in a browser (needs a live sign-in).
+- Undo: `node tools/sync.js rollback` (back to 9bf19e4: page-speed without stage 34 or the button), or `CFG.lightStage` 32 to turn stage 34 off (needs a server send + restart).
+- `claude/stage-34-business-buff` is an old copy on stage 32: never send it. `tools/sync.js` repo folder is now `ClaudeFiles\OutThereSharedWrecks\AeroChat` (the old `aerochat` branch there is stale).
+
+## Before stage 34 (as of 2026-12-19 13:38 ET)
+
 Updated 2026-12-19 13:38 ET by Claude Code on Joey's PC.
 
 **Live = `claude/stage-33-chat-layout` d53f01c: Star Colonies stages 26 to 32 (`CFG.lightStage` 32) + Stage 33, the new chat layout behind the admin switch.** Sent 2026-12-19 13:37 ET (18:37 UTC) with `tools/send-labs-and-citizens-live.bat` (stopped at its YES prompt after the dry run, then `node tools/sync.js server`; Joey said to send it as soon as it was ready). See `STAGE-33-PLAN.md`.
