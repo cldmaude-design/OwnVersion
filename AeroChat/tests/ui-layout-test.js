@@ -50,6 +50,10 @@ app.whenReady().then(async () => {
   await js(`adminBtn.click();`);
   await until(`return !!document.getElementById('adminLayoutBtn')`);
   check(await js(`return /Aero Classic Layout/.test(document.getElementById('adminLayout').textContent);`), 'admin panel shows the Aero Classic Layout is on');
+  await js(`adminNewsBtn.click();`);
+  await until(`return [...document.querySelectorAll('.win')].some(w => /All feature notices/.test(w.textContent))`);
+  check(await js(`const w = [...document.querySelectorAll('.win')].find(w => /All feature notices/.test(w.textContent)); return w.querySelectorAll('h4').length >= 3 && /Backing other players/.test(w.textContent) && /opens faster/.test(w.textContent);`), 'admin: Show all feature notices lists every note');
+  await js(`[...document.querySelectorAll('.win')].find(w => /All feature notices/.test(w.textContent)).querySelector('.btn.green').click();`);
   await js(`adminLayoutBtn.click();`);
   check(await js(`return !document.documentElement.classList.contains('dc') && /again/.test(adminLayoutBtn.textContent);`), 'first click only asks to click again');
   await js(`adminLayoutBtn.click();`);

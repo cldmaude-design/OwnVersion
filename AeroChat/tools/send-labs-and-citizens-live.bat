@@ -3,18 +3,18 @@ rem Sends Star Colonies stage 34 live without Claude Code: backing other
 rem players pays more, the Backer's bonus, CEO investment pitches, Tourist
 rem Liners pay more, tourists and CEOs shown on the colony they visit, and a
 rem fix for a crash when every grown-up of a colony is away on holiday.
-rem Stages 26 to 32 and Stage 33 (the chat layout) are already live (d53f01c).
+rem Stages 26 to 32, Stage 33 (the chat layout) and page-speed are already live (9bf19e4).
 rem Double-click it. It changes nothing on the server until you type YES.
 rem Steps: check tools, download the branch, back up and update the deploy folder,
 rem run the node tests, show what differs, ask, send, check the page.
-rem It copies every file that changed since the live commit d53f01c.
+rem It copies every file that changed since the live commit 9bf19e4 (page-speed on d53f01c).
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 title Send Star Colonies stage 34 live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/stage-34-on-33"
-set "BASE=d53f01c"
+set "BRANCH=claude/stage-34-live"
+set "BASE=9bf19e4"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
 set "FAILED="

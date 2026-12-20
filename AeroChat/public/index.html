@@ -1115,9 +1115,9 @@
 
   // A small form dialog (window.prompt doesn't work in the desktop app).
   // What's new: the updates since this player last read it, shown once after signing in (notes live in whatsnew.js)
-  function showWhatsNew(list) {
+  function showWhatsNew(list, all = false) { // all: the admin's full list (doesn't mark anything as read)
     const lines = list.reduce((n, e) => n + 2 + e.points.length * 1.7, 0);
-    const { el: w } = makeWindow('whatsnew', { title: '✨ What’s new in AeroChat', width: 440, height: Math.min(innerHeight - 40, 150 + lines * 20), x: innerWidth / 2 - 220, y: 70 });
+    const { el: w } = makeWindow('whatsnew', { title: all ? `✨ All feature notices (${list.length})` : '✨ What’s new in AeroChat', width: 440, height: Math.min(innerHeight - 40, 150 + lines * 20), x: innerWidth / 2 - 220, y: 70 });
     const body = el('div', { class: 'body', style: { overflowY: 'auto', flex: '1', background: 'rgba(255,255,255,.82)' } });
     for (const e of list) body.append(
       el('h4', { style: { margin: '2px 0 2px', color: 'var(--aqua-deep)', fontSize: '15px' }, text: `${e.icon} ${e.title}` }),
@@ -1128,7 +1128,7 @@
       go && civ ? el('button', { class: 'btn small', text: '👪 Meet your colonists', onclick: () => { w.close(); civ.openPeople(); } }) : null,
       el('button', { class: 'btn small green', text: 'Got it', onclick: () => w.close() }));
     w.append(body, foot);
-    api('whatsnew.seen', {}, { quiet: true }); // shown once: it won't come back at the next sign-in
+    if (!all) api('whatsnew.seen', {}, { quiet: true }); // shown once: it won't come back at the next sign-in
   }
   function ask({ title, label, value = '', placeholder = '', multiline = false, ok = 'OK', extra = null }) {
     return new Promise(resolve => {
@@ -2443,6 +2443,9 @@
     adminBody.innerHTML = '';
     const roomIn = el('input', { type: 'text', maxlength: 24, placeholder: 'New room name', style: { flex: 1 } });
     adminBody.append(
+      el('h4', { text: 'Feature notices' }),
+      el('div', { class: 'card' }, el('span', { class: 'grow', text: 'Every What’s new note so far, newest first.' }),
+        el('button', { class: 'btn tiny green', id: 'adminNewsBtn', text: '✨ Show all feature notices', onclick: async () => { const n = await api('admin', { action: 'whatsnew' }); if (n.ok && n.body.news) { if (wins.has('whatsnew')) wins.get('whatsnew').close(); showWhatsNew(n.body.news, true); } } })),
       el('h4', { text: 'Chat layout' }),
       el('div', { class: 'card', id: 'adminLayout' },
         el('span', { class: 'grow', text: d.layout ? 'Everyone is on the new layout.' : 'Everyone is on the Aero Classic Layout.' }),

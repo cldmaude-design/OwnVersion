@@ -8,7 +8,7 @@
 // The working copy (this folder) is the source of truth.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawnSync } = require('child_process');
 const SRC = path.join(__dirname, '..');
-const REPO = 'C:/Users/Fekre/Downloads/OutThereSharedWrecks/AeroChat';
+const REPO = 'C:/Users/Fekre/ClaudeFiles/OutThereSharedWrecks/AeroChat';
 const KEY = path.join(process.env.USERPROFILE || '', '.ssh', 'aerochat_hetzner');
 const HOST = 'root@100.77.8.53'; // the server's Tailscale address
 const APP = '/opt/aerochat/app';
