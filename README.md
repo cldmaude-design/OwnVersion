@@ -111,3 +111,7 @@ plugin/    SharedWrecks.cs (source), SharedWrecks.dll (prebuilt), build.ps1
 `plugin\build.ps1` compiles with the C# compiler that ships with Windows (.NET Framework 4, C# 5 syntax).
 It needs BepInEx already installed in the game folder. Copy the new `SharedWrecks.dll` into
 `BepInEx\plugins\`, or rerun Setup Player. Targets the Steam build using Unity 2019.2.21, with the game code in `GAMECODE.dll`.
+
+---
+
+Copyright (c) 2026 Nick Co. All rights reserved. See [COPYRIGHT](COPYRIGHT).
