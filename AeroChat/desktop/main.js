@@ -18,7 +18,14 @@ const SERVER_JS = app.isPackaged
   ? path.join(process.resourcesPath, 'server', 'server.js')
   : path.join(__dirname, '..', 'server.js');
 
-let win = null, tray = null, quitting = false, toldAboutTray = false;
+let win = null, tray = null, quitting = false, toldAboutTray = false, asking = false;
+
+// ChrisChat stage 36: closing the window can quit instead of hiding in the tray (some Linux desktops have no tray,
+// so a hidden window could not be quit or brought back). The choice is asked on the first close and kept here.
+const fs = require('fs');
+const SETTINGS = () => path.join(app.getPath('userData'), 'desktop-settings.json');
+function readSettings() { try { return JSON.parse(fs.readFileSync(SETTINGS(), 'utf8')) || {}; } catch { return {}; } }
+function saveSettings(patch) { try { fs.writeFileSync(SETTINGS(), JSON.stringify({ ...readSettings(), ...patch }, null, 2)); } catch { /* not saved: ask again next time */ } }
 let hosting = null; // the running chat server, when this PC is the host
 
 // If this PC owns the host's Tailscale address, run the chat server inside the app.
@@ -100,16 +107,28 @@ function createWindow() {
 
   win.on('focus', () => win.flashFrame(false));
 
-  // Closing the window keeps AeroChat in the tray, like the classic messengers.
+  // Closing the window keeps AeroChat in the tray, like the classic messengers, unless the user chose to quit on close.
   win.on('close', e => {
     if (quitting) return;
     e.preventDefault();
+    const act = how => { if (how === 'quit') quitApp(); else hideToTray(); };
+    const onClose = readSettings().onClose; // 'tray' or 'quit'; not set yet = ask once
+    if (onClose === 'tray' || onClose === 'quit') return act(onClose);
+    if (asking) return; asking = true;
+    dialog.showMessageBox(win, {
+      type: 'question', buttons: ['Keep running in the tray', 'Quit AeroChat'], defaultId: 0, cancelId: 0,
+      title: 'AeroChat', icon: ICON, message: 'Close AeroChat?',
+      detail: 'Keep it running in the tray by the clock (you still get messages), or quit it completely.\nYou can change this later from the tray icon menu.',
+      checkboxLabel: 'Don’t ask again', checkboxChecked: true,
+    }).then(r => { asking = false; const how = r.response === 1 ? 'quit' : 'tray'; if (r.checkboxChecked) { saveSettings({ onClose: how }); updateTray(); } act(how); }, () => { asking = false; });
+  });
+  function hideToTray() {
     win.hide();
     if (!toldAboutTray && Notification.isSupported()) {
       toldAboutTray = true;
-      new Notification({ title: 'AeroChat is still running', body: 'It’s down in the tray by the clock. Right-click it to quit.', icon: ICON, silent: true }).show();
+      new Notification({ title: 'AeroChat is still running', body: 'It’s down in the tray by the clock. Right-click it to quit, or tick “Closing the window quits AeroChat” there.', icon: ICON, silent: true }).show();
     }
-  });
+  }
 
   loadChat();
 }
@@ -121,6 +140,7 @@ function updateTray() {
     { label: 'Reconnect', click: () => { showWindow(); loadChat(); } },
     { type: 'separator' },
   ];
+  items.push({ label: 'Closing the window quits AeroChat', type: 'checkbox', checked: readSettings().onClose === 'quit', click: m => { saveSettings({ onClose: m.checked ? 'quit' : 'tray' }); updateTray(); } }, { type: 'separator' });
   if (hosting) items.push({ label: 'Hosting the chat for your friends', enabled: false }, { type: 'separator' });
   items.push({ label: hosting ? 'Quit (closes the chat for everyone)' : 'Quit', click: quitApp });
   tray.setContextMenu(Menu.buildFromTemplate(items));
