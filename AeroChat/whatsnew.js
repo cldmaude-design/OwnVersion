@@ -4,7 +4,7 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
-    id: 'backers34-1', at: Date.parse('2026-12-20T06:14:00Z'), icon: '🤝', title: 'Backing other players pays more, and CEOs come to visit',
+    id: 'backers34-1', at: Date.parse('2026-12-20T06:21:00Z'), icon: '🤝', title: 'Backing other players pays more, and CEOs come to visit',
     points: [
       'Shares in other players’ businesses now pay more. A stake of 50,000 Money or more gets 25% of the owner’s daily takings, up from 20%, and smaller stakes grow toward it in the same way.',
       'Every share in another player’s business now pays 1% of its worth for each full day you hold it, up from 0.8%.',
@@ -19,7 +19,7 @@ module.exports = [
     ],
   },
   {
-    id: 'grow34-1', at: Date.parse('2026-12-20T06:14:00Z'), icon: '🎁', title: 'Rewards grow with your colonies',
+    id: 'grow34-1', at: Date.parse('2026-12-20T06:21:00Z'), icon: '🎁', title: 'Rewards grow with your colonies',
     points: [
       'The daily crate, the Star Lantern Drive and the Harrower Mothership, expeditions, explorer finds and the visitor tip now grow with how much Money your colonies make an hour, up to 20 times what they were.',
       'Only Money, Food, Metal, Energy and Minerals grow. Science, Crystal, Titanium, Quantum Fragments, Alien Tech and Bubbles stay the same.',
