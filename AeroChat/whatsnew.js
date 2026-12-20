@@ -3,6 +3,14 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Stage 35: only for Edible (`for`). Date `at` to the send time when it goes live.
+    id: 'gxrefund35-1', at: Date.parse('2026-12-20T19:30:00Z'), for: ['edible'], icon: '🪐', title: 'Your Galaxy Bubbles are back',
+    points: [
+      'My Little Galaxy is going away, so you got back every Bubble you spent in the Galaxy Shop: {gxRefund} Bubbles.',
+      'That covers the suns, planets, decorations and themes you bought, and every More Orbits upgrade.',
+      'They’re already in your Bubbles, ready to spend in the Pet Shop.',
+    ],
+  },
   {
     id: 'backers34-1', at: Date.parse('2026-12-20T06:21:00Z'), icon: '🤝', title: 'Backing other players pays more, and CEOs come to visit',
     points: [

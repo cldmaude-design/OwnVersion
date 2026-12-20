@@ -61,3 +61,10 @@ Asked by Joey 2026-12-20. Page file only (`public/index.html`), no server change
 - Who reacted: a 👥 chip after the reactions and a 👥 "See who reacted" button on the hover bar open a list of every emoji with its count and names ("You" for yourself). Right-clicking a reaction chip opens it too; hovering a chip still shows the names.
 - Tests: `msg-test` passes. `ui-msg-test` updated (Reactions tab, 6 quick reacts, who-reacted list) but needs Windows/Electron, so run it there before sending: `node tests/run.js ui-msg ui-pixel2`.
 - Live later with Joey's yes: `node tools/sync.js hot`, plus a What's new note dated to the send time.
+
+## 5. Edible's My Little Galaxy refund (BUILT on this branch, not live)
+Asked by Joey 2026-12-20: refund Edible for what he spent on My Little Galaxy (the feature is going away), as a feature notice.
+- `server.js` `GALAXY_REFUND` (`names: ['edible']`): at Edible's first sign-in after the update, he gets back the price of every sun, planet, decoration and theme he owns, plus every More Orbits level bought. Once only (`eco.refunds`), amount kept in `eco.gxRefund`, logged on the server. Items are not taken away (the feature's removal is a separate change).
+- `whatsnew.js` `gxrefund35-1`: a note only Edible sees (new `for` field), saying how many Bubbles he got back (`{gxRefund}`). **Date `at` to the send time.**
+- Test: `node tests/gxrefund-test.js` (port 8841), in `run.js node`. Passes, with admin, chat345, dm, layout, mention, msg, requests and roles tests.
+- Live: needs `node tools/sync.js server` (restart, backup first, Joey's yes), not just `hot`.

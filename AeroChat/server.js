@@ -16,7 +16,10 @@ const civ = require('./civ');
 const petLife = require('./pet');
 const WHATS_NEW = require('./whatsnew'); // What's new notes, newest first: each player sees the ones since they last read it, once
 const layoutNews = acc => layout.on && !acc.layoutSeen && (acc.created || 0) < layout.onAt ? [{ ...WHATS_NEW.layout, at: layout.onAt }] : []; // the new layout's note, once, for people who knew the old one
-const unseenNews = acc => layoutNews(acc).concat((() => { const i = WHATS_NEW.findIndex(e => e.id === acc.newsSeen); return (i < 0 ? WHATS_NEW : WHATS_NEW.slice(0, i)).filter(e => acc.newsSeen || e.at > (acc.created || 0)); })()); // the virtual pet's needs, growing up and care
+// Stage 35: a note with `for: [lower names]` is only for those players; {gxRefund} in its text becomes the Bubbles they got back.
+const fillNews = (e, acc) => (e.for || /\{gxRefund\}/.test(JSON.stringify(e))) ? JSON.parse(JSON.stringify(e).replace(/\{gxRefund\}/g, String((acc.eco && acc.eco.gxRefund) || 0))) : e;
+const newsFor = (e, acc) => !e.for || e.for.includes(String(acc.name || '').toLowerCase());
+const unseenNews = acc => layoutNews(acc).concat((() => { const i = WHATS_NEW.findIndex(e => e.id === acc.newsSeen); return (i < 0 ? WHATS_NEW : WHATS_NEW.slice(0, i)).filter(e => (acc.newsSeen || e.at > (acc.created || 0)) && newsFor(e, acc)).map(e => fillNews(e, acc)); })()); // the virtual pet's needs, growing up and care
 
 const PORT = Number(process.env.PORT) || 8790;
 let DATA_DIR = __dirname;
@@ -96,6 +99,26 @@ const SHOP = {
   'theme:sunset': { cat: 'theme', name: 'Sunset Nebula', price: 120, desc: 'Pink and orange clouds.' },
   'upgrade:orbits': { cat: 'orbits', name: 'More Orbits', levels: [100, 200, 300, 450], desc: 'Room for another planet.' },
 };
+// Stage 35: My Little Galaxy refund. Each player named here gets back, once, every Bubble they spent in the Galaxy Shop
+// (suns, planets, decorations, themes they own, and each More Orbits level bought). Kept in eco.gxRefund for the note; eco.refunds stops a repeat.
+const GALAXY_REFUND = { id: 'gxrefund35', names: ['edible'] };
+function galaxySpent(e) {
+  let n = 0;
+  for (const id of e.owned || []) { const it = SHOP[id]; if (it && ['sun', 'planet', 'deco', 'theme'].includes(it.cat)) n += it.price || 0; }
+  const lv = SHOP['upgrade:orbits'].levels;
+  for (let i = 0; i < Math.min(((e.galaxy && e.galaxy.orbits) || 1) - 1, lv.length); i++) n += lv[i];
+  return n;
+}
+function galaxyRefund(acc) {
+  if (!GALAXY_REFUND.names.includes(String(acc.name || '').toLowerCase())) return;
+  const e = eco(acc);
+  e.refunds = e.refunds || [];
+  if (e.refunds.includes(GALAXY_REFUND.id)) return;
+  const n = galaxySpent(e);
+  e.points += n; e.gxRefund = n; e.refunds.push(GALAXY_REFUND.id);
+  save('accounts');
+  console.log(`Galaxy refund: ${acc.name} got ${n} Bubbles back`);
+}
 const STARTER_ITEMS = ['species:bubblet', 'color:aqua', 'home:sky', 'sun:little', 'theme:aqua'];
 const STARTER_POINTS = 100;
 
@@ -940,6 +963,7 @@ function events(req, res, url) {
   s.res = res;
   if (!s.signOnAt) s.signOnAt = now();
   const acc = s.acc;
+  galaxyRefund(acc); // Stage 35: before the What's new list, so the note can say how much
   petLife.up(petLife.tick(eco(acc).pet), now(), 6 * 60000); // its person is here
   send(s, 'hello', {
     now: now(),
@@ -1739,7 +1763,7 @@ function api(req, res) {
       case 'admin': { // host-only moderation
         if (s.key !== ADMIN) return fail(res, 403, 'Only the admin can do that.');
         const act = String(body.action || '');
-        if (act === 'whatsnew') return json(res, 200, { news: layout.on ? [...WHATS_NEW, { ...WHATS_NEW.layout, at: layout.onAt }] : [...WHATS_NEW] }); // every feature notice, newest first (the admin's Show all button)
+        if (act === 'whatsnew') return json(res, 200, { news: (layout.on ? [...WHATS_NEW, { ...WHATS_NEW.layout, at: layout.onAt }] : [...WHATS_NEW]).map(e => fillNews(e, acc)) }); // every feature notice, newest first (the admin's Show all button)
         const boot = (k, reason) => {
           for (const x of [...sessions.values()]) {
             if (x.key !== k) continue;
