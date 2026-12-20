@@ -4,7 +4,7 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
-    id: 'chat35-1', at: Date.parse('2026-12-20T19:35:00Z'), icon: '💬', title: 'TCs, a Requests window, more reactions and a pet that shows its finds',
+    id: 'chat35-1', at: Date.parse('2026-12-20T19:43:00Z'), icon: '💬', title: 'TCs, a Requests window, more reactions and a pet that shows its finds',
     points: [
       'IMs are now called TCs. They work just the same, and /tc Name message sends one (/im still works too). DMs are unchanged.',
       'Clicking Requests in the room list now opens it in its own window, so it stays open next to your room, TCs and DMs. You can read and send requests from there.',
@@ -14,7 +14,7 @@ module.exports = [
     ],
   },
   { // Stage 35: only for Edible (`for`). Date `at` to the send time when it goes live.
-    id: 'gxrefund35-1', at: Date.parse('2026-12-20T19:30:00Z'), for: ['edible'], icon: '🪐', title: 'Your Galaxy Bubbles are back',
+    id: 'gxrefund35-1', at: Date.parse('2026-12-20T19:43:00Z'), for: ['edible'], icon: '🪐', title: 'Your Galaxy Bubbles are back',
     points: [
       'My Little Galaxy is going away, so you got back every Bubble you spent in the Galaxy Shop: {gxRefund} Bubbles.',
       'That covers the suns, planets, decorations and themes you bought, and every More Orbits upgrade.',
@@ -22,7 +22,7 @@ module.exports = [
     ],
   },
   {
-    id: 'galaxy-shelf-1', at: Date.parse('2026-12-20T19:19:00Z'), icon: '🪐', title: 'My Galaxy is shelved for now',
+    id: 'galaxy-shelf-1', at: Date.parse('2026-12-20T19:43:00Z'), icon: '🪐', title: 'My Galaxy is shelved for now',
     points: [
       'My Little Galaxy and the Galaxy Shop are put away for now, so the 🪐 Galaxy buttons are gone. Star Colonies isn’t affected.',
       'Nothing is lost. Your planets, decorations, sun, theme and orbits are all saved, and they come back just as you left them if My Galaxy returns.',
