@@ -891,7 +891,7 @@ function view23(v, pet) {
     ...v, v: 23, stageName: adult && L.look ? LOOKS[L.look].name : v.stageName, look: adult ? L.look : '', trick: adult && L.look ? LOOKS[L.look].trick : '', grew: !!L.grew,
     alerts: !egg && !L.dead && (v.alerts.length || waiting) ? ['note'] : [],
     show: v.show && !T,
-    trip: T ? { place: T.place, name: T.planet || PLACES[T.place].name, until: T.until, pal: T.pal ? T.pal.pet : '' } : null,
+    trip: T ? { place: T.place, name: T.planet || PLACES[T.place].name, until: T.until, pal: T.pal ? T.pal.pet : '', by: T.guest && T.pal ? T.pal.owner : '' } : null, // by: ChrisChat stage 36, the friend who took this pet along
     back: L.back ? PLACES[L.back.place].name : '', stats: L.stats, statsLeft: Math.max(0, CFG.stat.perDay - (L.statDay.day === dayKey(L.last) ? L.statDay.n : 0)),
     fl: bondNext(L.bond), canGrow: adult && !!L.canGrow && !L.look, likely: !L.look && statSum(L) >= CFG.growStats ? LOOKS[formOf(L)].name : '',
     toys: pet.toys || [], stickers: [bookOf(pet).length, Object.keys(STICKERS).length], crumbs: pet.crumbs || 0,

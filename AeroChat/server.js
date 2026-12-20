@@ -1437,7 +1437,7 @@ function api(req, res) {
           const fp = eco(friend).pet, T = e.pet.life.trip, fs = sessionOf(trip.pal.k);
           petLife.setOff(fp, now(), { place: T.place, h: T.h, planet: T.planet, pal: { k: s.key, owner: acc.name, pet: e.pet.name }, guest: true });
           petLife.meet(e.pet, s.key, fp, trip.pal.k, now(), true);
-          if (fs) { petLooks(fs); send(fs, 'eco', ecoView(friend)); }
+          if (fs) { petLooks(fs); send(fs, 'eco', ecoView(friend)); send(fs, 'toast', { text: `🎒 ${acc.name} took ${fp.name || 'your pet'} along on a ${T.h}-hour adventure with ${e.pet.name || 'their pet'}. Call it home or stop this in My Pet.` }); } // ChrisChat stage 36: say who took it
         }
         if (r.ok && r.find && r.find.kind === 'hat' && !e.owned.includes('hat:' + r.find.key)) e.owned.push('hat:' + r.find.key);
         save('accounts');
