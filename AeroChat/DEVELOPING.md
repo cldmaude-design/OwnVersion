@@ -36,7 +36,7 @@ Read this before changing anything. It is the process that has worked, plus the 
 4. Look at one or two screenshots (`vi-*.png` etc.) for layout problems: overlaps with the nav bar or the side panel are the usual ones.
 5. Full suite once at the end: `node tests/run.js all` (tests run side by side: ~5 min on 2 cores, less on the PC). "2nd try" on a line = it only passed on its own; fix it if it keeps happening.
    A new screen test needs a port no other test uses, or it has to wait for its neighbour.
-6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `Downloads\OutThereSharedWrecks`.
+6. `node tools/sync.js` shows what differs; `node tools/sync.js repo` copies into the repo folder; then commit + push the `aerochat` branch from `ClaudeFiles\OutThereSharedWrecks`.
 7. Going live (since 2026-12-17 the live chat runs on the DigitalOcean server, not this PC; see "Live server" below):
    - **Page-only change** (public/*, incl. new art PNGs): `node tools/sync.js hot` -> copied to the server, live, no restart (Joey dislikes the left/entered spam).
    - **civ.js / server.js / pet.js changed**: ask Joey first, then `node tools/sync.js server`: backs up the server's data, sends the files, restarts (a few seconds). No installer rebuild.

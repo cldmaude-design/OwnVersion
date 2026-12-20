@@ -4,6 +4,14 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'speed-1', at: Date.parse('2026-12-20T00:00:00Z'), icon: '⚡', title: 'AeroChat opens faster',
+    points: [
+      'AeroChat now packs its page before sending it. The first time you open it after an update, it downloads about 0.27 MB instead of 1.1 MB: about 4 times less.',
+      'When nothing has changed since your last visit, it downloads almost nothing: your computer keeps its copy and only checks that it is still current.',
+      'Everything works exactly as before. Updates still show up right away.',
+    ],
+  },
+  {
     id: 'hunger12-1', at: Date.parse('2026-12-19T09:30:00Z'), icon: '🍽️', title: 'Colonists now go 12 hours without Food, not 24',
     points: [
       'If your Food runs out, your colonists now have 12 hours to get more before anyone starves. Until now they had 24 hours.',
