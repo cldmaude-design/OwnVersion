@@ -52,3 +52,12 @@ Read 2026-12-20 at about 19:15 UTC. The chat layout switch was **OFF** (`admin.j
 
 ## Going live (later, Joey's yes for each step)
 Page files only (items 1 and 3, and the client part of 2): `node tools/sync.js hot`. If `pet.js` changes for item 2: `node tools/sync.js server` (restart, backup first, ask Joey). Then update `LIVE-NOW.md`. After that Joey can approve Edible's three requests in the Requests room, which sends Edible a DM.
+
+## 4. More reaction emoji + who reacted (BUILT on this branch, not live)
+Asked by Joey 2026-12-20. Page file only (`public/index.html`), no server change (`REACT_RE` already accepts these).
+- Hover bar: 6 one-click quick reacts (👍 ❤️ 😂 😮 😢 🔥, highlighted if you already used one), then 😊 "React (more emoji)".
+- The reaction picker opens on a new **👍 Reactions** tab (60 common reaction emoji), then pixel stickers and the usual tabs. The composer's picker is unchanged.
+- About 130 more emoji across the face, heart, hands, animal, nature and food tabs.
+- Who reacted: a 👥 chip after the reactions and a 👥 "See who reacted" button on the hover bar open a list of every emoji with its count and names ("You" for yourself). Right-clicking a reaction chip opens it too; hovering a chip still shows the names.
+- Tests: `msg-test` passes. `ui-msg-test` updated (Reactions tab, 6 quick reacts, who-reacted list) but needs Windows/Electron, so run it there before sending: `node tests/run.js ui-msg ui-pixel2`.
+- Live later with Joey's yes: `node tools/sync.js hot`, plus a What's new note dated to the send time.

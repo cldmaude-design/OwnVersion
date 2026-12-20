@@ -218,6 +218,14 @@
   .fbtn:hover { border-color: var(--aqua); }
   .fbtn.on { background: linear-gradient(#bfe9ff, #7fd0f7 50%, #5cc0f0 51%, #a6e1fb); border-color: #2a95d6; }
   .msg-tools { position: fixed; z-index: 99990; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255,255,255,.96); border: 1px solid #9cc6e2; box-shadow: 0 3px 10px rgba(0,60,120,.22); }
+  .who-pop { min-width: 190px; max-width: 300px; max-height: 260px; overflow-y: auto; font-size: 12px; }
+  .who-h { font-weight: 700; color: #1d4f7a; margin-bottom: 4px; }
+  .who-row { display: flex; align-items: baseline; gap: 6px; padding: 3px 0; border-top: 1px solid rgba(120,180,220,.3); }
+  .who-e { font-size: 17px; min-width: 22px; } .who-e .px-emo { width: 18px; height: 18px; }
+  .who-n { font-weight: 700; color: #3d5470; min-width: 14px; } .who-list { color: #24435f; word-break: break-word; }
+  .msg-react.who-btn { opacity: .7; } .msg-react.who-btn:hover { opacity: 1; }
+  .msg-tools .fbtn.qreact { font-size: 15px; padding: 0 3px; }
+  .msg-tools .fbtn.qreact.on { background: linear-gradient(#bfe9ff, #8fd6f8); }
   .msg-tools .fbtn.sure { color: #fff; background: linear-gradient(#ff8a80, #e53935); border-color: #b71c1c; font-size: 11px; font-weight: 700; }
   .msg-quote { display: block; font-size: 11px; color: #4f6b82; margin: 0 0 1px 14px; padding-left: 6px; border-left: 2px solid #9cc6e2; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92%; font-style: normal; }
   .msg-quote:hover { color: var(--aqua-deep); }
@@ -825,13 +833,16 @@
   const BG_COLORS = ['', '#fff59d', '#ffe0b2', '#ffcdd2', '#f8bbd0', '#e1bee7', '#c5cae9', '#b3e5fc', '#b2dfdb', '#c8e6c9', '#f0f4c3', '#e0e0e0'];
   const ICON_EMOJI = ['😎', '🐱', '🐶', '🦊', '🐼', '🐸', '🐧', '🦄', '🐢', '🐙', '🦋', '🐝', '🐬', '🐨', '🐰', '🦁', '🌻', '🍀', '🌈', '⭐', '🌙', '☀️', '❄️', '🔥', '🎮', '🎧', '🎸', '🚀', '⚽', '🍕', '🍩', '👾', '🤖', '👽', '💎', '🫧', '🌊', '🌸', '🍉', '🧁'];
   const ICON_BGS = ['#5cc6f5', '#7ed957', '#f7a8d8', '#ffd36e', '#b9a6ff', '#7fe3d6', '#ff9f80', '#e0e7ee'];
+  // Stage 35: real emoji for reacting to a message. QUICK_REACTS are one click on the hover bar; REACTS is the picker's first tab when reacting.
+  const QUICK_REACTS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+  const REACTS = ['👍','👎','❤️','😂','🤣','😮','😢','😭','😡','🔥','🎉','👏','🙌','🙏','💯','✅','❌','👀','🤔','😍','🥰','😎','🤩','🥳','😅','😬','🙄','😴','🤯','😱','🥺','😇','😈','💀','🤡','🤝','💪','👋','🫶','💔','✨','⭐','🏆','🚀','👑','🎯','💡','⚡','🌈','🍿','☕','🤷','🤦','🫡','👌','✌️','🤞','🆗','🆒','‼️'];
   const EMOJI = {
-    '😊': ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','👻','👽','👾','🤖','💩','🤡'],
-    '💖': ['❤️','🧡','💛','💚','💙','💜','🤎','🖤','🤍','💖','💗','💓','💞','💕','💘','💝','💟','❣️','💔','💋','😻','💌','🌹','🫶','🥀','💐','✨','💫','⭐','🌟'],
-    '👋': ['👋','🤚','✋','🖖','👌','🤌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🙏','💪','🫡','🤝','💅','👀','🧠','🫂','🙋','🙆','🙅','🤷','🤦','💃','🕺'],
-    '🐱': ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🐤','🦆','🦉','🦄','🐝','🦋','🐌','🐞','🐢','🐍','🐙','🦑','🦀','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐘','🦒','🦘','🐕','🐈','🦜','🦢','🦩','🐾'],
-    '🌿': ['🌍','🌎','🌏','🌕','🌙','☀️','🌤️','⛅','☁️','🌧️','⛈️','🌩️','❄️','☃️','🌈','🌊','💧','🫧','🔥','🌋','🏝️','🏔️','🌲','🌳','🌴','🌵','🌿','☘️','🍀','🍃','🍂','🍁','🌾','🌷','🌸','🌼','🌻','🌺','🪷','🍄'],
-    '🍕': ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🌽','🥕','🍞','🧀','🍳','🥞','🧇','🥓','🍔','🍟','🍕','🌭','🌮','🌯','🍜','🍝','🍣','🍱','🍙','🍦','🍩','🍪','🎂','🍰','🧁','🍫','🍬','🍭','🍿','☕','🧋','🥤','🍹','🍾'],
+    '😊': ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','👻','👽','👾','🤖','💩','🤡','🥲','🫠','🫢','🫣','😶‍🌫️','😮‍💨','😵‍💫','🤥','☠️','😺','😸','😹','😼','🙀','😿','😾'],
+    '💖': ['❤️','🧡','💛','💚','💙','💜','🤎','🖤','🤍','💖','💗','💓','💞','💕','💘','💝','💟','❣️','💔','💋','😻','💌','🌹','🫶','🥀','💐','✨','💫','⭐','🌟','❤️‍🔥','❤️‍🩹','🩷','🩵','🩶','💑','💏','🥂'],
+    '👋': ['👋','🤚','✋','🖖','👌','🤌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🙏','💪','🫡','🤝','💅','👀','🧠','🫂','🙋','🙆','🙅','🤷','🤦','💃','🕺','🫰','🫵','🫱','🫲','🤏','🖕','✍️','🦾','🦵','🦶','👂','👃','👅','👄','🙇','🙎','🙍','🧏','🏃','🧘'],
+    '🐱': ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🐤','🦆','🦉','🦄','🐝','🦋','🐌','🐞','🐢','🐍','🐙','🦑','🦀','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐘','🦒','🦘','🐕','🐈','🦜','🦢','🦩','🐾','🐺','🐗','🐴','🦓','🦌','🐑','🐐','🐫','🦙','🦥','🦦','🦨','🦔','🐿️','🦇','🦅','🕊️','🐉','🦖','🦕','🐛','🐜','🦗','🕷️','🦂','🐡','🦭'],
+    '🌿': ['🌍','🌎','🌏','🌕','🌙','☀️','🌤️','⛅','☁️','🌧️','⛈️','🌩️','❄️','☃️','🌈','🌊','💧','🫧','🔥','🌋','🏝️','🏔️','🌲','🌳','🌴','🌵','🌿','☘️','🍀','🍃','🍂','🍁','🌾','🌷','🌸','🌼','🌻','🌺','🪷','🍄','🌑','🌗','🌝','🌞','🪐','☄️','🌠','🌪️','🌫️','⚡','💨','🌬️','🏜️','🪨','🌱','🪴'],
+    '🍕': ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🥑','🌽','🥕','🍞','🧀','🍳','🥞','🧇','🥓','🍔','🍟','🍕','🌭','🌮','🌯','🍜','🍝','🍣','🍱','🍙','🍦','🍩','🍪','🎂','🍰','🧁','🍫','🍬','🍭','🍿','☕','🧋','🥤','🍹','🍾','🥐','🥨','🥯','🥖','🧈','🥚','🥗','🥪','🥙','🧆','🍛','🍲','🥟','🍤','🍘','🍡','🥧','🍨','🍧','🍯','🥛','🍵','🧃','🍺','🍷','🧊'],
     '🎮': ['⚽','🏀','🏈','⚾','🎾','🏐','🎱','🏓','🏸','⛳','🎣','🛹','⛸️','🎿','🏂','🏄','🏊','🚴','🏆','🥇','🎮','🕹️','🎲','♟️','🧩','🎯','🎳','🎸','🎹','🥁','🎺','🎷','🎻','🎤','🎧','🎬','🎨','🎭','🎪','🎟️','🎉','🎊','🎈','🎁','🪅'],
     '🚀': ['🚗','🚕','🚌','🏎️','🚓','🚑','🚒','🚲','🛴','🏍️','✈️','🚀','🛸','🚁','⛵','🚢','🚂','🗺️','🗽','🗼','🏰','🎡','🎢','🏠','🏡','🏫','🏥','⛺','🌃','🌆','🌇','🌉','🌌','🎆','🎇'],
     '💡': ['⌚','📱','💻','🖥️','⌨️','🖱️','💾','💿','📀','📼','📷','📹','📺','📻','☎️','📟','📠','🔋','💡','🔦','🕯️','💸','💵','💎','🔧','🔨','⚙️','🧲','🔮','🧸','🎀','📚','📖','✏️','📝','📌','📎','✂️','🔒','🔑','📬','📦','⏰','⌛','🧭'],
@@ -1172,12 +1183,12 @@
     showPop(m, x, y);
   }
 
-  function emojiPicker(anchor, insert) {
+  function emojiPicker(anchor, insert, opts = {}) {
     const box = el('div', { class: 'emoji-pop' });
     const tabs = el('div', { class: 'emoji-tabs' });
     const grid = el('div', { class: 'emoji-grid' });
     const PE = window.AeroPixel && AeroPixel.EMOJI;
-    const cats = [...(PE ? ['px'] : []), ...Object.keys(EMOJI), ':-)'];
+    const cats = [...(opts.react ? ['react'] : []), ...(PE ? ['px'] : []), ...Object.keys(EMOJI), ...(opts.react ? [] : [':-)'])];
     function show(cat) {
       [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
       grid.innerHTML = '';
@@ -1190,14 +1201,14 @@
           grid.appendChild(el('button', { title: `Type ${k}`, onclick: e => { insert(k + ' '); if (!e.shiftKey) closePop(); } }, el('span', { text: v }), k));
         }
       } else {
-        for (const em of EMOJI[cat]) grid.appendChild(el('button', { text: em, onclick: e => { insert(em); if (!e.shiftKey) closePop(); } }));
+        for (const em of cat === 'react' ? REACTS : EMOJI[cat]) grid.appendChild(el('button', { text: em, onclick: e => { insert(em); if (!e.shiftKey) closePop(); } }));
       }
     }
     for (const c of cats) tabs.appendChild(c === 'px'
       ? el('button', { title: 'Pixel stickers', 'data-cat': c, onclick: () => show(c) }, el('img', { src: '/art/px-e-dolphin.png', alt: 'Pixel', class: 'px-tabimg' }))
+      : c === 'react' ? el('button', { text: '👍', title: 'Reactions', 'data-cat': c, onclick: () => show(c) })
       : el('button', { text: c === ':-)' ? '😃' : c, title: c === ':-)' ? 'Classic smileys' : '', 'data-cat': c, onclick: () => show(c) }));
-    tabs.lastChild.style.fontSize = '12px';
-    tabs.lastChild.textContent = ':-)';
+    if (!opts.react) { tabs.lastChild.style.fontSize = '12px'; tabs.lastChild.textContent = ':-)'; }
     box.append(tabs, grid, el('div', { style: { fontSize: '11px', color: '#6b8aa3', marginTop: '4px' }, text: 'Shift-click to add several' }));
     show(cats[0]);
     const r = anchor.getBoundingClientRect();
@@ -1585,6 +1596,15 @@
     n.scrollIntoView({ block: 'center', behavior: 'smooth' });
     n.classList.remove('msg-flash'); void n.offsetWidth; n.classList.add('msg-flash');
   }
+  function whoReacted(anchor, re) { // Stage 35: every reaction on a message and the people who picked it
+    const box = el('div', { class: 'who-pop' }, el('div', { class: 'who-h', text: 'Reactions' }));
+    for (const [e, who] of Object.entries(re || {})) {
+      const em = el('span', { class: 'who-e' }); richText(em, e);
+      box.appendChild(el('div', { class: 'who-row' }, em, el('span', { class: 'who-n', text: String(who.length) }), el('span', { class: 'who-list', text: who.map(n => lower(n) === lower(S.me.name) ? 'You' : n).join(', ') })));
+    }
+    const r = anchor.getBoundingClientRect();
+    showPop(box, r.left, r.bottom + 4);
+  }
   function msgDecor(div, m, withName) {
     div._m = m;
     if (m.reply) {
@@ -1598,11 +1618,13 @@
     if (m.re && Object.keys(m.re).length) {
       const row = el('div', { class: 'msg-reacts' });
       for (const [e, who] of Object.entries(m.re)) {
-        const b = el('button', { class: 'fbtn msg-react' + (who.some(n => lower(n) === lower(S.me.name)) ? ' on' : ''), title: `${who.join(', ')} reacted with ${e}`, onclick: () => msgAct(m, withName, 'react', { emoji: e }) });
+        const names = who.map(n => lower(n) === lower(S.me.name) ? 'You' : n);
+        const b = el('button', { class: 'fbtn msg-react' + (who.some(n => lower(n) === lower(S.me.name)) ? ' on' : ''), title: `${names.join(', ')} reacted with ${e}. Right-click to see everyone.`, onclick: () => msgAct(m, withName, 'react', { emoji: e }), oncontextmenu: ev => { ev.preventDefault(); ev.stopPropagation(); whoReacted(b, m.re); } });
         richText(b, e);
         b.appendChild(el('span', { class: 'n', text: String(who.length) }));
         row.appendChild(b);
       }
+      row.appendChild(el('button', { class: 'fbtn msg-react who-btn', title: 'See who reacted', text: '👥', 'data-pop': '', onclick: ev => { ev.stopPropagation(); whoReacted(ev.currentTarget, m.re); } }));
       div.appendChild(row);
     }
     if (m.thread && !withName) { // Stage 33: "N replies" under a message with a thread (shown in the new layout only)
@@ -1626,7 +1648,9 @@
     toolsFor = div;
     msgTools.innerHTML = '';
     const btn = (text, title, fn) => msgTools.appendChild(el('button', { class: 'fbtn', title, text, 'data-pop': '', onclick: e => fn(e.currentTarget, e) }));
-    if (open) btn('😊', 'React (add an emoji)', b => emojiPicker(b, t => msgAct(m, withName, 'react', { emoji: t.trim() })));
+    if (open) for (const q of QUICK_REACTS) msgTools.appendChild(el('button', { class: 'fbtn qreact' + (m.re && (m.re[q] || []).some(n => lower(n) === lower(S.me.name)) ? ' on' : ''), title: `Quick react ${q}`, text: q, onclick: () => { hideTools(); msgAct(m, withName, 'react', { emoji: q }); } }));
+    if (open) btn('😊', 'React (more emoji)', b => emojiPicker(b, t => msgAct(m, withName, 'react', { emoji: t.trim() }), { react: true }));
+    if (m.re && Object.keys(m.re).length) btn('👥', 'See who reacted', b => whoReacted(b, m.re));
     if (open) btn('↩', 'Reply', () => { hideTools(); startReply(m, withName); });
     if (!withName && window.AeroDC && AeroDC.on) btn('🧵', 'Thread: reply in a thread beside the chat', () => { hideTools(); AeroDC.thread(m); }); // Stage 33
     if (mine && !m.file && !m.poll) btn('✏️', 'Edit', () => { hideTools(); startEdit(div, m, withName); });

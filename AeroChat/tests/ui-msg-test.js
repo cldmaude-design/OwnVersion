@@ -46,9 +46,11 @@ app.whenReady().then(async () => {
   await js(hover(boltLine));
   check(await js(`const t = document.querySelector('.msg-tools'); return !!t && !!t.querySelector('[title="Reply"]') && !!t.querySelector('[title^="React"]') && !t.querySelector('[title="Edit"]') && !!t.querySelector('[title^="Delete"]');`), 'hover tools: React + Reply, admin Delete, no Edit on others');
   await shot('1-tools');
-  await js(`document.querySelector('.msg-tools button[title^="React"]').click(); await new Promise(r => setTimeout(r, 200)); [...document.querySelectorAll('.emoji-pop .emoji-tabs button')][1].click(); document.querySelector('.emoji-pop .emoji-grid button').click();`);
+  await js(`document.querySelector('.msg-tools button[title^="React"]').click(); await new Promise(r => setTimeout(r, 200)); document.querySelector('.emoji-pop .emoji-tabs button[data-cat="react"]').click(); document.querySelector('.emoji-pop .emoji-grid button').click();`);
   await wait(600);
   check(await js(`const b = ${boltLine}.querySelector('.msg-react'); return !!b && b.classList.contains('on') && b.querySelector('.n').textContent === '1' && /Nova/.test(b.title);`), 'reaction bubble shows with count and who');
+  check(await js(`const n = ${boltLine}; n.dispatchEvent(new MouseEvent('mouseenter')); await new Promise(r => setTimeout(r, 100)); return document.querySelectorAll('.msg-tools .qreact').length === 6 && !!document.querySelector('.msg-tools [title="See who reacted"]');`), 'hover bar has 6 quick reacts and See who reacted');
+  check(await js(`${boltLine}.querySelector('.who-btn').click(); await new Promise(r => setTimeout(r, 150)); const p = document.querySelector('.who-pop'); return !!p && /You/.test(p.textContent);`), 'who-reacted list opens and names you');
   await post('/api', { s: bolt, type: 'msgact', act: 'react', id: await js(`return ${boltLine}.dataset.id;`), emoji: '🔥' });
   await wait(500);
   check(await js(`return ${boltLine}.querySelectorAll('.msg-react').length === 2;`), 'someone else’s reaction appears live');
