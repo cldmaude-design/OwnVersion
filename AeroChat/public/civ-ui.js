@@ -250,6 +250,24 @@ window.AeroCiv = function (A) {
   .cv-tv .cap { font: 700 9px sans-serif; color: #c9d6ff; text-align: center; padding-top: 2px; }
   @keyframes cvTvIn { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
   .cv-pres-in .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  /* stage 34: visitors on a colony: tourists, and the CEO of a player's business (twice a colonist's size, with an offer to click) */
+  .cv-visit { position: absolute; transform: translate(-50%, -100%); z-index: 3; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,30,60,.35)); }
+  .cv-visit .who { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font: 700 9px sans-serif; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  .cv-visit .grp { display: flex; gap: 1px; line-height: 0; }
+  .cv-ceo-walk { pointer-events: auto; cursor: pointer; z-index: 5; }
+  .cv-ceo-walk .who { top: -16px; font-size: 10px; color: #ffe27a; }
+  .cv-ceo-walk .who.offer { animation: cvCeoPing 1.4s ease-in-out infinite; }
+  .cv-ceo-walk svg { display: block; image-rendering: pixelated; }
+  .cv-ceo-walk.moving svg { animation: cvCeoBob .45s steps(2) infinite; }
+  .cv-ceo-walk:hover svg { filter: drop-shadow(0 0 4px #ffd84a); }
+  @keyframes cvCeoBob { 50% { transform: translateY(-2px); } }
+  @keyframes cvCeoPing { 50% { color: #fff; } }
+  .cv-ceo-pop { width: min(340px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 14px; background: linear-gradient(#fffaf0, #f3ecff); border: 2px solid #5b3aa0; font-size: 12px; color: #1d1436; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .cv-ceo-pop h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .cv-ceo-pop p { margin: 4px 0; line-height: 1.4; }
+  .cv-ceo-pop .row { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+  .cv-ceo .cv-ceoform { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 2px 0 6px; }
+  .cv-ceo .cv-ceoform select, .cv-ceo .cv-ceoform input { font-size: 11px; max-width: 150px; }
   .cv-logi table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; }
   .cv-logi th, .cv-logi td { padding: 4px 8px; border-bottom: 1px solid #dbe9f5; text-align: right; white-space: nowrap; }
   .cv-logi th:first-child, .cv-logi td:first-child { text-align: left; }
@@ -1316,6 +1334,7 @@ window.AeroCiv = function (A) {
     sc.appendChild(el('div', { class: 'title' }, el('div', { class: 'nm', text: P.name }), el('div', {}, typeBadge(P.type), ` ${tier.emoji} ${tier.name} colony · ${Math.floor(c.pop)} colonists`)));
     if (me && me.pres && window.AeroPres) visitLayer(sc, c, spots); // you walk on your own colonies and on friends'
     if (window.AeroPres) guestLayer(sc, c, spots);
+    if (c.visitors && c.visitors.length) visitorLayer(sc, c); // stage 34: tourists and CEOs on this colony
     return sc;
   }
 
@@ -1436,6 +1455,69 @@ window.AeroCiv = function (A) {
   // The owner also gets the Breaking News TV, which follows what each visitor walks up to.
   let guestFeed = null; // (planetId, list) -> updates the open scene
   let pactFeed = null;  // (event) -> a president said / flirted / slapped
+  // stage 34: the CEO of a player's business, in a look of their own: silver hair, sunglasses, a purple suit with a gold tie, and a briefcase
+  const CEO_PX = ['......hhh......', '.....hhhhh.....', '....hhhhhhh....', '....hsssssh....', '....kkkkkkk....', '....sssssss....', '.....sssss.....', '......sss......',
+    '...jjjwwwjjj...', '..jjjjwgwjjjj..', '..jjjjwgwjjjj..', '..jjjjjgjjjjj..', '..sjjjjgjjjjs..', '...jjjjjjjjj.c.', '...jjjjjjjjjbbb', '....ppp.ppp.bob', '....ppp.ppp.bbb', '....ppp.ppp....', '....ppp.ppp....', '...zzzz.zzzz...'];
+  const CEO_COL = { h: '#dfe4ec', s: '#f1c59b', k: '#14161f', j: '#4a2585', w: '#ffffff', g: '#f5c542', p: '#2b1652', b: '#7a4520', c: '#3a2210', o: '#f5c542', z: '#101010' };
+  function ceoSVG(w = 36) { // 15 x 20 pixels; a colonist is 18 x 24, so 36 x 48 is twice their size
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 15 20'); svg.setAttribute('width', w); svg.setAttribute('height', Math.round(w * 4 / 3)); svg.setAttribute('shape-rendering', 'crispEdges');
+    CEO_PX.forEach((row, y) => [...row].forEach((ch, x) => { if (!CEO_COL[ch]) return; const r = document.createElementNS(ns, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 1.02); r.setAttribute('height', 1.02); r.setAttribute('fill', CEO_COL[ch]); svg.appendChild(r); }));
+    return svg;
+  }
+  function ceoPop(v) { // the CEO's offer, or who they are when the offer isn't for you
+    const q = v.pitch, close = () => shade.remove();
+    const box = el('div', { class: 'cv-ceo-pop', role: 'dialog', 'aria-label': `An offer from CEO ${v.name}` },
+      el('h3', {}, ceoSVG(27), el('span', { text: `💼 CEO ${v.name}` })),
+      el('p', { text: `${v.name} runs ${v.biz} (${v.tick}), a level ${v.lvl} business that belongs to ${v.from}.` }),
+      ...(q ? [
+        el('p', { text: `${v.from} asks you to invest 🪙 ${fmtN(q.money)}. That buys about ${fmtN(q.n)} shares at today’s price of ${v.price}.` }),
+        el('p', { text: `If you accept, these shares pay you ${q.x} times the usual cut and daily pay for ${q.boostDays} days. They also lift ${v.from}’s takings ${q.ownerX} times as much as other shares do. Selling them ends the bonus.` }),
+        el('p', { style: { fontWeight: 700 }, text: q.lockH ? `You must hold these shares for ${q.lockH} hours before you can sell them.` : 'There is no lock: you can sell these shares at any time.' }),
+        el('p', { text: `The offer is open for ${fmtDur(q.ends - now())} more.` }),
+        el('div', { class: 'row' },
+          el('button', { class: 'btn tiny no', text: '✕ Decline', onclick: async () => { close(); const r = await act('bizpitch', { pitch: q.id, yes: false }, { sound: false }); if (r) { toast(`💼 You turned down ${v.name}’s offer.`); openColony(colony.planet.id); } } }),
+          el('button', { class: 'btn tiny green yes', text: `✓ Invest 🪙 ${fmtN(q.money)}`, disabled: (me.res.money || 0) < q.money, onclick: async () => { close(); const r = await act('bizpitch', { pitch: q.id, yes: true }); if (r) { ding([523, 659, 784]); toast(`💼 You backed ${v.biz}. Its shares pay you ${q.x} times as much for ${q.boostDays} days.`, { ms: 5000 }); openColony(colony.planet.id); } } }))
+      ] : [
+        el('p', { text: `${v.name} is here on business, with an offer for the owner of this colony.` }),
+        el('div', { class: 'row' }, el('button', { class: 'btn tiny', text: 'Close', onclick: () => close() }))
+      ]));
+    const shade = el('div', { class: 'cv-rallyshade', onclick: e => { if (e.target === shade) close(); } }, box);
+    document.body.appendChild(shade);
+  }
+  function visitorLayer(sc, c) { // tourists and CEOs wander the colony; click a CEO for the offer
+    const list = [];
+    for (const v of c.visitors || []) {
+      let n, body;
+      if (v.kind === 'ceo') {
+        body = el('div', {}, ceoSVG(36));
+        n = el('div', { class: 'cv-visit cv-ceo-walk', title: `CEO ${v.name} of ${v.biz}${v.pitch ? '. Click to see the offer.' : ''}`, onclick: e => { e.stopPropagation(); ceoPop(v); } },
+          el('span', { class: 'who' + (v.pitch ? ' offer' : ''), text: `💼 CEO ${v.name}${v.pitch ? ' · offer!' : ''}` }), body);
+      } else {
+        body = el('div', { class: 'grp' }, ...Array.from({ length: Math.min(3, v.n) }, (_, i) => folkSprite((i + v.from.length) % 6, 30)));
+        n = el('div', { class: 'cv-visit', title: `${v.n} tourists from ${v.from}’s colony` }, el('span', { class: 'who', text: `🧳 ${v.from}’s tourists` }), body);
+      }
+      sc.appendChild(n);
+      list.push({ v, n, body, f: Math.random() * .8 + .1, d: 20 + Math.random() * 80, tf: null, td: 0, wait: 0, dir: 1 });
+    }
+    let last = performance.now();
+    const step = t => {
+      if (!sc.isConnected) return;
+      const dt = Math.min(.05, (t - last) / 1000); last = t;
+      const g0 = sc.geo;
+      if (g0) for (const w of list) {
+        if (w.tf == null || (Math.abs(w.tf - w.f) < .002 && t > w.wait)) { w.tf = Math.random() * .84 + .08; w.td = 15 + Math.random() * 90; w.wait = t + 1500 + Math.random() * 3000; }
+        const sp = (w.v.kind === 'ceo' ? 70 : 55) / g0.area, df = w.tf - w.f, moving = Math.abs(df) > .002 && t > w.wait - 1500;
+        if (moving) { w.f += Math.sign(df) * Math.min(Math.abs(df), sp * dt); w.d += Math.sign(w.td - w.d) * Math.min(Math.abs(w.td - w.d), 30 * dt); w.dir = df > 0 ? 1 : -1; }
+        w.n.classList.toggle('moving', moving);
+        const x = w.f * g0.area;
+        w.n.style.left = x + 'px'; w.n.style.top = g0.lineAt(x) + w.d * g0.k + 'px'; w.n.style.zIndex = (w.v.kind === 'ceo' ? 5 : 3) + Math.round(w.d / 30);
+        w.body.style.transform = w.dir < 0 ? 'scaleX(-1)' : '';
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   function guestLayer(sc, c, spots) {
     const P = c.planet, guests = new Map(); // id -> { n, body, name, f, d, tf, td, mode, dir, seen, stop }
     // the news TV (owner only), shown while someone is visiting
@@ -3112,7 +3194,7 @@ window.AeroCiv = function (A) {
     if (K.perks) { // stage 24: which Money goes where, and the perks you have now
       const on = Object.entries(X.perks).filter(([, v]) => v > 0).map(([k, v]) => `${K.kinds[k].icon} ${Math.round(v * 100)}% ${K.perks[k].text}`);
       body.appendChild(el('div', { class: 'cv-sec cv-perks' }, el('h4', { text: '🪙 Where your Money works' }),
-        el('p', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: K.stake ? `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next. Every share earns a part: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, plus a cut of the owner’s daily takings and a part of the business’s perk. Both grow with your stake: each 1,000 Money of shares gets ${(stakeStep(K.stake.cut) * 100).toFixed(1)}% of the takings, up to ${Math.round(K.stake.cut[K.stake.cut.length - 1][1] * 100)}% at ${fmtN(K.stake.cut[K.stake.cut.length - 1][0])}, and ${Math.round(stakeStep(K.stake.perk) * 100)}% of the perk, up to ${Math.round(K.stake.perk[K.stake.perk.length - 1][1] * 100)}%. Backer, Partner and Co-owner now only say how big a stake is. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` : `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, and Partners and Co-owners get a cut and a part of the perk. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` }),
+        el('p', { style: { fontSize: '12px', margin: '2px 0 4px' }, text: K.stake ? `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next. Every share earns a part: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, plus a cut of the owner’s daily takings and a part of the business’s perk. Both grow with your stake: each 1,000 Money of shares gets ${(stakeStep(K.stake.cut) * 100).toFixed(1)}% of the takings, up to ${Math.round(K.stake.cut[K.stake.cut.length - 1][1] * 100)}% at ${fmtN(K.stake.cut[K.stake.cut.length - 1][0])}, and ${Math.round(stakeStep(K.stake.perk) * 100)}% of the perk, up to ${Math.round(K.stake.perk[K.stake.perk.length - 1][1] * 100)}%. Backer, Partner and Co-owner now only say how big a stake is. Your Money also lifts that player’s takings.${K.back ? ` Backing others pays off at home too: for each other player’s business you hold at least ${fmtN(K.back.from)} Money of shares in, your own businesses take in ${Math.round(K.back.step * 100)}% more, up to ${Math.round(K.back.max * 100)}%.${X.backN != null ? ` You back ${X.backN === 1 ? '1 business' : `${X.backN} businesses`} now, so ${X.boost ? `your businesses take in ${Math.round(X.boost * 100)}% more` : 'there is no bonus yet'}.` : ''}` : ''} 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` : `1. Your own businesses earn the most. 2. Shares in other players’ businesses come next: they pay you ${(K.yield * 100).toFixed(1)}% of their worth for every full day you hold them, and Partners and Co-owners get a cut and a part of the perk. Your Money also lifts that player’s takings. 3. Trading planets are the safe, slow choice. You can hold only a little of your own businesses.` }),
         ST.LATE ? el('p', { class: 'cv-mats', style: { fontSize: '12px', margin: '0 0 4px' }, text: `3. Every business also makes a material each day: Shipwrights make Alloy, Lab Supply businesses make Cores, Cantinas make Luxuries and Trading Posts make Contracts. The owner keeps all of it. Each shareholder gets a part on top, which grows with the stake, and a quarter of their Money cut is paid in that material instead. Building levels above 5, Wonders and ship levels above 5 need a mix of materials, so back the kinds of business you don’t run.` }) : null,
         el('p', { style: { fontSize: '12px', margin: 0, fontWeight: 700 }, text: on.length ? `Your perks: ${on.join(' · ')}` : K.stake ? 'No perks yet: open a business, or buy shares in another player’s business.' : 'No perks yet: open a business, or become a Partner in one.' })));
     }
@@ -3136,6 +3218,7 @@ window.AeroCiv = function (A) {
           el('button', { class: 'btn small', disabled: !canPay(cost), text: `${tgt ? 'Take over' : 'Open it'} · ${amtList(cost)}`, onclick: () => hubAct('bizstart', { planet: pick.value, kind: kind.value, name: name.value, ...(tgt ? { target: tgt.value } : {}) }, () => { ding([523, 659, 784]); toast(`🎩 ${name.value} is on the Exchange!`); }) })), K.perks ? info : null));
     }
     if (X.mk) dealsBox(body, X, K);
+    if (X.ceo && K.ceo) ceoBox(body, X, K);
     // ---- the spaceport bar and the paper
     const tiers = K.savvyTiers, bar = el('div', { class: 'cv-sec cv-bar2' }, el('h4', { text: `🛰️ Spaceport bar · Savvy ${X.savvy}` }),
       el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `${K.talks} rumours a day about ${X.mk ? 'news that is on its way: the more Savvy, the earlier you hear it' : `tomorrow's moves`}. At your Savvy about ${Math.round(X.truth * 100)}% of them are true. ${X.savvy < tiers[1] ? `At ${tiers[1]} you hear which business moves.` : X.savvy < tiers[3] ? `At ${tiers[3]} you hear how much.` : 'You hear which business and how much.'} Savvy grows by 1 each day you trade, and by ${K.round} with a round for the bar.` }),
@@ -3156,6 +3239,26 @@ window.AeroCiv = function (A) {
     if (!X.feed.length) feed.appendChild(el('small', { text: 'Nothing yet.' }));
     if (!X.war && X.warNext) feed.appendChild(el('small', { text: `The next price war can start in ${fmtDur(X.warNext - now())}, between the two biggest planet tickers.` }));
     body.appendChild(feed);
+  }
+  function ceoBox(body, X, K) { // stage 34: send your business's CEO with a pitch; offers waiting for you; shares that pay double
+    const V = X.ceo, C = K.ceo; if (!V.mine.length && !V.open.length && !V.held.length) return;
+    const box = el('div', { class: 'cv-sec cv-ceo' }, el('h4', { text: '💼 CEOs and investment pitches' }),
+      el('p', { style: { fontSize: '12px', margin: '2px 0 6px' }, text: `Each of your businesses has a CEO. Send the CEO on a Tourist Liner to another player’s colony with a pitch: ask for ${fmtN(C.floor)} Money up to ${Math.round(C.share * 100)}% of the business’s share value, and lock the Money in for up to ${C.lockMaxH} hours if you like. The offer stays open for ${C.stayH} hours. If the player accepts, their new shares pay them ${C.backerX} times as much, and lift your takings ${C.ownerX} times as much, for ${C.boostDays} days or until they sell.` }));
+    for (const m of V.mine) {
+      if (m.away) { box.appendChild(el('div', { class: 'cv-deal out' }, el('span', { text: `💼 CEO ${m.ceo} of ${m.name} is ${m.away.opens > now() ? 'flying to' : 'visiting'} ${m.away.host}’s colony ${m.away.to} with a pitch for 🪙 ${fmtN(m.away.money)}${m.away.lockH ? `, locked for ${m.away.lockH} hours` : ''}.${m.away.done === 'yes' ? ' It was accepted!' : m.away.done === 'no' ? ' It was turned down.' : ''}` }))); continue; }
+      if (!V.liners.length || !V.to.length) { box.appendChild(el('div', { class: 'cv-deal' }, el('span', { text: `💼 CEO ${m.ceo} of ${m.name} is ready. ${!V.liners.length ? 'Build a Tourist Liner, or bring one home, to send the CEO out.' : 'No other player has a colony to visit yet.'}` }))); continue; }
+      const ship = el('select', { 'aria-label': 'Liner' }, V.liners.map(s => el('option', { value: s.id, text: `🛳️ ${s.name} (at ${s.at})` })));
+      const to = el('select', { 'aria-label': 'Colony to visit' }, V.to.map(c => el('option', { value: c.id, text: `${c.name} (${c.owner})` })));
+      const money = el('input', { type: 'number', min: String(C.floor), max: String(m.max), step: '500', value: String(Math.min(m.max, Math.max(C.floor, Math.round(m.max / 2 / 500) * 500))), class: 'cv-qty', 'aria-label': 'Money to ask for' });
+      const lock = el('select', { 'aria-label': 'Lock' }, [0, 12, 24, 48, 72].filter(h => h <= C.lockMaxH).map(h => el('option', { value: String(h), text: h ? `🔒 ${h} h lock` : 'No lock' })));
+      box.appendChild(el('div', { class: 'cv-deal', 'data-biz': m.biz }, el('div', { text: `💼 CEO ${m.ceo} of ${m.name} (ask for up to 🪙 ${fmtN(m.max)})` }),
+        el('div', { class: 'cv-ceoform' }, ship, to, money, lock,
+          el('button', { class: 'btn tiny green', text: '💼 Send the CEO', onclick: () => hubAct('bizceo', { biz: m.biz, ship: ship.value, planet: to.value, money: +money.value || 0, lockH: +lock.value || 0 }, () => { ding([392, 523, 659]); toast(`💼 ${m.ceo} is on the way.`); }) }))));
+    }
+    for (const q of V.open) box.appendChild(el('div', { class: 'cv-deal in' }, el('span', { text: `💼 CEO ${q.ceo} of ${q.name} is on your colony ${q.planet} with an investment offer. ` }),
+      el('button', { class: 'btn tiny green', text: 'Go and see', onclick: () => openColony(q.planetId) })));
+    for (const h of V.held) box.appendChild(el('div', { class: 'cv-deal' }, el('span', { text: `⭐ ${fmtN(h.n)} shares of ${h.name} pay you ${C.backerX} times as much for ${fmtDur(h.until - now())} more${h.lock ? `, and are locked for ${fmtDur(h.lock - now())}` : ''}.` })));
+    body.appendChild(box);
   }
   function dealsBox(body, X, K) { // offers and bidding wars over players' businesses
     const I = X.offersIn || [], O = X.offersOut || [], B = X.bw || [], D = K.deals; if (!I.length && !O.length && !B.length && !X.full) return;
@@ -3221,7 +3324,7 @@ window.AeroCiv = function (A) {
           const r = el('div', { class: 'cv-tick live' + (b.broke ? ' broke' : ''), 'data-biz': b.id },
             el('div', { class: 'nm' }, el('b', { text: `${kind.icon} ${b.name}` }), el('span', { class: 'tk', text: b.tick }), el('small', { text: ` ${kind.name}${b.owner && !b.mine ? ` · ${b.owner}` : ''}` }), ...tags.map(t => el('span', { class: 'cv-tag', text: t }))),
             el('div', { class: 'px' }, el('b', { text: b.price.toFixed(1) }), el('span', { class: cls(db), text: ` ${pctTxt(db)}` }), el('small', { text: ` · week ${pctTxt(wb)}` }), spark(z.h, wb >= 0)),
-            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}` : b.owner && b.cut ? ` · your cut 🪙 ${fmtN(Math.round(b.take * b.cut * (lateMat(b) ? 1 - ST.LATE.swap : 1)))} a day (${(Math.round(b.cut * 1000) / 10)}% of its takings${lateMat(b) ? `, a quarter of it paid in ${R(lateMat(b)).name}` : ''})${lateMat(b) ? `, about ${R(lateMat(b)).icon} ${fmtN(Math.round(10 * lateMade(b) * ST.LATE.part * b.part) / 10)} ${R(lateMat(b)).name} a day` : ''} and ${Math.round(b.part * 100)}% of its perk` : b.owner && !K.stake && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
+            el('div', { class: 'own' }, el('small', { text: `Usual price ${z.usual.toFixed(1)}${Math.abs(cheap) >= 5 ? ` (now ${Math.abs(cheap).toFixed(0)}% ${cheap < 0 ? 'under' : 'over'})` : ''}${b.held ? ` · you hold ${fmtN(b.held)} (🪙 ${fmtN(Math.round(b.held * b.price))})` : ''}${b.mine ? ` · pays you 🪙 ${fmtN(b.take)} a day${z.bonus ? ` (backers add ${z.bonus}%)` : ''}${X.boost ? ` (your Backer’s bonus adds ${Math.round(X.boost * 100)}%)` : ''}` : b.owner && b.cut ? ` · your cut 🪙 ${fmtN(Math.round(b.take * b.cut * (lateMat(b) ? 1 - ST.LATE.swap : 1)))} a day (${(Math.round(b.cut * 1000) / 10)}% of its takings${lateMat(b) ? `, a quarter of it paid in ${R(lateMat(b)).name}` : ''})${lateMat(b) ? `, about ${R(lateMat(b)).icon} ${fmtN(Math.round(10 * lateMade(b) * ST.LATE.part * b.part) / 10)} ${R(lateMat(b)).name} a day` : ''} and ${Math.round(b.part * 100)}% of its perk` : b.owner && !K.stake && b.tier >= 2 ? ` · your cut 🪙 ${fmtN(Math.round(b.take * K.mk.cut[b.tier]))} a day` : ''}${K.perks && b.owner && !b.mine && b.held ? ` · dividend 🪙 ${fmtN(Math.round(K.yield * b.held * b.price))} a day` : ''}${b.lock ? ` · no selling until day ${b.lock}` : ''}` })));
           if (b.broke) r.appendChild(el('div', { class: 'act' }, b.broke.by ? el('small', { text: `${b.broke.by} sent help: it lands on day ${b.broke.lands}.` }) : el('button', { class: 'btn tiny rescue', disabled: !canPay(K.rescue), text: `🚀 Rescue it · ${amtList(K.rescue)}`, title: `Help lands in ${K.rescueDays} days. Your dividends double for ${K.rescueBonus} days; you can't sell its shares for ${K.rescueLock} days.`, onclick: () => hubAct('exrescue', { biz: b.id }, () => toast(`🚀 Help is on its way to ${b.name}.`)) })));
           else {
             const a = trade({ biz: b.id }, b.id, { tick: b.tick, held: b.held, price: b.price, stop: z.stop });
@@ -3912,6 +4015,7 @@ window.AeroCiv = function (A) {
       onEvent.t = setTimeout(() => { if (current === 'research') openResearch(); else if (current === 'hangar') openHangar(); else if (current === 'hub') openHub(); else if (current === 'map') openMap(mapSel); else if (current === 'colony' && colony) openColony(colony.planet.id); }, 400);
     }
     if (dt.kind === 'walkers' && guestFeed) guestFeed(dt.planet, dt.list || [], dt.ownerHere);
+    if (dt.kind === 'ceo' && $('galaxy').classList.contains('civ')) { toast('💼 A CEO has landed on your colony with an investment offer. Click the CEO to see it.', { ms: 6000 }); if (current === 'colony' && colony && colony.planet.id === dt.planet) openColony(dt.planet); }
     if (dt.kind === 'pact' && pactFeed) pactFeed(dt);
     const viewing = current === 'colony' && colony && colony.own && $('galaxy').classList.contains('civ');
     if (viewing && (dt.kind === 'colony' || dt.kind === 'crops') && dt.planet === colony.planet.id) openColony(colony.planet.id);

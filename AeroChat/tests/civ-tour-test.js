@@ -25,7 +25,7 @@ async function user(name) {
 
 (async () => {
   await chat.start({ dataDir: DATA, log: () => {} });
-  const W = civ._world(), T = civ._cfg.tour;
+  const W = civ._world(), C0 = civ._cfg, T = C0.lightStage >= 34 ? { ...C0.tour, paidTrips: C0.tourTrips34 } : C0.tour; // stage 34: 6 paid holidays a day
   const A = await user('Astra'), B = await user('Bolt');
   let r = await A.api('civ.found', { ptype: 'lush', name: 'Astraville' }); const ah = r.body.colony.planet.id;
   r = await B.api('civ.found', { ptype: 'ocean', name: 'Boltburg' }); const bh = r.body.colony.planet.id;
@@ -52,7 +52,7 @@ async function user(name) {
   await B.api('civ.state');
   await A.api('civ.state');
   const ms = liner.mission;
-  check('arrived and fares paid', ms.arrived && pa.res.money === am0 + T.seats * T.farePer, pa.res.money - am0);
+  check('arrived and fares paid (at least the base fare: from stage 24 a holiday follows what the host colony makes)', ms.arrived && pa.res.money - am0 >= T.seats * T.farePer && pa.res.money - am0 === ms.fare, [pa.res.money - am0, ms.fare]);
   check('host earns tourist spending', pb.res.money >= bm0 + T.seats * T.spendPer && ms.spend > 0, pb.res.money - bm0);
   check('host log line', pb.log.some(l => /tourists from Astra/.test(l.text)));
   r = await B.api('civ.colony', { planet: bh });

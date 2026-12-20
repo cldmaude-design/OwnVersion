@@ -9,7 +9,7 @@ Updated 2026-12-19 13:38 ET by Claude Code on Joey's PC.
 - Tests on d53f01c: `run.js node` 50/50 (in the worktree, and again in the deploy folder by the send file); chat screen tests (ui-layout-test + UI_OTHER) 14/14, with ui-handmade, ui-pet-together and ui-pixel3 passing on the second try (parallel flakiness).
 - Checked after: service active, page 200, live index.html has the "Chat layout" card, dc.css served. Not checked in a browser (Chrome extension was off).
 - Undo: `node tools/sync.js rollback` (back to stages 26 to 32 without Stage 33).
-- NOT live: `claude/stage-34-business-buff` (built on stage 32 without Stage 33; rebase it onto this branch before sending).
+- NOT live: Star Colonies stage 34 (backing pays more, the Backer's bonus, CEO pitches, Tourist Liners pay more, visitors on colonies, and a fix for a stage 27 tick crash). It is on `claude/stage-34-on-33`, on top of this live build (d53f01c), with its send file pointed there. The older `claude/stage-34-business-buff` sits on stage 32 without Stage 33: never send that one.
 
 ## Before Stage 33 (as of 2026-12-19 04:15 ET)
 
