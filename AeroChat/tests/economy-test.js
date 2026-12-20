@@ -3,6 +3,7 @@ process.env.PORT = '8799';
 const path = require('path'), fs = require('fs'), http = require('http');
 const DATA = path.join(__dirname, 'testdata3');
 fs.rmSync(DATA, { recursive: true, force: true });
+fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(path.join(DATA, 'admin.json'), JSON.stringify({ shelf: { galaxy: false } })); // My Galaxy is shelved on live; keep its shop tested for when it comes back
 const chat = require('C:/Users/Fekre/aero-chat/server.js');
 const results = [];
 const check = (n, c, x = '') => results.push(`${c ? 'PASS' : 'FAIL'} ${n}${x ? ' — ' + x : ''}`);
