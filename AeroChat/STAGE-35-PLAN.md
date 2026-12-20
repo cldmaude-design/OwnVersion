@@ -68,3 +68,6 @@ Asked by Joey 2026-12-20: refund Edible for what he spent on My Little Galaxy (t
 - `whatsnew.js` `gxrefund35-1`: a note only Edible sees (new `for` field), saying how many Bubbles he got back (`{gxRefund}`). **Date `at` to the send time.**
 - Test: `node tests/gxrefund-test.js` (port 8841), in `run.js node`. Passes, with admin, chat345, dm, layout, mention, msg, requests and roles tests.
 - Live: needs `node tools/sync.js server` (restart, backup first, Joey's yes), not just `hot`.
+
+## Status 2026-12-20 (BUILT, not live)
+Items 1-3 built: IM renamed TC only (Joey: DM stays DM; /tc added, /im kept; desktop app notification "IM from" left, needs an installer); pet Look card + clickable pet note; Requests opens as its own window (reqlist API, say with room: Requests). Open requests cap 20 (was 5, Joey). My Galaxy shelving (claude/shelve-my-galaxy) merged in. What's new chat35-1 (date it to send time, also galaxy-shelf-1 and gxrefund35-1). Tests: run.js node 55/55; ui-dm, ui-msg, ui-layout, ui-pixel2, ui-pixel3, ui-civ, ui-pet-care pass. Live needs node tools/sync.js server (restart). Then approve Edible's requests 61de4b6a8962, c1417b03186d, a883e6e58efa, 045e3a95d2fd.
