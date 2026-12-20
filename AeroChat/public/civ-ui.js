@@ -674,7 +674,7 @@ window.AeroCiv = function (A) {
   function nav(active) {
     const b = (k, label, fn) => { const i = label.indexOf(' '); return el('button', { class: 'btn small galaxy' + (k === active ? ' on' : ''), title: `${label.slice(i + 1)}: ${NAV_TIP[k] || ''}`, onclick: fn }, label.slice(0, i), el('span', { class: 'lbl', text: ' ' + label.slice(i + 1) })); };
     const bar = el('span', { class: 'cv-nav' },
-      b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); }),
+      ...(S.galaxyOff ? [] : [b('galaxy', '🪐 My Galaxy', () => { stopLive(); current = null; A.showGalaxy(S.me.name, S.me.eco.galaxy); })]), // hidden while My Galaxy is shelved
       b('map', '🗺 Star Map', () => openMap()),
       b('colony', '🏡 Colony', () => openColony()),
       b('research', '🧪 Research', () => openResearch()),

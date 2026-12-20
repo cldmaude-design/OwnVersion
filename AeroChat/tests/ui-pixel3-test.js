@@ -7,6 +7,7 @@ const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..');
 const DATA = path.join(OUT, 'uidata-pixel3');
 fs.rmSync(DATA, { recursive: true, force: true });
+fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(path.join(DATA, 'admin.json'), JSON.stringify({ shelf: { galaxy: false } })); // My Galaxy is shelved on live; these tests keep it working for when it comes back
 const chat = require('C:/Users/Fekre/aero-chat/server.js');
 const civ = require('C:/Users/Fekre/aero-chat/civ.js');
 const wait = ms => new Promise(r => setTimeout(r, ms));

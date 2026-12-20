@@ -12,6 +12,14 @@ module.exports = [
     ],
   },
   {
+    id: 'galaxy-shelf-1', at: Date.parse('2026-12-20T19:19:00Z'), icon: '🪐', title: 'My Galaxy is shelved for now',
+    points: [
+      'My Little Galaxy and the Galaxy Shop are put away for now, so the 🪐 Galaxy buttons are gone. Star Colonies isn’t affected.',
+      'Nothing is lost. Your planets, decorations, sun, theme and orbits are all saved, and they come back just as you left them if My Galaxy returns.',
+      'Bubbles you didn’t spend stay yours, and the Pet Shop works as before.',
+    ],
+  },
+  {
     id: 'backers34-1', at: Date.parse('2026-12-20T06:21:00Z'), icon: '🤝', title: 'Backing other players pays more, and CEOs come to visit',
     points: [
       'Shares in other players’ businesses now pay more. A stake of 50,000 Money or more gets 25% of the owner’s daily takings, up from 20%, and smaller stakes grow toward it in the same way.',

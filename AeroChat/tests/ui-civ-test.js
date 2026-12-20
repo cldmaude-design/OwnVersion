@@ -65,8 +65,7 @@ app.whenReady().then(async () => {
   await click('Visit Pip');
   await wait(400);
   await shot('11-visit');
-  await click('My Galaxy');
-  await shot('12-petgalaxy');
+  await js(`if ([...document.querySelectorAll('.cv-nav .btn')].some(b => b.textContent.includes('My Galaxy'))) return 'STEPERR: My Galaxy should be shelved';`); // shelved by default
   await click('Back to Chat');
   console.log(errors.length ? 'PAGE ERRORS:\n' + errors.join('\n') : 'no page errors');
   chat.start && process.exit(0);
