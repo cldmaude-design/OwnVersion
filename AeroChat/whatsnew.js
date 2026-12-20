@@ -4,6 +4,17 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
+    id: 'req36-1', at: Date.parse('2026-12-20T20:45:00Z'), icon: '🛠️', title: 'Fixes from your requests: naps, clearer pet trips, closing the app',
+    points: [
+      'Pets can nap during the day: press 💤 Nap when your pet is a bit tired. It rests for 30 minutes, twice as fast as at night, and only food, play or Wake up ends it early.',
+      'When a friend takes your pet along on an adventure, you now get a note, and the trip card says who took it, with a button to stop letting them. The question now says that a yes lasts.',
+      'Toys and food now move next to your pet: the yo-yo bobs, the kite flies, the ball bounces, and food gets eaten in bites.',
+      'The desktop app asks the first time you close it: keep running in the tray, or quit. You can change it from the tray icon menu.',
+      'Mines and Spaceports now say that their habitability stops counting once Infrastructure or Technology is full (the industry cost still counts). With Automated Mining, mines show no jobs.',
+      'The Hub badge and the • on its tabs now say what is waiting when you point at them. Moonberries, Galaxy Corn and Nebula Melons have pixel icons.',
+    ],
+  },
+  {
     id: 'chat35-1', at: Date.parse('2026-12-20T19:43:00Z'), icon: '💬', title: 'TCs, a Requests window, more reactions and a pet that shows its finds',
     points: [
       'IMs are now called TCs. They work just the same, and /tc Name message sends one (/im still works too). DMs are unchanged.',

@@ -252,6 +252,15 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - For a model of one player's earnings, seed `Math.random` too, not just `civ._setRand`: some rules use `Math.random`, and unseeded runs don't repeat, so before/after comparisons don't line up.
 - Moving a stage onto a branch that went live in between: apply the whole stage as one diff (`git diff <old base> <tip> -- AeroChat | git apply -3`) on a new branch, then settle each conflict once. A rebase of each commit hits the same What's new, `run.js` and send-file conflicts again and again.
 
+### ChrisChat stage 36 (fixes from the Requests room)
+- Tests used to `require('C:/Users/Fekre/aero-chat/...')`. On ChrisChat they load the repo's own files (`__dirname + '/../x.js'`), so no worktree pointing or cloud-setup hook is needed.
+- A build card that sums habitability must apply the caps (`CFG.habCaps`, page copy `FACT_CAP`): a kind at its cap gains nothing, but industry is never capped. Read `derived.hab` (capped per kind) to know which kinds are full.
+- `up()` keeps a pet awake whenever its person is around (every chat action, 6 to 10 minutes). Anything that should let a pet sleep while its person is here (a nap) must be checked in `up()` and in `step22`.
+- A standing permission (one yes for all later trips) needs a note each time it's used, or it looks like the game did it without asking.
+- Pixel icons: an emoji with no entry in `ICON_MAP` / `AeroPixel.ICONS` shows blank in the pixel look. When a game adds an emoji, add an icon too; `node tools/pixel-icons.js` redraws all icons, and unchanged ones come out byte-identical.
+- Electron: `dialog.showMessageBoxSync` returns only the button index. For a checkbox ("Don't ask again") use the async `showMessageBox`.
+- CSS animations can be checked without Electron: copy the rules into a plain page and screenshot it mid-animation with Playwright and the system Chrome.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.
