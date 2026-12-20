@@ -19,6 +19,15 @@ module.exports = [
     ],
   },
   {
+    id: 'grow34-1', at: Date.parse('2026-12-20T05:00:00Z'), icon: '🎁', title: 'Rewards grow with your colonies',
+    points: [
+      'The daily crate, the Star Lantern Drive and the Harrower Mothership, expeditions, explorer finds and the visitor tip now grow with how much Money your colonies make an hour, up to 20 times what they were.',
+      'Only Money, Food, Metal, Energy and Minerals grow. Science, Crystal, Titanium, Quantum Fragments, Alien Tech and Bubbles stay the same.',
+      'New colonies get the same rewards as before.',
+      'You can now finish a construction with Science instead of Money: 2 Science for each Money the rush would cost. Science left over after your research has a use again.',
+    ],
+  },
+  {
     id: 'hunger12-1', at: Date.parse('2026-12-19T09:30:00Z'), icon: '🍽️', title: 'Colonists now go 12 hours without Food, not 24',
     points: [
       'If your Food runs out, your colonists now have 12 hours to get more before anyone starves. Until now they had 24 hours.',

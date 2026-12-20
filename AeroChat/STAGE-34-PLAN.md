@@ -63,3 +63,27 @@ The bots don't send CEOs, so this is the Liner buff: players end with 2% to 8% m
 
 ## Tests
 `node tests/run.js node`: 51 of 51 (with `civ-ceo-test`). `civ-tour-test` now reads the stage 34 Liner numbers. `ui-tour-test` passes with tourists drawn on the host's colony. `civ-back-test` is new (22 checks). `civ-late-test` now finds its What's new note by name instead of expecting it on top.
+
+## Rewards grow with the player, and Science finishes builds (added 2026-12-20, Joey's ok)
+Why: an audit of the live build (stage 32) found fixed rewards sized for day 1. At day 28 a usual player makes about 4,400 Money a day, so the day-7 crate (50 Money, 220 Metal) was about 1% of a day. Science also piles up after the research tree (sim median about 36,000 at day 28, the top players 600,000 to 900,000), even after stage 25B/26 made top research cost more.
+
+| | Before | Stage 34 | CFG |
+|---|---|---|---|
+| Daily crate, co-op event rewards (Star Lantern Drive, Harrower Mothership), expedition loot, explorer finds, visitor tip | fixed numbers | times f, where f = the player's Money an hour (`moneyPerHour`) / 30, from 1 up to 20. Only Money, Food, Metal, Energy and Minerals grow | `grow34 = { base: 30, max: 20, res }` |
+| Finish a construction | Money only (30 a minute) | also Science: 2 Science for each Money the rush would cost (60 a minute) | `rushSci34` |
+
+- A new player (under 30 Money an hour, about day 1) gets exactly the old rewards. 20x is reached at 600 Money an hour (about day 14 to 21 in the sims). At the cap the day-7 crate is 1,000 Money and 4,400 Metal, about 25 minutes of a day-28 player's income.
+- Science, Crystal, Titanium, Quantum, Alien Tech and Bubbles never grow, so the change adds nothing to the piles.
+- The visitor tip grows with the host's income (`growOf(col.owner)`); the others with the player who gets them.
+- The page shows the grown numbers (the crate preview and expedition loot come from the server). The tourist button now says a full Liner earns up to `tourHours` hours of the host colony's Money (it said "fares 3 each", wrong since stage 24).
+- Code: `growOf`, `growAmt` next to `scaleAmt`; `dailyReward(streak, f)`; `finishEvent`; `expLoot(o, lvl, m, f)`; `arrive` (explore); the visit tip; `case 'rush'` (`body.with === 'science'`); `S.CFG.rushSci`. Page: the ⏩ 🔬 button next to Finish now.
+- What's new: note `grow34-1`, under `backers34-1` (civ-back-test wants that one on top).
+- Test: `tests/civ-grow-test.js` 17 checks (in run.js). `run.js node` 53/53.
+
+Sims (20 galaxies, 28 days, seed 1, `tools/sim-sum.js`), stage 34 before → after:
+
+| Money | Money a day | Building levels | Levels above 5 | Raids | Raids lost |
+|---|---|---|---|---|---|
+| 26,754 → 27,858 | 4,303 → 4,746 | 507.1 → 533.6 | 22.3 → 25.8 | 57.2 → 58.2 | 5.5% → 6.1% |
+
+About 10% more Money a day and 5% more building levels; raids lost go up a little because bigger colonies draw stronger raids. The bots never use the Science rush, so Science held at day 28 doesn't drop in the sims (median 36k → 42k, from the bigger colonies); real players who rush with Science will hold less. Stage 32 play (`AEROCHAT_LIGHT_STAGE=32`, 6 galaxies, 28 days, seed 1) is hash-identical before and after.

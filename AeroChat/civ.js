@@ -30,6 +30,7 @@ const CFG = {
   marketPerLevel: 6,        // Trade Market Money per hour per level, +5% per colonist
   rushPerMin: 2,            // Money to finish a construction right now, per minute left
   rushMin: 5,               // the cheapest rush
+  rushSci34: 2,             // stage 34: a construction can also be finished with Science, this many Science for each Money the rush would cost (60 Science a minute), so Science left after the research tree has a use
   rushPerMin24: 30, rushMin24: 100, // [rushPerMin, rushMin] from stage 24 (2026-12-18): rushing was nearly free next to a day's Money
   repairMoneyPerHp: 0.5,    // Money per health point for an instant repair paid in Money
   // visits (stage C): walking your president around a friend's colony. Flavour + a tiny reward, never harms anyone.
@@ -323,6 +324,7 @@ const CFG = {
   backBoostMax34: 0.1,      // up to this much (5 businesses)
   // stage 34: a business's CEO flies on a Tourist Liner to another player's colony and asks them to invest (STAGE-34-PLAN.md)
   ceo34: { share: 0.1, floor: 1000, stayH: 24, lockMaxH: 72, boostDays: 7, backerX: 2, ownerX: 1.5 }, // ask for up to share x the business's share value (never under floor); the pitch stays open stayH hours; an optional lock of up to lockMaxH hours; accepted shares pay backerX for boostDays, and lift the owner's takings ownerX as much
+  grow34: { base: 30, max: 20, res: ['money', 'food', 'metal', 'energy', 'minerals'] }, // stage 34: the daily crate, co-op events, expeditions, explorer finds and the visit tip grow with the player's Money an hour (base, the day-1 rate they were sized for), up to max times. Rare resources, Science and Bubbles stay as they were
   stakePerk31: [[0, 0], [25000, 0.5], [50000, 0.75]], // [perkPartner] the part of the business's perk: 2% for every 1,000 Money up to 25,000, then 1% for every 1,000 up to 75% at 50,000
   shipTitanium: [0, 0, 20, 60, 150, 400], // Titanium in a ship, by the tier of the research that opens it. Starter ships, Colony Pods and Cargo Ships need none, so nobody gets stuck
   noBuy: ['alientech'],     // the Market buys these from you but never sells them
@@ -879,6 +881,9 @@ function canPay(res, cost) { return Object.entries(cost).every(([k, v]) => (res[
 function pay(res, cost) { for (const [k, v] of Object.entries(cost)) res[k] = round((res[k] || 0) - v, 3); }
 function gain(res, amt) { for (const [k, v] of Object.entries(amt)) res[k] = round((res[k] || 0) + v, 3); }
 const scaleAmt = (amt, f) => Object.fromEntries(Object.entries(amt).map(([k, v]) => [k, Math.max(1, Math.round(v * f))]));
+// stage 34: fixed rewards grow with the player's economy. f = Money an hour / grow34.base, from 1 up to grow34.max; only the grow34.res resources grow
+const growOf = k => (on(34) && k ? clamp(moneyPerHour(k) / CFG.grow34.base, 1, CFG.grow34.max) : 1);
+const growAmt = (amt, f) => (f <= 1 ? amt : Object.fromEntries(Object.entries(amt).map(([r, v]) => [r, CFG.grow34.res.includes(r) ? Math.round(v * f) : v])));
 function shortBy(res, cost) {
   return Object.entries(cost).filter(([k, v]) => (res[k] || 0) < v).map(([k, v]) => `${Math.ceil(v - (res[k] || 0))} ${RES[k].name}`).join(', ');
 }
@@ -1537,9 +1542,10 @@ function arrive(p, key, s, ms) {
     let rare = '';
     if (rand() < 0.15 + (m.exploreRare || 0)) { const r = rand() < 0.5 ? 'alientech' : 'quantum'; loot[r] = (loot[r] || 0) + 1 + Math.floor(rand() * 2); rare = ' A rare find!'; }
     if (target.explored) {
-      loot = scaleAmt(loot, 0.5);
+      loot = growAmt(scaleAmt(loot, 0.5), growOf(key));
       logTo(key, '🔭', `${s.name} reached ${target.name}, but ${target.discoveredBy || 'someone'} explored it first. Still found ${amtText(loot)}.`);
     } else {
+      loot = growAmt(loot, growOf(key));
       target.explored = true; target.discoveredBy = p.name; target.discoveredAt = now();
       st(p).discoveries++;
       logTo(key, '🔭', `${s.name} discovered ${target.name}, a ${T.name} planet! Found ${amtText(loot)}.${rare}`);
@@ -3158,7 +3164,7 @@ function skillsOf(s, m) {
   return { fight: round(a.power * fit, 1), haul: Math.round(a.cargo * fit), scout: round(a.spd * (SHIPS[s.cls].explore ? 2 : 1) * fit, 1) };
 }
 const expChance = (o, lvl, have, m) => (!o.skill ? 1 : clamp(CFG.expEven * have / SKILLS[o.skill].need[lvl - 1] + (m.detect ? CFG.expDetect : 0), CFG.expMin, CFG.expMax));
-const expLoot = (o, lvl, m) => scaleAmt(o.loot, CFG.expLevel[lvl - 1] * (1 + (m.exploreLoot || 0)));
+const expLoot = (o, lvl, m, f = 1) => growAmt(scaleAmt(o.loot, CFG.expLevel[lvl - 1] * (1 + (m.exploreLoot || 0))), f);
 const expOptions = kind => [...SIGNALS[kind].options, SAFE];
 const expFly = (s, m, xy) => travelMs(dist(world.planets[s.at], xy), shipStats(s, m).spd * (1 + (m.exploreSpeed || 0)));
 function addSignal(t = now()) {
@@ -3209,7 +3215,7 @@ function expDecide(x, o, t = now(), auto = false) {
   const names = Object.keys(x.crew).map(k => world.players[k].name);
   const find = on(10) && won && o.skill ? addFind(x, names, t) : null;
   for (const k of Object.keys(x.crew)) { // everybody gets a full share: helping costs nobody anything
-    const p = world.players[k], m = mods(p), got = won ? expLoot(o, x.lvl, m) : scaleAmt(expLoot(SAFE, x.lvl, m), 0.5), bub = (won && o.skill ? CFG.expBubbles * x.lvl : 0) + (find && find.full ? CFG.findBubbles : 0), hurt = [];
+    const p = world.players[k], m = mods(p), f = growOf(k), got = won ? expLoot(o, x.lvl, m, f) : scaleAmt(expLoot(SAFE, x.lvl, m, f), 0.5), bub = (won && o.skill ? CFG.expBubbles * x.lvl : 0) + (find && find.full ? CFG.findBubbles : 0), hurt = [];
     let rare = false;
     if (won && o.skill && rand() < CFG.expRare + (m.exploreRare || 0)) { const r = rand() < 0.5 ? 'alientech' : 'quantum'; got[r] = (got[r] || 0) + x.lvl; rare = true; }
     for (const s of expShips(x, k)) {
@@ -3330,13 +3336,13 @@ function expView(x, key) {
   const t = now(), have = expHave(x, t), me = world.players[key], lm = mods(world.players[x.lead]);
   return { id: x.id, sig: x.sig, kind: x.kind, lvl: x.lvl, x: x.x, y: x.y, lead: world.players[x.lead].name, mine: x.lead === key, bonus: lm.detect ? CFG.expDetect : 0, arrive: x.arrive, here: !!x.here, until: x.arrive + Math.round(CFG.expWaitHours * H / CFG.speed),
     crew: Object.keys(x.crew).map(k => ({ name: world.players[k].name, ships: expShips(x, k).map(s => s.name), arrive: Math.max(...expShips(x, k).map(s => s.mission.arrive)) })), have,
-    options: expOptions(x.kind).map(o => ({ id: o.id, chance: Math.round(expChance(o, x.lvl, have[o.skill], lm) * 100), loot: expLoot(o, x.lvl, mods(me)) })) };
+    options: expOptions(x.kind).map(o => ({ id: o.id, chance: Math.round(expChance(o, x.lvl, have[o.skill], lm) * 100), loot: expLoot(o, x.lvl, mods(me), growOf(key)) })) };
 }
 // the signals as one captain sees them: who is there, and who of their own could go
 function signalsView(key) {
-  const me = world.players[key], m = mods(me), t = now();
+  const me = world.players[key], m = mods(me), t = now(), f = growOf(key);
   return (world.signals || []).filter(g => g.end > t).map(g => ({ id: g.id, kind: g.kind, lvl: g.lvl, x: g.x, y: g.y, end: g.end, been: !!g.by[key],
-    loot: Object.fromEntries(expOptions(g.kind).map(o => [o.id, expLoot(o, g.lvl, m)])), bonus: m.detect ? CFG.expDetect : 0,
+    loot: Object.fromEntries(expOptions(g.kind).map(o => [o.id, expLoot(o, g.lvl, m, f)])), bonus: m.detect ? CFG.expDetect : 0,
     join: (world.expeditions || []).filter(x => x.sig === g.id && !x.crew[key] && Object.keys(x.crew).length < CFG.expCrew).map(x => ({ ...expView(x, key) })),
     ships: g.by[key] ? [] : me.ships.filter(s => canExp(s) && !s.mission && s.hp > 0).map(s => ({ id: s.id, eta: expFly(s, m, g), ...skillsOf(s, m) })) }));
 }
@@ -3560,12 +3566,12 @@ function bestTier(p) {
   return t;
 }
 function dayKey(t = now()) { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
-function dailyReward(streak) {
+function dailyReward(streak, f = 1) {
   const s = clamp(streak, 1, 7);
   const r = { food: 80 + 20 * s, metal: 80 + 20 * s, energy: 50 + 10 * s, minerals: 50 + 10 * s, science: 10 * s, money: 15 + 5 * s };
   if (s >= 4) r.crystal = 5 * (s - 3);
   if (streak % 7 === 0) r.quantum = 1;
-  return r;
+  return growAmt(r, f);
 }
 function nextStreak(p, t = now()) {
   const y = dayKey(t - 24 * H);
@@ -3617,6 +3623,7 @@ function finishEvent(success) {
         let loot, bub;
         if (ev.kind === 'drive') { loot = { science: 40 + Math.round(c / 20), crystal: 10, quantum: 1, money: 40 }; bub = 10 + Math.min(20, Math.round(c / 100)); }
         else { loot = { metal: 150, crystal: 15, alientech: 1 + (c >= 100 ? 1 : 0), money: 60 }; bub = 10 + Math.min(25, Math.round(c / 15)); }
+        loot = growAmt(loot, growOf(k));
         gain(p.res, loot); award(k, bub);
         const cos = ev.kind === 'drive' ? 'flag:lantern' : 'hat:helmet';
         const newCos = !p.cosmetics.includes(cos);
@@ -3665,7 +3672,7 @@ function hubView(key) {
     season: on(11) && p.home ? seasonView(key) : undefined,
     exchange: on(17) && p.home ? exchView(key) : undefined,
     ...(on(10) ? { orders: suppliesView(key), museum: museum() } : {}),
-    daily: { opened, streak: opened ? p.daily.streak : nextStreak(p), reward: dailyReward(opened ? p.daily.streak + 1 : nextStreak(p)) },
+    daily: { opened, streak: opened ? p.daily.streak : nextStreak(p), reward: dailyReward(opened ? p.daily.streak + 1 : nextStreak(p), growOf(key)) },
     quests: QUESTS.map(q => ({ id: q.id, icon: q.icon, name: q.name, reward: q.reward, bubbles: q.bubbles || 0, done: !!q.test(p), claimed: p.quests.includes(q.id) })),
     trades: tradesFor(key), contracts: contractsFor(key), event: eventView(key), lastEvent: world.lastEvent || null, nextEventAt: world.nextEventAt || null,
     leaders: leaders(), news: world.news || [], cosmetics: cosOf(p),
@@ -4158,6 +4165,7 @@ function staticView() {
   if (on(5)) { // descriptions that were no longer true (2026-12-18)
     S.CFG.industryHab = CFG.industryHab; S.BUILD = { ...S.BUILD };
     if (on(24)) { S.CFG.rushPerMin = CFG.rushPerMin24; S.CFG.rushMin = CFG.rushMin24; }
+    if (on(34)) S.CFG.rushSci = CFG.rushSci34;
     S.BUILD.mine = { ...S.BUILD.mine, desc: S.BUILD.mine.desc + ` Industry: each level takes away ${CFG.industryHab.mine} habitability, as much as it adds, until you research Clean Extraction.` };
     S.BUILD.spaceport = { ...S.BUILD.spaceport, desc: S.BUILD.spaceport.desc + ` Industry: each level takes away ${CFG.industryHab.spaceport} habitability, until you research Clean Extraction.` };
     S.BUILD.turret = { ...S.BUILD.turret, desc: S.BUILD.turret.desc.replace(' Raiders target colonies without them.', '') };
@@ -4336,7 +4344,7 @@ function play(key, name, body) {
       [planet, e] = ownColony(key, body.planet); if (e) return e;
       const b = planet.colony.buildings.find(x => x.id === body.building);
       if (!b || !b.done) return err('Nothing is being built there.');
-      const cost = { money: rushCost(b) };
+      const cost = on(34) && body.with === 'science' ? { science: rushCost(b) * CFG.rushSci34 } : { money: rushCost(b) };
       if (!canPay(me.res, cost)) return err(`You need ${shortBy(me.res, cost)} more.`);
       pay(me.res, cost);
       finish(planet, b); goOn(planet, b, now());
@@ -5128,7 +5136,7 @@ function play(key, name, body) {
       if (!me.home) return err('Found your colony first.');
       const today = dayKey();
       if (me.daily && me.daily.day === today) return err('You already opened today’s crate. Come back tomorrow!');
-      const streak = nextStreak(me), got = dailyReward(streak);
+      const streak = nextStreak(me), got = dailyReward(streak, growOf(key));
       me.daily = { day: today, streak };
       gain(me.res, got);
       save();
@@ -5177,7 +5185,7 @@ function play(key, name, body) {
       if (!v) {
         v = me.visits[planet.id] = { day: today, greeted: false };
         settle(planet);
-        const owner = world.players[col.owner], tip = { money: CFG.visit.hostMoney };
+        const owner = world.players[col.owner], tip = growAmt({ money: CFG.visit.hostMoney }, growOf(col.owner));
         if (owner) gain(owner.res, tip);
         st(me).visits = (st(me).visits || 0) + 1;
         logTo(col.owner, '🎩', `President ${me.name} came for a walk around ${planet.name} and waved at your colonists. Tourists spend money: ${amtText(tip)}.`);

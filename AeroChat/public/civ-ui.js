@@ -872,7 +872,7 @@ window.AeroCiv = function (A) {
     function missionPicker(p, kind) {
       const box = el('div', { class: 'cv-pick' });
       const ships = me.ships.filter(s => !s.mission && s.hp > 0 && s.at !== p.id && (kind === 'explore' ? ST.SHIPS[s.cls].explore : kind === 'colonize' ? ST.SHIPS[s.cls].colonize : kind === 'defend' ? ST.SHIPS[s.cls].combat : kind === 'tour' ? ST.SHIPS[s.cls].tour : kind === 'guard' ? ST.SHIPS[s.cls].combat : true));
-      const head = { explore: '🔭 Send an explorer', colonize: `🏳️ Settle here (${me.colonies.length}/${me.maxColonies} colonies)`, defend: '🛡️ Send ships to help defend', station: '⚓ Station a ship here', guard: p.owner ? `🛡️ Park fighting ships here to guard ${p.owner}` : '🛡️ Move fighting ships here', tour: `🛳️ Send tourists (up to ${ST.CFG.tour.seats}) · fares 🪙 ${ST.CFG.tour.farePer} each` }[kind];
+      const head = { explore: '🔭 Send an explorer', colonize: `🏳️ Settle here (${me.colonies.length}/${me.maxColonies} colonies)`, defend: '🛡️ Send ships to help defend', station: '⚓ Station a ship here', guard: p.owner ? `🛡️ Park fighting ships here to guard ${p.owner}` : '🛡️ Move fighting ships here', tour: `🛳️ Send tourists (up to ${ST.CFG.tour.seats}) · ${ST.S24 && ST.S24.tourHours ? `a full Liner earns up to ${ST.S24.tourHours} h of the host colony’s Money` : `fares 🪙 ${ST.CFG.tour.farePer} each`}` }[kind];
       box.appendChild(el('b', { style: { fontSize: '12px', marginTop: '6px' }, text: head }));
       if (!me.home) { box.appendChild(el('span', { style: { fontSize: '12px' }, text: 'Found your colony first.' })); return box; }
       if (!ships.length) {
@@ -1890,17 +1890,19 @@ window.AeroCiv = function (A) {
       const def = ST.BUILD[b.kind], bar = el('i'), left = el('span');
       const rushCost = () => Math.max(ST.CFG.rushMin || 5, Math.ceil(Math.max(0, b.done - now()) / 60000 * ST.CFG.speed * (ST.CFG.rushPerMin || 2)));
       const rush = el('button', { class: 'btn tiny green', title: 'Pay Money to finish it right now', onclick: () => act('rush', { building: b.id }) });
+      const sci = ST.CFG.rushSci ? el('button', { class: 'btn tiny green', title: 'Pay Science to finish it right now', onclick: () => act('rush', { building: b.id, with: 'science' }) }) : null; // stage 34
       const upd = () => {
         const rc = rushCost(), can = canPay({ money: rc });
         if (rush._rc !== rc) { rush._rc = rc; rush.textContent = `⏩ Finish now · 🪙 ${rc}`; } // only touch the DOM when the cost changes
         if (rush.disabled === can) rush.disabled = !can;
+        if (sci) { const sc = rc * ST.CFG.rushSci, ok2 = canPay({ science: sc }); if (sci._rc !== sc) { sci._rc = sc; sci.textContent = `⏩ 🔬 ${fmtN(sc)}`; } if (sci.disabled === ok2) sci.disabled = !ok2; }
         const p = Math.min(1, (now() - b.started) / (b.done - b.started)); bar.style.width = p * 100 + '%';
         left.textContent = b.done > now() ? fmtDur(b.done - now()) + ' left' : 'finishing…';
         if (b.done <= now() - 3000 && !upd.asked) { upd.asked = true; openColony(c.planet.id); } // the server finishes it on read
       };
       body.appendChild(el('div', { class: 'cv-row hl', 'data-b': b.id }, el('div', { class: 'ic', text: '🏗️' }),
         el('div', { class: 'grow' }, el('b', { text: b.level ? `${def.name} → level ${b.level + 1}` : `Building ${def.name}` }), el('div', { class: 'cv-bar', style: { margin: '4px 0' } }, bar), left),
-        el('div', { class: 'acts' }, rush, el('button', { class: 'btn tiny red', text: 'Cancel', title: 'Stop and get everything back', onclick: () => act('cancel', { building: b.id }) }))));
+        el('div', { class: 'acts' }, rush, sci, el('button', { class: 'btn tiny red', text: 'Cancel', title: 'Stop and get everything back', onclick: () => act('cancel', { building: b.id }) }))));
       upd(); live.push(upd);
     }
     body.appendChild(el('div', { class: 'pane-title', style: { padding: '6px 0 4px' }, text: 'Your buildings' }));
