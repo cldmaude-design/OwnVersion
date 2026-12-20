@@ -4,7 +4,7 @@
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
   {
-    id: 'speed-1', at: Date.parse('2026-12-20T00:00:00Z'), icon: '⚡', title: 'AeroChat opens faster',
+    id: 'speed-1', at: Date.parse('2026-12-20T06:04:00Z'), icon: '⚡', title: 'AeroChat opens faster',
     points: [
       'AeroChat now packs its page before sending it. The first time you open it after an update, it downloads about 0.27 MB instead of 1.1 MB: about 4 times less.',
       'When nothing has changed since your last visit, it downloads almost nothing: your computer keeps its copy and only checks that it is still current.',
