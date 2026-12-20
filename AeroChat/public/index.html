@@ -1678,7 +1678,6 @@
     toolsFor = div;
     msgTools.innerHTML = '';
     const btn = (text, title, fn) => msgTools.appendChild(el('button', { class: 'fbtn', title, text, 'data-pop': '', onclick: e => fn(e.currentTarget, e) }));
-    if (open) for (const q of QUICK_REACTS) msgTools.appendChild(el('button', { class: 'fbtn qreact' + (m.re && (m.re[q] || []).some(n => lower(n) === lower(S.me.name)) ? ' on' : ''), title: `Quick react ${q}`, text: q, onclick: () => { hideTools(); msgAct(m, withName, 'react', { emoji: q }); } }));
     if (open) btn('😊', 'React (more emoji)', b => emojiPicker(b, t => msgAct(m, withName, 'react', { emoji: t.trim() }), { react: true }));
     if (m.re && Object.keys(m.re).length) btn('👥', 'See who reacted', b => whoReacted(b, m.re));
     if (open) btn('↩', 'Reply', () => { hideTools(); startReply(m, withName); });

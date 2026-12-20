@@ -9,7 +9,7 @@ module.exports = [
       'IMs are now called TCs. They work just the same, and /tc Name message sends one (/im still works too). DMs are unchanged.',
       'Clicking Requests in the room list now opens it in its own window, so it stays open next to your room, TCs and DMs. You can read and send requests from there.',
       'You can now have up to 20 requests waiting for the admin, up from 5.',
-      'Reacting is quicker: six one-click reactions on every message, a new Reactions tab with lots more emoji, and a 👥 list of who reacted with what.',
+      'Reacting has a new Reactions tab with lots more emoji, and a 👥 list of who reacted with what.',
       'When your pet has found something to show you, click the note to open My Pet. Press Look and it shows you a card with what it found and how it feels about it.',
     ],
   },
