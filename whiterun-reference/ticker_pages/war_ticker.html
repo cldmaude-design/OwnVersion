@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whiterun–Windhelm War Ticker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a war room board. Two side cards facing each other, then war chests, markets and the battle log on one timeline. */
+:root{
+  --bg:#eceff3; --surface:#ffffff; --ink:#16212e; --muted:#5b6978; --line:#d6dce3;
+  --a:#a8741a; --b:#2f64a3; --a-band:rgba(168,116,26,.20); --b-band:rgba(47,100,163,.20);
+  --up:#12805c; --down:#c0352b; --panic:rgba(214,140,30,.12);
+  --font-display:"Cinzel",Georgia,serif; --font-body:"IBM Plex Sans",system-ui,sans-serif; --font-num:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e161e; --surface:#16212c; --ink:#e6ecf2; --muted:#92a0af; --line:#263341;
+    --a:#e0aa48; --b:#6fa3e6; --a-band:rgba(224,170,72,.20); --b-band:rgba(111,163,230,.20);
+    --up:#3ccf9a; --down:#ff6b5e; --panic:rgba(230,160,50,.10);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e161e; --surface:#16212c; --ink:#e6ecf2; --muted:#92a0af; --line:#263341;
+  --a:#e0aa48; --b:#6fa3e6; --a-band:rgba(224,170,72,.20); --b-band:rgba(111,163,230,.20);
+  --up:#3ccf9a; --down:#ff6b5e; --panic:rgba(230,160,50,.10);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-family:var(--font-display);font-weight:600;font-size:25px;letter-spacing:.03em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 11px;cursor:pointer}
+button:hover{border-color:var(--a)}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.on{border-color:var(--a);color:var(--a);font-weight:600}
+.clock{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+.day{font-family:var(--font-num);font-size:22px;font-weight:600}
+.day small{font-size:13px;color:var(--muted);font-weight:400}
+.bar{flex:1 1 140px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--a)}
+.next{font-family:var(--font-num);font-size:13px;color:var(--muted);min-width:100px}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:4px 11px;border:1px solid var(--line)}
+.pill.war{color:var(--down);border-color:var(--down)}
+.pill.peace{color:var(--up);border-color:var(--up)}
+.pill.talks{color:var(--a);border-color:var(--a)}
+.score{font-family:var(--font-num);font-size:15px;font-weight:600}
+.score .sa{color:var(--a)} .score .sb{color:var(--b)}
+.speed{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.speed button{font-size:12px;padding:4px 8px}
+
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media (max-width:720px){.sides{grid-template-columns:1fr}}
+.side{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;border-top:4px solid var(--a)}
+.side.b{border-top-color:var(--b)}
+.side h2{font-family:var(--font-display);font-size:18px;font-weight:600;margin:0 0 2px}
+.side .jarl{font-size:13px;color:var(--muted);margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat span{font-size:12px;color:var(--muted)}
+.stat b{font-family:var(--font-num);font-size:18px;font-weight:600;white-space:nowrap}
+.stat.big b{font-size:26px}
+.stat.big{grid-column:span 3}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+.mini{font-family:var(--font-num);font-size:13px;margin-left:8px;font-weight:500}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;margin-top:10px;border:1px solid var(--line);color:var(--muted)}
+.chip.panic{color:#a86a00;border-color:#d68c1e;background:var(--panic)}
+.chip.ruin{color:var(--down);border-color:var(--down)}
+:root[data-theme="dark"] .chip.panic{color:#f0b04a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip.panic{color:#f0b04a}}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px;letter-spacing:.02em}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.grid .card{margin-bottom:0}
+svg{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.log{list-style:none;margin:0;padding:0;max-height:560px;overflow-y:auto}
+.log li{padding:9px 0 9px 11px;border-bottom:1px solid var(--line);border-left:3px solid var(--line);margin-bottom:2px;font-size:13.5px}
+.log li.wa{border-left-color:var(--a)} .log li.wb{border-left-color:var(--b)} .log li.tr{border-left-color:var(--up)}
+.log .h{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.log .h .d{font-family:var(--font-num);color:var(--muted);font-weight:400}
+.log .m{color:var(--muted);font-size:12.5px;margin-top:2px}
+.log .chests{font-family:var(--font-num);font-size:12.5px;margin-top:3px}
+.log .empty{color:var(--muted);border-left:0;padding-left:0}
+.note{color:var(--muted);font-size:12.5px;margin-top:4px;max-width:85ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>The Whiterun–Windhelm War</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="controls">
+      <button id="pause" type="button">Pause</button>
+      <button id="back" type="button">Previous day</button>
+      <button id="step" type="button">Next day</button>
+      <button id="restart" type="button">Restart</button>
+    </div>
+  </header>
+
+  <div class="clock">
+    <div class="day" id="day" aria-live="polite"></div>
+    <span class="pill" id="phase"></span>
+    <span class="score" id="score"></span>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="next" id="next"></div>
+    <div class="speed"><span>Seconds per day</span><button type="button" data-ms="10000" class="on">10</button><button type="button" data-ms="3000">3</button><button type="button" data-ms="1000">1</button></div>
+  </div>
+
+  <div class="sides">
+    <section class="side" id="sideA"></section>
+    <section class="side b" id="sideB"></section>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>War chests: gold each Jarl has saved for battle</h2>
+        <div id="chartT"></div>
+        <div class="legend" id="legT"></div>
+      </section>
+      <section class="card">
+        <h2>Markets (all six businesses in each hold, day 0 = 100)</h2>
+        <div id="chartM"></div>
+        <div class="legend" id="legM"></div>
+      </section>
+    </div>
+    <section class="card">
+      <h2>Battles and talks</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </div>
+
+  <p class="note">This replays one real run of the unified sim (run 85 of 200 Whiterun–Windhelm wars), picked as the closest to typical: about 4 months of war, 8 battles, ending in a failed siege and peace talks, the most common ending. A war chest is the Jarl's treasury: he saves 60 gold a day plus more when his market is above normal, and spends it on each battle. Shaded bands mark each battle and the 3 days of reparations the loser then pays, in the winner's colour. One sim day passes every 10 seconds unless you speed it up.</p>
+</div>
+
+<script>
+const DATA = {"seed":85,"days":160,"start":8,"end":130,"how":"failed siege","sides":[{"name":"Whiterun","jarl":"Balgruuf","idx":[100.0,102.73,104.32,104.81,106.94,107.82,108.09,108.28,103.14,94.68,95.74,95.48,98.34,98.73,99.5,98.98,99.58,100.35,100.59,103.06,105.16,108.15,110.22,103.47,102.79,102.8,102.62,106.91,105.16,98.66,99.6,100.32,100.09,100.05,101.43,100.83,100.66,100.89,105.71,118.08,116.66,116.79,117.08,115.6,115.74,118.41,117.6,117.32,115.0,112.84,113.1,114.87,114.89,114.05,113.14,116.25,118.34,116.76,115.24,115.32,116.2,116.36,116.52,116.4,116.08,114.92,114.31,113.65,113.73,114.46,114.52,114.21,117.53,114.77,114.33,114.02,113.6,113.2,112.0,113.94,110.9,111.83,112.71,113.5,114.11,115.54,112.77,113.06,113.71,113.44,112.28,111.76,111.52,110.96,111.59,112.64,112.51,114.26,113.22,112.79,113.37,113.75,114.97,114.39,115.21,113.63,113.82,115.9,114.45,116.31,115.74,114.78,116.12,122.01,122.97,121.2,121.67,121.77,121.62,121.49,120.24,120.84,118.94,119.92,119.75,119.33,119.44,119.99,119.49,119.46,107.04,94.75,97.82,101.89,104.15,106.2,106.28,108.44,107.41,100.9,101.99,104.21,106.29,110.08,111.25,112.13,114.11,115.0,115.39,115.97,117.75,119.25,118.35,116.03,118.76,119.62,120.72,121.04,122.09,120.74,120.27],"tre":[1500,1571,1647,1725,1811,1900,1990,2080,0,60,120,180,240,300,360,420,480,540,600,664,737,820,912,0,61,122,185,263,347,426,501,580,656,732,806,872,939,999,0,114,223,331,440,543,646,759,868,976,1074,1164,1254,1351,1447,1540,1629,0,108,209,304,399,496,594,692,790,885,976,1064,1149,1234,1321,1409,1494,0,87,172,255,336,415,489,606,676,748,824,902,981,0,74,149,225,300,371,439,506,570,637,706,775,850,921,989,1060,1131,1206,1279,1354,1424,1493,57,128,221,302,375,450,546,645,737,831,924,1016,1108,1194,1283,1364,1448,1531,1613,1694,1777,1857,1937,0,60,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,60,120,180,240,300,360,420,480,540,601,662,727,787,847],"state":[0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"name":"Windhelm","jarl":"Ulfric","idx":[100.0,104.14,109.59,109.47,110.61,112.06,112.09,111.61,114.81,104.35,104.03,104.33,104.88,105.46,100.55,99.65,101.21,103.43,103.65,103.88,104.5,106.21,105.63,108.84,113.87,113.18,112.94,112.19,111.7,117.41,115.39,115.04,114.24,114.88,115.58,115.51,115.66,115.51,103.63,97.25,98.12,99.46,98.64,98.63,100.39,95.88,95.49,99.35,99.44,100.21,100.81,100.69,102.42,104.16,107.1,96.12,96.0,98.22,99.33,98.72,91.09,90.96,91.38,90.12,90.81,91.47,92.0,93.46,94.34,93.91,94.46,94.41,93.32,95.72,96.42,98.17,99.22,100.13,101.04,101.32,100.62,102.09,103.31,103.24,102.96,98.95,98.65,99.19,98.97,94.52,95.74,95.11,95.65,97.24,97.95,98.14,98.44,100.6,102.89,106.64,106.64,106.35,106.11,105.89,106.04,101.06,96.23,96.38,96.61,96.36,96.04,96.58,96.03,95.57,95.72,95.77,96.05,97.02,99.0,99.13,100.96,101.46,102.38,103.83,103.56,106.94,106.77,105.86,106.81,104.13,108.42,114.02,107.32,106.09,106.82,112.32,111.63,111.01,110.56,112.11,114.66,114.02,113.8,113.21,113.66,114.31,114.63,115.8,115.52,115.93,113.44,113.44,113.66,111.98,111.09,111.59,111.4,111.56,115.88,114.24,114.74],"tre":[1500,1579,1677,1773,1874,1980,2086,2189,0,74,149,228,308,387,447,507,567,634,701,768,838,914,988,0,105,206,306,403,498,614,722,828,931,1035,1142,1248,1354,1460,0,60,120,180,240,300,360,420,480,540,600,660,720,780,840,900,966,26,86,146,206,266,326,386,446,506,566,626,686,746,806,866,926,986,46,106,166,226,286,346,406,466,526,586,646,706,766,0,60,120,180,240,300,360,420,480,540,600,660,720,780,840,900,960,1020,1080,1140,1200,1260,0,60,120,180,240,300,360,420,480,540,600,660,720,780,840,900,960,1020,1080,1140,1200,1260,1320,0,60,0,60,120,193,258,319,379,441,508,570,638,711,787,868,941,1019,1094,1166,1239,1312,1388,1459,1523,1589,1664,1746,1907,2055,2184],"state":[0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"battles":[{"d":8,"kind":"skirmish","place":"Anga's Mill","win":1,"att":1,"chest":[2794,2915],"ctl":[0,1]},{"d":23,"kind":"skirmish","place":"Heljarchen","win":1,"att":1,"chest":[2113,1641],"ctl":[0,2]},{"d":38,"kind":"raid","place":"the farms and mills of Whiterun","win":0,"att":1,"chest":[1911,2773],"ctl":[1,2]},{"d":55,"kind":"skirmish","place":"Valtheim Towers","win":0,"att":1,"chest":[2183,1000],"ctl":[2,2]},{"d":72,"kind":"skirmish","place":"Heljarchen","win":0,"att":1,"chest":[2219,1000],"ctl":[3,2]},{"d":85,"kind":"skirmish","place":"Valtheim Towers","win":0,"att":0,"chest":[2067,825],"ctl":[4,2]},{"d":107,"kind":"raid","place":"the farms and mills of Windhelm","win":0,"att":0,"chest":[1500,1957],"ctl":[5,2]},{"d":130,"kind":"siege","place":"the walls of Windhelm","win":1,"att":0,"chest":[3485,5575],"ctl":[5,3]}],"treaty":{"day":132,"win":0,"lead":2,"got":["the farms and mills of Windhelm"],"cand":["Valtheim Towers","the farms and mills of Windhelm"],"ind":1200,"prop":1200,"acc":true,"now":120,"forced":1079,"owed":0}};
+</script>
+<script>
+(function(){
+  var D = DATA, S = D.sides, B = D.battles, TR = D.treaty, DAY_MS = 10000;
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var g0 = function(x){ return Math.round(x).toLocaleString('en-US'); };
+  var f1 = function(x){ return x.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}); };
+  var pct = function(x){ return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + '%'; };
+  var cls = function(x){ return x > 0.005 ? 'up' : (x < -0.005 ? 'down' : 'flat'); };
+  var COL = ['a', 'b'];
+  var KIND = {skirmish:'Skirmish', raid:'Raid', siege:'Siege', counter:'Counterattack'};
+  var day = 0, paused = false, acc = 0, lastT = Date.now();
+
+  function phase(d){
+    if (d < D.start) return ['peace', 'Before the war'];
+    if (d <= D.end) return ['war', 'At war'];
+    if (d < TR.day) return ['talks', 'Talks are coming'];
+    return ['peace', 'Peace'];
+  }
+  function ctlAt(d){ var c = [0, 0]; B.forEach(function(b){ if (b.d <= d) c = b.ctl; }); return c; }
+  function winsAt(d, i){ return B.filter(function(b){ return b.d <= d && b.win === i; }).length; }
+
+  function sideCard(i){
+    var s = S[i], t = s.tre[day], tp = day > 0 ? s.tre[day - 1] : t, dt = t - tp;
+    var m = s.idx[day], since = (m / s.idx[Math.min(day, D.start)] - 1) * 100, mchg = day > 0 ? (m / s.idx[day - 1] - 1) * 100 : 0;
+    var spent = B.filter(function(b){ return b.d <= day; }).reduce(function(a, b){ return a + b.chest[i]; }, 0);
+    var st = s.state[day], ctl = ctlAt(day);
+    var bat = B.filter(function(b){ return b.d === day; })[0];
+    var dtTxt = bat ? '<span class="mini down">spent ' + g0(bat.chest[i]) + ' in battle</span>' : (dt ? '<span class="mini ' + cls(dt) + '">' + (dt > 0 ? '+' : '−') + g0(Math.abs(dt)) + ' today</span>' : '');
+    return '<h2>' + esc(s.name) + '</h2><div class="jarl">Jarl ' + esc(s.jarl) + '</div>' +
+      '<div class="stats">' +
+      '<div class="stat big"><span>War chest saved</span><b style="color:var(--' + COL[i] + ')">' + g0(t) + ' gold' + dtTxt + '</b></div>' +
+      '<div class="stat"><span>Spent on battles</span><b>' + g0(spent) + '</b></div>' +
+      '<div class="stat"><span>Battles won</span><b>' + winsAt(day, i) + '</b></div>' +
+      '<div class="stat"><span>Control points</span><b>' + ctl[i] + '</b></div>' +
+      '<div class="stat"><span>Market</span><b>' + f1(m) + '<span class="mini ' + cls(mchg) + '">' + pct(mchg) + '</span></b></div>' +
+      '<div class="stat"><span>Since war began</span><b class="' + cls(day >= D.start ? since : 0) + '">' + (day >= D.start ? pct(since) : '–') + '</b></div>' +
+      '</div>' +
+      '<span class="chip ' + (st === 2 ? 'ruin' : (st === 1 ? 'panic' : '')) + '">' + (st === 2 ? 'Town in ruin' : (st === 1 ? 'Panic: citizens pulling out' : 'Market calm')) + '</span>';
+  }
+
+  function chart(target, key, fmt, label){
+    var VW = 720, VH = 230, L = 56, R = 12, T = 18, Bm = 24;
+    var xmax = D.days, xmin = 0;
+    var lo = Infinity, hi = -Infinity;
+    for (var i = 0; i < 2; i++) for (var d = 0; d <= D.days; d++){ var v = S[i][key][d]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    var pad = (hi - lo) * 0.08; lo = key === 'tre' ? 0 : lo - pad; hi += pad;
+    var X = function(d){ return L + (d - xmin) / (xmax - xmin) * (VW - L - R); };
+    var Y = function(v){ return T + (1 - (v - lo) / (hi - lo)) * (VH - T - Bm); };
+    var s = '<svg viewBox="0 0 ' + VW + ' ' + VH + '" role="img" aria-label="' + esc(label) + '">';
+    for (var t = 0; t <= 4; t++){
+      var v = lo + (hi - lo) * t / 4, y = Y(v);
+      s += '<line x1="' + L + '" x2="' + (VW - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11" style="fill:var(--muted);font-family:var(--font-num)">' + fmt(v) + '</text>';
+    }
+    // war period
+    s += '<rect x="' + X(D.start).toFixed(1) + '" y="' + (T - 14) + '" width="' + (X(D.end) - X(D.start)).toFixed(1) + '" height="4" rx="2" style="fill:var(--down);opacity:.55"/>';
+    s += '<text x="' + X(D.start).toFixed(1) + '" y="' + (T - 16) + '" font-size="10" style="fill:var(--muted)"></text>';
+    // battle bands: battle day + 3 days of reparations, winner's colour
+    B.forEach(function(b){
+      if (b.d > day) return;
+      var x0 = X(b.d), x1 = X(Math.min(b.d + 3, D.days));
+      s += '<rect x="' + x0.toFixed(1) + '" y="' + T + '" width="' + Math.max(3, x1 - x0).toFixed(1) + '" height="' + (VH - T - Bm) + '" style="fill:var(--' + COL[b.win] + '-band)"/>';
+      s += '<text x="' + (x0 + 2).toFixed(1) + '" y="' + (T + 11) + '" font-size="10" font-weight="600" style="fill:var(--' + COL[b.win] + ');font-family:var(--font-num)">' + (b.kind === 'skirmish' ? 'S' : b.kind === 'raid' ? 'R' : 'SG') + '</text>';
+    });
+    // talks marker
+    if (day >= TR.day){
+      var xt = X(TR.day);
+      s += '<line x1="' + xt.toFixed(1) + '" x2="' + xt.toFixed(1) + '" y1="' + T + '" y2="' + (VH - Bm) + '" style="stroke:var(--up)" stroke-width="1.5" stroke-dasharray="4 3"/>';
+    }
+    for (var xd = 0; xd <= xmax; xd += 20)
+      s += '<text x="' + X(xd).toFixed(1) + '" y="' + (VH - 6) + '" text-anchor="middle" font-size="11" style="fill:var(--muted);font-family:var(--font-num)">' + xd + '</text>';
+    // future (faint) and past (solid) lines
+    for (var i2 = 0; i2 < 2; i2++){
+      var arr = S[i2][key], past = [];
+      for (var k = 0; k <= day; k++) past.push(X(k).toFixed(1) + ',' + Y(arr[k]).toFixed(1));
+      if (past.length > 1) s += '<polyline points="' + past.join(' ') + '" fill="none" style="stroke:var(--' + COL[i2] + ')" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+      s += '<circle cx="' + X(day).toFixed(1) + '" cy="' + Y(arr[day]).toFixed(1) + '" r="4.5" style="fill:var(--' + COL[i2] + ');stroke:var(--surface)" stroke-width="2"/>';
+    }
+    // day cursor
+    s += '<line x1="' + X(day).toFixed(1) + '" x2="' + X(day).toFixed(1) + '" y1="' + T + '" y2="' + (VH - Bm) + '" style="stroke:var(--muted)" stroke-width="1" opacity=".5"/>';
+    s += '</svg>';
+    $(target).innerHTML = s;
+  }
+
+  function legend(id, extra){
+    $(id).innerHTML = '<span><i style="background:var(--a)"></i>' + esc(S[0].name) + '</span><span><i style="background:var(--b)"></i>' + esc(S[1].name) + '</span>' +
+      '<span><i style="background:var(--a-band)"></i>' + esc(S[0].name) + ' wins a battle</span><span><i style="background:var(--b-band)"></i>' + esc(S[1].name) + ' wins a battle</span>' +
+      '<span>S skirmish · R raid · SG siege</span>' + (extra || '');
+  }
+
+  function log(){
+    var h = '';
+    var items = [];
+    B.forEach(function(b){ if (b.d <= day) items.push(['b', b.d, b]); });
+    if (day >= D.start) items.push(['w', D.start]);
+    if (day >= TR.day) items.push(['t', TR.day]);
+    items.sort(function(x, y){ return y[1] - x[1] || (x[0] === 't' ? -1 : 1); });
+    items.forEach(function(it){
+      if (it[0] === 'w'){ h += '<li><div class="h"><span>' + esc(S[0].name) + ' and ' + esc(S[1].name) + ' go to war</span><span class="d">Day ' + it[1] + '</span></div><div class="m">Both Jarls start with 1,500 gold saved.</div></li>'; return; }
+      if (it[0] === 't'){
+        var wn = S[TR.win].name, ln = S[1 - TR.win].name;
+        h += '<li class="tr"><div class="h"><span>Peace talks in ' + esc(wn) + '</span><span class="d">Day ' + it[1] + '</span></div>' +
+          '<div class="m">' + esc(wn) + ' leads by ' + TR.lead + ' control points. ' + esc(ln) + ' cedes ' + (TR.got.length ? esc(TR.got.join(', ')) : 'nothing') +
+          (TR.cand.length > TR.got.length ? ' and keeps ' + esc(TR.cand.filter(function(p){ return TR.got.indexOf(p) < 0; }).join(', ')) : '') + '.</div>' +
+          '<div class="chests">Indemnity ' + g0(TR.ind) + ' gold: ' + g0(TR.now) + ' from the treasury, ' + g0(TR.forced) + ' from forced share sales' + (TR.owed ? ', ' + g0(TR.owed) + ' still owed' : '') + '</div></li>';
+        return;
+      }
+      var b = it[2], wn2 = S[b.win].name, failed = b.kind === 'siege' && b.win !== b.att;
+      var title = (failed ? 'The walls hold: ' : '') + esc(wn2) + ' wins a ' + (KIND[b.kind] || b.kind).toLowerCase();
+      h += '<li class="w' + COL[b.win] + '"><div class="h"><span>' + title + '</span><span class="d">Day ' + b.d + '</span></div>' +
+        '<div class="m">At ' + esc(b.place) + '. ' + esc(S[b.att].name) + ' attacked.' + (failed ? ' The failed siege ends the war.' : '') + '</div>' +
+        '<div class="chests"><span style="color:var(--a)">' + esc(S[0].name) + ' ' + g0(b.chest[0]) + '</span> vs <span style="color:var(--b)">' + esc(S[1].name) + ' ' + g0(b.chest[1]) + '</span> gold · control ' + b.ctl[0] + '–' + b.ctl[1] + '</div></li>';
+    });
+    if (!h) h = '<li class="empty">No fighting yet. War breaks out on day ' + D.start + '.</li>';
+    $('log').innerHTML = h;
+  }
+
+  function render(){
+    $('day').innerHTML = 'Day ' + day + ' <small>of ' + D.days + '</small>';
+    var ph = phase(day); $('phase').className = 'pill ' + ph[0]; $('phase').textContent = ph[1];
+    var c = ctlAt(day);
+    $('score').innerHTML = 'Control <span class="sa">' + esc(S[0].name) + ' ' + c[0] + '</span> – <span class="sb">' + c[1] + ' ' + esc(S[1].name) + '</span>';
+    $('sub').textContent = 'A typical war in the unified sim · war chests, battles and markets day by day';
+    $('sideA').innerHTML = sideCard(0); $('sideB').innerHTML = sideCard(1);
+    chart('chartT', 'tre', function(v){ return g0(v); }, 'War chests');
+    chart('chartM', 'idx', function(v){ return v.toFixed(0); }, 'Markets');
+    log();
+    $('back').disabled = day <= 0;
+  }
+  function progress(){
+    $('prog').style.width = (acc / DAY_MS * 100).toFixed(1) + '%';
+    var left = Math.ceil((DAY_MS - acc) / 1000);
+    $('next').textContent = paused ? 'Paused' : (day >= D.days ? 'Restarts in ' + left + 's' : 'Next day in ' + left + 's');
+  }
+  function advance(){ day = day >= D.days ? 0 : day + 1; render(); }
+
+  setInterval(function(){
+    var now = Date.now(), dt = Math.min(now - lastT, 2000); lastT = now;
+    if (!paused){ acc += dt; if (acc >= DAY_MS){ acc -= DAY_MS; advance(); } }
+    progress();
+  }, 100);
+  $('pause').addEventListener('click', function(){ paused = !paused; lastT = Date.now(); this.textContent = paused ? 'Resume' : 'Pause'; progress(); });
+  $('step').addEventListener('click', function(){ acc = 0; lastT = Date.now(); advance(); progress(); });
+  $('back').addEventListener('click', function(){ if (day <= 0) return; day--; acc = 0; lastT = Date.now(); render(); progress(); });
+  $('restart').addEventListener('click', function(){ day = 0; acc = 0; lastT = Date.now(); render(); progress(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function(btn){
+    btn.addEventListener('click', function(){
+      DAY_MS = parseInt(btn.getAttribute('data-ms'), 10); acc = Math.min(acc, DAY_MS - 1);
+      Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function(o){ o.classList.toggle('on', o === btn); });
+      progress();
+    });
+  });
+  legend('legT', '<span><i style="background:var(--up)"></i>Peace talks</span>');
+  legend('legM');
+  render(); progress();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whiterun Ticker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a trading-board column. Tape on top, index chart beside the event log, one row per business below. */
+:root{
+  --bg:#eceff3; --surface:#ffffff; --ink:#16212e; --muted:#5b6978; --line:#d6dce3;
+  --accent:#8f6310; --up:#12805c; --down:#c0352b;
+  --panic:rgba(214,140,30,.18); --ruin:rgba(192,53,43,.22);
+  --font-display:"Cinzel",Georgia,serif; --font-body:"IBM Plex Sans",system-ui,sans-serif; --font-num:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e161e; --surface:#16212c; --ink:#e6ecf2; --muted:#92a0af; --line:#263341;
+    --accent:#d9a441; --up:#3ccf9a; --down:#ff6b5e;
+    --panic:rgba(230,160,50,.16); --ruin:rgba(255,107,94,.22);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e161e; --surface:#16212c; --ink:#e6ecf2; --muted:#92a0af; --line:#263341;
+  --accent:#d9a441; --up:#3ccf9a; --down:#ff6b5e;
+  --panic:rgba(230,160,50,.16); --ruin:rgba(255,107,94,.22);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-family:var(--font-display);font-weight:600;font-size:26px;letter-spacing:.04em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+:root[data-theme="dark"] button.primary{color:#101820}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.primary{color:#101820}}
+
+.tape{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:14px;white-space:nowrap}
+.tape-track{display:inline-flex;animation:scroll 70s linear infinite}
+.tape-track span.item{font-family:var(--font-num);font-size:13px;padding:9px 22px;border-right:1px solid var(--line)}
+.tape-track b{font-weight:500;color:var(--muted);margin-right:8px;font-family:var(--font-body)}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.tape{overflow-x:auto}.tape-track{animation:none}}
+
+.clock{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+.day{font-family:var(--font-num);font-size:22px;font-weight:600}
+.day small{font-size:13px;color:var(--muted);font-weight:400}
+.bar{flex:1 1 180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.next{font-family:var(--font-num);font-size:13px;color:var(--muted);min-width:96px}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:4px 11px;border:1px solid var(--line)}
+.pill.calm{color:var(--up);border-color:var(--up)}
+.pill.panic{color:#a86a00;border-color:#d68c1e;background:var(--panic)}
+.pill.ruin{color:var(--down);border-color:var(--down);background:var(--ruin)}
+:root[data-theme="dark"] .pill.panic{color:#f0b04a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.panic{color:#f0b04a}}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px;letter-spacing:.02em}
+.idx-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-bottom:6px}
+.idx-val{font-family:var(--font-num);font-size:38px;font-weight:600;line-height:1}
+.idx-meta{font-family:var(--font-num);font-size:13px}
+.idx-meta span{color:var(--muted);font-family:var(--font-body);margin-right:4px}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+svg{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+.log{list-style:none;margin:0;padding:0;max-height:330px;overflow-y:auto}
+.log li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.log li:last-child{border-bottom:0}
+.log .d{font-family:var(--font-num);color:var(--muted);min-width:46px}
+.log .t{border-left:3px solid var(--line);padding-left:9px}
+.log .t.win{border-color:var(--up)} .log .t.loss{border-color:var(--down)} .log .t.sack{border-color:var(--down);font-weight:600}
+.log .t.war{border-color:var(--accent)} .log .t.peace{border-color:var(--accent)}
+.log .empty{color:var(--muted)}
+
+table{width:100%;border-collapse:collapse}
+.tbl{overflow-x:auto}
+th{font-size:12px;font-weight:600;color:var(--muted);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:10px;text-align:right;border-bottom:1px solid var(--line);font-family:var(--font-num);font-size:14px;white-space:nowrap}
+td:first-child{font-family:var(--font-body);font-weight:500}
+tr:last-child td{border-bottom:0}
+tr.total td{font-weight:600;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+td.price{font-weight:600;font-size:16px}
+tr.fu{animation:fu 1.4s ease-out}
+tr.fd{animation:fd 1.4s ease-out}
+@keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}
+@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){tr.fu,tr.fd{animation:none}}
+.note{color:var(--muted);font-size:12.5px;margin-top:12px;max-width:80ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{font-size:12.5px;padding:5px 10px}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+:root[data-theme="dark"] .tabs button[aria-selected="true"]{color:#101820}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tabs button[aria-selected="true"]{color:#101820}}
+.rangebtns{display:flex;gap:6px;margin-top:8px}
+.rangebtns button{font-size:12px;padding:4px 9px}
+.rangebtns button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.hint{font-weight:400;color:var(--muted);margin-left:8px}
+.purse{margin-bottom:14px}
+.ptop{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:baseline;margin-bottom:12px}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat span{font-size:12px;color:var(--muted)}
+.stat b{font-family:var(--font-num);font-size:20px;font-weight:600}
+.trade{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.trade .what{font-weight:600;margin-right:6px}
+.trade input{font:inherit;font-family:var(--font-num);font-size:14px;width:84px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.trade input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.trade .cost{font-family:var(--font-num);font-size:13px;color:var(--muted)}
+button.buy{border-color:var(--up);color:var(--up);font-weight:600}
+button.sell{border-color:var(--down);color:var(--down);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:13px;min-height:1.3em;margin:-4px 0 10px}
+.msg.err{color:var(--down)} .msg.ok{color:var(--up)}
+.hold td{font-size:13.5px;padding:7px 10px}
+.hold th{font-size:11.5px}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tbody tr.sel td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Whiterun Ticker</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="controls">
+      <button id="pause" class="primary" type="button">Pause</button>
+      <button id="back" type="button">Previous day</button>
+      <button id="step" type="button">Next day</button>
+      <button id="restart" type="button">Restart</button>
+    </div>
+  </header>
+
+  <div class="tape" aria-hidden="true"><div class="tape-track" id="tape"></div></div>
+
+  <div class="clock">
+    <div class="day" id="day" aria-live="polite"></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="next" id="next"></div>
+    <span class="pill calm" id="status"></span>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Choose a chart"></div>
+      <h2 id="ctitle"></h2>
+      <div class="idx-head">
+        <div class="idx-val" id="idxval"></div>
+        <div class="idx-meta"><span>Today</span><b id="idxd"></b></div>
+        <div class="idx-meta"><span>Past week</span><b id="idxw"></b></div>
+        <div class="idx-meta"><span>Since day 0</span><b id="idxs"></b></div>
+      </div>
+      <div id="chart"></div>
+      <div class="rangebtns"><button type="button" id="r90" class="on">Last 90 days</button><button type="button" id="rall">Whole run</button></div>
+      <div class="legend">
+        <span><i style="background:var(--panic);border:1px solid #d68c1e"></i>Panic</span>
+        <span><i style="background:var(--ruin);border:1px solid var(--down)"></i>Town in ruin</span>
+        <span><i style="background:var(--up)"></i>Big rise</span>
+        <span><i style="background:var(--down)"></i>Big fall</span>
+        <span><i style="background:var(--accent)"></i>War news</span>
+      </div>
+    </section>
+    <section class="card">
+      <h2 id="ltitle">News</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </div>
+
+  <section class="card purse" aria-labelledby="purseh">
+    <h2 id="purseh">Your practice purse <span class="hint">Practice money only. Your trades don't change prices.</span></h2>
+    <div class="ptop">
+      <div class="stat"><span>Gold on hand</span><b id="pcash"></b></div>
+      <div class="stat"><span>Shares worth if sold</span><b id="pshares"></b></div>
+      <div class="stat"><span>Total</span><b id="ptotal"></b></div>
+      <div class="stat"><span>Profit or loss</span><b id="ppl"></b></div>
+      <div class="stat"><span>If you had bought Whiterun on day <i id="pday0">0</i></span><b id="pbench"></b></div>
+    </div>
+    <div class="trade">
+      <span class="what" id="twhat"></span>
+      <label for="qty" class="cost">Shares</label>
+      <input id="qty" type="number" min="1" step="1" value="10" inputmode="numeric">
+      <button type="button" id="bmax">Max</button>
+      <button type="button" class="buy" id="bbuy">Buy</button>
+      <button type="button" class="sell" id="bsell">Sell</button>
+      <span class="cost" id="tcost"></span>
+    </div>
+    <div class="msg" id="tmsg" role="status"></div>
+    <div class="tbl"><table class="hold">
+      <thead><tr><th>Holding</th><th>Shares</th><th>Avg paid</th><th>Price now</th><th>Worth if sold</th><th>Gain</th></tr></thead>
+      <tbody id="hrows"></tbody>
+    </table></div>
+    <div class="rangebtns"><button type="button" id="preset">Start over with 2,000 gold</button></div>
+  </section>
+
+  <section class="card tbl">
+    <h2>Businesses <span class="hint">Click a row to see its chart</span></h2>
+    <table>
+      <thead><tr><th>Business</th><th>Price</th><th>Today</th><th>7 days</th><th>High</th><th>Low</th><th>Last 30 days</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <p class="note">This replays one real run of the unified sim (run 23 of 200), picked because it is the closest to a typical year for Whiterun: its gains, dips, daily swings and days in panic all sit near the middle of 200 runs. Whiterun stays at peace while Riften and Falkreath go to war. One sim day passes every 10 seconds. Prices are in gold. It is not connected to the game. Buying costs the day's price; selling pays 97% of it, the same 3% cut the sim uses for every trader.</p>
+</div>
+
+<script>
+const DATA = {"names":["Warmaiden's","Belethor's General Goods","Arcadia's Cauldron","The Drunken Huntsman","The Bannered Mare","Honningbrew Meadery"],"days":365,"seed":23,"prices":[[120.0,119.33,120.63,121.37,118.57,111.06,110.59,114.09,116.17,112.72,104.93,104.05,105.49,107.26,108.25,106.78,99.88,103.05,103.69,104.27,106.33,108.05,106.61,104.94,104.65,106.64,108.66,107.84,107.41,126.62,128.3,129.15,124.52,125.79,125.69,123.05,121.56,120.97,123.74,121.39,121.91,123.28,122.82,122.22,123.19,123.52,122.02,122.73,120.94,122.37,120.58,122.52,124.38,125.77,126.27,129.61,128.39,130.82,132.68,134.2,132.33,134.69,133.38,138.56,138.86,141.2,137.83,142.65,140.87,139.54,138.71,138.07,135.41,132.96,132.91,115.09,114.65,115.24,114.9,115.85,110.89,113.36,115.74,113.38,105.52,106.81,114.84,117.74,123.04,120.14,121.97,114.96,116.87,118.06,122.24,123.69,127.52,130.6,133.5,133.83,133.13,130.91,133.69,131.39,131.7,131.13,132.13,128.96,130.2,129.18,131.93,130.98,127.32,126.67,126.93,109.99,110.69,111.01,107.88,108.97,108.87,107.6,106.61,106.82,107.37,108.25,108.37,107.62,108.44,110.93,111.6,102.09,101.8,104.21,103.66,107.16,109.09,116.95,116.52,121.87,123.44,123.17,123.1,125.11,126.66,124.81,125.17,125.24,122.17,120.42,119.63,119.78,115.88,119.19,122.21,124.25,124.23,122.9,121.21,119.2,118.21,116.23,119.67,119.9,120.18,122.46,123.42,124.19,127.51,128.27,127.96,130.38,132.33,130.51,132.3,130.7,133.74,132.63,130.98,131.98,128.95,129.08,131.7,135.83,138.47,131.26,134.53,132.76,134.08,130.6,129.81,129.59,132.89,131.57,131.36,129.8,135.5,134.68,137.45,139.88,138.48,138.29,138.67,141.63,143.33,141.33,143.33,149.72,151.95,153.35,124.26,126.23,128.02,131.09,132.04,134.18,138.12,135.77,135.65,136.37,140.35,139.9,139.74,137.89,140.75,140.18,138.83,143.09,139.68,145.05,146.17,145.94,151.56,146.85,145.91,149.1,152.37,149.07,149.07,146.54,148.34,146.47,148.44,138.78,137.89,132.53,135.83,133.59,135.17,134.38,136.38,138.88,139.24,139.67,139.73,134.66,140.85,135.08,135.74,133.86,137.54,141.6,141.36,136.82,137.32,139.01,142.9,145.01,143.15,143.6,145.77,144.52,149.18,152.7,156.35,148.49,149.05,151.05,148.51,147.92,151.6,151.12,148.92,149.58,149.35,149.45,150.68,152.54,148.32,148.35,148.49,150.63,150.53,145.95,156.29,153.06,146.71,150.0,150.54,152.42,152.84,151.53,139.97,139.44,140.13,136.7,139.48,143.43,142.89,143.13,146.73,146.95,145.68,149.17,147.8,146.01,153.74,150.91,150.24,147.93,143.73,147.77,148.15,153.26,140.53,141.55,140.72,145.51,143.88,135.19,137.6,136.07,133.4,140.87,141.94,145.87,129.72,130.45,131.97,132.17,134.65,140.01,145.45,144.62,144.61,147.04,148.08,148.45,155.38,157.45,158.42,163.38,162.63,163.54,161.18,160.11,163.14,165.57,162.41,160.73,157.11,162.94,165.13,165.69,162.2,165.44],[80.0,82.34,81.11,83.35,82.69,78.08,78.16,79.36,79.7,76.24,72.88,73.97,74.8,73.75,74.96,74.96,68.21,68.28,68.13,69.31,70.14,69.93,69.89,69.21,70.29,71.83,85.31,84.4,82.94,82.28,81.12,80.64,75.93,75.13,75.57,75.99,90.8,90.04,81.81,81.24,81.8,81.04,80.85,80.07,81.05,81.17,82.51,83.44,83.18,82.93,82.22,82.57,83.63,83.42,84.62,89.97,88.98,87.34,88.52,95.97,93.77,92.46,92.6,93.32,92.72,93.92,92.58,98.12,97.82,96.15,95.2,94.52,93.8,95.1,94.1,82.82,81.91,77.32,77.74,77.36,73.86,75.18,74.59,74.0,72.06,74.19,74.59,86.88,86.54,86.04,87.89,82.94,84.17,85.24,85.56,86.67,87.7,87.35,88.49,88.54,89.84,88.73,87.42,86.96,85.6,87.1,88.05,86.9,85.62,84.71,85.93,87.45,84.99,86.0,86.88,75.7,76.23,76.34,73.55,75.05,74.48,74.17,74.88,74.2,75.73,76.22,77.8,77.57,77.04,78.39,79.4,72.79,74.43,76.23,77.06,76.69,77.17,82.62,83.06,82.08,81.64,80.9,82.71,96.61,95.99,97.93,97.92,99.09,99.7,99.02,97.09,96.8,93.55,92.31,93.47,94.55,93.78,94.58,95.62,94.71,93.82,95.31,94.5,94.86,94.99,94.77,94.51,95.44,89.71,89.34,87.95,88.39,87.75,88.54,89.78,90.67,89.18,92.47,91.97,90.81,90.18,90.68,87.25,88.98,91.21,91.0,89.69,89.52,90.48,88.6,89.81,91.45,96.32,98.17,97.16,96.77,102.38,102.77,104.31,103.21,104.45,104.91,105.87,107.14,106.25,107.85,108.64,102.24,103.94,104.42,87.74,87.42,89.14,89.29,90.3,91.89,91.36,91.38,92.4,91.19,90.51,91.59,91.44,93.25,94.76,95.98,95.36,96.06,90.08,89.4,90.75,90.28,97.8,97.77,98.88,99.94,99.83,99.62,101.34,102.55,102.01,102.7,103.8,92.08,93.74,91.49,92.79,94.11,94.54,95.04,95.65,94.69,94.35,95.99,96.77,97.02,98.3,91.11,92.55,90.51,92.02,92.04,91.65,93.21,92.98,92.28,91.87,91.86,92.47,93.37,94.28,95.69,99.04,99.36,99.03,98.28,98.48,98.4,99.81,99.06,100.6,102.18,101.62,101.93,100.64,99.73,100.58,99.11,100.03,99.58,98.57,103.01,102.1,102.53,112.26,111.45,105.85,106.81,108.97,109.84,108.87,107.36,96.47,98.63,100.22,101.37,100.24,100.99,102.99,101.53,102.95,104.04,103.02,101.98,103.05,101.79,101.5,101.64,102.92,101.82,101.67,102.12,105.12,111.67,113.49,114.55,114.19,116.01,115.97,115.69,114.63,115.88,117.01,114.81,114.3,112.72,107.35,109.29,110.3,110.66,111.66,112.39,111.59,110.6,111.35,112.88,112.03,111.4,112.04,112.91,113.69,114.36,114.93,116.12,115.7,115.94,117.99,117.14,116.31,115.4,116.33,116.56,117.48,117.12,115.35,113.86],[60.0,63.27,66.89,68.72,67.76,65.63,64.93,65.35,65.86,57.22,53.97,54.29,53.76,53.79,53.69,52.89,48.22,48.79,48.72,48.43,49.52,50.48,50.65,50.98,52.34,52.97,53.82,54.57,54.74,56.16,57.12,57.63,55.78,55.6,58.91,58.71,59.52,60.7,61.97,61.98,62.81,62.19,63.77,63.07,63.35,62.58,62.1,62.65,64.18,63.73,62.67,61.63,62.36,63.61,63.77,68.41,68.3,67.34,66.72,66.6,65.55,65.56,66.22,66.1,66.02,66.06,65.08,67.16,67.8,66.6,66.61,65.63,64.73,64.88,64.31,50.4,51.84,53.65,55.08,56.15,53.76,56.88,57.07,58.29,58.36,61.4,64.19,64.03,66.61,67.63,71.89,69.21,68.26,69.21,69.99,68.47,69.26,71.57,71.51,71.13,69.86,70.25,69.11,69.98,70.64,71.36,71.71,71.69,71.07,71.84,70.57,70.57,70.35,70.58,69.72,50.82,50.71,49.83,48.98,50.2,51.29,52.64,53.97,54.17,54.48,58.38,61.41,61.7,61.65,60.86,61.29,56.78,57.4,58.1,56.82,57.38,59.18,63.48,63.98,65.58,64.52,65.84,67.29,68.24,69.56,71.98,72.12,71.03,71.21,69.92,68.69,69.24,59.79,61.25,60.35,60.5,61.6,62.06,61.14,61.49,61.93,62.03,62.68,62.82,63.12,64.25,63.73,64.6,65.91,65.82,65.9,67.54,70.06,69.25,69.45,68.66,70.36,71.09,70.74,70.21,69.36,68.48,66.5,68.83,68.05,68.98,69.03,69.4,69.87,67.93,68.26,68.56,77.57,77.08,76.87,75.78,77.61,77.8,77.55,77.41,78.58,76.98,76.65,77.22,77.93,76.87,78.14,78.01,79.04,78.41,64.91,66.42,66.96,66.39,67.53,67.41,67.05,68.8,69.12,68.0,68.17,67.46,68.64,69.07,71.8,72.34,73.64,74.49,70.97,59.7,68.61,68.49,74.31,73.29,76.29,76.97,75.65,75.16,76.84,76.55,76.16,79.12,78.1,57.77,59.0,60.48,60.51,64.11,64.59,64.52,64.89,67.14,67.52,66.07,70.42,70.77,70.46,66.42,66.12,65.4,66.75,68.28,68.17,68.67,69.8,70.75,69.94,71.74,71.57,72.1,71.81,71.89,76.84,76.55,77.68,79.07,78.17,78.14,77.65,76.47,76.91,76.69,78.51,77.34,76.3,76.19,76.24,75.15,74.87,75.16,75.91,75.25,75.17,76.52,80.71,81.62,78.97,78.0,79.49,83.43,82.84,82.92,65.6,64.96,65.22,65.63,66.89,76.47,75.65,74.27,73.19,74.35,75.09,75.4,75.59,71.0,71.65,72.29,73.35,73.65,74.43,76.35,77.0,84.16,84.41,85.94,85.51,86.48,86.8,88.19,87.46,89.07,90.24,88.49,89.23,87.67,66.49,68.17,67.71,67.75,68.97,71.0,72.28,73.98,75.23,76.49,76.93,77.86,78.37,78.69,80.5,83.27,84.63,85.0,85.33,86.36,87.93,88.51,90.3,88.99,88.29,89.81,88.77,89.46,96.41,92.55],[50.0,54.3,54.57,55.84,54.4,51.4,51.93,51.17,51.25,43.48,43.7,43.94,44.97,45.69,46.67,47.45,42.98,42.04,42.63,43.03,42.51,42.53,43.54,44.71,44.84,45.82,45.24,46.47,46.72,48.13,48.11,51.01,49.22,49.13,50.55,50.4,50.87,52.6,54.32,53.2,51.8,50.72,49.58,51.2,51.31,52.38,53.9,53.07,54.3,56.07,56.36,56.7,56.03,56.41,55.8,57.67,57.76,57.25,56.11,57.76,58.04,58.18,63.67,57.22,56.26,55.54,54.82,58.76,58.51,57.75,58.1,57.11,57.27,56.22,57.32,38.78,40.19,47.24,48.46,47.85,46.05,46.59,47.84,48.2,48.17,49.18,49.73,51.47,51.35,52.11,53.09,50.34,49.35,50.33,50.1,50.36,49.75,54.24,55.08,55.09,55.6,56.03,57.31,59.64,59.6,58.98,59.84,59.14,57.8,57.84,58.76,58.9,57.57,56.41,56.55,38.89,39.95,41.78,40.97,41.38,42.32,43.91,44.44,45.68,44.96,47.27,48.46,50.49,56.27,56.75,58.33,56.07,55.34,56.81,57.44,58.21,58.28,59.99,60.78,59.65,57.91,59.19,59.02,59.69,61.12,63.25,59.87,59.1,57.98,58.01,58.78,57.02,47.95,47.09,47.45,46.56,42.8,42.85,43.01,43.3,44.44,45.84,48.97,50.1,53.71,54.7,62.05,64.89,64.01,60.8,62.7,64.81,66.15,70.29,65.03,63.32,64.58,64.24,67.29,63.19,64.63,61.21,57.61,57.02,55.71,56.28,56.49,55.39,57.07,56.72,56.38,57.22,57.79,58.89,61.44,62.03,65.77,64.89,66.15,63.55,63.47,62.33,62.68,65.48,67.44,66.79,67.1,68.36,65.63,66.18,52.17,53.85,54.79,54.34,54.15,54.12,55.27,55.9,55.62,54.63,55.44,56.04,63.57,65.01,67.58,65.93,66.31,69.66,65.1,65.77,65.42,66.36,71.55,67.05,67.78,69.0,68.29,67.95,69.39,65.67,64.92,65.08,63.4,49.65,50.15,51.02,52.06,52.26,53.53,55.04,57.25,58.34,63.01,61.91,63.87,66.04,68.01,65.15,64.75,62.1,63.46,62.55,62.92,63.55,59.37,59.65,59.76,60.61,60.0,60.34,60.98,60.89,63.73,61.48,61.58,65.73,65.68,67.25,69.18,69.23,69.78,75.89,70.05,76.98,70.38,74.7,74.34,74.93,72.53,68.29,67.72,63.23,62.78,60.56,65.78,65.35,63.75,63.96,66.6,65.04,64.5,65.22,45.67,46.38,47.95,47.76,50.18,50.37,52.97,54.27,54.97,55.27,57.05,60.76,63.74,64.14,62.5,64.12,65.09,67.33,66.86,68.6,68.81,76.14,75.25,73.83,73.85,75.33,74.51,75.04,72.02,68.57,67.87,67.3,68.29,66.91,55.15,57.01,58.74,59.07,60.83,59.55,61.41,61.47,61.35,61.9,62.47,64.18,66.5,67.78,67.72,71.87,77.45,77.33,77.0,77.57,75.23,75.69,76.7,74.78,71.6,73.27,73.51,74.22,73.01,74.94],[100.0,100.94,102.51,104.17,102.45,98.82,99.89,98.96,99.11,93.36,87.48,76.37,77.63,80.4,82.27,83.86,77.71,79.28,79.79,80.96,82.58,84.19,84.59,86.79,87.19,88.29,89.61,90.12,90.81,94.41,93.87,96.02,91.62,93.17,92.72,93.85,104.26,103.68,109.77,111.11,109.97,104.65,104.59,103.93,106.12,106.63,106.76,103.5,103.82,100.3,110.01,113.93,108.89,108.62,109.13,113.48,112.86,108.73,111.58,112.02,115.92,114.32,114.73,114.01,113.16,111.69,112.8,118.44,113.65,113.8,114.65,115.41,115.87,116.09,116.05,105.17,104.67,104.27,105.23,105.53,99.75,99.29,101.02,102.54,104.14,104.1,105.47,105.53,107.01,106.5,107.21,98.28,97.41,98.47,105.56,106.78,107.28,112.68,114.68,117.31,117.44,116.96,117.03,117.57,118.64,113.67,112.77,112.15,111.63,113.17,109.23,109.97,107.54,106.73,105.87,92.21,89.28,91.1,87.62,91.89,89.97,92.13,92.88,93.72,95.98,99.56,97.51,98.85,99.56,102.72,104.55,99.83,99.71,101.62,101.76,104.12,104.81,114.65,114.87,107.51,102.55,102.9,102.03,102.59,109.18,118.6,117.44,116.52,117.73,117.56,117.29,106.81,94.12,95.32,95.88,97.56,97.79,99.12,99.96,101.82,101.61,105.58,103.71,105.95,107.55,106.78,107.92,112.21,119.2,113.99,124.56,123.22,125.47,128.54,118.92,119.11,127.01,128.18,128.29,127.23,128.33,128.73,117.09,124.54,124.42,127.09,125.56,125.98,126.89,124.31,124.66,124.2,123.84,123.23,125.38,124.54,129.4,128.15,130.06,130.52,128.79,128.59,130.11,130.17,131.45,132.21,131.23,131.78,130.9,130.18,103.15,104.76,103.79,105.81,106.49,107.97,109.08,110.45,110.96,112.65,112.05,114.01,115.03,117.01,116.53,117.54,119.12,120.69,115.88,115.19,114.41,114.69,120.72,122.16,122.66,122.51,122.55,122.36,121.6,121.11,121.89,121.57,121.81,117.4,117.79,112.69,111.88,113.81,96.66,99.3,101.29,106.44,110.53,112.11,112.1,113.87,115.0,109.27,110.09,102.76,104.12,101.06,112.61,116.25,116.58,117.92,108.04,108.73,110.36,117.43,119.2,120.87,127.47,130.3,131.01,132.02,132.51,132.68,131.96,132.93,135.31,135.37,136.66,124.37,128.14,130.88,129.77,130.31,134.67,126.17,127.11,134.66,135.87,136.02,142.5,142.78,136.85,137.14,138.69,139.61,139.45,139.6,115.41,116.39,118.12,117.58,119.34,121.01,122.0,121.91,122.07,122.95,124.55,126.78,127.14,127.93,127.6,129.03,127.82,129.53,130.16,132.05,132.3,140.23,136.52,140.19,140.68,140.77,141.16,139.89,141.34,133.03,134.47,138.09,138.71,139.22,133.48,134.52,136.23,137.41,137.08,137.67,138.81,138.04,137.42,136.9,137.09,137.61,139.53,140.68,141.41,142.16,144.67,144.18,144.4,144.08,144.49,143.22,142.23,122.63,119.03,133.2,137.98,138.52,139.77,139.53],[90.0,89.66,91.5,91.63,90.87,87.1,88.14,88.25,85.67,80.78,78.49,80.47,83.61,81.12,80.5,78.65,73.49,75.29,77.92,76.43,76.87,76.17,75.68,74.95,75.92,77.42,84.01,83.5,85.45,86.55,85.11,87.41,85.43,85.52,83.33,85.17,87.55,90.89,89.23,90.23,92.45,90.81,92.02,92.67,90.79,90.84,89.61,90.76,89.36,86.97,89.93,90.32,88.95,90.42,92.96,96.9,95.77,96.29,93.36,92.86,90.67,102.33,101.38,104.47,100.54,98.59,97.59,99.86,100.45,99.34,96.89,95.06,96.62,95.14,93.26,83.3,80.99,82.81,82.48,84.28,80.92,83.8,85.63,83.35,82.62,83.12,86.3,90.85,92.69,93.81,94.56,91.52,91.95,89.12,88.86,90.22,89.2,92.1,95.69,88.79,96.88,94.96,92.85,92.81,93.79,92.12,91.79,90.69,89.49,95.85,96.81,97.47,94.92,95.61,96.02,69.83,72.5,81.39,80.37,81.25,83.62,81.77,80.73,84.01,82.02,82.2,83.31,86.66,84.56,88.42,87.4,82.75,84.58,83.51,82.66,83.44,89.11,94.97,94.6,91.93,91.96,93.2,91.14,90.02,89.54,94.6,92.28,91.65,89.22,88.41,89.17,86.89,78.35,80.54,82.42,82.86,81.43,79.71,78.5,76.74,76.45,79.4,79.18,81.8,85.59,87.03,85.63,86.32,90.11,91.68,92.38,93.75,98.44,99.09,99.35,102.87,103.32,101.15,103.82,106.03,108.85,107.1,102.01,100.75,101.77,103.59,106.21,106.2,109.59,105.15,102.2,103.85,107.41,105.48,102.49,104.99,109.52,110.96,110.16,112.27,113.33,114.9,118.35,115.7,119.17,114.66,116.46,118.54,116.51,119.25,104.57,104.89,108.46,106.88,110.45,107.13,103.96,107.41,104.08,104.46,102.05,101.05,100.64,103.6,105.72,107.18,109.85,111.87,106.24,109.84,106.79,110.41,119.5,122.05,118.64,120.78,118.43,114.52,111.75,111.38,109.6,108.54,95.71,95.48,94.62,91.66,91.83,93.9,95.51,96.92,94.65,93.61,98.13,102.28,101.58,102.95,101.22,100.51,100.23,98.07,99.85,97.94,99.72,97.24,96.64,100.81,102.84,101.68,105.42,107.69,104.22,106.57,114.39,113.21,114.5,118.29,118.63,122.42,121.3,124.85,121.62,120.44,120.22,120.12,117.11,118.68,119.15,116.1,113.37,110.57,112.3,115.68,119.05,120.3,125.43,122.69,120.15,121.25,119.45,116.16,118.9,116.4,99.78,100.43,98.17,101.22,99.54,102.15,102.09,105.12,104.4,103.57,102.54,101.8,103.46,121.34,124.42,126.52,128.79,131.64,131.16,128.03,127.15,128.32,129.85,129.64,129.8,128.99,132.38,130.37,131.52,127.85,124.52,126.78,125.82,127.57,128.98,128.05,130.08,143.28,142.84,136.49,136.56,136.88,132.15,128.02,129.74,124.87,122.28,126.06,126.72,123.9,126.13,123.69,121.3,120.52,119.59,117.53,130.91,134.48,137.4,135.08,135.75,136.49,133.16,132.8]],"state":[0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"events":[[1,"win","The Drunken Huntsman jumps 8.6%",3],[8,"war","War breaks out: Riften against Falkreath. Jitters spread to every market","all"],[8,"news","Riften beats Falkreath in a skirmish","all"],[9,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[9,"loss","Arcadia's Cauldron falls 13.1%",2],[9,"loss","The Drunken Huntsman falls 15.2%",3],[11,"loss","The Bannered Mare falls 12.7%",4],[16,"loss","Belethor's General Goods falls 9.0%",1],[16,"loss","Arcadia's Cauldron falls 8.8%",2],[16,"loss","The Drunken Huntsman falls 9.4%",3],[21,"news","Falkreath beats Riften in a skirmish","all"],[22,"win","Confidence returns to Whiterun","all"],[26,"win","Belethor's General Goods jumps 18.8%",1],[26,"win","Honningbrew Meadery jumps 8.5%",5],[29,"win","Warmaiden's jumps 17.9%",0],[35,"news","Falkreath beats Riften in a skirmish","all"],[36,"win","Belethor's General Goods jumps 19.5%",1],[36,"win","The Bannered Mare jumps 11.1%",4],[38,"loss","Belethor's General Goods falls 9.1%",1],[47,"news","Riften beats Falkreath in a skirmish","all"],[50,"win","The Bannered Mare jumps 9.7%",4],[59,"news","Riften beats Falkreath in a skirmish","all"],[59,"win","Belethor's General Goods jumps 8.4%",1],[61,"win","Honningbrew Meadery jumps 12.9%",5],[62,"win","The Drunken Huntsman jumps 9.4%",3],[63,"loss","The Drunken Huntsman falls 10.1%",3],[75,"news","Riften beats Falkreath in a skirmish","all"],[75,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[75,"loss","Warmaiden's falls 13.4%",0],[75,"loss","Belethor's General Goods falls 12.0%",1],[75,"loss","Arcadia's Cauldron falls 21.6%",2],[75,"loss","The Drunken Huntsman falls 32.3%",3],[75,"loss","The Bannered Mare falls 9.4%",4],[75,"loss","Honningbrew Meadery falls 10.7%",5],[77,"win","The Drunken Huntsman jumps 17.5%",3],[85,"win","Confidence returns to Whiterun","all"],[87,"win","Belethor's General Goods jumps 16.5%",1],[91,"loss","The Bannered Mare falls 8.3%",4],[96,"news","Falkreath beats Riften in a raid","all"],[97,"win","The Drunken Huntsman jumps 9.0%",3],[100,"win","Honningbrew Meadery jumps 9.1%",5],[113,"news","Falkreath beats Riften in a skirmish","all"],[115,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[115,"loss","Warmaiden's falls 13.3%",0],[115,"loss","Belethor's General Goods falls 12.9%",1],[115,"loss","Arcadia's Cauldron falls 27.1%",2],[115,"loss","The Drunken Huntsman falls 31.2%",3],[115,"loss","The Bannered Mare falls 12.9%",4],[115,"loss","Honningbrew Meadery falls 27.3%",5],[117,"win","Honningbrew Meadery jumps 12.3%",5],[125,"win","Confidence returns to Whiterun","all"],[128,"win","The Drunken Huntsman jumps 11.4%",3],[130,"news","Riften beats Falkreath in a skirmish","all"],[131,"loss","Warmaiden's falls 8.5%",0],[131,"loss","Belethor's General Goods falls 8.3%",1],[137,"win","The Bannered Mare jumps 9.4%",4],[143,"win","Belethor's General Goods jumps 16.8%",1],[145,"win","The Bannered Mare jumps 8.6%",4],[146,"news","Riften beats Falkreath in a skirmish","all"],[151,"loss","The Bannered Mare falls 8.9%",4],[152,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[152,"loss","Arcadia's Cauldron falls 13.6%",2],[152,"loss","The Drunken Huntsman falls 15.9%",3],[152,"loss","The Bannered Mare falls 11.9%",4],[152,"loss","Honningbrew Meadery falls 9.8%",5],[156,"loss","The Drunken Huntsman falls 8.1%",3],[161,"win","Confidence returns to Whiterun","all"],[166,"win","The Drunken Huntsman jumps 13.4%",3],[167,"news","Falkreath beats Riften in a raid","all"],[170,"win","The Bannered Mare jumps 9.3%",4],[182,"loss","The Bannered Mare falls 9.0%",4],[184,"news","Riften beats Falkreath in a skirmish","all"],[192,"win","Arcadia's Cauldron jumps 13.1%",2],[208,"news","Falkreath beats Riften in a raid","all"],[210,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[210,"loss","Warmaiden's falls 19.0%",0],[210,"loss","Belethor's General Goods falls 16.0%",1],[210,"loss","Arcadia's Cauldron falls 17.2%",2],[210,"loss","The Drunken Huntsman falls 21.2%",3],[210,"loss","The Bannered Mare falls 20.8%",4],[210,"loss","Honningbrew Meadery falls 12.3%",5],[220,"news","Riften beats Falkreath in a skirmish","all"],[222,"win","Confidence returns to Whiterun","all"],[222,"win","The Drunken Huntsman jumps 13.4%",3],[229,"loss","Arcadia's Cauldron falls 15.9%",2],[230,"win","Arcadia's Cauldron jumps 14.9%",2],[232,"win","Belethor's General Goods jumps 8.3%",1],[232,"win","Arcadia's Cauldron jumps 8.5%",2],[232,"win","Honningbrew Meadery jumps 8.2%",5],[238,"news","Falkreath beats Riften in a raid","all"],[242,"loss","Honningbrew Meadery falls 11.8%",5],[243,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[243,"loss","Belethor's General Goods falls 11.3%",1],[243,"loss","Arcadia's Cauldron falls 26.0%",2],[243,"loss","The Drunken Huntsman falls 21.7%",3],[248,"loss","The Bannered Mare falls 15.1%",4],[250,"win","Confidence returns to Whiterun","all"],[252,"win","The Drunken Huntsman jumps 8.0%",3],[255,"news","Falkreath beats Riften in a skirmish","all"],[262,"win","The Bannered Mare jumps 11.4%",4],[266,"loss","The Bannered Mare falls 8.4%",4],[270,"news","Riften beats Falkreath in a skirmish","all"],[281,"win","The Drunken Huntsman jumps 8.8%",3],[282,"news","Riften beats Falkreath in a skirmish","all"],[283,"win","The Drunken Huntsman jumps 9.9%",3],[283,"loss","The Bannered Mare falls 9.0%",4],[284,"loss","The Drunken Huntsman falls 8.6%",3],[294,"win","Belethor's General Goods jumps 9.5%",1],[294,"win","The Drunken Huntsman jumps 8.6%",3],[301,"news","Riften beats Falkreath in a raid","all"],[302,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[302,"loss","Belethor's General Goods falls 10.1%",1],[302,"loss","Arcadia's Cauldron falls 20.9%",2],[302,"loss","The Drunken Huntsman falls 30.0%",3],[302,"loss","The Bannered Mare falls 17.3%",4],[302,"loss","Honningbrew Meadery falls 14.3%",5],[307,"win","Arcadia's Cauldron jumps 14.3%",2],[312,"win","Confidence returns to Whiterun","all"],[315,"win","Honningbrew Meadery jumps 17.3%",5],[323,"win","Arcadia's Cauldron jumps 9.3%",2],[323,"win","The Drunken Huntsman jumps 10.7%",3],[324,"peace","The Riften\u2013Falkreath war ends (failed siege)","all"],[324,"news","Falkreath beats Riften in a siege","all"],[324,"loss","Warmaiden's falls 8.3%",0],[326,"peace","Talks: Falkreath gives ground to Riften","all"],[336,"loss","Panic in Whiterun: citizens pull their reserves out of shares","all"],[336,"loss","Warmaiden's falls 11.1%",0],[336,"loss","Arcadia's Cauldron falls 24.2%",2],[336,"loss","The Drunken Huntsman falls 17.6%",3],[339,"win","Honningbrew Meadery jumps 10.1%",5],[348,"win","Confidence returns to Whiterun","all"],[358,"win","Honningbrew Meadery jumps 11.4%",5],[359,"loss","The Bannered Mare falls 13.8%",4],[361,"win","The Bannered Mare jumps 11.9%",4]]};
+</script>
+<script>
+(function(){
+  var D = DATA, N = D.names.length, DAY_MS = 10000, TOTAL = N;   // series index N = Whiterun as a whole
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var f2 = function(x){ return x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+  var f1 = function(x){ return x.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}); };
+  var pct = function(x){ return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2) + '%'; };
+  var cls = function(x){ return x > 0.005 ? 'up' : (x < -0.005 ? 'down' : 'flat'); };
+  var arrow = function(x){ return x > 0.005 ? '▲' : (x < -0.005 ? '▼' : '▬'); };
+
+  var IDX = [];
+  for (var d = 0; d <= D.days; d++){
+    var s = 0;
+    for (var i = 0; i < N; i++) s += D.prices[i][d] / D.prices[i][0];
+    IDX.push(s / N * 100);
+  }
+  var series = function(i){ return i === TOTAL ? IDX : D.prices[i]; };
+  var label = function(i){ return i === TOTAL ? 'Whiterun' : D.names[i]; };
+
+  var day = 0, paused = false, acc = 0, lastT = Date.now(), sel = TOTAL, span = 90;
+
+  function buildTabs(){
+    var h = '';
+    for (var i = 0; i <= N; i++){
+      var k = i === TOTAL ? TOTAL : i;
+      h += '<button type="button" role="tab" data-i="' + k + '" aria-selected="' + (k === sel) + '">' + esc(label(k)) + '</button>';
+    }
+    $('tabs').innerHTML = h;
+    Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function(b){
+      b.addEventListener('click', function(){ select(parseInt(b.getAttribute('data-i'), 10)); });
+    });
+  }
+  function buildRows(){
+    var h = '';
+    for (var i = 0; i < N; i++){
+      h += '<tr id="r' + i + '" data-i="' + i + '" tabindex="0"><td>' + esc(D.names[i]) + '</td><td class="price" id="p' + i + '"></td><td id="c' + i + '"></td><td id="w' + i + '"></td><td id="h' + i + '"></td><td id="l' + i + '"></td><td id="s' + i + '"></td></tr>';
+    }
+    h += '<tr class="total" id="r' + TOTAL + '" data-i="' + TOTAL + '" tabindex="0"><td>Whiterun (all six)</td><td class="price" id="pt"></td><td id="ct"></td><td id="wt"></td><td id="ht"></td><td id="lt"></td><td id="st"></td></tr>';
+    $('rows').innerHTML = h;
+    Array.prototype.forEach.call($('rows').querySelectorAll('tr'), function(tr){
+      var go = function(){ select(parseInt(tr.getAttribute('data-i'), 10)); };
+      tr.addEventListener('click', go);
+      tr.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+    });
+  }
+  function select(i){
+    sel = i;
+    Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function(b){ b.setAttribute('aria-selected', String(parseInt(b.getAttribute('data-i'), 10) === sel)); });
+    Array.prototype.forEach.call($('rows').querySelectorAll('tr'), function(tr){ tr.classList.toggle('sel', parseInt(tr.getAttribute('data-i'), 10) === sel); });
+    render(false);
+  }
+
+  function spark(arr, w, h){
+    var mn = Math.min.apply(null, arr), mx = Math.max.apply(null, arr), rg = (mx - mn) || 1, n = arr.length;
+    var pts = arr.map(function(v, i){ return (n === 1 ? w : i / (n - 1) * w).toFixed(1) + ',' + (h - 2 - (v - mn) / rg * (h - 4)).toFixed(1); });
+    var up = arr[n - 1] >= arr[0];
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" style="display:inline-block;width:' + w + 'px" aria-hidden="true"><polyline points="' + pts.join(' ') + '" fill="none" style="stroke:var(--' + (up ? 'up' : 'down') + ')" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  }
+  function rangeStats(arr, d){
+    var hi = -Infinity, lo = Infinity;
+    for (var k = 0; k <= d; k++){ if (arr[k] > hi) hi = arr[k]; if (arr[k] < lo) lo = arr[k]; }
+    return [hi, lo];
+  }
+  function eventsFor(i){
+    return D.events.filter(function(e){ return e[0] <= day && (e[3] === 'all' || i === TOTAL || e[3] === i); });
+  }
+
+  function chart(){
+    var arr = series(sel), VW = 720, VH = 260, L = 52, R = 14, T = 12, B = 24;
+    var sp = span === 0 ? Math.max(30, day) : span;
+    var xmax = Math.max(sp, day), xmin = xmax - sp;
+    var vals = arr.slice(xmin, day + 1);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    var pad = Math.max((hi - lo) * 0.12, (hi + lo) * 0.01); lo -= pad; hi += pad;
+    var X = function(d){ return L + (d - xmin) / sp * (VW - L - R); };
+    var Y = function(v){ return T + (1 - (v - lo) / (hi - lo)) * (VH - T - B); };
+    var s = '<svg viewBox="0 0 ' + VW + ' ' + VH + '" role="img" aria-label="' + esc(label(sel)) + ' price chart">';
+    s += '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>';
+    for (var t = 0; t <= 4; t++){
+      var v = lo + (hi - lo) * t / 4, y = Y(v);
+      s += '<line x1="' + L + '" x2="' + (VW - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11" style="fill:var(--muted);font-family:var(--font-num)">' + (sel === TOTAL ? v.toFixed(0) : v.toFixed(v < 100 ? 1 : 0)) + '</text>';
+    }
+    var cur = null, start = 0;
+    var band = function(a, b, st){ s += '<rect x="' + X(a).toFixed(1) + '" y="' + T + '" width="' + Math.max(1, X(b) - X(a)).toFixed(1) + '" height="' + (VH - T - B) + '" style="fill:var(--' + (st === 2 ? 'ruin' : 'panic') + ')"/>'; };
+    for (var d = xmin; d <= day; d++){
+      var stt = D.state[d];
+      if (stt !== cur){ if (cur > 0) band(start, d, cur); cur = stt; start = d; }
+    }
+    if (cur > 0) band(start, day, cur);
+    var step = sp > 200 ? 60 : (sp > 100 ? 30 : 15);
+    for (var xd = Math.ceil(xmin / step) * step; xd <= xmax; xd += step)
+      s += '<text x="' + X(xd).toFixed(1) + '" y="' + (VH - 6) + '" text-anchor="middle" font-size="11" style="fill:var(--muted);font-family:var(--font-num)">' + xd + '</text>';
+    var pts = [];
+    for (var k = xmin; k <= day; k++) pts.push(X(k).toFixed(1) + ',' + Y(arr[k]).toFixed(1));
+    if (pts.length > 1){
+      s += '<polygon points="' + X(xmin).toFixed(1) + ',' + (VH - B) + ' ' + pts.join(' ') + ' ' + X(day).toFixed(1) + ',' + (VH - B) + '" fill="url(#g)"/>';
+      s += '<polyline points="' + pts.join(' ') + '" fill="none" style="stroke:var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+    eventsFor(sel).forEach(function(e){
+      if (e[0] < xmin) return;
+      if (sel === TOTAL && e[3] !== 'all') return;
+      var col = e[1] === 'win' ? 'up' : (e[1] === 'loss' ? 'down' : 'accent'), x = X(e[0]);
+      s += '<path d="M' + (x - 4).toFixed(1) + ',' + (VH - B) + ' L' + (x + 4).toFixed(1) + ',' + (VH - B) + ' L' + x.toFixed(1) + ',' + (VH - B - 8) + ' Z" style="fill:var(--' + col + ')"/>';
+    });
+    s += '<circle cx="' + X(day).toFixed(1) + '" cy="' + Y(arr[day]).toFixed(1) + '" r="4.5" style="fill:var(--accent);stroke:var(--surface)" stroke-width="2"/></svg>';
+    $('chart').innerHTML = s;
+  }
+
+  function cells(arr, d, fmt){
+    var cur = arr[d], prev = d > 0 ? arr[d - 1] : cur, chg = (cur / prev - 1) * 100;
+    var wk = d >= 7 ? (cur / arr[d - 7] - 1) * 100 : null, rs = rangeStats(arr, d);
+    return {cur: fmt(cur), chg: chg, chgH: '<span class="' + cls(chg) + '">' + arrow(chg) + ' ' + pct(chg) + '</span>',
+            wkH: wk === null ? '<span class="flat">–</span>' : '<span class="' + cls(wk) + '">' + pct(wk) + '</span>',
+            hi: fmt(rs[0]), lo: fmt(rs[1]), sp: d > 0 ? spark(arr.slice(Math.max(0, d - 30), d + 1), 110, 26) : ''};
+  }
+
+  function render(flash){
+    var tape = '';
+    for (var i = 0; i <= N; i++){
+      var c = cells(series(i), day, i === TOTAL ? f1 : f2), sfx = i === TOTAL ? 't' : i;
+      $('p' + sfx).textContent = c.cur; $('c' + sfx).innerHTML = c.chgH; $('w' + sfx).innerHTML = c.wkH;
+      $('h' + sfx).textContent = c.hi; $('l' + sfx).textContent = c.lo; $('s' + sfx).innerHTML = c.sp;
+      tape += '<span class="item"><b>' + esc(i === TOTAL ? 'WHITERUN' : D.names[i]) + '</b>' + c.cur + ' ' + c.chgH + '</span>';
+      if (flash){
+        var tr = $('r' + i); tr.classList.remove('fu', 'fd'); void tr.offsetWidth;
+        if (c.chg > 0.005) tr.classList.add('fu'); else if (c.chg < -0.005) tr.classList.add('fd');
+      }
+    }
+    $('tape').innerHTML = tape + tape;
+
+    var arr = series(sel), sc = cells(arr, day, sel === TOTAL ? f1 : f2), since = (arr[day] / arr[0] - 1) * 100;
+    $('ctitle').textContent = sel === TOTAL ? 'Whiterun as a whole (average of the six businesses, day 0 = 100)' : D.names[sel] + ' (share price in gold)';
+    $('idxval').textContent = sc.cur;
+    $('idxd').innerHTML = sc.chgH; $('idxw').innerHTML = sc.wkH;
+    $('idxs').innerHTML = '<span class="' + cls(since) + '">' + pct(since) + '</span>';
+
+    $('day').innerHTML = 'Day ' + day + ' <small>of ' + D.days + '</small>';
+    $('back').disabled = day <= 0;
+    var stt = D.state[day], pill = $('status');
+    pill.className = 'pill ' + (stt === 2 ? 'ruin' : (stt === 1 ? 'panic' : 'calm'));
+    pill.textContent = stt === 2 ? 'Town in ruin' : (stt === 1 ? 'Panic: citizens are pulling out' : 'Market calm');
+    $('sub').textContent = 'A typical year on the Whiterun Exchange · one sim day every 10 seconds';
+
+    $('ltitle').textContent = sel === TOTAL ? 'News' : 'News for ' + D.names[sel];
+    var evs = eventsFor(sel).reverse().slice(0, 40), lh = '';
+    if (!evs.length) lh = '<li><span class="empty">No news yet.</span></li>';
+    evs.forEach(function(e){ lh += '<li><span class="d">Day ' + e[0] + '</span><span class="t ' + e[1] + '">' + esc(e[2]) + '</span></li>'; });
+    $('log').innerHTML = lh;
+    chart();
+  }
+
+  function advance(){
+    if (day >= D.days){ day = 0; P = {cash: START, h: {}, day0: 0}; save(); msg('The year is over. Back to day 0 with a fresh purse.', true); render(false); return; }
+    day++; render(true);
+  }
+  function progress(){
+    $('prog').style.width = (acc / DAY_MS * 100).toFixed(1) + '%';
+    var left = Math.ceil((DAY_MS - acc) / 1000);
+    $('next').textContent = paused ? 'Paused' : (day >= D.days ? 'Restarts in ' + left + 's' : 'Next day in ' + left + 's');
+  }
+  setInterval(function(){
+    var now = Date.now(), dt = Math.min(now - lastT, 2000); lastT = now;
+    if (!paused){ acc += dt; if (acc >= DAY_MS){ acc -= DAY_MS; advance(); } }
+    progress();
+  }, 100);
+
+  $('pause').addEventListener('click', function(){ paused = !paused; lastT = Date.now(); this.textContent = paused ? 'Resume' : 'Pause'; progress(); });
+  $('step').addEventListener('click', function(){ acc = 0; lastT = Date.now(); advance(); progress(); });
+  $('back').addEventListener('click', function(){
+    if (day <= 0) return;
+    day--; acc = 0; lastT = Date.now(); render(false); progress();
+  });
+  $('restart').addEventListener('click', function(){ day = 0; acc = 0; lastT = Date.now(); P = {cash: START, h: {}, day0: 0}; save(); msg('Back to day 0 with a fresh purse of 2,000 gold.', true); render(false); progress(); });
+  $('r90').addEventListener('click', function(){ span = 90; this.classList.add('on'); $('rall').classList.remove('on'); chart(); });
+  $('rall').addEventListener('click', function(){ span = 0; this.classList.add('on'); $('r90').classList.remove('on'); chart(); });
+
+  // ---- practice purse (never touches prices) ----
+  var START = 2000, FEE = 0.97, P = {cash: START, h: {}, day0: 0};
+  function save(){}   // the replay restarts at day 0 on reload, so the purse starts fresh too
+  function msg(t, ok){ var m = $('tmsg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  function qty(){ var q = Math.floor(Number($('qty').value)); return isFinite(q) && q > 0 ? q : 0; }
+  function priceNow(i){ return D.prices[i][day]; }
+  function purse(){
+    var shares = 0, rows = '';
+    Object.keys(P.h).forEach(function(k){
+      var i = +k, x = P.h[k]; if (!x || x.n <= 0) return;
+      var pr = priceNow(i), worth = x.n * pr * FEE, g = (worth / (x.n * x.avg) - 1) * 100; shares += worth;
+      rows += '<tr data-i="' + i + '"><td>' + esc(D.names[i]) + '</td><td>' + x.n + '</td><td>' + f2(x.avg) + '</td><td>' + f2(pr) + '</td><td>' + f2(worth) + '</td><td><span class="' + cls(g) + '">' + pct(g) + '</span></td></tr>';
+    });
+    $('hrows').innerHTML = rows || '<tr><td colspan="6" class="empty" style="font-family:var(--font-body);color:var(--muted)">No shares yet. Pick a business and buy.</td></tr>';
+    Array.prototype.forEach.call($('hrows').querySelectorAll('tr[data-i]'), function(tr){ tr.addEventListener('click', function(){ select(parseInt(tr.getAttribute('data-i'), 10)); }); });
+    var total = P.cash + shares, pl = (total / START - 1) * 100, bench = (IDX[day] / IDX[P.day0] - 1) * 100;
+    $('pcash').textContent = f2(P.cash); $('pshares').textContent = f2(shares); $('ptotal').textContent = f2(total);
+    $('ppl').innerHTML = '<span class="' + cls(pl) + '">' + pct(pl) + '</span>';
+    $('pday0').textContent = P.day0;
+    $('pbench').innerHTML = '<span class="' + cls(bench) + '">' + pct(bench) + '</span>';
+    var can = sel !== TOTAL, q = qty();
+    $('bbuy').disabled = $('bsell').disabled = $('bmax').disabled = !can;
+    if (!can){ $('twhat').textContent = 'Pick a business above to trade'; $('tcost').textContent = ''; return; }
+    var pr0 = priceNow(sel), have = P.h[sel] ? P.h[sel].n : 0;
+    $('twhat').textContent = D.names[sel] + ' at ' + f2(pr0);
+    $('tcost').textContent = q ? 'Buy costs ' + f2(q * pr0) + ' · sell pays ' + f2(q * pr0 * FEE) + ' · you hold ' + have : 'You hold ' + have;
+  }
+  $('qty').addEventListener('input', purse);
+  $('bmax').addEventListener('click', function(){ var pr = priceNow(sel); $('qty').value = Math.max(1, Math.floor(P.cash / pr)); purse(); });
+  $('bbuy').addEventListener('click', function(){
+    var q = qty(), pr = priceNow(sel), cost = q * pr;
+    if (!q) return msg('Enter how many shares to buy.');
+    if (cost > P.cash + 1e-9) return msg('Not enough gold: that costs ' + f2(cost) + ' and you have ' + f2(P.cash) + '.');
+    var x = P.h[sel] || {n: 0, avg: 0}; x.avg = (x.n * x.avg + cost) / (x.n + q); x.n += q; P.h[sel] = x; P.cash -= cost;
+    if (Object.keys(P.h).length === 1 && x.n === q && Math.abs(P.cash + cost - START) < 1e-6) P.day0 = day;
+    save(); msg('Bought ' + q + ' ' + D.names[sel] + ' on day ' + day + ' for ' + f2(cost) + '.', true); purse();
+  });
+  $('bsell').addEventListener('click', function(){
+    var q = qty(), x = P.h[sel];
+    if (!q) return msg('Enter how many shares to sell.');
+    if (!x || x.n < q) return msg('You only hold ' + (x ? x.n : 0) + ' ' + D.names[sel] + '.');
+    var got = q * priceNow(sel) * FEE; x.n -= q; P.cash += got; if (x.n === 0) delete P.h[sel];
+    save(); msg('Sold ' + q + ' ' + D.names[sel] + ' on day ' + day + ' for ' + f2(got) + '.', true); purse();
+  });
+  $('preset').addEventListener('click', function(){ P = {cash: START, h: {}, day0: day}; save(); msg('Fresh purse of 2,000 gold.', true); purse(); });
+  var _render = render; render = function(fl){ _render(fl); purse(); };
+
+  buildTabs(); buildRows(); select(TOTAL); progress();
+})();
+</script>
+</body>
+</html>
