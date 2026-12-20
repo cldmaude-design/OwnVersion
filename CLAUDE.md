@@ -15,6 +15,7 @@ This repo is **ChrisChat**, Chris's own version of AeroChat. Chris owns this rep
 - Older notes in `AeroChat/` speak to "Joey" (AeroChat's owner). In this repo, read them as Chris.
 
 ## How to work
+- **PC only.** ChrisChat is built for computers (Windows desktop app and desktop browsers). No iPhone, iPad or phone layouts, phone tests or app-store versions unless Chris asks for them.
 - Read `AeroChat/DEVELOPING.md` before changing anything.
 - ALWAYS check for efficiencies before beginning a new stage. How: "Before every new stage" in `AeroChat/DEVELOPING.md`.
 - One task at a time, each done in the most efficient way. Keep output and chat context small.
