@@ -1,4 +1,5 @@
-# Server data (your players' wrecks) and logs stay local
-server/wrecks.json
-server/wrecks.json.tmp
-server/*.log
+# Local server data and logs stay out of the repo
+AeroChat/data/
+AeroChat/*.log
+AeroChat/tests/.runlogs/
+node_modules/
