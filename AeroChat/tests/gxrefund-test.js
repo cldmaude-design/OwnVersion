@@ -4,6 +4,7 @@ process.env.AEROCHAT_TEST_SIGNUP = '1';
 const http = require('http'), fs = require('fs'), path = require('path');
 const DATA = path.join(__dirname, 'testdata-gxrefund');
 fs.rmSync(DATA, { recursive: true, force: true });
+fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(path.join(DATA, 'admin.json'), JSON.stringify({ shelf: { galaxy: false } })); // buying galaxy items needs My Galaxy unshelved
 require('../whatsnew')[0].at = Date.now() + 864e5; // the note counts as newer than these test accounts
 const chat = require('../server.js');
 const P = 8841;
@@ -40,7 +41,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   let r = await req('POST', '/api', { s: ed, type: 'buy', item: 'deco:stardust' }); // 60 more would be too much: 20 left
   accE.eco.points = 500; await req('POST', '/api', { s: ed, type: 'buy', item: 'upgrade:orbits' }); accE.eco.points = 20; // + a 100 More Orbits level
   // as on live: the refund runs at the first sign-in after the update, for an account that already bought things
-  delete accE.eco.refunds; delete accE.eco.gxRefund; delete accO.eco.refunds;
+  delete accE.eco.refunds; delete accE.eco.gxRefund; delete accO.eco.refunds; accE.created = accO.created = Date.parse('2026-12-01T00:00:00Z'); // older accounts, like on live: a note is only for accounts made before it
   e1.r.destroy(); o1.r.destroy(); await wait(100);
   e1 = await events(ed); o1 = await events(ot);
   const h = e1.got.find(e => e[0] === 'hello')[1], ho = o1.got.find(e => e[0] === 'hello')[1];

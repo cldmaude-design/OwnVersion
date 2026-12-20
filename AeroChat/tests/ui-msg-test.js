@@ -48,15 +48,15 @@ app.whenReady().then(async () => {
   await shot('1-tools');
   await js(`document.querySelector('.msg-tools button[title^="React"]').click(); await new Promise(r => setTimeout(r, 200)); document.querySelector('.emoji-pop .emoji-tabs button[data-cat="react"]').click(); document.querySelector('.emoji-pop .emoji-grid button').click();`);
   await wait(600);
-  check(await js(`const b = ${boltLine}.querySelector('.msg-react'); return !!b && b.classList.contains('on') && b.querySelector('.n').textContent === '1' && /Nova/.test(b.title);`), 'reaction bubble shows with count and who');
+  check(await js(`const b = ${boltLine}.querySelector('.msg-react'); return !!b && b.classList.contains('on') && b.querySelector('.n').textContent === '1' && /Nova|You/.test(b.title);`), 'reaction bubble shows with count and who');
   check(await js(`const n = ${boltLine}; n.dispatchEvent(new MouseEvent('mouseenter')); await new Promise(r => setTimeout(r, 100)); return document.querySelectorAll('.msg-tools .qreact').length === 6 && !!document.querySelector('.msg-tools [title="See who reacted"]');`), 'hover bar has 6 quick reacts and See who reacted');
   check(await js(`${boltLine}.querySelector('.who-btn').click(); await new Promise(r => setTimeout(r, 150)); const p = document.querySelector('.who-pop'); return !!p && /You/.test(p.textContent);`), 'who-reacted list opens and names you');
   await post('/api', { s: bolt, type: 'msgact', act: 'react', id: await js(`return ${boltLine}.dataset.id;`), emoji: '🔥' });
   await wait(500);
-  check(await js(`return ${boltLine}.querySelectorAll('.msg-react').length === 2;`), 'someone else’s reaction appears live');
+  check(await js(`return ${boltLine}.querySelectorAll('.msg-react:not(.who-btn)').length === 2;`), 'someone else’s reaction appears live');
   await js(`${boltLine}.querySelector('.msg-react').click();`);
   await wait(500);
-  check(await js(`return ${boltLine}.querySelectorAll('.msg-react').length === 1;`), 'clicking my bubble removes my reaction');
+  check(await js(`return ${boltLine}.querySelectorAll('.msg-react:not(.who-btn)').length === 1;`), 'clicking my bubble removes my reaction');
   // reply
   await js(hover(boltLine) + `document.querySelector('.msg-tools button[title="Reply"]').click();`);
   await wait(200);
@@ -121,11 +121,11 @@ app.whenReady().then(async () => {
   check(await js(`return /⏳1/.test(document.querySelector('#rooms li[data-room="Requests"]').textContent);`), 'admin sees ⏳1 on Requests');
   await js(`document.querySelector('#rooms li[data-room="Requests"]').click();`);
   await wait(900);
-  check(await js(`const l = document.querySelector('#log .line.req-open'); return !!l && /karaoke/.test(l.textContent) && !!l.querySelector('.req-yes');`), 'open request shows with Approve / Decline');
+  check(await js(`const l = document.querySelector('.float.reqwin .line.req-open'); return !!l && /karaoke/.test(l.textContent) && !!l.querySelector('.req-yes');`), 'open request shows with Approve / Decline');
   await shot('5-request');
-  await js(`document.querySelector('#log .line.req-open .req-yes').click();`);
+  await js(`document.querySelector('.float.reqwin .line.req-open .req-yes').click();`);
   await wait(800);
-  check(await js(`return !document.querySelector('#log .line.pending') && [...document.querySelectorAll('#log .line')].some(l => /karaoke/.test(l.textContent) && l.querySelector('.req-ok'));`), 'approved: posted with ✓ approved');
+  check(await js(`return !document.querySelector('#log .line.pending') && [...document.querySelectorAll('.float.reqwin .line')].some(l => /karaoke/.test(l.textContent) && l.querySelector('.req-ok'));`), 'approved: posted with ✓ approved');
   check(boltEv.includes('event: dm') && /Change approved: \\"[^\\"]*karaoke/.test(boltEv), 'Bolt gets a DM: Change approved');
   await shot('6-approved');
   ev.destroy();

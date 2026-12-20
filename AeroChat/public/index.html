@@ -2089,7 +2089,7 @@
   function personMenu(name, x, y) {
     const inG = S.settings.groups.find(g => g.members.map(lower).includes(lower(name)));
     const items = [
-      { icon: '💬', label: 'Send Instant Message', click: () => openIM(name).input.focus() },
+      { icon: '💬', label: 'Send TC', click: () => openIM(name).input.focus() },
       ...(isFriendN(name) ? [{ icon: '✉️', label: 'Open DMs', click: () => openDM(name).input.focus() }, { icon: '👥', label: 'Start a group chat with…', click: () => newGroup(name) }] : []),
       { icon: 'ℹ️', label: 'Get Info', click: () => openInfo(name) },
       { icon: '✉', label: `Invite to ${S.room}`, disabled: !S.online.has(lower(name)), click: () => api('invite', { to: [name] }).then(r => r.ok && toast(`Invited ${name} to ${S.room}.`)) },
@@ -3087,7 +3087,7 @@
     // Sounds
     {
       const p = panes.sounds;
-      const names = { im: 'New instant message', msg: 'Chat room message', join: 'Someone enters the room', leave: 'Someone leaves the room', buddyIn: 'Buddy signs on', buddyOut: 'Buddy signs off', alert: 'Invites, pounces & warnings', mention: 'Someone @mentions me' };
+      const names = { im: 'New TC', msg: 'Chat room message', join: 'Someone enters the room', leave: 'Someone leaves the room', buddyIn: 'Buddy signs on', buddyOut: 'Buddy signs off', alert: 'Invites, pounces & warnings', mention: 'Someone @mentions me' };
       p.append(el('p', { class: 'hint', text: 'Busy status silences everything.' }));
       for (const [k, label] of Object.entries(names)) {
         p.appendChild(el('div', { class: 'row' },
