@@ -3552,7 +3552,7 @@
     if (c.v >= 23 && drawCare23(body, e, c, name, msg)) return;
     const bars = el('div', { class: 'care-bars three' });
     for (const [k, ic, lb] of CARE_METERS22) bars.appendChild(el('div', { class: 'care-bar', title: `${c[k]}%` }, el('span', { class: 'lb', text: `${ic} ${lb}` }), meterBar(c[k])));
-    body.append(bars, el('div', { class: 'care-status ok', text: c.sick ? `${name} feels a bit off. Medicine helps, and it passes by itself in a day.` : c.waited ? `${name} missed you. Anything you do will cheer it up!` : c.asleep ? `${name} is napping. You can wake it any time.` : c.mood === 'happy' ? `${name} is doing great!` : `${name} is fine, and happy to see you.` }));
+    body.append(bars, el('div', { class: 'care-status ok', text: c.sick ? `${name} feels a bit off. Medicine helps, and it passes by itself in a day.` : c.waited ? `${name} missed you. Anything you do will cheer it up!` : c.napUntil ? `${name} is taking a nap. It wakes in ${fmtLeft(c.napUntil - serverNow())}, or wake it any time.` : c.asleep ? `${name} is sleeping. You can wake it any time.` : c.mood === 'happy' ? `${name} is doing great!` : `${name} is fine, and happy to see you.` }));
     if (careGame && careGame.kind) { body.appendChild(gameEl24(name)); return msg(); }
     if (careGame) {
       body.appendChild(el('div', { class: 'care-game' },
@@ -3586,7 +3586,7 @@
       : [el('button', { class: 'btn small', text: '🎮 Guessing game', title: 'Guess which way your pet looks. Win 3 of 5 for Fun and Bubbles.', onclick: () => { careGame = { round: 0, wins: 0, rounds: c.playRounds || 5 }; careMsg = ''; drawCare(); } })]),
       c.poops ? B('🧽 Clean', 'clean', 'Adds Fun. It also tidies itself after a few hours.') : null,
       c.sick ? B('💊 Medicine', 'medicine', 'One dose is enough.') : null,
-      c.asleep ? B('☀️ Wake up', 'wake', 'It doesn’t mind.') : null));
+      c.asleep ? B('☀️ Wake up', 'wake', 'It doesn’t mind.') : c.napBelow && c.energy < c.napBelow ? B('💤 Nap', 'nap', `A ${c.napMins}-minute nap. It rests twice as fast as at night, and only food or play wakes it early.`) : null));
     msg();
     const favs = Object.keys(c.known.foods).filter(k => c.known.foods[k] === 'fav').map(k => cat.foods[k].name), hate = Object.keys(c.known.foods).find(k => c.known.foods[k] === 'hate');
     const fact = (k, v) => el('div', {}, el('b', { text: k + ' ' }), v);
