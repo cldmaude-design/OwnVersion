@@ -481,6 +481,21 @@
   .pet-anim.look-l svg { transform: scaleX(-1) rotate(-6deg); transition: transform .25s; }
   .pet-anim.look-r svg { transform: rotate(6deg); transition: transform .25s; }
   .pet-anim.eat { animation: petEat .35s ease-in-out 3; }
+  /* ChrisChat stage 36: the toy or food you give shows up and moves next to the pet */
+  .hab-prop { position: absolute; z-index: 5; left: 66%; top: 42%; font-size: 22px; line-height: 1; pointer-events: none; }
+  .hab-prop.yoyo { animation: propYoyo .8s ease-in-out 4; }
+  .hab-prop.yoyo::before { content: ''; position: absolute; left: 50%; bottom: 70%; width: 1px; height: 46px; background: #3d4a66; }
+  .hab-prop.kite { left: 58%; top: 60%; animation: propKite 3.2s ease-in-out forwards; }
+  .hab-prop.kite::after { content: ''; position: absolute; left: 20%; top: 80%; width: 1px; height: 60px; background: #3d4a66; transform-origin: top; transform: rotate(32deg); }
+  .hab-prop.ball { top: 62%; animation: propBall .5s cubic-bezier(.3,0,.7,1) 5 alternate; }
+  .hab-prop.plush { left: 60%; top: 56%; animation: propHug .45s ease-in-out 5 alternate; }
+  .hab-prop.food { left: 56%; top: 60%; animation: propFood 1.6s ease-in forwards; }
+  @keyframes propYoyo { 0%, 100% { transform: translateY(-20px); } 50% { transform: translateY(18px); } }
+  @keyframes propKite { 0% { transform: translate(0, 0) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 40% { transform: translate(14px, -36px) rotate(10deg); } 65% { transform: translate(26px, -46px) rotate(-12deg); } 90% { transform: translate(34px, -50px) rotate(8deg); opacity: 1; } 100% { transform: translate(38px, -52px) rotate(0); opacity: 0; } }
+  @keyframes propBall { from { transform: translateY(-34px) rotate(0); } to { transform: translateY(0) rotate(90deg); } }
+  @keyframes propHug { from { transform: rotate(-14deg) scale(1); } to { transform: rotate(14deg) scale(1.12); } }
+  @keyframes propFood { 0% { transform: translateY(-36px); opacity: 0; } 20% { transform: translateY(0); opacity: 1; } 40% { transform: scale(.82); clip-path: inset(0 0 0 18%); } 62% { transform: scale(.62); clip-path: inset(0 0 0 42%); } 84% { transform: scale(.4); clip-path: inset(0 0 0 66%); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hab-prop { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
   @keyframes petEat { 50% { transform: scale(1.08, .92); } }
   .pet-anim.egg svg { animation: eggWobble 2.2s ease-in-out infinite; transform-origin: 50% 90%; }
   @keyframes eggWobble { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-8deg); } 86% { transform: rotate(8deg); } 94% { transform: rotate(-4deg); } }
@@ -3448,8 +3463,19 @@
     if (!wins.has('care')) { if (careMsg) toast(careMsg, { err: !r.ok }); return b; }
     const a = wins.get('care').querySelector('.pet-anim');
     if (a && b.anim) { a.classList.add(b.anim === 'happy' ? 'happy' : b.anim === 'eat' ? 'eat' : 'x'); }
+    if (a && r.ok && S.petCat) propAnim(a.closest('.habitat'), action === 'toy' ? b.toy || arg : arg, action === 'toy' ? 'toy' : action === 'meal' || action === 'snack' ? 'food' : '');
     if (a && b.look) { a.classList.add('look-' + b.look); }
     return b;
+  }
+  function propAnim(box, key, kind) { /* ChrisChat stage 36: show the toy or food moving next to the pet */
+    if (!box || !kind || !key) return;
+    const item = kind === 'toy' ? (S.petCat.toys || {})[key] : (S.petCat.foods || {})[key];
+    if (!item || !item.icon) return;
+    box.querySelectorAll('.hab-prop').forEach(x => x.remove());
+    const cls = kind === 'food' ? 'food' : ['yoyo', 'kite', 'ball', 'plush'].includes(key) ? key : 'ball';
+    const p = el('span', { class: 'hab-prop emo-ok ' + cls, text: item.icon });
+    box.appendChild(p);
+    setTimeout(() => p.remove(), 3400);
   }
   // ---------- the pet's card since stage 22: no chores, a menu, toys, and what you found out ----------
   const STAT = { speed: ['💨', 'Speed'], brains: ['🧠', 'Brains'], charm: ['💫', 'Charm'], strength: ['💪', 'Strength'] };
