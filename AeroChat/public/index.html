@@ -591,6 +591,7 @@
   /* ---------- my little galaxy ---------- */
   #galaxy { position: fixed; inset: 0; z-index: 8; display: none; overflow: hidden; }
   #galaxy.on { display: block; animation: fadeIn .35s ease-out; }
+  body.no-galaxy #galaxyBtn, body.no-galaxy #galaxyBtn2, body.no-galaxy #dcGalaxy, body.no-galaxy .gx-visit, body.no-galaxy .gx-shop { display: none !important; } /* My Galaxy is shelved */
   @keyframes fadeIn { from { opacity: 0; } }
   .gx-aqua { background: radial-gradient(circle at 50% 50%, #3fb6e8 0, #1172c4 22%, #0a3f8f 50%, #061f55 80%, #03133a); }
   .gx-aurora { background: radial-gradient(circle at 50% 50%, #6ff0c6 0, #23a69a 20%, #3b2f9b 52%, #1f145e 80%, #110a38); }
@@ -1385,6 +1386,11 @@
     on('vsig', d => { if (voice) voice.onVsig(d); });
     on('thread', d => { if (window.AeroDC && AeroDC.on) AeroDC.threadMsg(d); }); // Stage 33: a reply in a thread
     on('cats', d => { S.cats = d.cats || []; if (window.AeroDC && AeroDC.on) renderRooms(S.roomList || []); if (adminBody) drawAdmin(); });
+    on('shelf', d => { // the admin shelved My Galaxy or brought it back
+      setGalaxyOff(d.galaxy);
+      toast(d.galaxy ? 'My Galaxy is shelved for now. Your galaxy is saved.' : '🪐 My Galaxy is back, with everything you had!');
+      if (adminBody) drawAdmin();
+    });
     on('layout', d => { // Stage 33: the admin switched everyone's layout
       if (window.AeroDC) AeroDC.set(d.on);
       if ((d.news || []).length) showWhatsNew(d.news);
@@ -1479,6 +1485,7 @@
     S.friends = d.friends || S.friends;
     $('adminBtn').style.display = d.me.admin ? '' : 'none';
     if (window.AeroDC) { AeroDC.theme(S.settings.prefs.theme); AeroDC.set(d.layout); } // Stage 33: the admin's layout switch
+    setGalaxyOff(!!d.galaxyOff);
     const unreadFrom = Object.keys(S.friends.unread || {});
     if (unreadFrom.length) toast(`New DMs from ${unreadFrom.join(', ')}. Click them under Friends.`, { ms: 6000 });
     if (S.friends.incoming.length) toast(`🤝 Friend request from ${S.friends.incoming.join(', ')}.`, { ms: 6000 });
@@ -2446,6 +2453,10 @@
       el('h4', { text: 'Feature notices' }),
       el('div', { class: 'card' }, el('span', { class: 'grow', text: 'Every What’s new note so far, newest first.' }),
         el('button', { class: 'btn tiny green', id: 'adminNewsBtn', text: '✨ Show all feature notices', onclick: async () => { const n = await api('admin', { action: 'whatsnew' }); if (n.ok && n.body.news) { if (wins.has('whatsnew')) wins.get('whatsnew').close(); showWhatsNew(n.body.news, true); } } })),
+      el('h4', { text: 'My Galaxy' }),
+      el('div', { class: 'card', id: 'adminShelf' },
+        el('span', { class: 'grow', text: d.galaxyOff ? 'My Galaxy is shelved: hidden, and its shop is closed. Everyone’s galaxy is saved.' : 'My Galaxy is on for everyone.' }),
+        el('button', { class: 'btn tiny ' + (d.galaxyOff ? 'green' : 'silver'), id: 'adminShelfBtn', text: d.galaxyOff ? 'Bring back My Galaxy' : 'Shelve My Galaxy', onclick: () => adminAct('shelf', { galaxy: !d.galaxyOff }) })),
       el('h4', { text: 'Chat layout' }),
       el('div', { class: 'card', id: 'adminLayout' },
         el('span', { class: 'grow', text: d.layout ? 'Everyone is on the new layout.' : 'Everyone is on the Aero Classic Layout.' }),
@@ -2837,7 +2848,7 @@
           return el('div', { style: { marginTop: '10px' } },
             el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: p.care ? `Pet: ${p.pet.name} · ${p.care.stageName}, ${fmtAge(p.care.ageMs)} old${p.care.pers ? ' · ' + p.care.pers : ''}${cs}` : `Pet: ${p.pet.name} ${'★'.repeat(p.pet.level || 1)}` }),
             el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, hab,
-              el('button', { class: 'btn small galaxy', text: '🪐 Visit Galaxy', onclick: () => { w.close(); showGalaxy(p.name, p.galaxy); } })));
+              el('button', { class: 'btn small galaxy gx-visit', text: '🪐 Visit Galaxy', onclick: () => { w.close(); showGalaxy(p.name, p.galaxy); } })));
         })() : null,
         p.colony && civ ? el('div', { style: { marginTop: '10px' } },
           el('div', { class: 'pane-title', style: { padding: '0 0 4px' }, text: 'Star Colony' }),
@@ -3961,7 +3972,14 @@
     return w;
   }
 
+  function setGalaxyOff(off) { // My Galaxy shelved: hide the ways in; the galaxy itself stays saved on the server
+    S.galaxyOff = !!off;
+    document.body.classList.toggle('no-galaxy', S.galaxyOff);
+    if (S.galaxyOff && S.galaxyOwner && !$('galaxy').classList.contains('civ')) closeGalaxy();
+    if (wins.has('shop')) drawShop();
+  }
   function showGalaxy(owner, g) {
+    if (S.galaxyOff) return toast('My Galaxy is shelved for now. Your galaxy is saved for when it comes back.');
     const own = S.me && owner === S.me.name;
     S.galaxyOwner = owner;
     const root = $('galaxy');
@@ -4042,6 +4060,7 @@
   }
   function drawShop() {
     const w = wins.get('shop'); if (!w) return;
+    if (S.galaxyOff && shopState.section === 'galaxy') shopState = { section: 'pet', tab: SHOP_TABS.pet[0][0] }; // My Galaxy is shelved
     const { section, tab } = shopState;
     w.setTitle(section === 'pet' ? '🛍 Pet Shop' : '🛍 Galaxy Shop');
     [...w.children].slice(1).forEach(c => c.remove());
@@ -4050,7 +4069,7 @@
       el('span', { class: 'shop-sign', text: section === 'pet' ? 'Bubble Boutique' : 'Starlight Market' }),
       el('span', { class: 'points', text: pts(e.points) }),
       el('span', { style: { flex: 1, color: '#3d6584', fontSize: '12px' }, text: e.streak > 1 ? `🔥 ${e.streak}-day streak` : 'Sign on daily to earn Bubbles' }),
-      el('button', { class: 'btn tiny ' + (section === 'pet' ? 'galaxy' : ''), text: section === 'pet' ? '🪐 Galaxy Shop' : '🐣 Pet Shop', onclick: () => { shopState = { section: section === 'pet' ? 'galaxy' : 'pet', tab: SHOP_TABS[section === 'pet' ? 'galaxy' : 'pet'][0][0] }; drawShop(); } }));
+      el('button', { class: 'btn tiny gx-shop ' + (section === 'pet' ? 'galaxy' : ''), text: section === 'pet' ? '🪐 Galaxy Shop' : '🐣 Pet Shop', onclick: () => { shopState = { section: section === 'pet' ? 'galaxy' : 'pet', tab: SHOP_TABS[section === 'pet' ? 'galaxy' : 'pet'][0][0] }; drawShop(); } }));
     const tabs = el('div', { class: 'tabs' });
     for (const [k, label] of SHOP_TABS[section]) tabs.appendChild(el('button', { class: 'tab' + (k === tab ? ' on' : ''), text: label, onclick: () => { shopState.tab = k; drawShop(); } }));
     const grid = el('div', { class: 'shop-grid' });

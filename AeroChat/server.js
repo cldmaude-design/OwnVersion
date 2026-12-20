@@ -29,6 +29,8 @@ const VOICE_CAP = 8; // people in one voice room (peer-to-peer mesh)
 const TURN_SECRET = process.env.AEROCHAT_TURN_SECRET || ''; // coturn static-auth-secret; empty = no relay
 const TURN_HOST = process.env.AEROCHAT_TURN_HOST || '';
 const GALAXY_ROOM = 'Galaxy News'; // Star Colonies news lives here, not in the chat rooms
+const GALAXY_CATS = ['sun', 'theme', 'planet', 'deco', 'orbits']; // My Little Galaxy's shop items
+const GALAXY_SHELVED = 'My Galaxy is shelved for now. Your planets and decorations are saved for when it comes back.';
 const REQ_ROOM = 'Requests'; // change requests for the admin: members' posts wait for the admin's approval
 const REQ_TOPIC = 'Ask the admin for changes. The admin approves or declines each one and you get a DM.';
 const REQ_TOPIC_OLD = 'Ask the admin for changes. Your post shows once the admin approves it.';
@@ -143,6 +145,7 @@ const DM_FILE_QUOTA = 5 * 1024 * 1024 * 1024; // per sender; their oldest files 
 const FRIEND_MAX = 200;
 // Admin: only this screen name (the host's). AEROCHAT_ADMIN overrides it for tests.
 const ADMIN = (process.env.AEROCHAT_ADMIN || 'auroa').toLowerCase();
+let shelf = { galaxy: true }; // My Little Galaxy is shelved (hidden, no Galaxy Shop) until the admin brings it back; everyone's galaxy stays saved
 let layout = { on: false, onAt: 0 }; // Stage 33: the admin's switch between the Aero Classic Layout (off) and the new layout (on), for everyone
 // Stage 33: channel categories for the new layout (folding groups of rooms the admin sets up). A room is in one category at most.
 const DEFAULT_CATS = () => [{ id: 'c1', name: 'Text rooms', rooms: ['Lobby', 'Sky Lounge', 'Gaming', 'Music'] }, { id: 'c2', name: 'Star Colonies', rooms: [GALAXY_ROOM] }, { id: 'c3', name: 'Help', rooms: [REQ_ROOM] }];
@@ -200,7 +203,7 @@ function load() {
       rooms.set(r.name, { name: r.name, topic: r.topic || '', private: !!r.private, perm: !!r.perm, messages: (r.messages || []).slice(-ROOM_KEEP).map(m => m.id ? m : { ...m, id: rand(6) }), pins: Array.isArray(r.pins) ? r.pins : [], pending: Array.isArray(r.pending) ? r.pending : [] });
     }
   } catch { /* first run */ }
-  try { const a = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')); removedRooms = a.removedRooms || []; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); } catch { /* first run */ }
+  try { const a = JSON.parse(fs.readFileSync(file('admin.json'), 'utf8')); removedRooms = a.removedRooms || []; if (a.shelf && typeof a.shelf === 'object') shelf = { galaxy: a.shelf.galaxy !== false }; if (a.layout && typeof a.layout === 'object') layout = { on: !!a.layout.on, onAt: Number(a.layout.onAt) || 0 }; if (Array.isArray(a.cats)) cats = a.cats.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name), rooms: (c.rooms || []).map(String) })); } catch { /* first run */ }
   removedRooms = removedRooms.filter(n => n !== REQ_ROOM); // built in: always there
   { const rq = rooms.get(REQ_ROOM); if (rq && rq.topic === REQ_TOPIC_OLD) rq.topic = REQ_TOPIC; // old held-back requests become open posts in the room
     if (rq && rq.pending && rq.pending.length) { for (const m of rq.pending) { const { pending, ...x } = m; x.req = 'open'; rq.messages.push(x); } rq.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); rq.pending = []; } }
@@ -223,7 +226,7 @@ function flush(sync) {
   if (dirty.invites) jobs.push(['invites.json', Object.fromEntries(invites)]);
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
-  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats }]);
+  if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats, shelf }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
   if (dirty.threads) jobs.push(['threads.json', Object.fromEntries(threads)]);
@@ -951,6 +954,7 @@ function events(req, res, url) {
     friends: friendsView(acc),
     whatsNew: unseenNews(acc),
     layout: layout.on,
+    galaxyOff: shelf.galaxy,
     cats: catsView(),
   });
   if ((acc.offline || []).length) { acc.offline = []; save('accounts'); }
@@ -1329,6 +1333,7 @@ function api(req, res) {
       case 'buy': {
         const e = eco(acc), id = String(body.item || ''), it = SHOP[id];
         if (!it || it.find) return fail(res, 404, 'That item isn’t in the shop.');
+        if (shelf.galaxy && GALAXY_CATS.includes(it.cat)) return fail(res, 400, GALAXY_SHELVED);
         let price;
         if (it.levels) {
           const cur = it.cat === 'grow' ? e.pet.level : e.galaxy.orbits;
@@ -1359,6 +1364,7 @@ function api(req, res) {
       case 'equip': {
         const e = eco(acc), id = String(body.item || ''), it = SHOP[id];
         if (!it || !e.owned.includes(id)) return fail(res, 400, 'You don’t own that yet.');
+        if (shelf.galaxy && GALAXY_CATS.includes(it.cat)) return fail(res, 400, GALAXY_SHELVED);
         const key = id.split(':')[1];
         if (['species', 'color', 'home'].includes(it.cat)) e.pet[it.cat] = key;
         else if (it.cat === 'hat') e.pet.hat = e.pet.hat === key ? '' : key;
@@ -1774,6 +1780,14 @@ function api(req, res) {
           for (const x of online()) if (x.key === tk) send(x, 'toast', { text: act === 'mod' ? 'The admin made you a Mod. You can now pin, delete messages and remove people from rooms.' : 'You are no longer a Mod.' });
           return json(res, 200, { done: act === 'mod' ? `${tacc.name} is now a Mod.` : `${tacc.name} is no longer a Mod.` });
         }
+        if (act === 'shelf') { // bring My Little Galaxy back, or shelve it again; galaxies are never deleted either way
+          const off = body.galaxy === true;
+          if (off === shelf.galaxy) return json(res, 200, { done: off ? 'My Galaxy is already shelved.' : 'My Galaxy is already on.', galaxyOff: shelf.galaxy });
+          shelf.galaxy = off;
+          save('admin');
+          for (const x of online()) send(x, 'shelf', { galaxy: off });
+          return json(res, 200, { done: off ? 'My Galaxy is shelved for everyone. Their galaxies stay saved.' : 'My Galaxy is back for everyone, with everything they had.', galaxyOff: shelf.galaxy });
+        }
         if (act === 'layout') { // Stage 33: one switch for everyone; the Aero Classic Layout is the default
           const on = body.on === true;
           if (on === layout.on) return json(res, 200, { done: on ? 'The new layout is already on.' : 'The Aero Classic Layout is already on.', layout: layout.on });
@@ -1812,6 +1826,7 @@ function api(req, res) {
         if (act === 'list') {
           return json(res, 200, {
             layout: layout.on,
+            galaxyOff: shelf.galaxy,
             cats: catsView(),
             mods: [...accounts.values()].filter(a => a.role === 'mod').map(a => a.name),
             banned: [...accounts.values()].filter(a => a.banned).map(a => ({ name: a.name, reason: a.banned.reason || '', ts: a.banned.ts })),
