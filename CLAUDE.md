@@ -19,6 +19,9 @@ This repo is **ChrisChat**, Chris's own version of AeroChat. Chris owns this rep
 - ALWAYS check for efficiencies before beginning a new stage. How: "Before every new stage" in `AeroChat/DEVELOPING.md`.
 - One task at a time, each done in the most efficient way. Keep output and chat context small.
 - One stage per chat. End it with a ready-to-paste prompt for a new chat, which picks up the next stage.
+- **Long chat reminder:** once a single chat reaches about 300K tokens or more, remind Chris at the end of every reply
+  that the chat is long and it's time to start a new one. Finish or pause the current task cleanly, push it, and
+  give a ready-to-paste prompt for the new chat (what's done, what's left, branch and commit).
 - Safety check: at 10 minutes on one task (and every 10 minutes after), stop and look for a faster way that is still
   accurate. Accurate enough is fine, perfect is not needed. Tell Chris in one line what is left and how long it takes.
 - At 25 minutes or more on one task: full stop before finishing it, and talk about efficiencies with Chris first.
