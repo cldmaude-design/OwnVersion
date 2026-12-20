@@ -34,6 +34,7 @@ const TURN_HOST = process.env.AEROCHAT_TURN_HOST || '';
 const GALAXY_ROOM = 'Galaxy News'; // Star Colonies news lives here, not in the chat rooms
 const GALAXY_CATS = ['sun', 'theme', 'planet', 'deco', 'orbits']; // My Little Galaxy's shop items
 const GALAXY_SHELVED = 'My Galaxy is shelved for now. Your planets and decorations are saved for when it comes back.';
+const REQ_MAX = 20; // stage 35: open requests one person may have waiting (was 5)
 const REQ_ROOM = 'Requests'; // change requests for the admin: members' posts wait for the admin's approval
 const REQ_TOPIC = 'Ask the admin for changes. The admin approves or declines each one and you get a DM.';
 const REQ_TOPIC_OLD = 'Ask the admin for changes. Your post shows once the admin approves it.';
@@ -1036,7 +1037,8 @@ function api(req, res) {
       }
       case 'say': {
         const text = cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
-        if (!text || !s.room) return ok();
+        const room = body.room === REQ_ROOM ? REQ_ROOM : s.room; // stage 35: the Requests window posts from whatever room you are in
+        if (!text || !room) return ok();
         const err = rateOk(); if (err) return fail(res, 429, err);
         if (false) { // (old: requests were held back until approved; now they post at once with req:'open')
           const r = rooms.get(REQ_ROOM);
@@ -1052,7 +1054,7 @@ function api(req, res) {
           }
           return json(res, 200, { pending: true });
         }
-        const roll = /^\/\/roll\b(.*)$/i.exec(text);
+        const roll = room === s.room && /^\/\/roll\b(.*)$/i.exec(text);
         if (roll) {
           const dice = Math.min(15, Math.max(1, Number((/-dice\s*(\d+)/i.exec(roll[1]) || [])[1]) || 2));
           const sides = Math.min(999, Math.max(2, Number((/-sides\s*(\d+)/i.exec(roll[1]) || [])[1]) || 6));
@@ -1060,19 +1062,19 @@ function api(req, res) {
           pushMsg(s.room, { sys: 'roll', from: acc.name, text: `rolled ${dice} ${sides}-sided ${dice === 1 ? 'die' : 'dice'}: ${results.join(' ')}`, ts: now() });
           return ok();
         }
-        const rc = petLife.on(24) && /^\/(race|cheer)\b\s*(.*)$/i.exec(text);
+        const rc = room === s.room && petLife.on(24) && /^\/(race|cheer)\b\s*(.*)$/i.exec(text);
         if (rc) { const why = raceCmd(s, rc[1].toLowerCase(), rc[2]); return why ? fail(res, 400, why) : ok(); }
         const me = /^\/me\s+/i.test(text);
-        const men = findMentions(text), r = rooms.get(s.room);
+        const men = findMentions(text), r = rooms.get(room);
         const msg = { from: acc.name, text: me ? text.replace(/^\/me\s+/i, '') : text, style: cleanStyle(body.style), me: me || undefined, reply: replyTo(r.messages, body.reply), ts: now() };
         if (men.names.length) msg.mentions = men.names;
         if (men.room && canPingRoom(s, r)) msg.atRoom = true;
-        const isReq = s.room === REQ_ROOM && s.key !== ADMIN && !me;
+        const isReq = room === REQ_ROOM && s.key !== ADMIN && !me;
         if (isReq) {
-          if (r.messages.filter(m => m.req === 'open' && lower(m.from) === s.key).length >= 5) return fail(res, 429, 'You have 5 requests waiting. Wait for the admin to look at them.');
+          if (r.messages.filter(m => m.req === 'open' && lower(m.from) === s.key).length >= REQ_MAX) return fail(res, 429, `You have ${REQ_MAX} requests waiting. Wait for the admin to look at them.`);
           msg.req = 'open';
         }
-        pushMsg(s.room, msg);
+        pushMsg(room, msg);
         petLife.chatted(petLife.tick(eco(acc).pet)); // talking together counts for how it grows up
         if (isReq) for (const x of online()) if (x.key === ADMIN) {
           if (x.room !== REQ_ROOM) send(x, 'toast', { text: `📝 New request from ${acc.name} in ${REQ_ROOM}.` });
@@ -1204,6 +1206,10 @@ function api(req, res) {
         enterRoom(t, to);
         return json(res, 200, { done: `${t.acc.name} was removed from "${r.name}".` });
       }
+      case 'reqlist': { // stage 35: the Requests window, open from any room
+        const r = rooms.get(REQ_ROOM);
+        return json(res, 200, { msgs: r ? r.messages.filter(m => !m.sys).slice(-100) : [] });
+      }
       case 'request': { // Requests room: admin approves/denies a waiting post; the author can withdraw their own
         const r = rooms.get(REQ_ROOM), act = String(body.act || ''), id = String(body.id || '');
         const m = r && r.messages.find(x => x.id === id && x.req === 'open');
@@ -1319,7 +1325,7 @@ function api(req, res) {
         const t = accounts.get(key);
         if (!t || key === s.key) return fail(res, 400, 'You can’t warn that member.');
         const last = s.imFrom.get(key);
-        if (!last || now() - last > 10 * 60000) return fail(res, 403, `You can only warn someone right after they IM you.`);
+        if (!last || now() - last > 10 * 60000) return fail(res, 403, `You can only warn someone right after they send you a TC.`);
         s.imFrom.delete(key);
         const level = Math.min(100, warnLevel(t) + (body.anon ? 3 : 10));
         t.warn = level; t.warnTs = now();

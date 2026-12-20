@@ -93,7 +93,7 @@
     const st = el('div', 'dc-pst', p ? h.subLine(p).text || 'Online' : 'Offline');
     const about = el('div', 'dc-ptx', '…'), since = el('div', 'dc-ptx', '');
     const btns = el('div', 'dc-pbtns');
-    const b1 = el('button', 'btn small', 'Send an IM'); b1.onclick = () => h.openIM(key).input.focus();
+    const b1 = el('button', 'btn small', 'Send a TC'); b1.onclick = () => h.openIM(key).input.focus();
     const b2 = el('button', 'btn small silver', 'Get Info'); b2.onclick = () => h.openInfo(key);
     btns.append(b1, b2);
     box.append(el('div', 'dc-pbanner'), av, el('div', 'dc-pname', key), st, el('div', 'dc-plab', 'About me'), about, el('div', 'dc-plab', 'Member since'), since, btns);
@@ -292,7 +292,7 @@
     const about = el('div', 'dc-ptx', '…'), since = el('div', 'dc-ptx', '');
     const btns = el('div', 'dc-pbtns');
     if (!me) {
-      const im = el('button', 'btn small', 'Send an IM'); im.onclick = () => { closeCard(); h.openIM(name).input.focus(); }; btns.append(im);
+      const im = el('button', 'btn small', 'Send a TC'); im.onclick = () => { closeCard(); h.openIM(name).input.focus(); }; btns.append(im);
       if (h.isFriendN(name)) { const dm = el('button', 'btn small', 'Message'); dm.onclick = () => { closeCard(); go('dm', name); }; btns.append(dm); }
     }
     const info = el('button', 'btn small silver', 'Get Info'); info.onclick = () => { closeCard(); h.openInfo(name); }; btns.append(info);

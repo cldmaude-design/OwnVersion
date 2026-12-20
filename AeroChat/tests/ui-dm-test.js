@@ -67,6 +67,18 @@ app.whenReady().then(async () => {
   await wait(800);
   check(await js(`return !!document.querySelector('.admin') && /Bolt/.test(document.querySelector('.admin').textContent) && /Movie|Lobby/.test(document.querySelector('.admin').textContent);`), 'admin panel lists rooms + members');
   await shot('4-admin');
+  // stage 35: Requests opens as its own window and your room stays; the IM is called TC
+  await js(`document.querySelectorAll('.float .xbtn').forEach(b => b.click());`);
+  const room0 = await js(`return S.room`);
+  await js(`[...document.querySelectorAll('li')].find(x => /^Requests/.test(x.textContent.trim())).click();`);
+  await wait(700);
+  check(await js(`return !!document.querySelector('.float.reqwin') && S.room === ${JSON.stringify(room0)}`), 'Requests opens in a window and the room stays');
+  await js(`const w = document.querySelector('.float.reqwin'); w.querySelector('input').value = 'a window request'; w.querySelector('form').requestSubmit();`);
+  await wait(800);
+  check(await js(`return /a window request/.test(document.querySelector('.float.reqwin .reqlog').textContent) && !!document.querySelector('.float.reqwin .req-yes')`), 'request sent from the window shows, with the admin buttons');
+  await shot('5-requests-window');
+  await js(`openIM('Bolt');`); await wait(400);
+  check(await js(`return [...document.querySelectorAll('.float.im .titlebar')].some(t => /TC with Bolt/.test(t.textContent)) && !!document.querySelector('.float.im input[placeholder="Type a TC…"]')`), 'IM is called TC');
   ev.destroy();
   check(!errors.length, 'no console errors ' + errors.join(' | '));
   console.log(fails ? `${fails} failed` : 'all ui dm checks passed');

@@ -947,7 +947,7 @@
 
   // ---------- small UI helpers ----------
   // Glossy toasts: an icon orb, the message and a bar that runs down until it closes (click to close early).
-  function toast(msg, { err = false, icon = null, ms = 3500, kind = null } = {}) {
+  function toast(msg, { err = false, icon = null, ms = 3500, kind = null, onclick = null } = {}) {
     kind = err ? 'err' : kind || (/🫧|Bubbles/.test(msg) ? 'bubbles' : /✨|^(Got|Added|Upgraded|Saved)\b/.test(msg) ? 'ok' : 'info');
     let orb = icon;
     if (!orb) orb = kind === 'bubbles' && window.AeroArt ? AeroArt.icon('bubbles', 20) : ({ ok: '✓', err: '!', info: '💬' })[kind] || '💬';
@@ -957,7 +957,8 @@
     box.appendChild(t);
     while (box.children.length > 4) box.firstChild.remove();
     const gone = () => { if (!t.isConnected || t.classList.contains('out')) return; t.classList.add('out'); setTimeout(() => t.remove(), 260); };
-    t.onclick = gone;
+    t.onclick = onclick ? () => { gone(); onclick(); } : gone; // stage 35: a toast can lead somewhere
+    if (onclick) t.style.cursor = 'pointer';
     setTimeout(gone, ms);
   }
   async function api(type, data = {}, { quiet = false } = {}) {
@@ -1562,7 +1563,29 @@
     return div;
   }
   // ---------- Requests room: posts wait for the admin ----------
-  const reqAct = (id, act) => api('request', { id, act }).then(r => r.ok && r.body && r.body.done && S.me.admin && toast(r.body.done));
+  const reqAct = (id, act) => api('request', { id, act }).then(r => { if (wins.has('reqs')) drawReqs(); return r.ok && r.body && r.body.done && S.me.admin && toast(r.body.done); });
+  // stage 35: Requests opens in its own window, so it stays readable next to any room, TC or DM
+  let reqTimer = 0;
+  function openReqs() {
+    const { el: w, existed } = makeWindow('reqs', { title: '📝 Requests', width: 460, height: 520, onClose: () => clearInterval(reqTimer) });
+    if (existed) return drawReqs();
+    w.classList.add('im', 'reqwin');
+    const input = el('input', { type: 'text', maxlength: 2000, placeholder: 'Ask the admin for a change…' });
+    const form = el('form', {}, input, el('button', { class: 'btn small green', text: 'Send' }));
+    form.onsubmit = async e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value = ''; const r = await api('say', { room: 'Requests', text: t, style: S.settings.style }); if (r.ok) drawReqs(); };
+    w.append(el('div', { class: 'im-head', text: 'Ask the admin for changes. The admin approves or declines each one and you get a DM.' }), el('div', { class: 'imlog reqlog' }), form);
+    clearInterval(reqTimer); reqTimer = setInterval(() => { if (wins.has('reqs')) drawReqs(); else clearInterval(reqTimer); }, 15000);
+    drawReqs();
+  }
+  async function drawReqs() {
+    const w = wins.get('reqs'); if (!w) return;
+    const r = await api('reqlist', {}, { quiet: true }); if (!r.ok) return;
+    const log = w.querySelector('.reqlog'), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+    log.innerHTML = '';
+    if (!r.body.msgs.length) log.appendChild(el('div', { class: 'note', text: 'No requests yet.' }));
+    for (const m of r.body.msgs) { const d = el('div', { class: 'line' }, el('span', { class: 'ts', text: fmtTime(m.ts) + ' ' }), el('b', { text: m.from + ': ' }), el('span', { text: m.text })); if (m.req) reqDecor(d, m); log.appendChild(d); }
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
   function reqDecor(div, m) { // Requests room: open / approved / declined, buttons for the admin
     const old = div.querySelector(':scope > .req-bar'); if (old) old.remove();
     div.classList.toggle('req-open', m.req === 'open');
@@ -2095,7 +2118,7 @@
     if (blocked(name)) S.settings.blocked = S.settings.blocked.filter(n => lower(n) !== lower(name));
     else S.settings.blocked.push(name);
     saveSettings(); renderBuddies();
-    toast(blocked(name) ? `${name} is blocked. They can’t IM you or invite you, and you won’t see what they say in rooms.` : `${name} is unblocked.`);
+    toast(blocked(name) ? `${name} is blocked. They can’t send you TCs or invite you, and you won’t see what they say in rooms.` : `${name} is unblocked.`);
     if (S.peopleList) renderPeople(S.peopleList);
     const w = ims.get(lower(name)); if (w) w.refreshHead();
   }
@@ -2177,7 +2200,7 @@
       case 'back': setStatus('available'); break;
       case 'busy': setStatus('busy'); break;
       case 'clear': $('log').innerHTML = ''; break;
-      case 'im': case 'msg': {
+      case 'tc': case 'im': case 'msg': { // /tc (the IM is called TC now; /im still works)
         const [to, ...m] = rest;
         if (!to) break;
         const w = openIM(to);
@@ -2196,7 +2219,7 @@
           '/me waves — action message · //roll -dice 2 -sides 6 — roll dice',
           '/join Room Name — go to (or make) a room · /topic text — set this room’s topic',
           '/away message · /back · /busy — change your status',
-          '/im Name message — send an IM · /invite Name — invite to this room',
+          '/tc Name message — send a TC · /invite Name — invite to this room',
           '/info Name — member profile · /clear — clear this window',
           '/race — start or join a pet race · /cheer Name — cheer for a pet in the race',
           '/poll Question | option | option — a poll (2 to 6 options) · /search — search this room',
@@ -2211,7 +2234,7 @@
     if (e.key === 'Escape' && S.reply) { endReply(S, $('replyBar')); return; }
     if (Date.now() - lastTyping > 2500 && !e.key.startsWith('Arrow')) { lastTyping = Date.now(); petMove(S.me.name, 'hop', 2400); api('typing', {}, { quiet: true }); }
   };
-  function joinRoom(name) { api('room', { room: name }); }
+  function joinRoom(name) { if (name === 'Requests' && S.room !== 'Requests') return openReqs(); api('room', { room: name }); } // stage 35: Requests opens as a window, your room stays
   // ---------- Stage 2: @ name list while typing ----------
   let atPop = null, atSel = 0, atItems = [], atStart = -1;
   function atClose() { if (atPop) atPop.remove(); atPop = null; atItems = []; atStart = -1; }
@@ -2338,7 +2361,7 @@
         el('div', { class: 'body' },
           el('div', { class: 'pane-title', style: { padding: '0 0 6px' }, text: 'Saved away messages' }), list,
           el('div', { class: 'pane-title', style: { padding: '4px 0 6px' }, text: 'Message' }), ta,
-          el('p', { class: 'hint', style: { fontSize: '12px', color: '#3d6584' }, text: 'Tip: %n becomes the name of whoever IMs you, %t the time, %d the date.' })),
+          el('p', { class: 'hint', style: { fontSize: '12px', color: '#3d6584' }, text: 'Tip: %n becomes the name of whoever sends you a TC, %t the time, %d the date.' })),
         el('div', { class: 'foot' }, saveP, el('button', { class: 'btn silver small', text: 'Cancel', onclick: () => done(null) }), el('button', { class: 'btn green small', text: 'I’m Away', onclick: () => done(ta.value.trim()) })));
     });
   }
@@ -2384,12 +2407,12 @@
   function openIM(name) {
     const k = lower(name);
     if (ims.has(k)) { const w = ims.get(k); w.el.style.zIndex = ++zTop; return w; }
-    const { el: w } = makeWindow('im:' + k, { title: `IM with ${name}`, width: 360, height: 400, onClose: () => ims.delete(k) });
+    const { el: w } = makeWindow('im:' + k, { title: `TC with ${name}`, width: 360, height: 400, onClose: () => ims.delete(k) });
     w.classList.add('im');
     const head = el('div', { class: 'im-head' });
     const log = el('div', { class: 'imlog' });
     const typing = el('div', { class: 'imtyping' });
-    const input = el('input', { type: 'text', maxlength: 1000, placeholder: 'Type an IM…' });
+    const input = el('input', { type: 'text', maxlength: 1000, placeholder: 'Type a TC…' });
     const emoji = el('button', { type: 'button', class: 'fbtn', title: 'Emoji', text: '😊', 'data-pop': '' });
     emoji.onclick = () => emojiPicker(emoji, t => insertAt(input, t));
     const form = el('form', {}, emoji, input, el('button', { class: 'btn small green', text: 'Send' }));
@@ -2404,7 +2427,7 @@
       refreshHead() {
         const p = S.online.get(k);
         if (p) name = obj.name = p.name;
-        w.setTitle(`IM with ${name}`);
+        w.setTitle(`TC with ${name}`);
         head.innerHTML = '';
         const sub = subLine(p);
         head.append(iconEl(p ? p.icon : S.iconCache[k], name, 44),
@@ -2717,7 +2740,7 @@
             el('span', { class: 'sub ' + sub.cls, text: fr ? (p ? sub.text || 'Available' : 'Offline: they’ll see it when they sign on') : 'Not friends: history only' })),
           el('div', { class: 'im-tools', style: { marginLeft: 'auto' } },
             el('button', { class: 'fbtn', title: 'Search: find messages in this chat', text: '🔍', onclick: () => openSearch(name) }),
-            el('button', { class: 'fbtn', title: 'IM', text: '💬', onclick: () => openIM(name).input.focus() }),
+            el('button', { class: 'fbtn', title: 'TC', text: '💬', onclick: () => openIM(name).input.focus() }),
             el('button', { class: 'fbtn', title: 'Get Info', text: 'ℹ️', onclick: () => openInfo(name) })));
         for (const c of [input, sendBtn, clip, emoji]) c.disabled = !fr;
         input.placeholder = fr ? 'Message…' : 'You’re not friends anymore';
@@ -2827,7 +2850,7 @@
   }
   async function warn(name) {
     const anon = el('label', { class: 'check', style: { marginTop: '8px' } }, el('input', { type: 'checkbox', id: 'warnAnon' }), 'Warn anonymously (smaller warning)');
-    const ok = await ask({ title: `Warn ${name}?`, label: `Warning ${name} raises their warning level, which slows down how fast they can send messages. You can only warn someone right after they IM you.`, value: 'Being rude', ok: 'Warn', extra: anon });
+    const ok = await ask({ title: `Warn ${name}?`, label: `Warning ${name} raises their warning level, which slows down how fast they can send messages. You can only warn someone right after they send you a TC.`, value: 'Being rude', ok: 'Warn', extra: anon });
     if (ok === null) return;
     const r = await api('warn', { name, anon: anon.querySelector('input').checked });
     if (r.ok) toast(`${name}’s warning level is now ${r.body.level}%.`);
@@ -2883,7 +2906,7 @@
         ? el('div', { class: 'foot' }, el('button', { class: 'btn small', text: 'Edit My Profile', onclick: () => { w.close(); openPrefs('profile'); } }))
         : el('div', { class: 'foot' },
           el('button', { class: 'btn small silver', text: 'Add Buddy', 'data-pop': '', onclick: e => menu(S.settings.groups.map(g => ({ icon: '＋', label: g.name, click: () => { addBuddy(p.name, g); toast(`Added ${p.name} to ${g.name}.`); } })), e.clientX, e.clientY - 100) }),
-          el('button', { class: 'btn small green', text: 'Send IM', onclick: () => { openIM(p.name).input.focus(); } })));
+          el('button', { class: 'btn small green', text: 'Send TC', onclick: () => { openIM(p.name).input.focus(); } })));
   }
 
   async function openDirectory() {
@@ -3056,7 +3079,7 @@
       };
       draw();
       const ta = el('textarea', { rows: 2, maxlength: 300, style: { width: '100%', resize: 'none' }, placeholder: 'New away message… (%n = their name)' });
-      p.append(el('p', { class: 'hint', text: 'When you’re away, anyone who IMs you gets your away message as an automatic reply. %n becomes their name, %t the time, %d the date.' }),
+      p.append(el('p', { class: 'hint', text: 'When you’re away, anyone who sends you a TC gets your away message as an automatic reply. %n becomes their name, %t the time, %d the date.' }),
         list, ta, el('div', { class: 'row', style: { marginTop: '8px', justifyContent: 'flex-end' } },
           el('button', { class: 'btn small green', text: 'Add', onclick: () => { const v = ta.value.trim(); if (v) { S.settings.awayPresets.push(v); ta.value = ''; saveSettings(); draw(); } } })),
         el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.settings.prefs.autoBack, onchange: e => { S.settings.prefs.autoBack = e.target.checked; saveSettings(); } }), 'Come back automatically when I send a message'));
@@ -3081,7 +3104,7 @@
       const draw = () => {
         list.innerHTML = '';
         S.settings.pounces.forEach((po, i) => list.appendChild(el('div', { class: 'card' },
-          el('span', { class: 'grow', text: `When ${po.who} ${whenText[po.when]}: ${po.msg ? `send “${po.msg}”` : 'alert me'}${po.openIM ? ', open an IM' : ''}${po.repeat ? ' (every time)' : ''}` }),
+          el('span', { class: 'grow', text: `When ${po.who} ${whenText[po.when]}: ${po.msg ? `send “${po.msg}”` : 'alert me'}${po.openIM ? ', open a TC' : ''}${po.repeat ? ' (every time)' : ''}` }),
           el('button', { class: 'btn tiny silver', text: '✕', onclick: () => { S.settings.pounces.splice(i, 1); saveSettings(); draw(); } }))));
         if (!S.settings.pounces.length) list.appendChild(el('div', { class: 'note', text: 'No pounces set.' }));
       };
@@ -3089,13 +3112,13 @@
       const who = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
       who.value = pounceWho;
       const when = el('select', {}, Object.entries(whenText).map(([v, t]) => el('option', { value: v, text: t })));
-      const msg = el('input', { type: 'text', maxlength: 300, placeholder: 'Send this IM (leave empty to just alert me)', style: { width: '100%' } });
+      const msg = el('input', { type: 'text', maxlength: 300, placeholder: 'Send this TC (leave empty to just alert me)', style: { width: '100%' } });
       const openC = el('input', { type: 'checkbox', checked: true });
       const repC = el('input', { type: 'checkbox' });
       p.append(el('p', { class: 'hint', text: 'Buddy Pounce watches for someone and alerts you, or sends them a message, the moment they show up.' }),
         list, el('h4', { text: 'New pounce' }),
         el('div', { class: 'row' }, who, when), msg,
-        el('div', { class: 'row', style: { marginTop: '8px' } }, el('label', { class: 'check' }, openC, 'Open an IM window'), el('label', { class: 'check' }, repC, 'Keep it (don’t remove after it fires)')),
+        el('div', { class: 'row', style: { marginTop: '8px' } }, el('label', { class: 'check' }, openC, 'Open a TC window'), el('label', { class: 'check' }, repC, 'Keep it (don’t remove after it fires)')),
         el('div', { class: 'row', style: { justifyContent: 'flex-end' } }, el('button', { class: 'btn small green', text: 'Add Pounce', onclick: () => {
           const n = who.value.trim(); if (!n) return toast('Type a screen name.', { err: true });
           S.settings.pounces.push({ who: n, when: when.value, msg: msg.value.trim(), openIM: openC.checked, repeat: repC.checked });
@@ -3114,7 +3137,7 @@
       };
       draw();
       const n = el('input', { type: 'text', maxlength: 20, placeholder: 'Screen name', style: { flex: 1 } });
-      p.append(el('p', { class: 'hint', text: 'Blocked members can’t IM you or invite you, and you won’t see their messages in chat rooms. Use Invisible status to hide from everyone.' }),
+      p.append(el('p', { class: 'hint', text: 'Blocked members can’t send you TCs or invite you, and you won’t see their messages in chat rooms. Use Invisible status to hide from everyone.' }),
         list, el('div', { class: 'row' }, n, el('button', { class: 'btn small red', text: 'Block', onclick: () => { const v = n.value.trim(); if (v && !blocked(v)) { toggleBlock(v); n.value = ''; draw(); } } })));
     }
     // General
@@ -3409,13 +3432,14 @@
   const ALERT_TEXT = { sick: 'is sick 🤒 (give medicine)', hungry: 'is hungry', bored: 'is bored', poop: 'needs cleaning up', naughty: 'is misbehaving (scold it!)', lights: 'is asleep with the lights on', tired: 'is very tired' };
   const fmtAge = ms => { const h = Math.floor(ms / 3600000), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${Math.floor(ms / 60000) % 60}m` : `${Math.max(0, Math.floor(ms / 60000))}m`; };
   const CAUSE = { illness: 'an illness nobody treated', hunger: 'hunger', neglect: 'loneliness' };
-  let careMsg = '', careGame = null, careView = '', careTrip = null, careFound = null, careBook = null; // careView (stage 23): '' | 'trip' | 'book' | 'grow'
+  let careMsg = '', careGame = null, careView = '', careTrip = null, careFound = null, careShown = null, careBook = null; // careShown (stage 35): what the pet showed you // careView (stage 23): '' | 'trip' | 'book' | 'grow'
   async function careAct(action, arg) {
     const r = await api('care', { action, arg }, { quiet: true });
     const b = r.body || {};
     if (b.eco) S.me.eco = b.eco;
     careMsg = b.error || b.msg || '';
     if (b.story) careFound = { story: b.story, find: b.find }; else if (action !== 'pat') careFound = null;
+    if (r.ok && b.shown) careShown = b.shown; else if (action !== 'pat') careShown = null;
     if (r.ok && b.book) careBook = b;
     if (r.ok && (action === 'trip' || action === 'grow')) careView = '';
     if (action === 'play' && r.ok) careGame = b.done ? null : b;
@@ -3480,6 +3504,7 @@
       const f = careFound.find;
       body.appendChild(el('div', { class: 'care-story' }, careFound.story.map(x => el('div', { text: x })), el('div', { class: 'big emo-ok', text: f.icon }), el('b', { text: f.name }), el('div', { text: f.rare + (f.fresh ? '' : ' · you have it already: +1 crumb') })));
     }
+    if (careShown) body.appendChild(el('div', { class: 'care-story care-shown' }, el('div', { text: `👀 ${name} shows you:` }), el('div', { class: 'big emo-ok', text: careShown.icon }), el('b', { text: careShown.name }), ...(careShown.says ? [el('div', { text: careShown.says })] : []), el('div', {}, B('Nice!', () => { careShown = null; drawCare(); }, true)))); // stage 35
     if (c.back) note(`🎒 ${name} is back from ${c.back.replace(/^The/, 'the')} and brought something.`, B('Unpack', () => careAct('unpack'), true));
     if (c.trip) {
       body.append(el('div', { class: 'care-story' }, el('div', { class: 'big emo-ok', text: S.petCat.places[c.trip.place].icon }), el('div', { text: `${name} is visiting ${c.trip.name === 'Space' ? 'space' : c.trip.name.replace(/^The /, 'the ')}${c.trip.pal ? ` with ${c.trip.pal}` : ''}.` }), el('b', { text: `Back in ${fmtLeft(c.trip.until - serverNow())}` }), el('div', { text: 'It comes home by itself and waits for you.' })),
@@ -3580,7 +3605,7 @@
   }
   function openCare() {
     makeWindow('care', { title: 'My Pet', width: 420, height: S.me.eco.care.v ? 640 : 500, onClose: () => { careGame = null; } });
-    careMsg = ''; careView = ''; careFound = null;
+    careMsg = ''; careView = ''; careFound = null; careShown = null;
     drawCare();
     api('care', { action: 'view' }, { quiet: true }).then(r => { if (r.ok && r.body.eco) { S.me.eco = r.body.eco; drawPet(); } });
   }
@@ -3658,7 +3683,7 @@
     drawPet();
     if (eco.care && eco.care.v) { // stage 22: one friendly note a day, picked by the server
       const n = eco.care.notice;
-      if (n && n.at > noteAt) { toast(`${eco.pet.name} ${n.text}.`, { icon: '🐣' }); if (document.hidden && window.aero) window.aero.notify('alert', eco.pet.name, `${eco.pet.name} ${n.text}.`); }
+      if (n && n.at > noteAt) { toast(`${eco.pet.name} ${n.text}. Click to see.`, { icon: '🐣', ms: 8000, onclick: openCare }); /* stage 35: the note opens My Pet */ if (document.hidden && window.aero) window.aero.notify('alert', eco.pet.name, `${eco.pet.name} ${n.text}.`); }
     }
     const fresh = eco.care && !eco.care.v ? eco.care.alerts.filter(a => !before.includes(a) && ALERT_TEXT[a]) : [];
     if (fresh.length && before !== undefined && S.petSeen) {

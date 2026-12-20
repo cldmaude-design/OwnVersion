@@ -80,8 +80,9 @@ const last = (es, ev, f = () => true) => es.got.filter(e => e[0] === ev && f(e[1
   const free = await api(z, 'say', { text: 'admin note: dark mode is coming' });
   await wait(150);
   check('admin posts are not requests', free.code < 300 && !!last(ev, 'msg', d => /dark mode is coming/.test(d.text) && !d.req));
-  for (let i = 0; i < 5; i++) await api(v, 'say', { text: 'req ' + i });
-  check('max 5 open per person', (await api(v, 'say', { text: 'req 6' })).code === 429);
+  { const rq = chat._rooms.get('Requests'), have = rq.messages.filter(m => m.req === 'open' && m.from === 'Vik').length; for (let i = have; i < 19; i++) rq.messages.push({ id: 'seed' + i, from: 'Vik', text: 'req ' + i, ts: Date.now(), req: 'open' }); } // stage 35: the cap is 20
+  check('20th open request still allowed', (await api(v, 'say', { text: 'req 20' })).code < 300);
+  check('max 20 open per person', (await api(v, 'say', { text: 'req 21' })).code === 429);
   // leave grace: hopping out and back in quickly shows no left/entered lines in a normal room
   await api(u, 'room', { room: 'Lobby' }); await wait(150);
   await api(v, 'room', { room: 'Lobby' }); await wait(150);
@@ -90,6 +91,12 @@ const last = (es, ev, f = () => true) => es.got.filter(e => e[0] === ev && f(e[1
   await api(v, 'room', { room: 'Lobby' }); await wait(150);
   const lob = eu.got.slice(mark).filter(e => e[0] === 'msg' && e[1].from === 'Vik' && (e[1].sys === 'join' || e[1].sys === 'leave')).map(e => e[1].sys);
   check('quick leave + rejoin: no left/entered lines', lob.length === 0, lob.join());
+  // stage 35: the Requests window posts and reads from any room
+  const fromWin = await api(u, 'say', { room: 'Requests', text: 'from the lobby window' });
+  const lst = await api(u, 'reqlist', {});
+  check('Requests window: post from another room is a request', fromWin.code < 300 && lst.body.msgs.some(m => m.text === 'from the lobby window' && m.req === 'open' && m.from === 'Ulla'), JSON.stringify(fromWin.body));
+  check('Requests window: list has no join/leave lines', !lst.body.msgs.some(m => m.sys));
+  check('Requests window post does not land in Lobby', !chat._rooms.get('Lobby').messages.some(m => m.text === 'from the lobby window'));
   await api(v, 'room', { room: 'Music' }); await wait(1300);
   check('left line shows after the grace', !!last(eu, 'msg', d => d.from === 'Vik' && d.sys === 'leave'));  console.log(failN ? `${failN} FAILED` : 'all requests checks passed');
   process.exit(failN ? 1 : 0);

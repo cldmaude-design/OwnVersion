@@ -612,9 +612,9 @@ function care22(L, name, action, arg, { t, rnd, award, pet }) {
       if (!L.show) return err(`${name} has nothing new to show right now.`);
       L.show = false; L.fun = clamp(L.fun + 8);
       const left = Object.keys(FOODS).filter(f => !own(L.known.foods, f));
-      if (!left.length) return { ok: true, msg: `${name} proudly shows you ${oneOf(rnd, FINDS)}.`, anim: 'happy' };
+      if (!left.length) { const it = oneOf(rnd, FINDS); return { ok: true, msg: `${name} proudly shows you ${it}.`, anim: 'happy', shown: { icon: '✨', name: it[0].toUpperCase() + it.slice(1) } }; } // stage 35: shown = the card in the pet window
       const f = oneOf(rnd, left), r = taste(L, f).r, what = FOODS[f].name.toLowerCase();
-      return { ok: true, anim: 'happy', msg: `${name} found a picture of ${what}${r === 'fav' ? ' and hugs it. A favorite!' : r === 'hate' ? ' and crossed it out. It hates that!' : ' and shrugs. It’s okay.'}` };
+      return { ok: true, anim: 'happy', shown: { icon: FOODS[f].icon, name: FOODS[f].name, says: r === 'fav' ? '❤️ A favorite!' : r === 'hate' ? '✖️ It hates that!' : '🤷 It’s okay.' }, msg: `${name} found a picture of ${what}${r === 'fav' ? ' and hugs it. A favorite!' : r === 'hate' ? ' and crossed it out. It hates that!' : ' and shrugs. It’s okay.'}` };
     }
     case 'surprise':
       L.surprise = false; L.grew = false;

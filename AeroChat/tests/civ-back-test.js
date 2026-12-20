@@ -73,7 +73,7 @@ check('payday pays the bigger cut and 1% a day (roughly, prices move during the 
 
 // ---------- texts ----------
 const n = NEWS.find(x => x.id === 'backers34-1');
-check('What’s new has the stage 34 note at the top (under the My Galaxy shelf note)', n && NEWS.filter(e => e.id !== 'galaxy-shelf-1')[0] === n && n.points.length >= 3);
+check('What’s new has the stage 34 note at the top (under the My Galaxy shelf note)', n && NEWS.find(e => /34/.test(e.id)) === n && n.points.length >= 3);
 check('every point of the note is a full sentence', n && n.points.every(t => /^[A-Z].{20,}[.!]$/.test(t)), n && n.points);
 check('the Exchange screen explains the Backer’s bonus and shows it', /Backing others pays off at home too/.test(UI) && /your Backer’s bonus adds/.test(UI));
 

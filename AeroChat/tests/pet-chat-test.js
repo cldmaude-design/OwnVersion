@@ -58,6 +58,7 @@ async function join(name) {
   const notes = new Set(a.got('eco').slice(e0).map(e => e.care.notice && e.care.notice.at)); check('80 minutes: one note', notes.size === 1 && /show you/.test(a.got('eco').pop().care.notice.text), [...notes].join());
   const said = a.got('pet', d => d.do === 'say'); check('now and then a pet says something, the same for everyone', said.length > 4 && said.length < 45 && said.length === b.got('pet', d => d.do === 'say').length, said.length);
   r = await a.api('care', { action: 'look' }); check('it shows what it found', r.status === 200 && /Mochi/.test(r.body.msg) && !r.body.eco.care.alerts.length);
+  check('…with a card to show (stage 35)', r.body.shown && r.body.shown.icon && r.body.shown.name, JSON.stringify(r.body.shown));
   let last; for (let i = 0; i < 12; i++) last = await a.api('petdo', { to: 'Bob', do: 'pat' }); check('no hammering', last.status === 429);
   console.log(out.join('\n')); const bad = out.filter(x => x.startsWith('FAIL')).length; console.log(`${bad} failures`); process.exit(bad ? 1 : 0);
 })();

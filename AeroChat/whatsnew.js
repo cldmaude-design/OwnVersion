@@ -3,6 +3,16 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  {
+    id: 'chat35-1', at: Date.parse('2026-12-20T19:35:00Z'), icon: '💬', title: 'TCs, a Requests window, more reactions and a pet that shows its finds',
+    points: [
+      'IMs are now called TCs. They work just the same, and /tc Name message sends one (/im still works too). DMs are unchanged.',
+      'Clicking Requests in the room list now opens it in its own window, so it stays open next to your room, TCs and DMs. You can read and send requests from there.',
+      'You can now have up to 20 requests waiting for the admin, up from 5.',
+      'Reacting is quicker: six one-click reactions on every message, a new Reactions tab with lots more emoji, and a 👥 list of who reacted with what.',
+      'When your pet has found something to show you, click the note to open My Pet. Press Look and it shows you a card with what it found and how it feels about it.',
+    ],
+  },
   { // Stage 35: only for Edible (`for`). Date `at` to the send time when it goes live.
     id: 'gxrefund35-1', at: Date.parse('2026-12-20T19:30:00Z'), for: ['edible'], icon: '🪐', title: 'Your Galaxy Bubbles are back',
     points: [

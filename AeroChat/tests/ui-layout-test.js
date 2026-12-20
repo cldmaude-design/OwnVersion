@@ -112,7 +112,7 @@ app.whenReady().then(async () => {
   const ims0 = await js(`return document.querySelectorAll('.float.im').length;`);
   await js(`document.querySelector('#people li[data-name="bolt"] .nm').click();`);
   check(await until(`const c = document.getElementById('dcCard'); return c && c.offsetHeight > 150 && /Bolt/.test(c.textContent) && /Playing Star Colonies/.test(c.textContent) && /Member since/.test(c.textContent)`), 'clicking a member opens their profile card');
-  check(await js(`return document.querySelectorAll('.float.im').length === ${ims0} && [...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Send an IM') && ![...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Message');`), 'the card opens instead of an IM; Message waits until you are friends');
+  check(await js(`return document.querySelectorAll('.float.im').length === ${ims0} && [...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Send a TC') && ![...document.querySelectorAll('#dcCard button')].some(b => b.textContent === 'Message');`), 'the card opens instead of an IM; Message waits until you are friends');
   await shot('2d-card');
   await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));`);
   check(await js(`return !document.getElementById('dcCard');`), 'Escape closes the card');
