@@ -1,5 +1,15 @@
 # What the live server runs (read this first)
 
+## HANDOFF 2026-12-20 ~20:00 UTC: Stage 35 is live (read this first)
+- **Live** = branch `claude/stage-35-edible-requests` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`), sent 19:44 UTC with `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`. Backup `/opt/aerochat/backups/2026-12-20-19-44`; PC copies of the old files in `C:\Users\Fekre\aero-chat-backup-before-stage35-2026-12-20`. Undo: `node tools/sync.js rollback`.
+- In it: IM renamed **TC** (DM unchanged, `/tc` + `/im`), pet Look card + clickable pet note, **Requests opens as its own window** (`reqlist` API, `say` with `room: Requests`), **20** open requests per person (`REQ_MAX`), **My Galaxy shelved** (`admin.json` `shelf.galaxy`, Admin > "Bring back My Galaxy"; galaxies kept), more reaction emoji + who-reacted list, Edible's one-time Galaxy Bubbles refund, What's new `chat35-1`, `galaxy-shelf-1`, `gxrefund35-1`.
+- 19:57 UTC: **quick reacts removed** (hot page sync). The matching What's new text fix in `whatsnew.js` is in `aero-chat` but NOT on the server: it goes with the next `sync.js server` restart (don't restart just for it).
+- **To do (Joey):** approve Edible's 4 requests in the Requests window (TC rename, pet show, Requests window, who reacted). Needs Joey's admin login.
+- Open: desktop app notification still says "IM from" (`desktop/main.js`, needs installer rebuild); PC backup task "AeroChat Backup" failing since 2026-12-20 04:00 (`wrecks.json` locked in `AeroChat-Backups\.incoming`); Edible's other open request "make my pet more like tamagotchis" not planned.
+- Linux app: `aero-chat\desktop\electron-builder-linux.json` -> `dist-linux`, repack with tar for exec bits, release v1.0.0 of private repo mickyy212/AerochatInstallerLinux. Closing quits on Linux only (main.js, 2026-12-20). The Windows installer was not rebuilt.
+- Tests point at `C:/Users/Fekre/aero-chat/`: sed them to the worktree before running, back after. Last run: run.js node 55/55 + affected screen tests pass.
+
+
 Updated 2026-12-20 01:25 ET by Claude Code on Joey's PC.
 
 **Live = `claude/stage-34-live` 218fc86: Star Colonies stage 34 (`CFG.lightStage` 34) + page-speed + the admin "Show all feature notices" button, on top of stages 26 to 33 (d53f01c).** Sent 2026-12-20 01:22 ET (06:22 UTC) with `tools/send-labs-and-citizens-live.bat` (BRANCH=claude/stage-34-live, BASE=9bf19e4; stopped at its YES prompt after the dry run, list checked, then `node tools/sync.js server`). Joey's prompt was the yes.
