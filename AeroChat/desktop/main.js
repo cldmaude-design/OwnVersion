@@ -10,6 +10,12 @@ const REMOTE = process.env.AEROCHAT_SERVER || 'https://laptop-4cpp5lrv.tail93f07
 const LOCAL = 'http://127.0.0.1:8790';
 let SERVER = REMOTE;
 
+// UI mods: with AEROCHAT_MODS set to a folder, every .css and .js file in it is added to the chat page after it loads.
+// They change only this window's look, never the server, so they work on any server (even AeroChat's live one).
+// AEROCHAT_PROFILE gives the app its own sign-in and settings folder, so a modded copy can run beside the normal one.
+const MODS = process.env.AEROCHAT_MODS || '';
+if (process.env.AEROCHAT_PROFILE) app.setPath('userData', process.env.AEROCHAT_PROFILE);
+
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 const TRAY_ICON = path.join(__dirname, 'assets', 'tray.png');
 
@@ -94,6 +100,18 @@ function createWindow() {
   win.webContents.on('did-fail-load', (_e, code, _desc, url, isMain) => {
     if (!isMain || code === -3) return; // -3 = aborted (normal during navigation)
     win.loadFile(path.join(__dirname, 'offline.html'), { query: { server: SERVER } });
+  });
+
+  // UI mods (see MODS above): added on every load of the chat page, not the offline page.
+  if (MODS) win.webContents.on('dom-ready', () => {
+    if (!win.webContents.getURL().startsWith(SERVER)) return;
+    let files = [];
+    try { files = require('fs').readdirSync(MODS).sort(); } catch { return; }
+    for (const f of files) {
+      let code; try { code = require('fs').readFileSync(path.join(MODS, f), 'utf8'); } catch { continue; }
+      if (f.endsWith('.css')) win.webContents.insertCSS(code).catch(() => {});
+      else if (f.endsWith('.js')) win.webContents.executeJavaScript(code).catch(e => console.log(`Mod ${f} failed: ${e.message}`));
+    }
   });
 
   // Links open in the real browser; the window itself never leaves the chat.
