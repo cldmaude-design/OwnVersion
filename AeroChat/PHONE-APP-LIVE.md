@@ -23,9 +23,9 @@ Branch `chrischat/stage-36-requests` in `cldmaude-design/OwnVersion`.
 | `tests/pic-test.js`, `tests/ui-pic-test.js`, `tests/ui-phone-test.js`, `tests/run.js` | tests (in NODE and UI_OTHER) |
 
 ## Steps
-1. **Merge.** These commits sit on top of stage 36 (`req36-1`), which isn't live yet either. Merging the branch brings both.
-   For just this work, cherry-pick `f298eaf 11b1c0f c00b3e4` and the commit that added this file; in a conflict
-   on `STAGE-36-REQUESTS.md` or `whatsnew.js`, keep both sides.
+1. **Merge the branch.** It merges into `main` without conflicts (checked against `2605919`). It also brings
+   stage 36 (the `req36-1` fixes), which isn't live yet either. Cherry-picking only this work doesn't apply cleanly:
+   it is built on stage 36's `tests/run.js` and `STAGE-36-REQUESTS.md`.
 2. **Set the note's time.** In `whatsnew.js`, set `picphone-1`'s `at` to the time you send it.
    You may want to add the chat's link to its second point, so phone users know what to open.
 3. **Test.** `node tests/run.js node` (needs `pic-test` to pass), and the screen tests `ui-pic-test`, `ui-phone-test`,
