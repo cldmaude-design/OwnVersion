@@ -27,6 +27,7 @@
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
 
   let player = null;
+  window.__ccMusic = { player: null, tracks: TRACKS.length }; // for the Media Player mod
   const label = () => document.querySelector('.ph-music .mlbl');
   const showTitle = () => {
     const l = label(), t = player && player.getVideoData && (player.getVideoData() || {}).title;
@@ -47,6 +48,7 @@
       ev.onError = e => { if ([2, 5, 100, 101, 150].includes(e.data) && player) player.nextVideo(); else if (onErr) onErr(e); };
       ev.onStateChange = e => { if (onState) onState(e); showTitle(); };
       player = new Orig(el, opts);
+      window.__ccMusic.player = player;
       return player;
     };
     Player.prototype = Orig.prototype;
@@ -76,5 +78,25 @@
     if (pp) pp.after(b); else box.prepend(b);
   };
   addNext();
-  setInterval(() => { addNext(); showTitle(); }, 1000);
+  // If the music started before this mod loaded (it does after a reload), the player already exists: take it over.
+  let adopted = 0;
+  function adopt() {
+    if (!window.YT || typeof window.YT.get !== 'function') return;
+    if (!player) {
+      const f = document.querySelector('.ph-music iframe'), p = f && f.id && window.YT.get(f.id);
+      // only once YouTube's player is ready: anything sent before that is ignored
+      if (!p || typeof p.getPlayerState !== 'function' || typeof p.getPlaylist !== 'function' || !(p.getVideoData() || {}).video_id) return;
+      player = p; window.__ccMusic.player = p; adopted = 1;
+      p.addEventListener('onError', e => { if ([2, 5, 100, 101, 150].includes(e.data)) p.nextVideo(); });
+      p.addEventListener('onStateChange', showTitle);
+    }
+    // put the playlist in (again, if it didn't take), at most a few times
+    if (adopted && adopted <= 5 && (player.getPlaylist() || []).length < 2) {
+      adopted++;
+      const on = player.getPlayerState() === 1 || player.getPlayerState() === 3;
+      if (on) player.loadPlaylist(order); else player.cuePlaylist(order);
+      player.setLoop(true);
+    }
+  }
+  setInterval(() => { adopt(); addNext(); showTitle(); }, 1000);
 })();

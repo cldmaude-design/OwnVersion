@@ -1,5 +1,5 @@
 // The only bridge between the chat page and the desktop app.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('aero', {
   notify: (kind, from, text) => ipcRenderer.send('aero:notify', { kind, from, text }),
@@ -8,4 +8,6 @@ contextBridge.exposeInMainWorld('aero', {
   idleSeconds: () => ipcRenderer.invoke('aero:idle'),
   screenSources: () => ipcRenderer.invoke('aero:sources'),
   pickScreen: id => ipcRenderer.invoke('aero:pick', id),
+  zoom: f => webFrame.setZoomFactor(Math.max(0.5, Math.min(2.5, Number(f) || 1))), // ChrisChat mod: the program scales with its window
+  zoomNow: () => webFrame.getZoomFactor(),
 });
