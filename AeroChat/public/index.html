@@ -366,6 +366,18 @@
   .dm .dm-bar { flex: 1; height: 8px; background: rgba(0,60,110,.12); border-radius: 4px; overflow: hidden; }
   .dm .dm-bar i { display: block; height: 100%; width: 0; background: linear-gradient(#7fd3ff, #2a9be0); }
   .dm.drop .imlog { outline: 3px dashed #2a9be0; outline-offset: -6px; }
+  #roomUps { flex: none; background: rgba(255,255,255,.72); }
+  #roomUps .dm-up { display: flex; gap: 6px; align-items: center; padding: 3px 10px; font-size: 12px; }
+  #roomUps .dm-bar { flex: 1; height: 8px; background: rgba(0,60,110,.12); border-radius: 4px; overflow: hidden; }
+  #roomUps .dm-bar i { display: block; height: 100%; width: 0; background: linear-gradient(#7fd3ff, #2a9be0); }
+  #roomUps .sz { font-size: 11px; color: var(--ink-soft); }
+  .pic-drop #log { outline: 3px dashed #2a9be0; outline-offset: -6px; }
+  .pic-body { display: inline-block; vertical-align: top; }
+  .chat-pic { display: block; max-width: min(280px, 100%); max-height: 220px; width: auto; height: auto; margin: 3px 0; border-radius: 6px; border: 1px solid rgba(0,60,110,.2); box-shadow: 0 2px 6px rgba(0,0,0,.12); cursor: zoom-in; background: rgba(255,255,255,.5); object-fit: contain; }
+  .pic-gone { font-style: italic; color: var(--ink-soft); }
+  .pic-view { position: fixed; inset: 0; z-index: 99999; background: rgba(0,10,25,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: zoom-out; }
+  .pic-view img { max-width: 92vw; max-height: 84vh; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,.5); cursor: default; }
+  .pic-view-bar { display: flex; gap: 8px; }
   .list li.freq { gap: 6px; font-size: 12px; }
   .admin .card { margin-bottom: 5px; }
   .admin h4 { margin: 8px 0 6px; }
@@ -769,6 +781,7 @@
     <div id="raceBar" style="display:none"></div>
     <div id="petStrip" style="display:none"></div>
     <div id="typing"></div>
+    <div class="dm-ups" id="roomUps"></div>
     <div class="reply-bar" id="replyBar"></div>
     <div class="fmt" id="fmtBar"></div>
     <div class="composer">
@@ -1558,6 +1571,7 @@
       const who = el('span', { class: 'who' + (role ? ' role-' + role : '') }, m.from, roleChip(m.from), el('span', { class: 'colon', text: ': ' }));
       who.style.color = role ? ROLE_COLOR[role] : (m.style && m.style.color) || '#1565c0';
       if (m.poll) div.append(who, pollBox(m, null));
+      else if (m.pic) div.append(who, picEl(m.pic));
       else {
         const body = el('span', { class: 'msg-body' });
         applyStyle(body, m.style);
@@ -1697,7 +1711,7 @@
     if (m.re && Object.keys(m.re).length) btn('👥', 'See who reacted', b => whoReacted(b, m.re));
     if (open) btn('↩', 'Reply', () => { hideTools(); startReply(m, withName); });
     if (!withName && window.AeroDC && AeroDC.on) btn('🧵', 'Thread: reply in a thread beside the chat', () => { hideTools(); AeroDC.thread(m); }); // Stage 33
-    if (mine && !m.file && !m.poll) btn('✏️', 'Edit', () => { hideTools(); startEdit(div, m, withName); });
+    if (mine && !m.file && !m.pic && !m.poll) btn('✏️', 'Edit', () => { hideTools(); startEdit(div, m, withName); });
     if (!withName && S.canPin) btn(m.pinned ? '📍' : '📌', m.pinned ? 'Unpin' : 'Pin (adds it to this room’s pin list)', () => { hideTools(); api('pin', { id: m.id, on: !m.pinned }); });
     if (mine || ((S.me.admin || S.me.role) && !withName)) btn('🗑', 'Delete', () => { hideTools(); msgAct(m, withName, 'del'); });
     if (!msgTools.children.length) { toolsFor = null; return; }
@@ -1720,7 +1734,7 @@
     const w = withName ? dmWins.get(lower(withName)) : null, target = w || S, bar = w ? w.replyBar : $('replyBar');
     target.reply = m;
     bar.innerHTML = '';
-    bar.append(el('span', { text: '↩ Replying to ' }), el('b', { text: m.from }), el('span', { class: 'q', text: ': ' + (m.file ? '📎 ' + m.file.name : m.text) }),
+    bar.append(el('span', { text: '↩ Replying to ' }), el('b', { text: m.from }), el('span', { class: 'q', text: ': ' + (m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : m.text) }),
       el('button', { class: 'fbtn', title: 'Cancel the reply (Esc)', text: '✕', onclick: () => endReply(target, bar) }));
     bar.style.display = 'flex';
     (w ? w.input : $('msgIn')).focus();
@@ -2176,8 +2190,11 @@
     const emojiBtn = el('button', { class: 'fbtn', title: 'Emoji', 'data-pop': '' , text: '😊' });
     emojiBtn.onclick = () => emojiPicker(emojiBtn, t => insertAt($('msgIn'), t));
     const rollBtn = el('button', { class: 'fbtn', title: 'Roll dice (//roll)', text: '🎲', onclick: () => api('say', { text: '//roll' }) });
+    const picIn = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', multiple: true, style: { display: 'none' } });
+    picIn.onchange = () => { roomPics([...picIn.files]); picIn.value = ''; };
+    const picBtn = el('button', { class: 'fbtn', title: 'Send a picture (or paste one, or drop it on the chat)', text: '🖼', onclick: () => picIn.click() });
     bar.append(fontSel, sizeSel, el('span', { class: 'sep' }), tog('b', 'B', { fontWeight: 700 }), tog('i', 'I', { fontStyle: 'italic', fontFamily: 'Georgia' }), tog('u', 'U', { textDecoration: 'underline' }),
-      el('span', { class: 'sep' }), colorBtn, bgBtn, el('span', { class: 'sep' }), emojiBtn, rollBtn);
+      el('span', { class: 'sep' }), colorBtn, bgBtn, el('span', { class: 'sep' }), emojiBtn, picBtn, rollBtn, picIn);
     previewStyle();
   }
   function previewStyle() {
@@ -2296,6 +2313,17 @@
   }
   $('msgIn').addEventListener('input', () => { atSel = 0; atUpdate(); });
   $('msgIn').addEventListener('blur', () => setTimeout(atClose, 150));
+  $('msgIn').addEventListener('paste', e => { const f = pastedPics(e); if (f.length) { e.preventDefault(); roomPics(f); } });
+  { const lw = $('log').closest('.win') || $('log');
+    lw.addEventListener('dragover', e => { if (!e.defaultPrevented && e.dataTransfer.types.includes('Files')) { e.preventDefault(); lw.classList.add('pic-drop'); } });
+    lw.addEventListener('dragleave', e => { if (!lw.contains(e.relatedTarget)) lw.classList.remove('pic-drop'); });
+    lw.addEventListener('drop', e => {
+      if (e.defaultPrevented || !e.dataTransfer.files.length) return;
+      e.preventDefault(); lw.classList.remove('pic-drop');
+      const f = [...e.dataTransfer.files];
+      if (f.some(x => !isPic(x))) toast('Only pictures can go in a room (PNG, JPEG, GIF or WebP, up to 10 MB). Send other files in a DM.', { err: true });
+      roomPics(f.filter(isPic));
+    }); }
   $('lockBtn').onclick = () => { S.lockNew = !S.lockNew; $('lockBtn').classList.toggle('on', S.lockNew); };
   $('newRoom').onsubmit = e => {
     e.preventDefault();
@@ -2677,13 +2705,86 @@
     if (m.file) div.appendChild(el('span', { class: 'dm-file' }, '📎', el('b', { text: m.file.name }), el('span', { class: 'sz', text: fmtSize(m.file.size) }),
       /\.pdf$/i.test(m.file.name) ? el('button', { class: 'btn tiny silver', text: 'View', title: 'Open this PDF here', onclick: () => viewPdf(m.file) }) : '',
       el('button', { class: 'btn tiny silver', text: 'Save', title: 'Download this file', onclick: () => saveDmFile(m.file) })));
+    else if (m.pic) div.appendChild(picEl(m.pic));
     else if (m.poll) div.appendChild(pollBox(m, withName));
     else { const body = el('span', { class: 'msg-body' }); applyStyle(body, m.style); richText(body, m.text); div.appendChild(body); linkCards(div, m.text); }
     if (m.id) msgDecor(div, m, withName);
     return div;
   }
   const dayLine = ts => el('div', { class: 'dm-day' }, el('span', { text: fmtDate(ts) }));
-  function sendDmFile(w, file) {
+  // ---------- ChrisChat: pictures in rooms, DMs and groups (POST /pic, GET /pic/<id>) ----------
+  const PIC_TYPES = /^image\/(png|jpeg|gif|webp)$/, PIC_MAX = 10 * 1024 * 1024;
+  const isPic = f => f && PIC_TYPES.test(f.type) && f.size > 0 && f.size <= PIC_MAX;
+  const picUrl = p => `/pic/${p.id}?s=${encodeURIComponent(S.session)}`;
+  function picEl(p) {
+    const box = el('span', { class: 'msg-body pic-body' });
+    // reserve the space before it loads so the chat doesn't jump (shown at most 280 x 220)
+    const k = p.w && p.h ? Math.min(1, 280 / p.w, 220 / p.h) : 0;
+    const img = el('img', { class: 'chat-pic', alt: 'Picture', title: 'Click to see it full size', loading: 'lazy', src: picUrl(p) });
+    if (k) { img.width = Math.round(p.w * k); img.height = Math.round(p.h * k); }
+    img.onerror = () => box.replaceChildren(el('span', { class: 'pic-gone', text: '🖼 This picture is no longer on the server.' }));
+    img.onclick = () => openPicView(p);
+    box.appendChild(img);
+    return box;
+  }
+  function openPicView(p) {
+    const close = () => { bg.remove(); document.removeEventListener('keydown', esc, true); };
+    const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    const save = el('button', { class: 'btn small silver', text: 'Save', onclick: e => {
+      e.stopPropagation();
+      const a = el('a', { href: picUrl(p), download: 'picture-' + p.id.slice(0, 6) });
+      document.body.appendChild(a); a.click(); a.remove();
+    } });
+    const bg = el('div', { class: 'pic-view', onclick: close }, el('img', { src: picUrl(p), alt: 'Picture' }),
+      el('div', { class: 'pic-view-bar' }, save, el('button', { class: 'btn small silver', text: 'Close', onclick: close })));
+    document.body.appendChild(bg);
+    document.addEventListener('keydown', esc, true);
+  }
+  const picSize = f => new Promise(ok => {
+    const u = URL.createObjectURL(f), i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); ok([i.naturalWidth, i.naturalHeight]); };
+    i.onerror = () => { URL.revokeObjectURL(u); ok([0, 0]); };
+    i.src = u;
+  });
+  // where: { room } or { to }; ups: the box for the progress row; onOld: what to do on a server without /pic (404)
+  async function sendPic(file, where, ups, reply, onOld) {
+    if (!file.size) return toast(`${file.name || 'That picture'} is empty.`, { err: true });
+    if (file.size > PIC_MAX) return toast(`${file.name || 'That picture'} is over 10 MB.`, { err: true });
+    if (!PIC_TYPES.test(file.type)) return toast('Pictures can be PNG, JPEG, GIF or WebP.', { err: true });
+    const [w, h] = await picSize(file), enc = encodeURIComponent;
+    const bar = el('i'), pct = el('span', { class: 'sz', text: '0%' }), cancel = el('button', { class: 'btn tiny silver', text: 'Cancel' });
+    const row = el('div', { class: 'dm-up' }, el('span', { text: `🖼 ${file.name || 'Picture'}` }), el('span', { class: 'dm-bar' }, bar), pct, cancel);
+    ups.appendChild(row);
+    const x = new XMLHttpRequest();
+    const q = where.room ? `room=${enc(where.room)}` : `to=${enc(where.to)}`;
+    x.open('POST', `/pic?s=${enc(S.session)}&${q}&w=${w}&h=${h}${reply ? '&reply=' + enc(reply) : ''}`);
+    x.setRequestHeader('Content-Type', file.type);
+    x.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); bar.style.width = p + '%'; pct.textContent = p + '%'; } };
+    x.onload = () => {
+      row.remove();
+      if (x.status === 200) return;
+      if (x.status === 404 && !/^\s*\{/.test(x.responseText)) return onOld ? onOld() : toast('This server can’t take pictures yet.', { err: true });
+      let m = 'Could not send the picture.'; try { m = JSON.parse(x.responseText).error || m; } catch { /* not json */ }
+      toast(m, { err: true });
+    };
+    x.onerror = () => { row.remove(); toast(`${file.name || 'The picture'} did not send (connection lost).`, { err: true }); };
+    cancel.onclick = () => { x.abort(); row.remove(); };
+    x.send(file);
+  }
+  // a picture pasted with Ctrl+V (a screenshot, or a copied image); text pastes go through as usual
+  const pastedPics = e => [...(e.clipboardData ? e.clipboardData.files : [])].filter(f => PIC_TYPES.test(f.type));
+  function roomPics(files) {
+    if (!S.room) return;
+    const reply = S.reply && S.reply.id;
+    if (reply) endReply(S, $('replyBar'));
+    for (const f of files) sendPic(f, { room: S.room }, $('roomUps'), reply);
+  }
+  function sendDmFile(w, file, asFile) {
+    if (!asFile && isPic(file) && convOpen(w.name)) {
+      const reply = w.reply && w.reply.id;
+      if (reply) endReply(w, w.replyBar);
+      return sendPic(file, { to: w.name }, w.ups, reply, () => sendDmFile(w, file, true));
+    }
     if (!convOpen(w.name)) return toast(isGroupN(w.name) ? 'You’re not in that group anymore.' : 'You can only send files to friends.', { err: true });
     if (!file.size) return toast(`${file.name} is empty.`, { err: true });
     if (file.size > 500 * 1024 * 1024) return toast(`${file.name} is over 500 MB.`, { err: true });
@@ -2790,6 +2891,7 @@
       },
     };
     fileIn.onchange = () => { [...fileIn.files].forEach(f => sendDmFile(obj, f)); fileIn.value = ''; };
+    input.addEventListener('paste', e => { const f = pastedPics(e); if (f.length && !input.disabled) { e.preventDefault(); f.forEach(x => sendDmFile(obj, x)); } });
     w.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); w.classList.add('drop'); } });
     w.addEventListener('dragleave', e => { if (!w.contains(e.relatedTarget)) w.classList.remove('drop'); });
     w.addEventListener('drop', e => { e.preventDefault(); w.classList.remove('drop'); [...e.dataTransfer.files].forEach(f => sendDmFile(obj, f)); });
@@ -2818,7 +2920,7 @@
       if (isGroupN(m.with)) { const g = groupOf(m.with); if (g) g.unread = (g.unread || 0) + 1; } else S.friends.unread[m.with] = (S.friends.unread[m.with] || 0) + 1;
       sfx('im'); renderBuddies();
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.text);
+      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       return;
     }
     const w = openDM(m.with);
@@ -2826,7 +2928,7 @@
     if (!mine) {
       sfx('im'); flashWin(w.el);
       if (document.hidden) bumpTitle();
-      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.text);
+      if (window.aero) window.aero.notify('im', m.from, m.file ? `sent a file: ${m.file.name}` : m.pic ? 'sent a picture' : m.text);
       clearTimeout(dmReadT); dmReadT = setTimeout(() => api('dmread', { with: m.with }, { quiet: true }), 800);
     }
   }

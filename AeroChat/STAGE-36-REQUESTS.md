@@ -25,3 +25,17 @@ Already done in stage 35 (on this branch from the start): TC and IM labels, the 
 ## Efficiency check (before the stage)
 - Reused what was there: `S.petCat` icons for the props, the existing `recall` (Call it home) and `petPal('stop')` for the trip fixes, `FACT_CAP` for the caps, the toast channel for the owner's note.
 - The test paths were fixed on `main` first (they pointed at a folder on Joey's PC), so tests run anywhere: `node tests/run.js node` takes about 40 s in the cloud.
+
+## ChrisChat extra: sending pictures (built, not live)
+Pictures show right in the chat (at most 280 × 220; click for full size, Save, Escape closes) in rooms, DMs and groups.
+- **Room:** 🖼 button in the format bar, Ctrl+V of a picture into the message box, or drop it on the chat. Not in Requests.
+- **DMs and groups:** a PNG, JPEG, GIF or WebP up to 10 MB sent with 📎, drop or Ctrl+V goes as a picture; other files stay files.
+- **Server** (`server.js`): `POST /pic?s=&room=` or `&to=` (raw body, `w`, `h`, `reply`), `GET /pic/<id>?s=`. The type comes from the file's
+  first bytes, not from the sender. Served with `nosniff` and a sandbox CSP. Only people who can read that room or chat see it (a private room: only
+  people in it). Up to 10 MB each, 10 a minute, 300 MB per sender (their oldest go first). Bytes in `<data>/pics/`, index in `pics.json`.
+  A picture is removed with its message: deleted, trimmed from history, room cleared or closed, group deleted.
+- **Ready for the merge:** the page and the server go together, so it works once a server runs this code. Against an older server
+  (no `/pic`, plain 404) a DM picture falls back to a normal file and a room picture says the server can't take pictures yet.
+  It is not a UI mod, because AeroChat's live server has no `/pic`.
+- Tests: `tests/pic-test.js` (26 checks, throwaway server), `tests/ui-pic-test.js` (10 checks, Electron: paste in the room, 📎 in a DM, full view).
+  `tests/server-test.js` already failed before this change ("both land in Lobby", line 64); it fails the same way without it.
