@@ -1,5 +1,5 @@
 // ChrisChat: pictures in the room (paste) and in a DM (📎), shown in the chat, full view on click, in Electron. Shots: pic-*.png
-process.env.PORT = '8818';
+process.env.PORT = '8861';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -11,11 +11,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++; };
-const BASE = 'http://127.0.0.1:8818';
+const BASE = 'http://127.0.0.1:8861';
 function post(p, body) {
   return new Promise(res => {
     const d = JSON.stringify(body);
-    const r = http.request({ host: '127.0.0.1', port: 8818, method: 'POST', path: p, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(d) } }, x => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch { res({}); } }); });
+    const r = http.request({ host: '127.0.0.1', port: 8861, method: 'POST', path: p, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(d) } }, x => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch { res({}); } }); });
     r.write(d); r.end();
   });
 }
@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
 
   // DM: a friend, then a picture through the 📎 button
   const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session;
-  http.get({ host: '127.0.0.1', port: 8818, path: '/events?s=' + bolt }, () => {});
+  http.get({ host: '127.0.0.1', port: 8861, path: '/events?s=' + bolt }, () => {});
   await wait(500);
   await post('/api', { s: bolt, type: 'friend', action: 'request', name: 'Nova' });
   await wait(600);

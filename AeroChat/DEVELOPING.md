@@ -1,7 +1,7 @@
 # Developing AeroChat: the short way
 
 Read this before changing anything. It is the process that has worked, plus the mistakes that cost time.
-(Desktop only: no phone layouts or phone tests.)
+(Desktop and phones: the chat also works on phones as an installable web app, see `PHONE-APP-LIVE.md`. Star Colonies, the galaxy and voice are desktop only for now. A change to the chat page must keep `tests/ui-phone-test.js` passing.)
 
 ## Where things live
 | What | File | Notes |
