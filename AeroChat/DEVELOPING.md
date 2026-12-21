@@ -252,6 +252,13 @@ Small safe wins go in first, as their own commit, with before and after numbers.
 - For a model of one player's earnings, seed `Math.random` too, not just `civ._setRand`: some rules use `Math.random`, and unseeded runs don't repeat, so before/after comparisons don't line up.
 - Moving a stage onto a branch that went live in between: apply the whole stage as one diff (`git diff <old base> <tip> -- AeroChat | git apply -3`) on a new branch, then settle each conflict once. A rebase of each commit hits the same What's new, `run.js` and send-file conflicts again and again.
 
+### Stage 36 (Your shareholders, game sounds quiet while minimized)
+- A list only one player may see goes in the per-player view with a key check (`b.owner === key`), not in a shared table: the privacy test is then just "is the field missing for the others".
+- The deploy folder (`C:\Users\Fekre\aero-chat`) only gets the files the send file copies (`BASE..HEAD`). Stage 35 was sent by hand, so its test updates never got there and the send file's node tests failed on old tests (gxrefund missing, the 5-request cap, the newest note at the top). Copy the branch's `tests/*.js` into the deploy folder before running the send file, after any send done without it.
+- `sync.js` "DIFF" on page files after a fresh clone can be just CRLF: check with `diff --strip-trailing-cr` before worrying.
+- A display-only stage needs no sim: the `--stage N-1` hash check (old vs new civ.js, 6 x 14 days) took about a minute and proves the lower stage is untouched.
+- Muting on minimize: the desktop window keeps background throttling on, so `document.hidden` turns true when it is minimized or hidden in the tray. Guard only game tones; leave chat sounds so messages still alert.
+
 ## How a stage runs (Joey's rule, always)
 - One stage per chat: check for efficiencies, build, test, push, then write the prompt for a new chat. The new chat picks up the next stage.
 - One task at a time. Never start jobs side by side, and don't start a background job plus a command that waits for it.

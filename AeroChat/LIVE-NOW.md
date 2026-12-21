@@ -1,5 +1,16 @@
 # What the live server runs (read this first)
 
+## 2026-12-21 04:02 UTC: Stage 36 "Your shareholders" is live (read this first)
+- **Live** = branch `claude/stage-36-shareholders` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`), commit c83f52b (code 52831a2), on top of Stage 35 (5185697). `CFG.lightStage` 36. Sent with the send file (dry run, stopped at YES) then `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`; Joey said yes in his prompt. Sent 4 files: civ.js, public/civ-ui.js, public/index.html, whatsnew.js (that also carried Stage 35's waiting What's new text fix).
+- **In it:** on the Exchange, a business you own shows "👥 Your shareholders": one row per other player with shares (name, shares, worth at today's price, tier or "Under Backer", part of the perk), biggest stake first, a total line; empty text when nobody holds any. Server: `holdersOf(b)` in civ.js, added to the owner's own `exchView` biz entries only (`on(36) && b.owner === key`). Page: `holdersBox` in civ-ui.js. Display only, no economy change.
+- **Also (Joey, same send):** game sounds stay quiet while the window is minimized or hidden (`document.hidden`): Star Colonies `ding`, pet game, Bubble catch and pattern game tones. Chat sounds (TC, mentions, joins) still play so new messages are heard. Page only, no installer.
+- What's new `holders36-1` (dated 2026-12-21T03:59Z) covers both.
+- Backups: server data `/opt/aerochat/backups/2026-12-21-04-02`; PC deploy files `C:\Users\Fekre\aero-chat-backup-before-stage36-2026-12-21-04-00` (its `tests-old` holds the deploy folder's old tests).
+- **Undo:** `node tools/sync.js rollback` (back to Stage 35 as it was live), or `CFG.lightStage` 35 to hide the list (needs a server send + restart; the mute stays).
+- Tests: `run.js node` 56/56 in the worktree and in the deploy folder; screen tests ui-holders (new, port 8851), ui-exchange, ui-live, ui-choices 4/4. Stage 35 sim hash identical before/after (6 galaxies x 14 days, b71640cc...).
+- Checked after: service active, page 200, live civ.js `|| 36` with no env override, whatsnew has holders36-1, "in sync", no errors in the log. Not checked in a browser (needs a live sign-in).
+- Still open from Stage 35: Joey approves Edible's 4 requests; desktop notification still says "IM from" (installer); PC backup task failing since 2026-12-20 04:00.
+
 ## HANDOFF 2026-12-20 ~20:00 UTC: Stage 35 is live (read this first)
 - **Live** = branch `claude/stage-35-edible-requests` (worktree `C:\Users\Fekre\ClaudeFiles\aero-stage34-live`), sent 19:44 UTC with `node tools/sync.js server` from `C:\Users\Fekre\aero-chat`. Backup `/opt/aerochat/backups/2026-12-20-19-44`; PC copies of the old files in `C:\Users\Fekre\aero-chat-backup-before-stage35-2026-12-20`. Undo: `node tools/sync.js rollback`.
 - In it: IM renamed **TC** (DM unchanged, `/tc` + `/im`), pet Look card + clickable pet note, **Requests opens as its own window** (`reqlist` API, `say` with `room: Requests`), **20** open requests per person (`REQ_MAX`), **My Galaxy shelved** (`admin.json` `shelf.galaxy`, Admin > "Bring back My Galaxy"; galaxies kept), more reaction emoji + who-reacted list, Edible's one-time Galaxy Bubbles refund, What's new `chat35-1`, `galaxy-shelf-1`, `gxrefund35-1`.
