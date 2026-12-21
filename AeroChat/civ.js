@@ -100,7 +100,8 @@ const CFG = {
   // 31 pays every stake in another player's business its part of the cut and the perk, in proportion to its size, instead of only from 25,000 Money (STAGE-31-PLAN.md). Lowering lightStage to 30 switches it off.
   // 32 is the late game: every business makes a material, building levels 6 to 10 with a daily upkeep, a Wonder for each planet type and ship levels 6 and 7 (STAGE-32-LATE-GAME.md). Lowering lightStage to 31 switches it off.
   // 34 is a small buff to backing other players' businesses: a bigger cut and daily pay for every stake, and a Backer's bonus that lifts your own business's takings for each other player's business you back (STAGE-34-PLAN.md). Lowering lightStage to 32 switches it off. Stage 33 (the chat layout) has no game switch.
-  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 34,
+  // 36 shows the owner of a business who holds shares in it (holdersOf). Display only: no rule changes. Lowering lightStage to 35 hides it.
+  lightStage: Number(process.env.AEROCHAT_LIGHT_STAGE) || 36,
   stagesOff: [],            // never on, whatever lightStage says
   lateStages: { 9: 26, 10: 26 }, // these stages only switch on at this lightStage
   before: { invasionHours: 8, invasionCooldownHours: 4, raidBubbles: [10, 5, 40], helperBubbles: 10 }, // the old numbers, until their stage starts
@@ -3120,7 +3121,7 @@ function exchView(key) {
     biz: Object.values(E.biz).map(b => ({ id: b.id, name: b.name, kind: b.kind, tick: b.tick, planet: b.planet, where: exName(b.planet), owner: (world.players[b.owner] || {}).name, mine: b.owner === key,
       price: b.price, ch: ch(b, 1), wk: ch(b, 7), hist: b.hist, held: X.held[b.id] || 0, tier: tierIn(p, b), ...(on(31) && b.owner && b.owner !== key && X.held[b.id] ? { cut: round(stakeCut(X.held[b.id] * b.price), 4), part: round(stakePerk(X.held[b.id] * b.price), 3) } : {}), mood: b.mood && b.mood.k, take: b.broke ? 0 : on(20) ? bizTakes(b) : Math.round(CFG.bizTake * b.price / 100),
       broke: b.broke ? { day: b.broke.day, by: b.broke.rescue ? (world.players[b.broke.rescue.by] || {}).name : null, lands: b.broke.rescue ? b.broke.rescue.lands : null, self: b.broke.day + CFG.bizSelfDays } : null,
-      lock: X.lock[b.id] > d ? X.lock[b.id] : null, ...(bizLow(b) ? { low: true } : {}) })),
+      lock: X.lock[b.id] > d ? X.lock[b.id] : null, ...(bizLow(b) ? { low: true } : {}), ...(on(36) && b.owner === key ? { holders: holdersOf(b) } : {}) })),
     cols, war: w ? { a: w.a, b: w.b, an: world.planets[w.a].name, bn: world.planets[w.b].name, left: w.left, won: w.won, side: w.back[key] || null, odds: Math.round(100 * warOdds(w)), rallied: key in (w.rally || {}),
       backA: Math.round(warBack(w, w.a)), backB: Math.round(warBack(w, w.b)), mine: { [w.a]: Math.round(heldIn(p, w.a) / 10), [w.b]: Math.round(heldIn(p, w.b) / 10) } } : null,
     warNext: w ? null : exAt(E.warNext),
@@ -3128,6 +3129,11 @@ function exchView(key) {
     ...(on(31) ? { noRoom: p.colonies.filter(id => world.planets[id] && world.planets[id].colony && bizNoRoom(key, id)).map(id => ({ id, name: world.planets[id].name, why: bizNoRoom(key, id) })) } : {}),
     mineN: Object.values(E.biz).filter(b => b.owner === key).length, ...(on(34) ? { backN: backCount(key), boost: backBoost(key), ceo: ceoView(key) } : {}), ...(on(20) ? dealsView(key) : {}),
     ...(on(24) ? { cost: bizCostNow(key), perks: Object.fromEntries(Object.keys(BIZ_PERK).map(k => [k, perkOf(p, k)])), sites: Object.fromEntries(p.colonies.map(id => [id, Object.fromEntries(Object.keys(BIZ_KINDS).map(k => [k, bizSite(world.planets[id], k)]))])) } : {}) };
+}
+// stage 36: who holds shares in a business, for its owner only. Biggest stake first. part = their share of the business's perk
+function holdersOf(b) {
+  return Object.entries(world.players).filter(([k, o]) => k !== b.owner && o.ex && (o.ex.held[b.id] || 0) > 0).map(([, o]) => { const n = o.ex.held[b.id], v = n * b.price;
+    return { name: o.name, n, worth: Math.round(v), tier: tierIn(o, b), part: round(stakePerk(v), 3) }; }).sort((x, y) => y.n - x.n || (x.name < y.name ? -1 : 1));
 }
 function ceoView(key) { // stage 34: your businesses' CEOs, your idle Liners, the colonies they can visit, and your boosted stakes
   const p = world.players[key], E = exch(), t = now(), pn = id => (world.planets[id] || {}).name || '?';

@@ -3443,7 +3443,7 @@
     if (r.ok && (action === 'trip' || action === 'grow')) careView = '';
     if (action === 'play' && r.ok) careGame = b.done ? null : b;
     if (action === 'game') careGame = r.ok && !b.done && b.game ? game24(b) : null;
-    if (r.ok && !S.settings.prefs.muted) tone(b.win === false || b.won === false || b.right === false ? [392, 330] : [880, 1175], { gap: .07, dur: .12, vol: .06 });
+    if (r.ok && !S.settings.prefs.muted && !document.hidden) tone(b.win === false || b.won === false || b.right === false ? [392, 330] : [880, 1175], { gap: .07, dur: .12, vol: .06 });
     drawPet();
     if (!wins.has('care')) { if (careMsg) toast(careMsg, { err: !r.ok }); return b; }
     const a = wins.get('care').querySelector('.pet-anim');
@@ -3789,7 +3789,7 @@
     if (G.kind === 'bubbles') {
       const field = el('div', { class: 'bub-field' }), count = el('div', { class: 'bub-count' });
       const show = () => { count.textContent = `Caught ${G.caught.size} · catch ${G.win} to win`; };
-      G.bubs = G.list.map(x => { const b = el('button', { type: 'button', class: 'bub', 'aria-label': 'Bubble', style: { left: x.x + '%', top: '-40px' } }); b.onpointerdown = ev => { ev.preventDefault(); if (G.caught.has(x.id)) return; G.caught.add(x.id); b.classList.add('pop'); show(); if (!S.settings.prefs.muted) tone([1046 + G.caught.size * 20], { dur: .05, vol: .04 }); }; field.appendChild(b); return { x, b }; });
+      G.bubs = G.list.map(x => { const b = el('button', { type: 'button', class: 'bub', 'aria-label': 'Bubble', style: { left: x.x + '%', top: '-40px' } }); b.onpointerdown = ev => { ev.preventDefault(); if (G.caught.has(x.id)) return; G.caught.add(x.id); b.classList.add('pop'); show(); if (!S.settings.prefs.muted && !document.hidden) tone([1046 + G.caught.size * 20], { dur: .05, vol: .04 }); }; field.appendChild(b); return { x, b }; });
       const end = Math.max(...G.list.map(x => x.d)) + BUB_FALL + 300;
       const step = () => {
         if (careGame !== G) return;
@@ -3807,7 +3807,7 @@
     }
     return G.el;
   }
-  function patLight(G, i, ms) { const p = G.pads && G.pads[i]; if (!p) return; p.classList.add('lit'); if (!S.settings.prefs.muted) tone([[523, 659, 784, 1046][i]], { dur: .15, vol: .05 }); setTimeout(() => p.classList.remove('lit'), ms); }
+  function patLight(G, i, ms) { const p = G.pads && G.pads[i]; if (!p) return; p.classList.add('lit'); if (!S.settings.prefs.muted && !document.hidden) tone([[523, 659, 784, 1046][i]], { dur: .15, vol: .05 }); setTimeout(() => p.classList.remove('lit'), ms); }
   function patShow(G) {
     if (!G.pads) return setTimeout(() => careGame === G && patShow(G), 200);
     G.busy = true; G.input = []; G.q.textContent = `Watch the colors… (${G.seq.length} to remember)`; G.pads.forEach(p => { p.disabled = true; });

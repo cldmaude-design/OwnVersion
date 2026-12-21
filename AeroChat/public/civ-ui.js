@@ -16,7 +16,7 @@ window.AeroCiv = function (A) {
   let live = [];           // functions run every second while a screen is open
   let current = null;      // 'map' | 'colony' | 'found'
   const muted = () => S.settings && S.settings.prefs && (S.settings.prefs.muted || S.status === 'busy');
-  const ding = f => { if (!muted()) tone(f, { gap: .06, dur: .18, vol: .07 }); };
+  const ding = f => { if (!muted() && !document.hidden) tone(f, { gap: .06, dur: .18, vol: .07 }); }; // no game sounds while the window is minimized or hidden
 
   // ---------- styles ----------
   document.head.appendChild(el('style', { text: `
@@ -110,6 +110,11 @@ window.AeroCiv = function (A) {
   .cv-reopen .cnt { background: #ff5a5a; color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 700; line-height: 17px; }
   .cv-reopen.ping .cv-showbtn { animation: cvPing .5s ease-in-out 3; }
   @keyframes cvPing { 50% { transform: scale(1.12); } }
+  .cv-holders { margin: 6px 0 2px; padding: 6px 8px; border: 2px solid #1b2033; background: #f4f7ff; box-shadow: 2px 2px 0 #1b2033; font-size: 12px; }
+  .cv-holders table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .cv-holders th, .cv-holders td { text-align: left; padding: 2px 6px 2px 0; }
+  .cv-holders th { font-weight: 600; border-bottom: 1px solid #1b2033; }
+  .cv-holders tr.tot td { border-top: 1px solid #1b2033; font-weight: 600; }
   .cv-needs { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .cv-wants { display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.82); color: #1d4f74; border-radius: 999px; padding: 3px 10px 3px 6px; font: 12px/1.3 inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(0,40,90,.2); text-align: left; }
   .cv-need.hot { background: #fff6cf; border-color: #ffc861; color: #6b4300; font-weight: 600; }
@@ -3279,6 +3284,19 @@ window.AeroCiv = function (A) {
     }
     body.appendChild(box);
   }
+  function holdersBox(b, K) { // stage 36: the owner sees who holds shares in their business
+    if (!b.mine || !b.holders) return null;
+    const box = el('div', { class: 'cv-holders' }, el('b', { text: '👥 Your shareholders' }));
+    if (!b.holders.length) { box.appendChild(el('div', { text: 'Nobody holds shares in this business yet. When other players buy shares, you will see them here.' })); return box; }
+    const tier = t => t ? K.tierNames[t] : `Under ${K.tierNames[1]}`, pct = x => `${Math.round(x * 1000) / 10}%`;
+    const n = b.holders.reduce((a, h) => a + h.n, 0), w = b.holders.reduce((a, h) => a + h.worth, 0);
+    box.appendChild(el('table', {},
+      el('tr', {}, ...['Player', 'Shares', 'Worth today', 'Tier', 'Part of the perk'].map(t => el('th', { text: t }))),
+      ...b.holders.map(h => el('tr', { class: 'hold' }, el('td', { text: h.name }), el('td', { text: fmtN(h.n) }), el('td', { text: `🪙 ${fmtN(h.worth)}` }), el('td', { text: tier(h.tier) }), el('td', { text: pct(h.part) }))),
+      el('tr', { class: 'tot' }, el('td', { text: `Total: ${b.holders.length === 1 ? '1 player' : `${b.holders.length} players`}` }), el('td', { text: fmtN(n) }), el('td', { text: `🪙 ${fmtN(w)}` }), el('td', {}), el('td', {}))));
+    box.appendChild(el('small', { text: `Worth is what those shares sell for at today's price of ${Math.round(b.price * 10) / 10}.` }));
+    return box;
+  }
   function dealRow(b, X, K) { // under a player's business when every AI business is gone: an offer, or a bidding war
     const min = (X.minBid || {})[b.id]; if (!X.full || !min || b.mine || !b.owner) return null;
     const busy = (X.bw || []).some(w => w.biz === b.id), off = el('input', { type: 'number', min: '1', step: '1000', value: String(min), class: 'cv-qty cv-offer', 'aria-label': 'Offer' }), bid = el('input', { type: 'number', min: String(min), step: '1000', value: String(min), class: 'cv-qty cv-bid', 'aria-label': 'Bidding war stake' });
@@ -3334,6 +3352,7 @@ window.AeroCiv = function (A) {
             if (z.grow && z.need) a.appendChild(el('small', { class: 'cv-need', text: `Level ${z.lvl + 1} needs backers: ${amtList({ money: z.need })} more in shares held by other players.` }));
             else if (z.grow) a.appendChild(el('button', { class: 'btn tiny green grow', disabled: !canPay(z.grow), title: `Adds ${Math.round(K.mk.growTake * 100)}% of its level 1 takings a day, and lets everybody hold more shares here.`, text: `⬆ Level ${z.lvl + 1} · ${amtList(z.grow)}`, onclick: () => hubAct('bizgrow', { biz: b.id }, () => { ding([523, 659, 784]); toast(`🎩 ${b.name} is now level ${z.lvl + 1}!`); }) }));
             r.appendChild(a);
+            const hb = holdersBox(b, K); if (hb) r.appendChild(hb);
             const dr = dealRow(b, X, K); if (dr) r.appendChild(dr);
           }
           box.appendChild(r);

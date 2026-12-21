@@ -3,6 +3,15 @@
 // an entry never sees it, and after reading the window nobody sees the same entry again (acc.newsSeen).
 // `open: 'people'` adds a button that opens the colony's People tab.
 module.exports = [
+  { // Stage 36: date `at` to the send time when it goes live.
+    id: 'holders36-1', at: Date.parse('2026-12-20T21:00:00Z'), icon: '👥', title: 'See who holds shares in your business',
+    points: [
+      'You can now see who holds shares in your business. Open the Exchange and look under your business: each shareholder is listed with their stake in Money and their tier.',
+      'The list shows how many shares each player holds, what they are worth at today’s price and their part of the perk, with the biggest stake first and a total at the bottom.',
+      'Only you see this list for your own business. Your shareholders still see only their own stake.',
+      'While AeroChat is minimized, Star Colonies and pet game sounds stay quiet. Chat sounds still play so you hear new messages.',
+    ],
+  },
   {
     id: 'chat35-1', at: Date.parse('2026-12-20T19:43:00Z'), icon: '💬', title: 'TCs, a Requests window, more reactions and a pet that shows its finds',
     points: [
