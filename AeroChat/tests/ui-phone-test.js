@@ -1,5 +1,5 @@
 // ChrisChat: the phone app at iPhone size (390 x 844, iPhone Safari user agent), in Electron. Shots: phone-*.png
-process.env.PORT = '8819';
+process.env.PORT = '8862';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -11,12 +11,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let fails = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++; };
-const BASE = 'http://127.0.0.1:8819';
+const BASE = 'http://127.0.0.1:8862';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 function post(p, body) {
   return new Promise(res => {
     const d = JSON.stringify(body);
-    const r = http.request({ host: '127.0.0.1', port: 8819, method: 'POST', path: p, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(d) } }, x => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch { res({}); } }); });
+    const r = http.request({ host: '127.0.0.1', port: 8862, method: 'POST', path: p, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(d) } }, x => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch { res({}); } }); });
     r.write(d); r.end();
   });
 }
@@ -53,7 +53,8 @@ app.whenReady().then(async () => {
   check(await js(`return ${vis('#log')} && !${vis('#rooms')} && !${vis('#buddies')};`), 'starts on Chat only');
   check(await js(`const a = document.querySelector('#app > .col:nth-child(2)').getBoundingClientRect(), t = phoneTabs.getBoundingClientRect(); return a.left >= 0 && a.right <= innerWidth && a.bottom <= t.top + 1;`), 'chat fits above the tab bar');
   check(await js(`return ${vis('#msgIn')} && parseFloat(getComputedStyle(msgIn).fontSize) >= 16;`), 'message box shows, 16px (no iPhone zoom)');
-  check(await js(`return document.documentElement.scrollWidth <= innerWidth;`), 'nothing wider than the screen');
+  // (the drifting decoration bubbles may poke past the edge: they're clipped, the page can't scroll)
+  check(await js(`return [...document.querySelectorAll('#app > .col, #app > .stack, #phoneTabs, .composer')].every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= innerWidth + 1); }) && getComputedStyle(document.body).overflow === 'hidden';`), 'nothing wider than the screen, page can\'t scroll sideways');
   await wait(2600);
   check(await js(`return ${vis('#phoneInstall')};`), 'iPhone install hint shows');
   await shot('1-chat');
@@ -68,7 +69,7 @@ app.whenReady().then(async () => {
 
   // a friend's DM: dot on Friends, full-screen window
   const bolt = (await post('/login', { name: 'Bolt', password: 'bubbles1', create: true })).session;
-  http.get({ host: '127.0.0.1', port: 8819, path: '/events?s=' + bolt }, () => {});
+  http.get({ host: '127.0.0.1', port: 8862, path: '/events?s=' + bolt }, () => {});
   await wait(500);
   await post('/api', { s: bolt, type: 'friend', action: 'request', name: 'Nova' });
   await wait(600);

@@ -1,11 +1,11 @@
-// ChrisChat: pictures in rooms, DMs and groups (POST /pic, GET /pic/<id>). Run: node tests/pic-test.js (own port 8817, throwaway data dir)
-process.env.PORT = '8817';
+// ChrisChat: pictures in rooms, DMs and groups (POST /pic, GET /pic/<id>). Run: node tests/pic-test.js (own port 8860, throwaway data dir)
+process.env.PORT = '8860';
 process.env.AEROCHAT_TEST_SIGNUP = '1';
 const http = require('http'), fs = require('fs'), path = require('path');
 const DATA = path.join(__dirname, 'testdata-pic');
 fs.rmSync(DATA, { recursive: true, force: true });
 const chat = require('../server.js');
-const P = 8817;
+const P = 8860;
 let failN = 0;
 const check = (name, cond, extra = '') => { if (!cond) failN++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + extra)); };
 function req(method, p, body, raw, type) {
