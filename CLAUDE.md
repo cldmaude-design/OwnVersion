@@ -15,7 +15,12 @@ This repo is **ChrisChat**, Chris's own version of AeroChat. Chris owns this rep
 - Older notes in `AeroChat/` speak to "Joey" (AeroChat's owner). In this repo, read them as Chris.
 
 ## How to work
-- **PC only.** ChrisChat is built for computers (Windows desktop app and desktop browsers). No iPhone, iPad or phone layouts, phone tests or app-store versions unless Chris asks for them.
+- **PC and phones.** ChrisChat is built for computers (Windows desktop app and desktop browsers) and, since 2026-12-21,
+  for phones as an installable web app (Android: Install; iPhone: Add to Home Screen; no app-store versions).
+  On phones the chat works (rooms, DMs, groups, pictures, friends, pet care); Star Colonies, the galaxy and voice
+  are not laid out for phones yet, so don't add phone layouts for them unless Chris asks.
+  A change to the chat's page must keep working on both: run `tests/ui-phone-test.js` (390 x 844) as well as the
+  desktop screen tests. Phone rules live in `public/phone.css` and `public/phone.js` (all start with `html.phone`).
 - Read `AeroChat/DEVELOPING.md` before changing anything.
 - ALWAYS check for efficiencies before beginning a new stage. How: "Before every new stage" in `AeroChat/DEVELOPING.md`.
 - One task at a time, each done in the most efficient way. Keep output and chat context small.
