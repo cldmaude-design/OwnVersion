@@ -93,6 +93,14 @@ app.whenReady().then(async () => {
   const d = await js(`return document.querySelector('#phoneTabs [data-tab=chat] .dot.on')?.textContent || 'none';`);
   check(d === '1', 'dot on Chat for a message while away (' + d + ')');
 
+  // the visible area shrinks (Android's bars): everything fits it; much smaller (the keyboard): no tab bar
+  await js(`document.querySelector('#phoneTabs [data-tab=chat]').click();`);
+  w.setContentSize(390, 780); await wait(500);
+  check(await js(`const t = phoneTabs.getBoundingClientRect(), a = document.querySelector('#app > .col:nth-child(2)').getBoundingClientRect(); return Math.round(t.bottom) === innerHeight && a.bottom <= t.top + 1 && getComputedStyle(document.documentElement).overflow === 'hidden' && getComputedStyle(document.body).overflow === 'hidden';`), 'fits a shorter screen exactly (tab bar on the bottom edge, page can\'t scroll)');
+  w.setContentSize(390, 480); await wait(500);
+  check(await js(`const c = document.querySelector('.composer').getBoundingClientRect(); return document.documentElement.classList.contains('kb') && !${vis('#phoneTabs')} && c.bottom <= innerHeight;`), 'keyboard up: tab bar hides, message box stays on screen');
+  w.setContentSize(390, 780); await wait(500);
+  check(await js(`return !document.documentElement.classList.contains('kb') && ${vis('#phoneTabs')};`), 'keyboard down: tab bar back');
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   fs.rmSync(DATA, { recursive: true, force: true });
