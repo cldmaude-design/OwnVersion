@@ -2035,6 +2035,21 @@ function api(req, res) {
   }, 80000);
 }
 
+const APP_NAME = String(process.env.AEROCHAT_APP_NAME || 'AeroChat').slice(0, 30);
+function appManifest(res) {
+  const body = JSON.stringify({
+    name: APP_NAME, short_name: APP_NAME, id: '/', start_url: '/', scope: '/', display: 'standalone', orientation: 'portrait',
+    background_color: '#bfe9ff', theme_color: '#2a9be0', description: 'Chat rooms, DMs, friends and pets.',
+    icons: [
+      { src: '/art/app-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/art/app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/art/app-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  });
+  res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(body);
+}
+
 function icon(req, res, name) {
   const acc = accounts.get(lower(decodeURIComponent(name)));
   const m = acc && acc.icon && acc.icon.type === 'image' && /^data:(image\/\w+);base64,(.*)$/.exec(acc.icon.data);
@@ -2085,9 +2100,12 @@ function handler(req, res) {
   if (req.method !== 'GET' && !originOk(req)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Requests from other websites are not allowed.'); }
   const url = new URL(req.url, 'http://x');
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return serveFile(req, res, INDEX, 'text/html; charset=utf-8', 'no-cache');
+  // ChrisChat: the phone app (Add to Home Screen on iPhone, Install on Android). Name from AEROCHAT_APP_NAME, default AeroChat.
+  if (req.method === 'GET' && url.pathname === '/manifest.webmanifest') return appManifest(res);
+  if (req.method === 'GET' && url.pathname === '/sw.js') return serveFile(req, res, path.join(__dirname, 'public', 'sw.js'), 'text/javascript; charset=utf-8', 'no-cache');
   if (req.method === 'GET' && url.pathname === '/civ-ui.js') return serveFile(req, res, path.join(__dirname, 'public', 'civ-ui.js'), 'text/javascript; charset=utf-8', 'no-cache');
   // static design files: a fixed list plus art/<name>.<svg|webp|png>, nothing else
-  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/dc.css': 'text/css; charset=utf-8', '/dc.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
+  const STATIC = { '/aero.css': 'text/css; charset=utf-8', '/chat.css': 'text/css; charset=utf-8', '/art.js': 'text/javascript; charset=utf-8', '/design.html': 'text/html; charset=utf-8', '/scene.css': 'text/css; charset=utf-8', '/scene.js': 'text/javascript; charset=utf-8', '/menu.js': 'text/javascript; charset=utf-8', '/handmade.css': 'text/css; charset=utf-8', '/handmade.js': 'text/javascript; charset=utf-8', '/pixel.css': 'text/css; charset=utf-8', '/pixel.js': 'text/javascript; charset=utf-8', '/dc.css': 'text/css; charset=utf-8', '/phone.css': 'text/css; charset=utf-8', '/phone.js': 'text/javascript; charset=utf-8', '/dc.js': 'text/javascript; charset=utf-8', '/avatar.js': 'text/javascript; charset=utf-8', '/pres.js': 'text/javascript; charset=utf-8', '/pxpet.js': 'text/javascript; charset=utf-8', '/voice.js': 'text/javascript; charset=utf-8' };
   // also img/aNN.jpg: the Stage 4 backdrop and planet photos
   const artM = /^\/art\/([a-z0-9-]{1,60})\.(svg|webp|png)$/.exec(url.pathname) || /^\/img\/(a[0-9]{1,3}|insta|wall-[a-z]{1,20})\.(jpg)$/.exec(url.pathname);
   if (req.method === 'GET' && (STATIC[url.pathname] || artM)) {

@@ -1,0 +1,98 @@
+// ChrisChat: the phone app. Puts .phone on <html> on a phone (narrow screen, or a touch screen up to tablet width),
+// adds the tab bar (Chat, Rooms, Friends), keeps the classic layout there (the admin's new desktop layout needs a wide screen),
+// registers the service worker so the browser offers to install the chat as an app, and shows how to install it.
+(function () {
+  const html = document.documentElement;
+  const $ = id => document.getElementById(id);
+  const electron = !!window.aero || /Electron\//.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const phoneQ = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)');
+  const isPhone = () => !electron && phoneQ.matches;
+
+  // the service worker: lets Android, iPhone and desktop browsers install the chat (not inside the desktop app)
+  if (!electron && 'serviceWorker' in navigator && window.isSecureContext) {
+    addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+
+  // the admin's new desktop layout stays off on phones
+  if (window.AeroDC) { const set = AeroDC.set; AeroDC.set = v => set(!!v && !isPhone()); }
+
+  function setTab(t) {
+    html.dataset.tab = t;
+    for (const b of document.querySelectorAll('#phoneTabs button')) b.classList.toggle('on', b.dataset.tab === t);
+    if (t === 'chat') { dot('chat', 0); const log = $('log'); if (log) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }
+  }
+  function dot(t, n) {
+    const d = document.querySelector(`#phoneTabs button[data-tab="${t}"] .dot`);
+    if (!d) return;
+    d.textContent = n > 99 ? '99+' : n ? String(n) : '';
+    d.classList.toggle('on', n > 0);
+  }
+
+  function build() {
+    const app = $('app');
+    if (!app || $('phoneTabs')) return;
+    const nav = document.createElement('nav');
+    nav.id = 'phoneTabs';
+    nav.setAttribute('aria-label', 'Sections');
+    for (const [tab, ic, label] of [['rooms', 'px-i-r-lobby', 'Rooms & Pet'], ['chat', 'px-i-chat', 'Chat'], ['friends', 'px-i-heart', 'Friends']]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.tab = tab;
+      b.innerHTML = `<img class="ic" alt="" src="/art/${ic}.png"><span class="lb"></span><span class="dot"></span>`; // pictures: the pixel look hides unknown emoji
+      b.querySelector('.lb').textContent = label;
+      b.onclick = () => setTab(tab);
+      nav.appendChild(b);
+    }
+    app.after(nav);
+    const mi = $('msgIn'); if (mi) mi.placeholder = 'Message… (/help for commands)';
+    setTab('chat');
+    // picking a room goes to the chat
+    $('rooms').addEventListener('click', e => { if (e.target.closest('li')) setTimeout(() => setTab('chat'), 50); });
+    // a dot on Chat for new room messages while you look elsewhere, on Friends for unread DMs
+    let seen = 0;
+    new MutationObserver(ms => {
+      if (html.dataset.tab === 'chat') return;
+      for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('line') && !n.classList.contains('sys') && !n.classList.contains('mine')) seen++;
+      dot('chat', seen);
+    }).observe($('log'), { childList: true });
+    nav.querySelector('[data-tab="chat"]').addEventListener('click', () => { seen = 0; });
+    const countDMs = () => dot('friends', [...document.querySelectorAll('#buddies .dm-unread')].reduce((n, x) => n + (Number(x.textContent) || 0), 0));
+    new MutationObserver(countDMs).observe($('buddies'), { childList: true, subtree: true, characterData: true });
+  }
+
+  // how to install: Android/desktop Chrome offer it (beforeinstallprompt); iPhone Safari needs Share > Add to Home Screen
+  let prompt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; hint(); });
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function hint() {
+    if (standalone || electron || !isPhone() || $('phoneInstall') || localStorage.getItem('phoneInstallSeen')) return;
+    if (!prompt && !ios) return;
+    const box = document.createElement('div');
+    box.id = 'phoneInstall';
+    box.innerHTML = '<img src="/art/app-192.png" alt=""><span class="grow"></span><button type="button" title="Not now">✕</button>';
+    const text = box.querySelector('.grow');
+    if (prompt) {
+      text.innerHTML = '<b>Get the app</b><br>Install the chat on your home screen. ';
+      const go = document.createElement('button');
+      go.type = 'button'; go.className = 'btn small green'; go.textContent = 'Install';
+      go.style.cssText = 'font-size:14px;min-height:34px;margin-top:4px;color:#fff';
+      go.onclick = async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); prompt = null; done(); };
+      text.appendChild(go);
+    } else {
+      text.innerHTML = '<b>Get the app</b><br>Tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.';
+    }
+    const done = () => { box.remove(); localStorage.setItem('phoneInstallSeen', '1'); };
+    box.querySelector('button[title="Not now"]').onclick = done;
+    document.body.appendChild(box);
+  }
+
+  function apply() {
+    const on = isPhone();
+    html.classList.toggle('phone', on);
+    if (on) { build(); if (window.AeroDC && AeroDC.on) AeroDC.set(false); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+  phoneQ.addEventListener('change', apply);
+  // show the install hint once the chat is open (not over the sign-on screen)
+  const waitApp = setInterval(() => { const a = $('app'); if (a && a.classList.contains('on')) { clearInterval(waitApp); setTimeout(hint, 1500); } }, 1000);
+})();
