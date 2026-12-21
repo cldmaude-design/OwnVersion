@@ -166,6 +166,9 @@ const dmFiles = new Map();  // file id -> { from, to, name, size, ts } (lower na
 const DM_KEEP = 2000;                       // messages kept per pair of friends
 const DM_FILE_MAX = 500 * 1024 * 1024;      // one file
 const DM_FILE_QUOTA = 5 * 1024 * 1024 * 1024; // per sender; their oldest files go first
+const pics = new Map();     // ChrisChat: picture id -> { from, room | conv, type, size, w, h, ts }; bytes in <data>/pics/<id>
+const PIC_MAX = 10 * 1024 * 1024;            // one picture
+const PIC_QUOTA = 300 * 1024 * 1024;         // per sender; their oldest pictures go first
 const FRIEND_MAX = 200;
 // Admin: only this screen name (the host's). AEROCHAT_ADMIN overrides it for tests.
 const ADMIN = (process.env.AEROCHAT_ADMIN || 'auroa').toLowerCase();
@@ -235,11 +238,12 @@ function load() {
   try { for (const [c, v] of Object.entries(JSON.parse(fs.readFileSync(file('invites.json'), 'utf8')))) invites.set(c, v); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dms.json'), 'utf8')))) dms.set(k, v.map(m => m.id ? m : { ...m, id: rand(8) })); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('dmfiles.json'), 'utf8')))) dmFiles.set(k, v); } catch { /* first run */ }
+  try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('pics.json'), 'utf8')))) pics.set(k, v); } catch { /* first run */ }
   try { roomPet = JSON.parse(fs.readFileSync(file('roompet.json'), 'utf8')); } catch { /* first run */ }
   try { for (const g of JSON.parse(fs.readFileSync(file('groups.json'), 'utf8'))) groups.set(g.id, g); } catch { /* first run */ }
   try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(file('threads.json'), 'utf8')))) threads.set(k, v); } catch { /* first run */ }
 }
-const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, admin: false, roompet: false, groups: false, threads: false };
+const dirty = { accounts: false, rooms: false, invites: false, dms: false, dmfiles: false, pics: false, admin: false, roompet: false, groups: false, threads: false };
 let roomPet = null; // the Lobby's own pet (stage 23), in roompet.json
 let saveTimer = null;
 function save(kind) { dirty[kind] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1000); }
@@ -250,11 +254,12 @@ function flush(sync) {
   if (dirty.invites) jobs.push(['invites.json', Object.fromEntries(invites)]);
   if (dirty.dms) jobs.push(['dms.json', Object.fromEntries(dms)]);
   if (dirty.dmfiles) jobs.push(['dmfiles.json', Object.fromEntries(dmFiles)]);
+  if (dirty.pics) jobs.push(['pics.json', Object.fromEntries(pics)]);
   if (dirty.admin) jobs.push(['admin.json', { removedRooms, layout, cats, shelf }]);
   if (dirty.roompet && roomPet) jobs.push(['roompet.json', roomPet]);
   if (dirty.groups) jobs.push(['groups.json', [...groups.values()]]);
   if (dirty.threads) jobs.push(['threads.json', Object.fromEntries(threads)]);
-  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.admin = dirty.roompet = dirty.groups = dirty.threads = false;
+  dirty.accounts = dirty.rooms = dirty.invites = dirty.dms = dirty.dmfiles = dirty.pics = dirty.admin = dirty.roompet = dirty.groups = dirty.threads = false;
   for (const [name, data] of jobs) {
     const f = file(name), json = JSON.stringify(data);
     if (sync) { fs.writeFileSync(f + '.tmp', json); fs.renameSync(f + '.tmp', f); }
@@ -336,7 +341,7 @@ function convTell(c, ev, d) { for (const k of c.members) { const x = sessionOf(k
 function convPush(c, fromAcc, m) {
   const fk = lower(fromAcc.name), arr = dms.get(c.key) || [];
   arr.push(m);
-  if (arr.length > DM_KEEP) arr.splice(0, arr.length - DM_KEEP);
+  if (arr.length > DM_KEEP) dropPicsOf(arr.splice(0, arr.length - DM_KEEP));
   dms.set(c.key, arr);
   save('dms');
   if (!m.sys) for (const k of c.members) {
@@ -350,7 +355,7 @@ function convPush(c, fromAcc, m) {
   convTell(c, 'dm', m);
 }
 // a short quote of a message, stored on replies (so the quote still shows if the original is gone)
-const quoteOf = m => ({ id: m.id, from: m.from, text: m.file ? '📎 ' + m.file.name : String(m.text || '').slice(0, 100) });
+const quoteOf = m => ({ id: m.id, from: m.from, text: m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '').slice(0, 100) });
 // Stage 2: @mentions. Longest names first, so "@Bob Smith" doesn't also count as "@Bob".
 function findMentions(text) {
   let low = lower(String(text || ''));
@@ -478,6 +483,108 @@ function dmDownload(req, res, url, id) {
   });
 }
 
+// ---------- ChrisChat: pictures in rooms, DMs and groups (shown in the chat, not as a file) ----------
+const picDir = () => path.join(DATA_DIR, 'pics');
+// the file's first bytes decide its type, not what the sender says
+function picType(b) {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+function dropPic(id) {
+  if (!id || !pics.has(id)) return;
+  pics.delete(id);
+  save('pics');
+  fs.unlink(path.join(picDir(), id), () => {});
+}
+const dropPicsOf = list => { for (const m of list || []) if (m && m.pic) dropPic(m.pic.id); };
+const picSide = v => Math.max(1, Math.min(20000, Math.round(Number(v)) || 0)) || undefined;
+
+// POST /pic?s=<session>&room=<room> or &to=<friend or group>[&w=&h=&reply=<id>], body = the raw picture (png, jpeg, gif, webp)
+function picUpload(req, res, url) {
+  const s = sessions.get(url.searchParams.get('s') || '');
+  if (!s || !s.res) return fail(res, 401, 'You are signed off.');
+  const q = url.searchParams, roomName = q.get('room'), to = q.get('to');
+  let r = null, c = null;
+  if (roomName) {
+    r = rooms.get(roomName);
+    if (!r || s.room !== r.name) return fail(res, 403, 'Join that room first.');
+    if (r.name === REQ_ROOM) return fail(res, 400, `Pictures can’t be sent in ${REQ_ROOM}. Describe it in words instead.`);
+  } else {
+    c = convOf(s, to);
+    if (!c || !c.member) return fail(res, 403, c && c.group ? 'You’re not in that group.' : 'You can only send pictures to friends.');
+    if (c.blocked) return fail(res, 404, `${c.tacc.name} is not available right now.`);
+  }
+  if (warnLevel(s.acc) >= 100) return fail(res, 429, 'Your warning level is 100%. Cool down for a bit.');
+  const size = Number(req.headers['content-length']);
+  if (!Number.isInteger(size) || size <= 0) return fail(res, 411, 'Empty picture.');
+  if (size > PIC_MAX) return fail(res, 413, 'Pictures can be up to 10 MB.');
+  s.picTimes = (s.picTimes || []).filter(t => now() - t < 60000);
+  if (s.picTimes.length >= 10) return fail(res, 429, 'That’s a lot of pictures. Wait a minute.');
+  if ((s.uploads || 0) >= 3) return fail(res, 429, 'Wait for your other pictures to finish sending.');
+  s.uploads = (s.uploads || 0) + 1;
+  const parts = [];
+  let got = 0, done = false;
+  const finish = err => {
+    if (done) return; done = true;
+    s.uploads--;
+    if (err) { if (!res.headersSent) fail(res, 400, err); return; }
+    const buf = Buffer.concat(parts), type = picType(buf);
+    if (!type) return fail(res, 415, 'That isn’t a picture AeroChat can show (PNG, JPEG, GIF or WebP).');
+    if (r && !rooms.has(r.name)) return fail(res, 404, 'That room is gone.');
+    if (r && s.room !== r.name) return fail(res, 403, 'You left the room before the picture was sent.');
+    fs.mkdirSync(picDir(), { recursive: true });
+    const id = rand(12);
+    fs.writeFile(path.join(picDir(), id), buf, e => {
+      if (e) return fail(res, 500, 'Could not save the picture.');
+      const w = picSide(q.get('w')), h = picSide(q.get('h'));
+      pics.set(id, { from: s.key, ...(r ? { room: r.name } : { conv: c.key }), type, size: got, w, h, ts: now() });
+      // keep each sender under the quota: their oldest pictures are removed first
+      const mine = [...pics.entries()].filter(([, p]) => p.from === s.key).sort((a, b) => a[1].ts - b[1].ts);
+      let total = mine.reduce((n, [, p]) => n + p.size, 0);
+      for (const [pid, p] of mine) { if (total <= PIC_QUOTA || pid === id) break; total -= p.size; dropPic(pid); }
+      save('pics');
+      s.picTimes.push(now());
+      const pic = { id, w, h };
+      if (r) pushMsg(r.name, { from: s.acc.name, text: '', pic, reply: replyTo(r.messages, q.get('reply')), ts: now() });
+      else convPush(c, s.acc, { id: rand(8), from: s.acc.name, text: '', ts: now(), pic, reply: replyTo(dms.get(c.key) || [], q.get('reply')) });
+      json(res, 200, { id });
+    });
+  };
+  req.on('data', d => {
+    if (done) return;
+    got += d.length;
+    if (got > size || got > PIC_MAX) { finish('The picture was bigger than it said.'); req.destroy(); return; }
+    parts.push(d);
+  });
+  req.on('end', () => finish(got === size ? null : 'The picture stopped early.'));
+  req.on('aborted', () => finish('The picture was cancelled.'));
+  req.on('error', () => finish('The picture failed to send.'));
+}
+// GET /pic/<id>?s=<session>: shown to people who can read the room or conversation it was sent in
+function picGet(req, res, url, id) {
+  const s = sessions.get(url.searchParams.get('s') || '');
+  const p = /^[0-9a-f]{24}$/.test(id) && pics.get(id);
+  let allowed = !!(s && p);
+  if (allowed && p.from !== s.key && s.key !== ADMIN) {
+    if (p.room) { const r = rooms.get(p.room); allowed = !!r && (!r.private || s.room === r.name); }
+    else if (isGroupId(p.conv)) { const g = groups.get(p.conv); allowed = !!g && g.members.includes(s.key); }
+    else allowed = String(p.conv).split('|').includes(s.key);
+  }
+  const fp = allowed && path.join(picDir(), id);
+  fs.stat(fp || '', (err, st) => {
+    if (!allowed || err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That picture is no longer on the server.'); }
+    res.writeHead(200, {
+      'Content-Type': p.type, 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'inline',
+      'Cache-Control': 'private, max-age=604800, immutable', // ids are random and a picture never changes
+    });
+    fs.createReadStream(fp).pipe(res);
+  });
+}
+
 const online = () => [...sessions.values()].filter(s => s.res);
 const sessionOf = key => online().find(s => s.key === key);
 const visible = s => s.status !== 'invisible';
@@ -532,7 +639,7 @@ function leaveVoice(s, quiet) {
   send(s, 'voice', { room, list: voiceView(room), left: true });
   voiceTell(room);
   const r = rooms.get(room);
-  if (r && !DEFAULT_ROOMS.includes(room) && !r.perm && countIn(room) === 0 && !voiceIn(room).length) { rooms.delete(room); save('rooms'); dropMentions(room); }
+  if (r && !DEFAULT_ROOMS.includes(room) && !r.perm && countIn(room) === 0 && !voiceIn(room).length) { dropPicsOf(r.messages); rooms.delete(room); save('rooms'); dropMentions(room); }
   if (!quiet) refresh();
 }
 function send(s, event, data) { if (s.res) s.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
@@ -709,7 +816,7 @@ function pushMsg(roomName, msg) {
   if (!r) return;
   if (!msg.id) msg.id = rand(6);
   r.messages.push(msg);
-  if (r.messages.length > ROOM_KEEP) r.messages.splice(0, r.messages.length - ROOM_KEEP);
+  if (r.messages.length > ROOM_KEEP) dropPicsOf(r.messages.splice(0, r.messages.length - ROOM_KEEP));
   save('rooms');
   for (const s of online()) if (s.room === roomName) send(s, 'msg', { room: roomName, ...msg });
 }
@@ -728,7 +835,7 @@ function leaveRoom(s) {
     }, LEAVE_GRACE).unref());
   }
   const or = rooms.get(old);
-  if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0 && !voiceIn(old).length) { rooms.delete(old); save('rooms'); dropMentions(old); } // empty member rooms vanish
+  if (!DEFAULT_ROOMS.includes(old) && or && !or.perm && countIn(old) === 0 && !voiceIn(old).length) { dropPicsOf(or.messages); rooms.delete(old); save('rooms'); dropMentions(old); } // empty member rooms vanish
 }
 function enterRoom(s, name) {
   if (s.room === name) return;
@@ -1627,7 +1734,7 @@ function api(req, res) {
           if (!Object.keys(m.re).length) delete m.re;
           tell('msgupd', { id, re: m.re || {} });
         } else if (act === 'edit') {
-          if (!mine || m.file || m.poll) return fail(res, 403, m.poll ? 'Polls can’t be edited.' : 'You can only edit your own messages.');
+          if (!mine || m.file || m.pic || m.poll) return fail(res, 403, m.poll ? 'Polls can’t be edited.' : m.pic ? 'Pictures can’t be edited.' : 'You can only edit your own messages.');
           const text = store === 'dms' ? cleanML(body.text, 2000).trim() : cleanML(body.text, 2000).trim().split('\n').slice(0, 40).join('\n');
           if (!text) return fail(res, 400, 'Type something, or delete the message instead.');
           if (text !== m.text) {
@@ -1641,6 +1748,7 @@ function api(req, res) {
           if (!mine && s.key !== ADMIN && !(r && isStaff(s))) return fail(res, 403, 'You can only delete your own messages.');
           list.splice(list.indexOf(m), 1);
           if (m.file) dropDmFile(m.file.id);
+          if (m.pic) dropPic(m.pic.id);
           tell('delmsg', { id });
           if (r && (r.pins || []).some(p => p.id === id)) { r.pins = r.pins.filter(p => p.id !== id); sendPins(r); }
         } else if (act === 'vote') { // Stage 5 polls: one vote each; click your vote again to take it back
@@ -1697,7 +1805,7 @@ function api(req, res) {
         for (let i = list.length - 1; i >= 0 && out.length < 50; i--) {
           const m = list[i];
           if (m.sys || m.ts < after || m.ts >= before || (from && lower(m.from) !== from)) continue;
-          const text = m.poll ? '📊 ' + m.poll.q : m.file ? '📎 ' + m.file.name : String(m.text || '');
+          const text = m.poll ? '📊 ' + m.poll.q : m.file ? '📎 ' + m.file.name : m.pic ? '🖼 Picture' : String(m.text || '');
           const hay = lower(m.poll ? text + ' ' + m.poll.opts.map(o => o.t).join(' ') : text);
           if (words.some(w => !hay.includes(w))) continue;
           out.push({ id: m.id, from: m.from, text: text.slice(0, 300), ts: m.ts });
@@ -1763,6 +1871,7 @@ function api(req, res) {
           if (!g.members.length) {
             groups.delete(g.id); dms.delete(g.id); save('dms');
             for (const [fid, f] of [...dmFiles]) if (f.to === g.id) dropDmFile(fid);
+            for (const [pid, p] of [...pics]) if (p.conv === g.id) dropPic(pid);
           }
         } else if (act === 'rename') {
           g.name = clean(body.name, 40);
@@ -1879,6 +1988,7 @@ function api(req, res) {
         if (act === 'delroom') {
           if (r.name === 'Lobby' || r.name === GALAXY_ROOM || r.name === REQ_ROOM) return fail(res, 400, `${r.name} can’t be deleted.`);
           for (const x of voiceIn(r.name)) leaveVoice(x, true);
+          dropPicsOf(r.messages);
           rooms.delete(r.name);
           dropMentions(r.name);
           if (DEFAULT_ROOMS.includes(r.name)) { removedRooms.push(r.name); save('admin'); }
@@ -1891,12 +2001,13 @@ function api(req, res) {
           const i = r.messages.findIndex(m => m.id && m.id === String(body.id || ''));
           if (i < 0) return fail(res, 404, 'That message is already gone.');
           const gone = r.messages.splice(i, 1)[0]; save('rooms');
+          if (gone.pic) dropPic(gone.pic.id);
           for (const x of online()) if (x.room === r.name) send(x, 'delmsg', { room: r.name, id: body.id });
           if ((r.pins || []).some(p => p.id === gone.id)) { r.pins = r.pins.filter(p => p.id !== gone.id); sendPins(r); }
           return json(res, 200, { done: 'Message deleted.' });
         }
         if (act === 'clearroom') {
-          r.messages = []; r.pins = []; save('rooms'); sendPins(r);
+          dropPicsOf(r.messages); r.messages = []; r.pins = []; save('rooms'); sendPins(r);
           for (const x of online()) if (x.room === r.name) send(x, 'clearroom', { room: r.name });
           return json(res, 200, { done: `Cleared the chat in "${r.name}".` });
         }
@@ -1989,6 +2100,8 @@ function handler(req, res) {
   if (req.method === 'POST' && url.pathname === '/login') return login(req, res);
   if (req.method === 'POST' && url.pathname === '/api') return api(req, res);
   if (req.method === 'POST' && url.pathname === '/dmfile') return dmUpload(req, res, url);
+  if (req.method === 'POST' && url.pathname === '/pic') return picUpload(req, res, url);
+  if (req.method === 'GET' && url.pathname.startsWith('/pic/')) return picGet(req, res, url, url.pathname.slice(5));
   if (req.method === 'GET' && url.pathname === '/preview-img') return previewImg(req, res, url);
   if (req.method === 'GET' && url.pathname.startsWith('/dmfile/')) return dmDownload(req, res, url, url.pathname.slice(8));
   res.writeHead(404); res.end('not found');
@@ -2069,7 +2182,7 @@ function start({ dataDir, log = console.log } = {}) {
   }));
 }
 
-module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _groups: groups, _test: { privateIp }, _petMinute: petMinute, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
+module.exports = { start, tailscaleIPs, PORT, _accounts: accounts, _invites: invites, _sessions: sessions, _dms: dms, _dmFiles: dmFiles, _pics: pics, _groups: groups, _test: { privateIp }, _petMinute: petMinute, _rooms: rooms, _roomPet: () => roomPetGet() }; // _accounts, _sessions: for tests
 
 if (require.main === module) {
   start().then(r => {
