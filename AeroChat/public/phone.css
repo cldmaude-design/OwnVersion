@@ -3,13 +3,18 @@
    The desktop layout is untouched: every rule here starts with html.phone. */
 html.phone { --tabbar: calc(58px + env(safe-area-inset-bottom)); -webkit-text-size-adjust: 100%; }
 html.phone body { overscroll-behavior: none; }
+/* the page is exactly as tall as what the phone shows (--appH, measured by phone.js from the visible area):
+   Android's full-screen apps can count the space under the status and navigation bars as part of 100% */
+html.phone, html.phone body { height: var(--appH, 100dvh); overflow: hidden; }
+html.phone.kb { --tabbar: 0px; }
+html.phone.kb #phoneTabs { display: none !important; }
 
 /* sign-on: fits the screen */
 html.phone #signon { padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); }
 html.phone #signon .win { width: min(380px, calc(100vw - 24px)) !important; }
 
 /* the three columns become full-screen panels; only the chosen one shows */
-html.phone #app.on { display: block !important; inset: 0 !important; padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabbar) env(safe-area-inset-left); }
+html.phone #app.on { display: block !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; height: var(--appH, 100dvh) !important; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabbar) env(safe-area-inset-left); }
 html.phone #app > .col, html.phone #app > .stack { position: absolute !important; inset: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(var(--tabbar) + 6px) calc(6px + env(safe-area-inset-left)) !important;
   display: none !important; width: auto !important; height: auto !important; margin: 0 !important; }
 html.phone[data-tab="rooms"] #app > .col:nth-child(1),
@@ -33,7 +38,7 @@ html.phone #log { -webkit-overflow-scrolling: touch; }
 html.phone input[type="text"], html.phone input[type="password"], html.phone input:not([type]), html.phone textarea, html.phone select { font-size: 16px !important; }
 
 /* windows (DMs, profile, shops, info…) open full screen; ✕ goes back */
-html.phone .win.float { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100% !important; max-width: none !important; max-height: none !important;
+html.phone .win.float { left: 0 !important; top: 0 !important; width: 100vw !important; height: var(--appH, 100dvh) !important; max-width: none !important; max-height: none !important;
   resize: none !important; border-radius: 0 !important; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; display: flex; flex-direction: column; }
 html.phone .win.float > .titlebar { min-height: 44px; flex: none; }
 html.phone .win.float > .titlebar .xbtn { min-width: 40px; min-height: 34px; font-size: 18px; }
@@ -53,7 +58,7 @@ html.phone .pic-view-bar .btn { min-height: 40px; padding: 0 18px; }
 /* the tab bar */
 #phoneTabs { display: none; }
 html.phone #app.on ~ #phoneTabs { display: flex; }
-#phoneTabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: var(--tabbar); padding: 4px 6px env(safe-area-inset-bottom);
+#phoneTabs { position: fixed; left: 0; right: 0; top: calc(var(--appH, 100dvh) - var(--tabbar)); bottom: auto; z-index: 4; height: var(--tabbar); padding: 4px 6px env(safe-area-inset-bottom);
   box-sizing: border-box; gap: 4px; background: rgba(255,255,255,.88); border-top: 1px solid rgba(0,60,110,.18);
   -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 #phoneTabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; border-radius: 12px;

@@ -86,10 +86,24 @@
     document.body.appendChild(box);
   }
 
+  // the height the phone really shows: the visible area, without the status bar, navigation bar or keyboard
+  let tallest = 0;
+  function fit() {
+    if (!html.classList.contains('phone')) return;
+    const vv = window.visualViewport, h = Math.round(vv ? vv.height : innerHeight);
+    html.style.setProperty('--appH', h + 'px');
+    tallest = Math.max(tallest, h);
+    html.classList.toggle('kb', h < tallest * 0.75); // the keyboard is up: hide the tab bar so the message box has room
+    if (vv && vv.offsetTop) scrollTo(0, 0);
+  }
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', () => { tallest = 0; setTimeout(fit, 300); });
+  if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+
   function apply() {
     const on = isPhone();
     html.classList.toggle('phone', on);
-    if (on) { build(); if (window.AeroDC && AeroDC.on) AeroDC.set(false); }
+    if (on) { build(); fit(); if (window.AeroDC && AeroDC.on) AeroDC.set(false); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
   phoneQ.addEventListener('change', apply);
