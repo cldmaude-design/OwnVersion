@@ -1,5 +1,5 @@
 @echo off
-rem Sends Star Colonies stage 34 live without Claude Code: backing other
+rem Sends Star Colonies stage 36 live without Claude Code: backing other
 rem players pays more, the Backer's bonus, CEO investment pitches, Tourist
 rem Liners pay more, tourists and CEOs shown on the colony they visit, and a
 rem fix for a crash when every grown-up of a colony is away on holiday.
@@ -10,18 +10,18 @@ rem run the node tests, show what differs, ask, send, check the page.
 rem It copies every file that changed since the live commit 9bf19e4 (page-speed on d53f01c).
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title Send Star Colonies stage 34 live
+title Send Star Colonies stage 36 live
 
 set "REPO_URL=https://github.com/mickyy212/TestBuild.git"
-set "BRANCH=claude/stage-34-live"
-set "BASE=9bf19e4"
+set "BRANCH=claude/stage-36-shareholders"
+set "BASE=5185697"
 set "DEPLOY=C:\Users\Fekre\aero-chat"
 set "SITE=https://laptop-4cpp5lrv.tail93f07d.ts.net"
 set "FAILED="
 
 echo.
 echo ============================================================
-echo   Send Star Colonies stage 34 live
+echo   Send Star Colonies stage 36 live
 echo ============================================================
 echo.
 
@@ -52,8 +52,8 @@ if not defined STAMP (
   echo   STOPPED: could not make a date stamp with node.
   goto :end
 )
-set "WORK=%TEMP%\stage34-%STAMP%"
-set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage34-%STAMP%"
+set "WORK=%TEMP%\stage36-%STAMP%"
+set "BACKUP=C:\Users\Fekre\aero-chat-backup-before-stage36-%STAMP%"
 
 echo [2/7] Downloading %BRANCH% from GitHub...
 if exist "%WORK%" rd /s /q "%WORK%"
@@ -110,7 +110,7 @@ echo.
 
 rem ---- 5. Dry run ----------------------------------------------------------------
 echo [5/7] Comparing with the live server. Nothing is sent yet...
-echo   Expect: civ.js, public/civ-ui.js and whatsnew.js (tests and notes too).
+echo   Expect: civ.js, public/civ-ui.js, public/index.html and whatsnew.js (tests and notes too).
 echo.
 pushd "%DEPLOY%"
 node tools\sync.js
@@ -126,7 +126,7 @@ echo.
 
 rem ---- 6. Ask --------------------------------------------------------------------
 echo [6/7] Before you send:
-echo   - Players get stage 34 at once: the What's new note backers34-1 explains it.
+echo   - Players get stage 36 at once: the What's new note holders36-1 explains it.
 echo   - Sending restarts the chat for everyone for a few seconds.
 echo     The server's data is backed up first.
 echo.
@@ -162,7 +162,7 @@ if "%CODE%"=="200" (
 
 if not defined FAILED (
   echo.
-  echo   DONE. Stage 34 is live. Sign in, open Star Colonies, and check the
+  echo   DONE. Stage 36 is live. Sign in, open Star Colonies, and check the
   echo   What's new window and the CEOs box on the Exchange.
   goto :cleanup
 )
